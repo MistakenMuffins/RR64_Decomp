@@ -1,0 +1,19 @@
+// Entries in asm/funcs/text that are not compiled C and are skipped by
+// tools/m2c_all.py. Files starting with T_ (spimdisasm's data-in-text
+// blocks) are skipped automatically. One name per line; // starts a comment.
+
+// Data between functions, guessed as code by spimdisasm.
+func_80015034            // string "\x10gang_knocke"
+func_8003430C            // 4-byte word after func_80030220
+func_8006A5F4            // string "4_NORMAL@"
+func_80089DD8            // 8 bytes between func_80089DA0 and __osDisableInt
+func_8008A7A4            // 12 bytes between func_8008A220 and __osGetSR_copy
+
+// Hand-written libultra assembly: replaced by the port layer, not translated.
+__osExceptionPreamble
+__osException
+__osException_8000983C
+func_800899BC            // jump-table dispatch inside __osException
+__osExceptionTail_80089A78
+__rmonStepRCP            // debug monitor; falls into the shared tail below
+func_80098218_shared_tail

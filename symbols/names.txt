@@ -1,0 +1,87 @@
+// Hand-assigned names. Format: name = 0xVRAM;  // note
+// Functions and data both go here. Re-run tools/disasm.py and
+// tools/m2c_all.py after editing. See docs/main-loop.md for the evidence.
+
+// ---- Boot and threads -------------------------------------------------
+boot_main = 0x80009F60;            // entrypoint -> osInitialize, start idle thread
+idle_thread = 0x80009FBC;          // PI manager, init, start game thread, spin at pri 0
+osCreateMesgQueue = 0x80088EC0;    // (queue, msg buffer, count)
+sched_init = 0x8001C1C0;           // VI manager + 3 scheduler threads (pri 0x78/0x55/0x50)
+render_thread_start = 0x8000A4C8;  // creates render_thread (pri 0x14)
+render_thread = 0x8000A3F4;        // per frame: wait, begin, state render hook, end, reply
+game_thread_entry = 0x8005AC00;    // heaps, subsystem init, then game_frame forever
+heap_init = 0x8001BD50;            // (id, base, size, align), probable
+
+// ---- Main loop and state machine --------------------------------------
+game_frame = 0x8004E830;           // one 30 fps frame
+game_state_tick = 0x80048564;      // clocks, idle-to-attract timer, applies g_state_next
+game_state_change = 0x80048484;    // old.exit, reset timers, loader[new], new.enter
+state_transition_post = 0x80048400; // state 57: black screen, then go to g_state_after_transition
+
+// ---- State machine data -----------------------------------------------
+g_state = 0x800A1810;              // current state index (0..57)
+g_state_next = 0x800A1814;         // requested state; applied by game_state_tick
+g_clock = 0x800A1820;              // seconds, wraps at 86400
+g_state_frames = 0x800A182C;       // frames since entering the current state
+g_frame_count = 0x800A1830;        // global frame counter
+g_last_input_time = 0x800A1834;    // g_clock at last controller input
+g_state_after_transition = 0x800A214C; // target state while in state 57
+g_state_table = 0x800A1BDC;        // StateDef[58]: enter, exit, tick, render, update, post
+g_state_loaders = 0x800A4FF0;      // void (*)()[58]: asset loader run on state entry
+g_low_memory = 0x800A4F28;         // 1 when no Expansion Pak (osMemSize <= 4 MB)
+g_draw_distance = 0x800A4FEC;      // 499.0 (4 MB) / 900.0 (8 MB), probable
+g_frame_dt = 0x8009CBA8;           // 1/30 s
+g_controller_buttons = 0x8009CD90; // u16[4], one per controller
+
+// ---- Added with the first C++ translation -----------------------------
+profile_lap = 0x80012110;          // CPU ticks since the previous call
+state_request = 0x80048544;        // sets g_state_next
+intro_render = 0x80021B0C;  // state 1: boot logos, text pages, title by frame count
+
+// ---- Boot intro (intro_render) ------------------------------------------
+sprite_draw = 0x8001EB90;          // queues a sprite for this frame: (bank, id, x, y, SpriteArgs...), 18 args
+rect_fill = 0x8002FBA0;            // (x, y, w, h, f32 rgba[4]*): RDP rectangle into the display list
+text_draw = 0x800796F8;            // (str, x, y, u8 rgba[4]*, mode, scale), coords in 320x240 units
+state_advance = 0x800488C4;        // state_request(g_state_links[g_state].next)
+g_ui_sprites = 0x800D6870;         // sprite bank from func_8001EDF0 at boot
+g_intro_skip = 0x8009F250;         // u16: Start pressed in the first 20 frames
+g_title_frames = 0x8009E2C0;       // s32: frames on the title page
+g_legal_text = 0x8009E268;         // char*[]: legal notice lines, NULL-terminated
+g_legal_bg_color = 0x8009E12C;     // black
+g_intro_text_color = 0x8009E1FC;         // white
+g_screen_width = 0x800B0808;       // s32
+g_screen_height = 0x800B080C;      // s32
+
+// ---- 2D drawing ------------------------------------------------------------
+text_draw_ex = 0x800795AC;         // queues text: (str, x, y, rgba x4, rgba2 x4, mode, unk_56, unk_57, scale), 15 args
+g_gfx_head = 0x800AC650;           // Gfx*: next free display-list slot
+g_gfx_buffer = 0x8009CBA4;         // s32: which of the two frame buffers is being built (0/1)
+g_sprite_counts = 0x800BC9D0;      // u16[2]: queued sprites per buffer
+g_sprite_queue = 0x800BCAD8;       // [2][96] entries of 0x4C bytes
+g_ui_scale_x = 0x800B07D0;         // f32: screen width / 320
+g_ui_scale_y = 0x800B07D4;         // f32: screen height / 240
+str_copy_n = 0x8001A46C;           // (dest, src, n): copies up to n-1 chars, always NUL-terminates; returns dest
+g_text_queue = 0x800D9650;         // [64] entries of 0x58 bytes: text queued by text_draw_ex this frame
+g_text_count = 0x800A76A0;         // s32: entries in g_text_queue
+
+// ---- Text and fonts (src/game/gfx/text.cpp) -------------------------------
+text_queue_draw = 0x80079780;      // draws every queued string, then text_queue_reset
+text_queue_reset = 0x80079400;     // empties the queue, updates g_text_highlight_color
+text_draw_string = 0x8000DEF4;     // one string: (text, font, x, y, scale, box, shadow)
+font_select = 0x8000D8C4;          // (font, sheet, &table, &cell_w, &cell_h), loads the font image
+font_draw_glyph = 0x8000DBA4;      // one character as a texture rectangle
+text_set_color = 0x8000DB5C;
+text_set_box_color = 0x8000DB80;
+g_text_color = 0x8009DAFC;         // s16[4] RGBA of the letters
+g_text_box_color = 0x8009DB04;     // s16[4] RGBA of the box behind
+g_font_loaded = 0x8009DA84;        // s32: font in texture memory, -1 none
+g_font_sheet = 0x8009DAF8;         // s32: FONT_LARGE sheet loaded
+g_font_image_medium = 0x800B14E0;
+g_font_image_small = 0x800B14E4;
+g_font_image_large = 0x800B14E8;   // [3]
+g_font_glyphs_medium = 0x8009D1C0; // FontGlyph[], 12 bytes each, index = char - 0x1F
+g_font_glyphs_small = 0x8009D304;
+g_font_glyphs_large = 0x8009D5F8;
+g_text_scale_tall_screen = 0x8009DB0C;   // f32 1.4
+g_text_scale_short_screen = 0x8009DB10;  // f32 1.2
+g_text_highlight_color = 0x800A76A4;     // u32: pulsing yellow (probable: selected menu item)

@@ -1,0 +1,23 @@
+# ROM and everything derived from it: never commit.
+*.z64
+*.n64
+*.v64
+asm/
+assets/
+bin/
+build/
+expected/
+*.ld
+undefined_*_auto.txt
+
+# Tools fetched or built locally
+tools/vendor/
+.venv/
+
+# Editors / OS
+.vs/
+.vscode/
+*.user
+Thumbs.db
+__pycache__/
+*.m2c

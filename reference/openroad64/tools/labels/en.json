@@ -1,0 +1,10 @@
+{
+  "language": "English",
+  "note": "Words painted into the game's menu art. Translate the right-hand side, then run: python tools/make_font_pack.py --labels tools/labels/<file>.json",
+  "labels": {
+    "main_menu.thrash": "THRASH",
+    "main_menu.multiplayer": "MULTIPLAYER",
+    "main_menu.big_game": "BIG GAME",
+    "main_menu.options": "OPTIONS"
+  }
+}

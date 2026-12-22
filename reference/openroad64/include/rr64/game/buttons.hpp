@@ -1,0 +1,26 @@
+#pragma once
+
+// N64 controller buttons: the bits of g_controller_buttons[n].
+
+#include "rr64/types.hpp"
+
+namespace rr64 {
+
+enum ControllerButton : u16 {
+    CONTROLLER_BUTTON_A = 0x8000,
+    CONTROLLER_BUTTON_B = 0x4000,
+    CONTROLLER_BUTTON_Z = 0x2000,
+    CONTROLLER_BUTTON_START = 0x1000,
+    CONTROLLER_BUTTON_D_UP = 0x0800,
+    CONTROLLER_BUTTON_D_DOWN = 0x0400,
+    CONTROLLER_BUTTON_D_LEFT = 0x0200,
+    CONTROLLER_BUTTON_D_RIGHT = 0x0100,
+    CONTROLLER_BUTTON_L = 0x0020,
+    CONTROLLER_BUTTON_R = 0x0010,
+    CONTROLLER_BUTTON_C_UP = 0x0008,
+    CONTROLLER_BUTTON_C_DOWN = 0x0004,
+    CONTROLLER_BUTTON_C_LEFT = 0x0002,
+    CONTROLLER_BUTTON_C_RIGHT = 0x0001,
+};
+
+} // namespace rr64
