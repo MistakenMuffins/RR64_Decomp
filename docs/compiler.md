@@ -40,6 +40,33 @@ Compiler: decompals `mips-gcc-2.7.2` v0.2 (KMC GCC 2.7.2), run in WSL Ubuntu.
   slightly different GCC build, possibly SN Systems' (see the credit above),
   rather than KMC 2.7.2 exactly.
 
+## SN Systems GCC test (2026-12-22)
+
+SN's N64 compiler (`ccn64`, "cygnus-2.7.2-970404 SN32"), builds 0001 and 0006
+from decomp.me's compiler archive. These are Windows programs and run directly
+on Windows. SN's driver runs `cc1n64 -O2 -G0`, then SN's own assembler
+`asn64 -q -G0`, and writes SN "LNK" objects. `tools/sncmp.py` pulls the code
+out of one of those objects and compares it with the ROM.
+
+Results on `func_80012890` (35 instructions):
+
+| Compiler and flags | Instructions that differ |
+|---|---|
+| KMC GCC 2.7.2 `-O2` + modern GNU as | 24 (mostly assembler encoding) |
+| SN build 0001 `-O2` | 7 |
+| SN build 0006 `-O2` | 5 |
+| **SN build 0006 `-O2 -fno-delayed-branch`** | **4** |
+| either SN build `-O1` | 23 |
+
+- **SN build 0006 gets the encodings, the literal pool, the hazard `nop`s and
+  the load-before-divide order all right.** That's much closer than KMC.
+- **What's left is the epilogue.** The ROM fills the branch delay slot with
+  `lw $ra` taken from the branch target, and mixes the return-value `mov.s`
+  in with the register restores (`lw s0; mov.s; jr ra; addiu sp`). GCC 2.7.2
+  prints the epilogue as fixed text, so neither SN build can schedule it like
+  that. That points to a **newer GCC**: a later SN build, or a GCC
+  2.8/egcs-based one such as KMC's egcs 1.1.2.
+
 ## Still to confirm
 
 1. **KMC GCC 2.7.2 or SN's GCC build.** Compile a few small functions with
