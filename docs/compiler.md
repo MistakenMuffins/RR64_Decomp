@@ -1,8 +1,11 @@
 # Which compiler built Road Rash 64
 
-**Answer so far: GCC (a 2.7.2-era N64 toolchain, KMC or SN Systems), with
-optimization on. Not IDO.** The exact version and flags still need confirming
-by compiling test functions and comparing the bytes.
+**Answer: egcs 1.1.2 (gcc 2.91.66) for the compiler and SN Systems' `asn64`
+for the assembler.** Compiler flags: `-O2 -mips2 -mcpu=r4300 -G0`, no PIC.
+Assembler flags: `-q -G0`. This rebuilds the test function `func_80012890`
+exactly (see the bottom of this file). Run it with `tools/try_match.sh`.
+
+The sections below are in the order the tests were done.
 
 ## Evidence
 
@@ -67,11 +70,41 @@ Results on `func_80012890` (35 instructions):
   that. That points to a **newer GCC**: a later SN build, or a GCC
   2.8/egcs-based one such as KMC's egcs 1.1.2.
 
+## egcs 1.1.2 + SN assembler: exact match (2026-12-22)
+
+Compiler: decompals `mips-gcc-egcs-2.91.66` v0.7 (KMC egcs 1.1.2), run in WSL.
+It's a 32-bit Linux program, so it can't read files on `/mnt/p`
+("Value too large"), and the script compiles in `/tmp` instead.
+
+- **egcs schedules the epilogue as the ROM does.** It puts `lw $ra` in
+  the branch delay slot and ends with `lw s0; mov.s; jr ra; addiu sp`.
+  GCC 2.7.2 can't do this.
+- **`-mcpu=r4300` (the N64's CPU) gives the ROM's load-before-divide order.**
+  Every other `-mcpu` value puts the divide first.
+- **The assembler is SN's `asn64`, not GNU `as`.** Only `asn64` loads `1.0f`
+  from `.rodata` with `lui`/`lwc1` and adds exactly the ROM's hazard `nop`s.
+  GNU `as` 2.6 builds `1.0f` inline and adds extra `nop`s.
+- **Result: 0 of 35 instructions differ.** Only link-time fields (the `jal`
+  target and `%hi`/`%lo` addresses) are left, and the linker fills those in.
+
+The original team probably used one of SN's later, egcs-based `ccn64`
+releases, which pair this compiler with `asn64`. We rebuild the same
+pipeline from the two pieces.
+
+Pipeline (`tools/try_match.sh`):
+1. `egcs gcc -S -O2 -mips2 -mcpu=r4300 -mno-abicalls -fno-PIC -G0`
+2. Strip `.version`, `.type`, `.size`, `.ident` and the duplicate function
+   label, then convert to CRLF line endings.
+3. `asn64.exe -q -G0`
+4. `tools/sncmp.py` compares the result with the ROM.
+
 ## Still to confirm
 
-1. **KMC GCC 2.7.2 or SN's GCC build.** Compile a few small functions with
-   each and see which gives identical bytes.
-2. **Flags:** the optimization level (`-O1`/`-O2`), `-mips2`/`-mips3`, `-G 0`,
-   and whether `-g` was used.
-3. **libgultra version:** compare the library functions with the known
-   releases (2.0I, 2.0J, 2.0K, 2.0L).
+1. **One function isn't proof.** Check more functions with this pipeline,
+   especially integer-only code, `switch` tables and functions with many
+   saved registers.
+2. **`-mips2` vs `-mips3 -mgp32 -mfp32`:** both may give the same bytes for
+   this function. Look for a function where they differ.
+3. **Library code:** the library (`libgultra`) was built by Nintendo with
+   its own compiler, so it may need different settings. Compare it with the
+   known releases (2.0I, 2.0J, 2.0K, 2.0L).
