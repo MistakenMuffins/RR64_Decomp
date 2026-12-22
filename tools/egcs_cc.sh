@@ -1,0 +1,20 @@
+#!/bin/bash
+# Compile one C file to assembly with egcs 1.1.2, the way Road Rash 64 was built.
+#
+#   tools/egcs_cc.sh src/file.c out.s
+#
+# egcs is a 32-bit Linux program, and in WSL it can't read files on Windows
+# drives ("Value too large for defined data type"), so the source and
+# include/ are copied to a private folder under /tmp first.
+set -e
+root="$(cd "$(dirname "$0")/.." && pwd)"
+src="$(realpath "$1")"; out="$(realpath -m "$2")"
+egcs="$root/tools/vendor/egcs"
+work="$(mktemp -d /tmp/rr64cc.XXXXXX)"
+trap 'rm -rf "$work"' EXIT
+cp -r "$root/include" "$work/include"
+cp "$src" "$work/in.c"
+cd "$work"
+"$egcs/gcc" -B"$egcs/" -S -O2 -mips2 -mcpu=r4300 -mno-abicalls -fno-PIC -G0 \
+    -I include -D_LANGUAGE_C -D__n64__ -o out.s in.c
+cp out.s "$out"

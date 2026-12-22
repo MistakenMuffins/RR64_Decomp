@@ -85,3 +85,6 @@ g_font_glyphs_large = 0x8009D5F8;
 g_text_scale_tall_screen = 0x8009DB0C;   // f32 1.4
 g_text_scale_short_screen = 0x8009DB10;  // f32 1.2
 g_text_highlight_color = 0x800A76A4;     // u32: pulsing yellow (probable: selected menu item)
+
+// ---- libultra -------------------------------------------------------------
+sqrtf = 0x800878B0;                // gu/sqrtf.c (spimdisasm signature called it _nsqrtf)

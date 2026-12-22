@@ -11,7 +11,10 @@ with the original compiler to a ROM identical, byte for byte, to the retail game
   [docs/compiler.md](docs/compiler.md)).
 - **All-assembly build matches:** splat splits the ROM, and `make` rebuilds
   a ROM identical to the retail game.
-- **Next:** start replacing assembly with matching C, one function at a time.
+- **C is wired in:** `src/*.c` builds with the original toolchain, and the
+  ROM still matches. First matched function: `func_80012890` in
+  `src/code_13490.c`.
+- **Next:** match more functions.
 
 ## Setup
 
@@ -36,9 +39,30 @@ make          # build build/roadrash64.z64 and check it against the retail ROM
 `tools/make_symbols.py` rebuilds `symbol_addrs.txt` from `symbols/`. Run it
 after naming things, then run `make split` again.
 
-To match a function in C, the compilers go in `tools/vendor/` (see
-[docs/compiler.md](docs/compiler.md)). `tools/try_match.sh` compiles one C file
-and compares it with the ROM.
+### Compilers
+
+C needs the original toolchain in `tools/vendor/` (git ignores it; see
+[docs/compiler.md](docs/compiler.md) for where each piece comes from):
+
+| Folder | What |
+|---|---|
+| `tools/vendor/egcs/` | egcs 1.1.2, Linux build (decompals `mips-gcc-egcs-2.91.66`) |
+| `tools/vendor/sn272_0006/` | SN Systems `asn64.exe` (decomp.me `n64_sn272_0006`) |
+
+How a C file is built (all from `make`):
+
+1. `tools/egcs_cc.sh` compiles it with egcs (`-O2 -mips2 -mcpu=r4300 -G0`).
+2. `tools/sn_fixup.py` rewrites the few directives SN's assembler rejects.
+3. `asn64.exe` (a Windows program, run directly from WSL) assembles it into
+   an SN "LNK" object.
+4. `tools/lnk2elf.py` converts that to an ELF object for the GNU linker.
+
+### Matching a function
+
+1. Write the C in `src/`, then run `bash tools/try_match.sh src/file.c ROM_OFFSET SIZE`
+   from Git Bash. It shows each instruction next to the ROM's.
+2. Once it matches, add the file to `roadrash64.yaml` as a `c` subsegment, plus
+   a `.rodata` entry if it has constants. Then run `make split` and `make`.
 
 ## Layout
 

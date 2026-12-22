@@ -23,6 +23,9 @@ options:
   use_legacy_include_asm: False
   mips_abi_float_regs: o32
 
+  # SN's linker packed objects with 4-byte alignment, not splat's default 16.
+  subalign: 4
+
   # This game's linker put .rodata before .text.
   section_order: [".rodata", ".text", ".data", ".bss"]
 
@@ -63,7 +66,12 @@ segments:
     bss_size: 0x3F440   # entry clears 0x800A98C0..0x800E8D00
     subsegments:
       - [0x1040, rodata]
+      - [0x1900, .rodata, code_13490]
+      - [0x1904, rodata]    # one float; keeps the next piece 8-aligned for its doubles
+      - [0x1908, rodata]
       - [0x9230, asm]
+      - [0x13490, c, code_13490]
+      - [0x1351C, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 
