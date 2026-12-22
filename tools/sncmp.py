@@ -8,36 +8,14 @@ Pulls the code bytes out of an SN 'LNK' object (code records are
 marking real differences. Relocated fields (jal targets, %hi/%lo) are
 ignored because the object isn't linked yet.
 """
-import struct, sys
+import os, struct, sys
 
 def code_bytes(obj):
-    """Concatenate the .text code records of an SN LNK object.
-
-    Sections are declared by 0x10 records (u16 id, u16 group, u8 align,
-    pascal-string name) and selected by 0x06 records (u16 id). The walk
-    is loose (patch records aren't decoded), so it resyncs on bytes that
-    look like a valid record.
-    """
-    text_ids = set()
-    i = 0
-    while True:
-        i = obj.find(b'\x10', i)
-        if i < 0: break
-        n = obj[i+6] if i + 7 < len(obj) else 0
-        if obj[i+7:i+7+n] == b'.text': text_ids.add(struct.unpack('<H', obj[i+1:i+3])[0])
-        i += 1
-    out, cur, i = bytearray(), None, 0
-    while i < len(obj) - 3:
-        t = obj[i]
-        if t == 0x06 and struct.unpack('<H', obj[i+1:i+3])[0] in text_ids | {1, 2, 3, 4, 5}:
-            cur = struct.unpack('<H', obj[i+1:i+3])[0]; i += 3; continue
-        if t == 0x02:
-            n = struct.unpack('<H', obj[i+1:i+3])[0]
-            if n and n % 4 == 0 and i + 3 + n <= len(obj):
-                if cur in text_ids: out += obj[i+3:i+3+n]
-                i += 3 + n; continue
-        i += 1
-    return bytes(out)
+    """The .text bytes of an SN LNK object, parsed with tools/lnk2elf.py."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import lnk2elf
+    sections, _, _ = lnk2elf.parse(obj)
+    return b"".join(bytes(s.data) for s in sections.values() if s.name == ".text")
 
 def norm(w):
     op = w >> 26

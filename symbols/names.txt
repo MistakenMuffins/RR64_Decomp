@@ -88,3 +88,16 @@ g_text_highlight_color = 0x800A76A4;     // u32: pulsing yellow (probable: selec
 
 // ---- libultra -------------------------------------------------------------
 sqrtf = 0x800878B0;                // gu/sqrtf.c (spimdisasm signature called it _nsqrtf)
+
+// ---- Vector helpers (src/vec.c) ------------------------------------------
+vec2_dot = 0x80012870;
+vec2_normalize = 0x80012890;       // scales to length 1, returns old length
+vec2_length = 0x8001291C;
+vec2_distance = 0x8001295C;
+vec2_distance_sq = 0x800129AC;
+vec2_add = 0x800129D4;             // (a, b, out)
+vec2_sub = 0x800129F8;             // (a, b, out)
+vec2_copy = 0x80012A1C;            // (src, dst); 0x80012A30 and 0x80012A44 are identical
+vec3_cross = 0x80012A58;           // (a, b, out), writes via func_80012D3C
+vec3_dot = 0x80012AC8;
+vec3_normalize = 0x80012AF8;       // scales to length 1, returns old length

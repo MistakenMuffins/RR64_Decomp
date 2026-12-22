@@ -4,7 +4,7 @@
 #   bash tools/try_match.sh path/to/func.c ROM_OFFSET SIZE      (hex, e.g. 13490 8C)
 #
 # Pipeline (see docs/compiler.md):
-#   1. egcs 1.1.2 (gcc 2.91.66) in WSL:  -O2 -mips2 -mcpu=r4300 -G0, no PIC
+#   1. tools/egcs_cc.sh: egcs 1.1.2 in WSL, -O2 -mips2 -mcpu=r4300 -G0, no PIC
 #   2. tools/sn_fixup.py: rewrite the directives SN's assembler doesn't know
 #   3. SN Systems asn64 2.72 (Windows):  -q -G0
 #   4. tools/sncmp.py compares the code with baserom.us.z64
@@ -15,12 +15,8 @@ src="$1"; off="$2"; size="$3"
 work=build/match; mkdir -p "$work"
 cp "$src" "$work/in.c"
 
-MSYS_NO_PATHCONV=1 wsl -d Ubuntu -e bash -c '
-  set -e
-  W=/tmp/rr64; mkdir -p $W; cp "/mnt/p/Decomps/RoadRash64/build/match/in.c" $W/in.c; cd $W
-  G=/mnt/p/Decomps/RoadRash64/tools/vendor/egcs
-  $G/gcc -B$G/ -S -O2 -mips2 -mcpu=r4300 -mno-abicalls -fno-PIC -G0 -o out.s in.c
-  cp out.s /mnt/p/Decomps/RoadRash64/build/match/out.s'
+MSYS_NO_PATHCONV=1 wsl -d Ubuntu -e bash /mnt/p/Decomps/RoadRash64/tools/egcs_cc.sh \
+    /mnt/p/Decomps/RoadRash64/build/match/in.c /mnt/p/Decomps/RoadRash64/build/match/out.s
 
 python -I tools/sn_fixup.py "$work/out.s" "$work/sn.s"
 

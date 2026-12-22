@@ -66,12 +66,11 @@ segments:
     bss_size: 0x3F440   # entry clears 0x800A98C0..0x800E8D00
     subsegments:
       - [0x1040, rodata]
-      - [0x1900, .rodata, code_13490]
-      - [0x1904, rodata]    # one float; keeps the next piece 8-aligned for its doubles
+      - [0x1900, .rodata, vec]
       - [0x1908, rodata]
       - [0x9230, asm]
-      - [0x13490, c, code_13490]
-      - [0x1351C, asm]
+      - [0x13470, c, vec]
+      - [0x1379C, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 
