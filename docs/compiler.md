@@ -228,6 +228,17 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **Identical string literals are merged within one C file**, so functions sharing a literal
   have to be in the same file.
 
+- **An INCLUDE_ASM function's constants can live in the C file:** `migrate_rodata_to_functions`
+  is off (sn_fixup can't take rodata inside an included `.s`), so define them as `const`
+  globals just before the INCLUDE_ASM (RR_rectFill in `frontend_e.c`). No file split needed.
+- **`cvt.d.w`, then add 2^32 when negative** = an unsigned int to float, e.g. `strlen(s) + 2`.
+- **Display lists that store g_gfx_head after every command and never reload it:** a local
+  `p` with `g = p + k; g_gfx_head = p + k + 1;` gets the shape, not the registers (parked).
+- **reorder.py from Git Bash:** run it as `MSYS_NO_PATHCONV=1 python -I tools/reorder.py ...`
+  (otherwise `"// START"` markers become `"/ START"` and every try fails, score 1000000),
+  and keep FILE.c in the repo root (a subfolder path breaks `try_match.sh`'s `cp`).
+- **tools/make_symbols.py writes symbol_addrs.txt with CRLF:** convert back to LF before committing.
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`RR_objFindCell`): the ROM loads a global as

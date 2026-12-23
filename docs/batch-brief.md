@@ -30,6 +30,8 @@ Windows host; WSL Ubuntu runs the toolchain. main segment vram = rom + 0x7FFFF40
 - Try reading a global directly in a loop before assuming the hoisting limitation. Float to a u8 param: keep it f32. Loop index computed at the top: local. Pointer walks: `for (i = 0; tbl[i] != NULL; i++)`. String literals in C work (sn_fixup). Files start 16-aligned; non-16-aligned function starts mean the same file continues.
 - C switch statements: SN writes jump-table words as patch type 0x08; tools/lnk2elf.py maps it to R_MIPS_32 (confirmed in the full build by RR_frontendRender). sncmp also masks float/double literal values: only the full build catches a wrong literal. `a = b = 0.0f` chains vs separate statements both matter (mtc1+swc1 vs sw $zero): try both. A C file can define its asm neighbour's last rodata constant to fix its own alignment.
 - `li 2` in a beqz delay slot then `li 1`: `s32 v = 2; if (c) v = 1;`. ROM sharing one register for `lui %hi` and an `lbu`: read through a fixed address. Jump tables make the C rodata 8-aligned. Identical string literals merge within one C file.
+- An INCLUDE_ASM function's rodata: define its constants as `const` globals in the C file just before the INCLUDE_ASM (rodata migration is off). `cvt.d.w` + add 2^32 when negative = unsigned to float (`strlen(s) + 2`).
+- reorder.py: run as `MSYS_NO_PATHCONV=1 python -I tools/reorder.py ...` with FILE.c in the repo root (delete it after). make_symbols.py writes symbol_addrs.txt with CRLF: convert to LF.
 - Time-box: a function still off after a handful of tries -> park it, move on.
 
 ## Rules
