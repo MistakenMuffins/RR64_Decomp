@@ -8,5 +8,5 @@
 // (RR_bodyContactImpulse, func_8003AC7C, RR_vec3AddMaxLength), state changes on r->unk100 (10 reads)
 // and sounds (func_800784B4 and neighbours). Its 76 constants are D_800045CC - D_800046F8.
 // Also not attempted yet: func_8003E0A4, func_8003EBC0 (the rider reset: copies 0x8C bytes
-// from D_800A0800[r->unk0] to r + 0xC and clears most fields), func_8003F158, func_8003F4D4
+// from D_800A0800[r->unk0] to r + 0xC and clears most fields), func_8003F4D4
 // (jump table), func_8003FE48, func_8004090C (jump table), func_80041090.

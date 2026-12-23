@@ -49,6 +49,9 @@ extern s32 D_8009F5A0[];
 f32 __sinf(f32 x);
 f32 func_8009C760(f32 x);
 s32 RR_signI(f32 x);
+void RR_swapF(f32 *a, f32 *b);
+f32 RR_maxF(f32 a, f32 b);
+f32 func_8009C830(f32 x);
 void func_80039FE8(RiderPoint *p);
 
 f32 func_80037AC0(Rider *r) {
@@ -1584,18 +1587,47 @@ s16 RR_angleQuadrant(f32 a) {
     return (a + 3.1415927f) / 1.5707964f;
 }
 
-// func_8003F158's constants (not matched yet):
-const f32 D_80004814 = 1.0f;
-const f32 D_80004818 = 1.4660766f;
-const f32 D_8000481C = 1.4660766f;
-const f32 D_80004820 = -1.4660766f;
-const f32 D_80004824 = 0.5f;
-const f32 D_80004828 = 0.125f;
-const f32 D_8000482C = 0.034906585f;
-const f32 D_80004830 = 0.4537856f;
-const f32 D_80004834 = 1.4922565f;
-const f32 D_80004838 = 0.5235988f;
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003F158);
+// The rider's lean limits: the middle (unk4A8) and half width (unk4A4) of the range the ground
+// friction (unkA4) allows around the ground's tilt, then the half width by speed.
+void func_8003F158(Rider *r) {
+    Body *b = &r->body;
+    f32 hi;
+    f32 lo;
+    f32 t;
+
+    if (r->body.speed < 1.0f) {
+        r->unk4A4 = 0;
+        r->unk4A8 = r->unk4B8;
+    } else {
+        hi = (r->unkA4 * r->unk4C0 + r->unk4BC) / (r->unk4C0 - r->unkA4 * r->unk4BC);
+        if (r->unk4C0 * hi - r->unk4BC < 0.0f) {
+            hi = RR_signI(r->unk4BC) * 1.4660766f;
+        }
+        lo = r->unk4BC - r->unkA4 * r->unk4C0;
+        lo /= r->unk4C0 + r->unkA4 * r->unk4BC;
+        if (r->unk4C0 * lo - r->unk4BC > 0.0f) {
+            lo = RR_signI(r->unk4BC) * 1.4660766f;
+        }
+        if (hi < lo) {
+            RR_swapF(&hi, &lo);
+        }
+        hi = func_8009C830(hi);
+        lo = func_8009C830(lo);
+        hi = RR_clampF(hi, 0.0f, 1.4660766f);
+        lo = RR_clampF(lo, -1.4660766f, 0.0f);
+        r->unk4A8 = RR_angleWrap(lo + hi) * 0.5f;
+        r->unk4A4 = RR_angleDiff(hi, lo) * 0.5f;
+    }
+    t = RR_angleWrap(RR_atan2Fast(b->speed * b->speed * 0.125f, D_8009F260.unk0[0] * r->unk9C));
+    r->unk4A4 = RR_minF(r->unk4A4, t);
+    r->unk4A4 += 0.034906585f;
+    r->unk4A4 = RR_maxF(r->unk4A4, 0.4537856f);
+    r->unk4A4 = RR_minF(r->unk4A4, 1.4922565f);
+    r->unk500 = 0.5235988f - r->unk4A4;
+    if (r->unk500 < 0.0f) {
+        r->unk500 = 0.0f;
+    }
+}
 
 void func_8003F3B0(Rider *r) {
     Body *b = &r->body;
