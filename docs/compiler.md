@@ -1,7 +1,7 @@
 # Which compiler built Road Rash 64
 
 **Answer: egcs 1.1.2 (gcc 2.91.66) for the compiler and SN Systems' `asn64`
-for the assembler.** Compiler flags: `-O2 -mips2 -mcpu=r4300 -G0`, no PIC.
+for the assembler.** Compiler flags: `-O2 -mips2 -mcpu=r4300 -G0 -msplit-addresses`, no PIC.
 Assembler flags: `-q -G0`. This rebuilds the test function `func_80012890`
 exactly (see the bottom of this file). Run it with `tools/try_match.sh`.
 
@@ -92,7 +92,7 @@ releases, which pair this compiler with `asn64`. We rebuild the same
 pipeline from the two pieces.
 
 Pipeline (`tools/try_match.sh`):
-1. `egcs gcc -S -O2 -mips2 -mcpu=r4300 -mno-abicalls -fno-PIC -G0`
+1. `egcs gcc -S -O2 -mips2 -mcpu=r4300 -mno-abicalls -fno-PIC -G0 -msplit-addresses`
 2. Strip `.version`, `.type`, `.size`, `.ident` and the duplicate function
    label, then convert to CRLF line endings.
 3. `asn64.exe -q -G0`
@@ -130,3 +130,11 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   `a = b = c = 0.0f;` loads 0 into a float register and uses `swc1`.
 - **Integer copies.** Fields copied with `lw`/`sw` (not `lwc1`/`swc1`) are integers, even if they
   are zeroed like vectors.
+
+## -msplit-addresses
+
+Found with the first function that reads globals (`obj_find_cell`): the ROM loads a global as
+`lui $v1, %hi(x)` + `lw $a3, %lo(x)($v1)`, with the high half in its own register. Without the
+flag egcs emits `lw $a3, x` and the assembler expands it with one register, which shifts register
+choice everywhere. With `-msplit-addresses` egcs splits the address itself. Everything matched
+before still matches with it.

@@ -11,11 +11,13 @@ ignored because the object isn't linked yet.
 import os, struct, sys
 
 def code_bytes(obj):
-    """The .text bytes of an SN LNK object, parsed with tools/lnk2elf.py."""
+    """The .text bytes of an SN LNK object (parsed with tools/lnk2elf.py), and
+    the offsets of every word that has a relocation."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import lnk2elf
     sections, _, _ = lnk2elf.parse(obj)
-    return b"".join(bytes(s.data) for s in sections.values() if s.name == ".text")
+    text = [s for s in sections.values() if s.name == ".text"][0]
+    return bytes(text.data), {pos & ~3 for pos, _, _, _ in text.relocs}
 
 def norm(w):
     op = w >> 26
@@ -28,13 +30,16 @@ def main():
     obj = open(sys.argv[1], 'rb').read()
     off, size = int(sys.argv[2], 16), int(sys.argv[3], 16)
     rom = open(sys.argv[4] if len(sys.argv) > 4 else 'baserom.us.z64', 'rb').read()[off:off+size]
-    code = code_bytes(obj)
+    code, relocated = code_bytes(obj)
     start = code.find(rom[:4])
     code = code[start:start+size]
+    relocated = {p - start for p in relocated}
     diffs = 0
     for k in range(0, size, 4):
         a = struct.unpack('>I', code[k:k+4])[0] if k + 4 <= len(code) else 0
         b = struct.unpack('>I', rom[k:k+4])[0]
+        if k in relocated:
+            a, b = a & 0xFFFF0000 if a >> 26 not in (2, 3) else a & 0xFC000000, b & 0xFFFF0000 if b >> 26 not in (2, 3) else b & 0xFC000000
         bad = norm(a) != norm(b)
         diffs += bad
         print(f'{k:4x}  ours {a:08x}  rom {b:08x}{"  <-- differs" if bad else ""}')

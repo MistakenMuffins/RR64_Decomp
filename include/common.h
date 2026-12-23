@@ -10,6 +10,8 @@ typedef unsigned int u32;
 typedef float f32;
 typedef double f64;
 
+#define NULL ((void *)0)
+
 typedef struct Vec2f {
     f32 x, y;
 } Vec2f;

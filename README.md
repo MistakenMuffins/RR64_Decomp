@@ -51,7 +51,7 @@ C needs the original toolchain in `tools/vendor/` (git ignores it; see
 
 How a C file is built (all from `make`):
 
-1. `tools/egcs_cc.sh` compiles it with egcs (`-O2 -mips2 -mcpu=r4300 -G0`).
+1. `tools/egcs_cc.sh` compiles it with egcs (`-O2 -mips2 -mcpu=r4300 -G0 -msplit-addresses`).
 2. `tools/sn_fixup.py` rewrites the few directives SN's assembler rejects.
 3. `asn64.exe` (a Windows program, run directly from WSL) assembles it into
    an SN "LNK" object.

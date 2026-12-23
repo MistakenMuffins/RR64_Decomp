@@ -154,3 +154,5 @@ bits_split = 0x80014550;           // (x, *even, *odd)
 obj_reset = 0x800145B8;            // sets 0xDEAD marker, clears fields
 obj_init = 0x80014604;
 obj_copy = 0x80014668;             // (src, dst)
+obj_find_cell = 0x800146C8;        // grid cell under the object; 0 if outside or empty
+obj_find_item = 0x800147D8;        // binary search of the cell's list by sub-cell key
