@@ -65,6 +65,11 @@ void RR_riderUpdate(Rider *r);
 void func_8003E0A4(Rider *r);
 void func_80063B50(u16 *counts, s32 event, char *name, s32 kind);
 void func_80063B7C(Racer *r);
+f32 func_80066AC8(Racer *p);
+void RR_stateRequest(s32 state);
+extern s32 D_800A4FA0[];
+extern u32 D_800A6578;          // players
+extern u16 D_8009F5C4;
 
 f32 func_80037AC0(Rider *r) {
     f32 ret = 0.0f;
@@ -1965,17 +1970,87 @@ void func_8003FD60(Racer *p) {
     }
 }
 
-// Not matched yet (notes in nonmatching/rider.c); the next 2 functions' constants:
-const f32 D_800048E4 = 0.4f;
-const f32 D_800048E8 = 1.0f;
-const f32 D_800048EC = 5.0f;
-const f32 D_800048F0 = 10.0f;
-const f32 D_800048F4 = 10.0f;
-const f32 D_800048F8 = 4.0f;
-const f32 D_800048FC = 0.75f;
-const f32 D_80004900 = 100.0f;
-const f32 D_80004904 = 2147483648.0f;
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003FE48);
+// A racer's rider: time spent in water (surface 13: both wheels on it, one wheel on it with the
+// other in the air, or lying in it), and whether to put the racer back on the road or, with no
+// unk4F8 left, take it out of the race.
+void func_8003FE48(Racer *p) {
+    Rider *r = p->rider;
+    s32 done = 0;
+    f32 t = 0.0f;
+
+    if (p->unkF0->unk0 > 0.0f && (p->unk26 || (D_800A6578 >= 2 && !D_800D7620.unk5A))) {
+        t = D_800D7620.unk50 - p->unkF0->unk0;
+    }
+    if (r->point[0].unk20 != 4 && r->obj[0].surface == 13 && r->point[1].unk20 == 4) {
+        r->unk858 += g_frame_dt * 0.4f;
+    } else if (r->point[1].unk20 != 4 && r->obj[1].surface == 13 && r->point[0].unk20 == 4) {
+        r->unk858 += g_frame_dt * 0.4f;
+    } else if (r->point[1].unk20 != 4 && r->obj[1].surface == 13 && r->point[0].unk20 != 4 &&
+               r->obj[0].surface == 13) {
+        r->unk858 += g_frame_dt * 0.4f;
+    } else if (r->unk7F6 && r->unk100 != 8 && r->obj[2].surface == 13) {
+        r->unk858 += g_frame_dt * 0.4f;
+    } else {
+        r->unk858 = 0.0f;
+    }
+    if (r->unk858 > 1.0f && !r->unk7F6) {
+        func_80063B7C(p);
+        func_8003F0E8(r);
+    }
+    if (r->unk4CC > 5.0f && !r->unk4C4) {
+        done = 1;
+    } else if (r->unk4D4 > 10.0f && !D_8009F5C4) {
+        done = 1;
+    } else if (r->unk4D4 > 10.0f && !D_8009F5C4) {
+        done = 1;
+    } else if (!r->racer->unk26 && (r->unk7FA || r->bike->unk308)) {
+        done = 1;
+    } else if (t > 4.0f) {
+        done = 1;
+    } else if (r->unk858 > 0.75f) {
+        done = 1;
+    }
+    if (done) {
+        if (p->unk0 == 0 && p->info->unk4C) {
+            if (p->unk8 >= 0) {
+                D_800A4FA0[p->unk8] = 9;
+            }
+            if (g_state == 0x12) {
+                RR_stateRequest(0x33);
+            } else if (g_state == 0x17) {
+                RR_stateRequest(0x32);
+            }
+        } else if (r->unk4F8 < 0.0f) {
+            if (p->info->unk48) {
+                if (!p->unk26) {
+                    D_800D7620.unk28--;
+                }
+                D_800D7620.perps--;
+                D_800D7620.unk38++;
+                p->info->unk48 = 0;
+                p->info->unk4E = 1;
+                p->unk28 += (u32)(D_800D7620.unk50 * 100.0f);
+                if (p->unk8 >= 0) {
+                    D_800A4FA0[p->unk8] = 9;
+                }
+                if (!p->unk26 && D_800D7620.unk28 == 0) {
+                    if (g_state == 0x17) {
+                        RR_stateRequest(0x30);
+                    } else if (g_state == 0x12) {
+                        RR_stateRequest(0x31);
+                    } else if (D_800D7620.unk3C > 0) {
+                        RR_stateRequest(0x1E);
+                    } else {
+                        RR_stateRequest(0x1F);
+                    }
+                }
+            }
+        } else if (p->info->unk48) {
+            func_80068E20(p, func_80066AC8(p), 0.0f, 0);
+        }
+    }
+}
+
 // Automatic gear changes.
 void RR_riderAutoShift(Rider *r) {
     f32 rpm;

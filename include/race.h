@@ -50,10 +50,11 @@ typedef struct RaceState {
     s32 start;              // node the start segment begins at (0: none)
     u8 pad20[4];
     s32 laps;
-    u8 pad28[4];
+    s32 unk28;              // players left in the race
     s32 perps;
     s32 unk30;              // racers left out of the count shown
-    u8 pad34[8];
+    u8 pad34[4];
+    s32 unk38;              // racers knocked out
     s32 unk3C;
     u8 pad40[8];
     s32 leader;

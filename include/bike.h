@@ -81,7 +81,7 @@ typedef struct Racer {
     s32 unk20;              // gang (D_800A222C's rows, RacerF4.unk9)
     u16 unk24;              // set for a slot in use
     u16 unk26;
-    u8 pad28[4];
+    s32 unk28;
     u16 unk2C[46];          // event counts, by event number (func_80063B50)
     RacerUnk88 unk88;
     struct Rider *rider;
