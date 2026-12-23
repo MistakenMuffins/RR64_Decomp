@@ -3,6 +3,7 @@
 // Split off from frontend_b.c because RR_codeRewardRender and RR_optionsMenuRender (asm) and their
 // rodata sit in between. The original file goes on past 0x800256C0 (asm).
 #include "common.h"
+#include "bike.h"
 #include "model.h"
 #include "sprite.h"
 #include "include_asm.h"
@@ -227,10 +228,131 @@ void func_80024B9C(void) {
     }
 }
 
+// One bike model's size in the line-up.
+typedef struct {
+    f32 radius;
+    f32 unk_4;
+    f32 height;
+    u8 pad[0x80];
+} BikeInfo;
+
+extern BikeInfo D_8009F6B4[];
+extern f32 D_8009EB24;
+extern u32 g_frame_count;
+void func_8000FF64(Node *m, s32 b);
+
 // Split-screen line-up of n bikes, each with a second model beside it (n = -1: one 2:1 view).
-// Not matched: the ROM keeps the third (float) argument in $f20 for no visible use; see
-// nonmatching/frontend_c.c.
-INCLUDE_ASM("asm/nonmatchings/frontend_c", func_80024EB8);
+// The bikes come from D_800A1450 and their partners from D_800A1454; each pair turns with
+// g_frame_count, the partner circling the bike at the bike's own radius and height.
+void func_80024EB8(s32 n, s32 unused, f32 dist) {
+    Vec3f offs[4];
+    Vec3f rot;
+    Vec3f at;
+    Vec3f eye;
+    Vec3f up;
+    f32 aspect = 1.333f;
+    Inst *a;
+    Inst *b;
+    s32 i;
+    Xform *xa;
+    Xform *xb;
+
+    up.x = 0.0f;
+    up.y = 0.0f;
+    at.x = 0.0f;
+    at.y = 0.0f;
+    at.z = 0.0f;
+    eye.y = 0.0f;
+    eye.z = 0.0f;
+    up.z = 1.0f;
+    RR_envColorWhite();
+    switch (n) {
+        case -1:
+            RR_viewSetLayout(1);
+            aspect = 2.6666f;
+            eye.x = 5.0f;
+            offs[0].x = 0.0f;
+            offs[0].y = 0.0f;
+            offs[0].z = -100.0f;
+            n = 1;
+            break;
+        case 1:
+            RR_viewSetLayout(0);
+            eye.x = 5.0f;
+            offs[0].x = 0.0f;
+            offs[0].y = 50.0f;
+            offs[0].z = -100.0f;
+            // Dead: dist isn't read again, and the test leaves no code. Inferred from the ROM keeping
+            // dist in $f20 and loading 1.333f late; the exact condition and body are guesses.
+            if (dist == 0.0f) {
+                dist = 100.0f;
+            }
+            aspect = 1.333f;
+            break;
+        case 2:
+            RR_viewSetLayout(1);
+            aspect = 2.6666f;
+            eye.x = 4.0f;
+            offs[0].x = 0.0f;
+            offs[0].y = 0.0f;
+            offs[0].z = -80.0f;
+            offs[1].x = 0.0f;
+            offs[1].y = 0.0f;
+            offs[1].z = -40.0f;
+            break;
+        case 3:
+        case 4:
+            RR_viewSetLayout(2);
+            aspect = 1.3333f;
+            eye.x = 5.0f;
+            offs[0].x = 0.0f;
+            offs[0].y = 20.0f;
+            offs[0].z = -120.0f;
+            offs[1].x = 0.0f;
+            offs[1].y = -20.0f;
+            offs[1].z = -120.0f;
+            offs[2].x = 0.0f;
+            offs[2].y = 20.0f;
+            offs[2].z = -60.0f;
+            offs[3].x = 0.0f;
+            offs[3].y = -20.0f;
+            offs[3].z = -60.0f;
+            break;
+    }
+    a = D_800A1450;
+    b = D_800A1454;
+    for (i = 0; i < n; i++) {
+        func_80015CFC(i, 0, 0);
+        func_80016374(i);
+        RR_viewSetFov(40.0f);
+        RR_viewSetFar(8.0f);
+        RR_viewSetAspect(aspect);
+        RR_viewCameraSet(&eye, &at, &up, i);
+        RR_viewBasisFromCamera(i);
+        RR_viewBuildMatrices();
+        rot.x = 0.0f;
+        rot.y = 0.0f;
+        rot.z = g_frame_count * 0.01;
+        RR_eulerToQuat(&rot, &a->model->xform->rot);
+        RR_eulerToQuat(&rot, &b->model->xform->rot);
+        RR_vec3Copy(&offs[i], &a->model->xform->pos);
+        xb = b->model->xform;
+        xa = a->model->xform;
+        xb->pos.x = xa->pos.x + __cosf(rot.z) * D_8009F6B4[a->unk40].radius * 100.0f;
+        xb = b->model->xform;
+        xa = a->model->xform;
+        xb->pos.y = xa->pos.y + __sinf(rot.z) * D_8009F6B4[a->unk40].radius * 100.0f;
+        if (b->owner.bike->kind == 0) {
+            b->model->xform->pos.z = a->model->xform->pos.z + D_8009F6B4[a->unk40].height * 100.0f + D_8009EB24 - 6.0f;
+        } else {
+            b->model->xform->pos.z = a->model->xform->pos.z + D_8009F6B4[a->unk40].height * 100.0f + D_8009EB24 + 3.0f;
+        }
+        func_8000F9E8(a->model, 0);
+        func_8000FF64(b->model, 0);
+        a = a->next;
+        b = b->next;
+    }
+}
 
 // Name, then Acceleration / Handling / Durability bars of bike D_800D8510.bike at (x, y).
 // Not matched: two float registers swapped; see nonmatching/frontend_c.c.
