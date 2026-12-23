@@ -331,10 +331,7 @@ typedef struct Rider {
     f32 unk58C;
     f32 unk590;
     f32 unk594;
-    f32 unk598[2];
-    f32 unk5A0;
-    f32 unk5A4;
-    f32 unk5A8;
+    f32 unk598[5];          // how far each of obj[] is into the ground (< 0: above it)
     f32 unk5AC;
     f32 unk5B0;
     f32 unk5B4;

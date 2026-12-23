@@ -7,6 +7,7 @@
 #include "include_asm.h"
 #include "bike.h"
 #include "race.h"
+#include "road.h"
 #include "state.h"
 
 f32 RR_angleWrap(f32 a);
@@ -71,6 +72,7 @@ void RR_stateRequest(s32 state);
 extern s32 D_800A4FA0[];
 extern u32 D_800A6578;          // players
 extern u16 D_8009F5C4;
+extern Vec3f D_8009F5CC;         // straight up
 
 f32 func_80037AC0(Rider *r) {
     f32 ret = 0.0f;
@@ -1455,30 +1457,192 @@ f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind) {
     return j;
 }
 
-// Not matched yet (notes in nonmatching/rider.c); the next 2 functions' constants:
-const f32 D_80004758 = 4.0f;
-const f32 D_8000475C = 0.25f;
-const f32 D_80004760 = 1.0f;
-const f32 D_80004764 = 1.0f;
-const f32 D_80004768 = 1.0f;
-const f32 D_8000476C = 0.25f;
-const f32 D_80004770 = 4.0f;
-const f32 D_80004774 = -10.0f;
-const f32 D_80004778 = 4.0f;
-const f32 D_8000477C = 0.25f;
-const f32 D_80004780 = 1.0f;
-const f32 D_80004784 = 1.0f;
-const f32 D_80004788 = 1.0f;
-const f32 D_8000478C = 4.0f;
-const f32 D_80004790 = 0.25f;
-const f32 D_80004794 = -10.0f;
-const f32 D_80004798 = 4.0f;
-const f32 D_8000479C = 0.25f;
-const f32 D_800047A0 = 1.0f;
-const f32 D_800047A4 = 1.0f;
-const f32 D_800047A8 = 1.0f;
-const f32 D_800047AC = 10.0f;
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003E0A4);
+// Finds the ground under the rider's two contact points and three body spheres (obj[]) and how
+// far each is into it (unk598; < 0: above it). A vehicle's top (unk564 - unk574) or a wall's top
+// (unk578 - unk594) replaces the ground. The grid works in quarter units. unk858, up to 1.3,
+// lowers the ground.
+void func_8003E0A4(Rider *r) {
+    Body *b = &r->body;
+    u16 reset = 0;
+    u16 ok = r->unk7FA == 0;
+    f32 h0;
+    f32 h1;
+    s32 i;
+
+    if (r->point[0].unk20 == 4 || r->point[1].unk20 == 4) {
+        reset = 1;
+    }
+
+    r->obj[0].x = r->point[0].unk4C.x * 4.0f;
+    r->obj[0].y = r->point[0].unk4C.y * 4.0f;
+    r->obj[0].z = (b->pos_next.z + b->params.unk8) * 4.0f;
+    if (ok && RR_objUpdateGroundReset(&r->obj[0], reset)) {
+        h0 = r->obj[0].z * 0.25f;
+        h0 -= RR_clampF(r->unk858, 0.0f, 1.3f);
+        r->unk598[0] = h0 - (r->point[0].unk4C.z - r->point[0].unk8);
+        RR_vec3Copy(&r->obj[0].normal, &r->point[0].unk98);
+        RR_objCopy(&r->obj[0], &r->obj[3]);
+        RR_objCopy(&r->obj[0], &r->obj[2]);
+    } else {
+        ok = 0;
+        h0 = 0.0f;
+        r->point[0].unk98.x = 0.0f;
+        r->point[0].unk98.y = 0.0f;
+        r->point[0].unk98.z = 1.0f;
+        r->unk598[0] = h0 - (r->point[0].unk4C.z - r->point[0].unk8);
+        RR_objReset(&r->obj[3]);
+        RR_objReset(&r->obj[2]);
+    }
+    if (r->unk564 != NULL) {
+        h0 = r->unk564->body.pos_next.z + r->unk564->unk30;
+        r->point[0].unk98.x = 0.0f;
+        r->point[0].unk98.y = 0.0f;
+        r->point[0].unk98.z = 1.0f;
+        r->unk598[0] = h0 - (r->point[0].unk4C.z - r->point[0].unk8);
+    } else if (r->unk578) {
+        h0 = r->unk584;
+        r->point[0].unk98.x = 0.0f;
+        r->point[0].unk98.y = 0.0f;
+        r->point[0].unk98.z = 1.0f;
+        r->unk598[0] = h0 - (r->point[0].unk4C.z - r->point[0].unk8);
+    }
+
+    if (RR_vec3Dot(&r->point[0].unk98, &r->unk50C) < r->unk554 * 0.25f) {
+        r->obj[3].x = r->unk524.x * 4.0f;
+        r->obj[3].y = r->unk524.y * 4.0f;
+        r->obj[3].z = (b->pos_next.z + b->params.unk8) * 4.0f;
+        if (ok && RR_objUpdateGroundReset(&r->obj[3], reset)) {
+            r->unk598[3] = r->obj[3].z * 0.25f - (r->unk524.z - r->params.unk28);
+            r->unk598[3] -= RR_clampF(r->unk858, 0.0f, 1.3f);
+            RR_objCopy(&r->obj[3], &r->obj[2]);
+        } else {
+            ok = 0;
+            r->unk598[3] = 0.0f - (r->unk524.z - r->params.unk28);
+            RR_vec3Copy(&D_8009F5CC, &r->obj[3].normal);
+        }
+    } else {
+        r->unk598[3] = -10.0f;
+        RR_vec3Copy(&D_8009F5CC, &r->obj[3].normal);
+        RR_objInit(&r->obj[3]);
+    }
+    if (r->unk570 != NULL) {
+        r->unk598[3] = r->unk570->body.pos_next.z + r->unk570->unk30;
+        r->unk598[3] -= r->unk524.z - r->params.unk28;
+    } else if (r->unk57E) {
+        r->unk598[3] = r->unk590;
+        r->unk598[3] -= r->unk524.z - r->params.unk28;
+    }
+
+    r->obj[2].x = b->pos_next.x * 4.0f;
+    r->obj[2].y = b->pos_next.y * 4.0f;
+    r->obj[2].z = (b->pos_next.z + b->params.unk8) * 4.0f;
+    if (ok && RR_objUpdateGroundReset(&r->obj[2], reset)) {
+        h1 = r->obj[2].z * 0.25f;
+        h1 -= RR_clampF(r->unk858, 0.0f, 1.3f);
+        r->unk598[2] = h1 - (b->pos_next.z - b->params.unk4);
+        RR_vec3Copy(&r->obj[2].normal, &r->unkC4);
+        RR_objCopy(&r->obj[2], &r->obj[4]);
+        RR_objCopy(&r->obj[2], &r->obj[1]);
+    } else {
+        ok = 0;
+        h1 = 0.0f;
+        r->unk598[2] = h1 - (b->pos_next.z - b->params.unk4);
+        r->unkC4.x = 0.0f;
+        r->unkC4.y = 0.0f;
+        r->unkC4.z = 1.0f;
+        h0 = 0.0f;
+        r->point[0].unk98.x = 0.0f;
+        r->point[0].unk98.y = 0.0f;
+        r->point[0].unk98.z = 1.0f;
+        r->unk598[0] = h0 - (r->point[0].unk4C.z - r->point[0].unk8);
+        RR_objReset(&r->obj[4]);
+        RR_objReset(&r->obj[1]);
+    }
+    if (r->unk56C != NULL) {
+        h1 = r->unk56C->body.pos_next.z + r->unk56C->unk30;
+        r->unkC4.x = 0.0f;
+        r->unkC4.y = 0.0f;
+        r->unkC4.z = 1.0f;
+        r->unk598[2] = h1 - (b->pos_next.z - b->params.unk4);
+    } else if (r->unk57C) {
+        h1 = r->unk58C;
+        r->unkC4.x = 0.0f;
+        r->unkC4.y = 0.0f;
+        r->unkC4.z = 1.0f;
+        r->unk598[2] = h1 - (b->pos_next.z - b->params.unk4);
+    }
+
+    r->obj[4].x = r->unk530.x * 4.0f;
+    r->obj[4].y = r->unk530.y * 4.0f;
+    r->obj[4].z = (b->pos_next.z + b->params.unk8) * 4.0f;
+    if (RR_vec3Dot(&r->point[0].unk98, &r->unk50C) < r->unk554 * 0.25f) {
+        if (ok && RR_objUpdateGroundReset(&r->obj[4], reset)) {
+            r->unk598[4] = r->obj[4].z * 0.25f - (r->unk530.z - r->params.unk2C);
+            r->unk598[4] -= RR_clampF(r->unk858, 0.0f, 1.3f);
+            RR_objCopy(&r->obj[4], &r->obj[1]);
+        } else {
+            ok = 0;
+            r->unk598[4] = 0.0f - (r->unk530.z - r->params.unk2C);
+            RR_vec3Copy(&D_8009F5CC, &r->obj[4].normal);
+        }
+    } else {
+        r->unk598[4] = -10.0f;
+        RR_vec3Copy(&D_8009F5CC, &r->obj[4].normal);
+        RR_objInit(&r->obj[4]);
+    }
+    if (r->unk574 != NULL) {
+        r->unk598[4] = r->unk574->body.pos_next.z + r->unk574->unk30;
+        r->unk598[4] -= r->unk530.z - r->params.unk2C;
+    } else if (r->unk580) {
+        r->unk598[4] = r->unk594;
+        r->unk598[4] -= r->unk530.z - r->params.unk2C;
+    }
+
+    r->obj[1].x = r->point[1].unk4C.x * 4.0f;
+    r->obj[1].y = r->point[1].unk4C.y * 4.0f;
+    r->obj[1].z = (b->pos_next.z + b->params.unk8) * 4.0f;
+    if (ok && RR_objUpdateGroundReset(&r->obj[1], reset)) {
+        h0 = r->obj[1].z * 0.25f;
+        h0 -= RR_clampF(r->unk858, 0.0f, 1.3f);
+        r->unk598[1] = h0 - (r->point[1].unk4C.z - r->point[1].unk8);
+        RR_vec3Copy(&r->obj[1].normal, &r->point[1].unk98);
+    } else {
+        h0 = 0.0f;
+        r->point[1].unk98.x = 0.0f;
+        r->point[1].unk98.y = 0.0f;
+        r->point[1].unk98.z = 1.0f;
+        r->point[0].unk98.x = 0.0f;
+        r->point[0].unk98.y = 0.0f;
+        r->point[0].unk98.z = 1.0f;
+        r->unk598[1] = h0 - (r->point[1].unk4C.z - r->point[1].unk8);
+        r->unk598[0] = h0 - (r->point[0].unk4C.z - r->point[0].unk8);
+    }
+    if (r->unk568 != NULL) {
+        h0 = r->unk568->body.pos_next.z + r->unk568->unk30;
+        r->point[1].unk98.x = 0.0f;
+        r->point[1].unk98.y = 0.0f;
+        r->point[1].unk98.z = 1.0f;
+        r->unk598[1] = h0 - (r->point[1].unk4C.z - r->point[1].unk8);
+    } else if (r->unk57A) {
+        h0 = r->unk588;
+        r->point[1].unk98.x = 0.0f;
+        r->point[1].unk98.y = 0.0f;
+        r->point[1].unk98.z = 1.0f;
+        r->unk598[1] = h0 - (r->point[1].unk4C.z - r->point[1].unk8);
+    }
+
+    for (i = 0; i < 5; i++) {
+        if (10.0f < r->unk598[i]) {
+            r->unk598[i] = 0.0f;
+            r->obj[i].unk18 = 0;
+            r->obj[i].tri[0] = NULL;
+            r->obj[i].prev_tri[0] = NULL;
+        }
+        if (r->unk818 && r->unk598[i] < 0.0f) {
+            r->unk598[i] = 0.0f;
+        }
+    }
+}
 // Resets contact point p (front != 0: the front wheel).
 void RR_riderPointReset(RiderPoint *p, u16 front) {
     p->unk20 = 2;
@@ -1632,9 +1796,9 @@ void func_8003EBC0(Rider *r) {
     r->unk580 = 0;
     r->unk598[0] = 0.0f;
     r->unk598[1] = 0.0f;
-    r->unk5A0 = 0.0f;
-    r->unk5A4 = 0.0f;
-    r->unk5A8 = 0.0f;
+    r->unk598[2] = 0.0f;
+    r->unk598[3] = 0.0f;
+    r->unk598[4] = 0.0f;
     r->unk5AC = 0.0f;
     r->unk5B0 = 0.0f;
     r->unk5B4 = 0.0f;

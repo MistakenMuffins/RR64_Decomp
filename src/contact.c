@@ -118,8 +118,8 @@ void func_800415E0(Rider *r) {
     RR_vec3Add(&b->force, &drag, &b->force);
     RR_vec3Cross(&arm, &drag, &drag_torque);
     RR_vec3Add(&b->torque, &drag_torque, &b->torque);
-    if (-0.3f < r->unk5A4) {
-        f = r->unk9C * func_800458F0(r->unk5A4, &r->obj[3].normal, b->params.mass);
+    if (-0.3f < r->unk598[3]) {
+        f = r->unk9C * func_800458F0(r->unk598[3], &r->obj[3].normal, b->params.mass);
         RR_vec3Scale(&r->obj[3].normal, &push, f);
         RR_vec3Cross(&r->unk50C, &push, &push_torque);
         RR_vec3Add(&b->force, &push, &b->force);
@@ -144,8 +144,8 @@ void func_800415E0(Rider *r) {
             RR_vec3Add(&b->torque, &drag_torque, &b->torque);
         }
     }
-    if (-0.3f < r->unk5A8) {
-        f = r->unk9C * func_800458F0(r->unk5A8, &r->obj[4].normal, b->params.mass);
+    if (-0.3f < r->unk598[4]) {
+        f = r->unk9C * func_800458F0(r->unk598[4], &r->obj[4].normal, b->params.mass);
         RR_vec3Scale(&r->obj[4].normal, &push, f);
         RR_vec3Cross(&r->unk518, &push, &push_torque);
         RR_vec3Add(&b->force, &push, &b->force);
@@ -170,8 +170,8 @@ void func_800415E0(Rider *r) {
             RR_vec3Add(&b->torque, &drag_torque, &b->torque);
         }
     }
-    if (-0.3f < r->unk5A0) {
-        f = r->unk9C * func_800458F0(r->unk5A0, &r->obj[2].normal, b->params.mass);
+    if (-0.3f < r->unk598[2]) {
+        f = r->unk9C * func_800458F0(r->unk598[2], &r->obj[2].normal, b->params.mass);
         RR_vec3Scale(&r->obj[2].normal, &push, f);
         RR_vec3Add(&b->force, &push, &b->force);
         if (0.0f < f) {

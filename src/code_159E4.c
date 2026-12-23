@@ -84,10 +84,10 @@ fail:
 }
 
 // Same as RR_objUpdateGround; with reset set, forgets the cached triangles first.
-void RR_objUpdateGroundReset(Obj *o, u16 reset) {
+s32 RR_objUpdateGroundReset(Obj *o, u16 reset) {
     if (reset) {
         o->tri[0] = NULL;
         o->prev_tri[0] = NULL;
     }
-    RR_objUpdateGround(o);
+    return RR_objUpdateGround(o);
 }

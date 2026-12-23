@@ -94,5 +94,8 @@ s32 RR_objFindCell(Obj *o);
 s32 RR_objFindItem(Obj *o);
 u16 RR_objFindGround(Obj *o);
 s32 RR_objUpdateGround(Obj *o);
+s32 RR_objUpdateGroundReset(Obj *o, u16 reset);
+void RR_objReset(Obj *o);
+void RR_objCopy(Obj *src, Obj *dst);
 
 #endif
