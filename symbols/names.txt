@@ -425,3 +425,15 @@ g_box_queue = 0x800D1120;           // BoxCmd[] (0x20 bytes: x, y, w, h, f32 rgb
 RR_hudReset = 0x80030200;           // zeroes g_hud_smooth (called when a race starts)
 RR_raceHudRender = 0x80030220;      // (alpha): the in-race HUD: lap/place/score text, timers, messages ("Wrecked", "Catch up!"), sprites
 g_hud_smooth = 0x800D13D0;          // f32[4]: per-player smoothed HUD value (eased toward a racer field each frame in RR_raceHudRender)
+
+// ---- Rigid bodies (src/body.c) ----------------------------------------------
+RR_bodyClearForces = 0x80034310;    // (body): zeroes force and torque
+RR_bodyClearImpulses = 0x80034340;  // (body): zeroes the linear and angular impulse
+RR_bodyPredictLinear = 0x80034370;  // (body): one step into pos_next/vel_next; 0 if speed (350) or position (+-8700, +-4350 z) clamped
+RR_bodyIntegrateLinear = 0x80034594; // (body): force/impulse into vel and pos, same clamps; clears the at-rest flag when moving
+RR_bodyIntegrateAngular = 0x800348D8; // (body): torque into angular momentum, then quat/axes/euler; puts a nearly still body to rest
+RR_bodyPredictAngular = 0x80034C1C; // (body): the angular step into the *_next fields
+RR_bodyStepDelta = 0x80034E8C;      // (body): step = pos_next - pos, clears +0x188
+RR_vec3AddMaxLength = 0x80034EC0;   // (a, b, out): a + b scaled to the longer of |a| and |b|
+g_frame_dt_sq = 0x8009CBAC;         // f32: g_frame_dt squared (1/900)
+g_frame_rate = 0x8009CBB4;          // f32: 1 / g_frame_dt (30)
