@@ -1,7 +1,7 @@
 // RR_bezier2CrossLine (0x80017414): best attempt, 101 of 285 instructions differ.
 // The shape is right (each branch calls RR_bezier2Point itself; flipped compares put
-// r1 in $f20 as the ROM does). Left: the ROM loads 1.0f first and keeps out in $s6,
-// and the float register choices in the head and the two-root pick differ.
+// r1 in $f20 as the ROM does). Left: the float register choices in the head and in the two-root
+// pick, and the order of the pick's calculations.
 
 #include "common.h"
 

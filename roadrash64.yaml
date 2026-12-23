@@ -6,7 +6,7 @@ options:
   elf_path: build/roadrash64.elf
   base_path: .
   platform: n64
-  compiler: GCC          # egcs 1.1.2 + SN asn64, see docs/compiler.md
+  compiler: GCC          # egcs 1.1.0 + SN asn64, see docs/compiler.md
 
   asm_path: asm
   src_path: src

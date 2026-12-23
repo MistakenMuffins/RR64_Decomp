@@ -247,8 +247,6 @@ f32 RR_viewGetAspect(void) {
     return g_view_aspect;
 }
 
-// Not matched yet: see nonmatching/view.c.
-
 void RR_viewBuildMatrices(void) {
     s32 buf;
     s32 i;

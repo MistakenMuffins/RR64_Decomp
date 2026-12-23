@@ -843,8 +843,7 @@ void func_800373F0(Rider *r, Bike *k) {
     RR_vec3Scale(&r->body.ang_impulse, &r->body.ang_impulse, s);
 }
 
-// The rider gets off: the bike gets its own mass back and the rider's spin. Not matching yet
-// (register choice), attempt in nonmatching/bike.c. Its constants:
+// The rider gets off: the bike gets its own mass back and the rider's spin.
 void RR_bikeRiderGetOff(Rider *r, Bike *k) {
     Vec3f off;
     Vec3f t;

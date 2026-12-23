@@ -1,10 +1,10 @@
 # Which compiler built Road Rash 64
 
 **Answer: egcs 1.1.0 (gcc 2.91.57) for the compiler and SN Systems' `asn64` for the assembler.**
-Compiler flags: `-O2 -mips2 -mcpu=r4300 -G0 -msplit-addresses`, no PIC. `tools/build_egcs.sh` builds the
+Compiler flags: `-O2 -mips2 -mcpu=r4300 -G1 -msplit-addresses`, no PIC. `tools/build_egcs.sh` builds the
 compiler from the official source. Until 2026-12-23 this project used egcs 1.1.2, so older notes below
 say 1.1.2; see "Which egcs?" for how the two differ.
-Assembler flags: `-q -G0`. This rebuilds the test function `func_80012890`
+Assembler flags: `-q -G0` (see "-G1" for why the two differ). This rebuilds the test function `func_80012890`
 exactly (see the bottom of this file). Run it with `tools/try_match.sh`.
 
 The sections below are in the order the tests were done.
@@ -93,7 +93,7 @@ The original team probably used one of SN's later, egcs-based `ccn64`
 releases, which pair this compiler with `asn64`. We rebuild the same
 pipeline from the two pieces.
 
-Pipeline (`tools/try_match.sh`):
+Pipeline of this test (the build gives egcs `-G1`; `asn64` still gets `-G0`):
 1. `egcs gcc -S -O2 -mips2 -mcpu=r4300 -mno-abicalls -fno-PIC -G0 -msplit-addresses`
 2. Strip `.version`, `.type`, `.size`, `.ident` and the duplicate function
    label, then convert to CRLF line endings.
@@ -102,16 +102,13 @@ Pipeline (`tools/try_match.sh`):
 
 ## Still to confirm
 
-1. **One function isn't proof.** Check more functions with this pipeline,
-   especially integer-only code, `switch` tables and functions with many
-   saved registers.
-2. **`-mips2` vs `-mips3 -mgp32 -mfp32`:** both may give the same bytes for
+1. **`-mips2` vs `-mips3 -mgp32 -mfp32`:** both may give the same bytes for
    this function. Look for a function where they differ.
-3. **Library code:** the library (`libgultra`) was built by Nintendo with
+2. **Library code:** the library (`libgultra`) was built by Nintendo with
    its own compiler, so it may need different settings. Compare it with the
    known releases (2.0I, 2.0J, 2.0K, 2.0L).
 
-## Matching tips (egcs 1.1.2)
+## Matching tips
 
 What has moved registers or instructions so far, when the logic was already right:
 
@@ -125,9 +122,8 @@ What has moved registers or instructions so far, when the logic was already righ
 - **Pointer temporaries** (`u8 *pc = p->cn;`) make egcs step the base pointer.
 - **Truncated literals.** 1/127 is `0.007874015f`, not `1.0f / 127.0f`.
 
-Not matched yet: the plane dead-zone functions at 0x80014254-0x8001447C. The closest version
-(21 instructions off) is `if (d < 1.0f) { r = 0.0f; if (!(d > -1.0f)) r = d; } else r = d;`,
-where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
+- **Plane dead zones** (0x80014254-0x8001447C, still assembly): `if (d < 1.0f && d > -1.0f) return 0.0f; return d;`,
+  with the plane as the first argument, gives `func_80014254`'s code in a test.
 - **Separate zero stores.** `x = 0.0f;` on its own line compiles to `sw $zero`; a chain
   `a = b = c = 0.0f;` loads 0 into a float register and uses `swc1`.
 - **Integer copies.** Fields copied with `lw`/`sw` (not `lwc1`/`swc1`) are integers, even if they
@@ -140,8 +136,8 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   reused the argument (`t = t * sign;` in `RR_quatSlerp`).
 - **Store order follows source order.** `RR_quatToMatrix` fills its matrix column by column.
 
-- **A global read before pointer stores:** copy it into a local first (`head = D_800BACD0;`).
-  This works around the alias difference once, but not when the ROM rereads it every loop pass.
+- **A global read before pointer stores:** read it directly first; if the order is still off, copy it into a
+  local (`head = D_800BACD0;`).
 - **Switch case order sets the code layout.** Keep cases separate (`case 0x10:` and
   `case 0x11:` with their own bodies) when the ROM's decision tree tests them separately.
 - **`if (n) do { ... } while (...)`** instead of `while` can fix prologue order.
@@ -201,7 +197,7 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **A textbin after a C file starts right after the last `jr ra`'s delay slot**, including a
   zero padding word, or the whole ROM shifts.
 
-- **Global reads in loops aren't always the limitation:** try reading the global directly first
+- **Global reads in loops:** read the global directly first
   (`g_clock` in `RR_menuStickToDpad` was hoisted by egcs); a local copy can be what breaks it.
 - **A float passed to a `u8` parameter:** keep it `f32` and let the call convert; a `u8` local
   moves the conversion and adds saved FP registers (220 differences to 0).
@@ -224,29 +220,29 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 
 - **`li 2` in a `beqz` delay slot, then `li 1`:** `s32 pic = 2; if (roll < 50) pic = 1;`
   (the ternary and if/else forms don't match).
-- **The ROM shares one register for `lui %hi` and an `lbu` value:** read through a fixed address
-  (`*(u8 *)0x800A98A0`, see `CONT_PATTERN` in `frontend_e.c`).
+- **The ROM shares one register for `lui %hi` and an `lbu` value:** the global is one byte. Declare it
+  `extern u8 g_cont_pattern;` (`frontend_e.c`); see "-G1".
 - **A jump table makes the C file's rodata 8-aligned** (egcs emits `.align 3`).
 - **Identical string literals are merged within one C file**, so functions sharing a literal
   have to be in the same file.
 
 - **An INCLUDE_ASM function's constants can live in the C file:** `migrate_rodata_to_functions`
   is off (sn_fixup can't take rodata inside an included `.s`), so define them as `const`
-  globals just before the INCLUDE_ASM (RR_rectFill in `frontend_e.c`). No file split needed.
+  globals just before the INCLUDE_ASM (`RR_riderUpdate` in `rider.c`). No file split needed.
 - **`cvt.d.w`, then add 2^32 when negative** = an unsigned int to float, e.g. `strlen(s) + 2`.
-- **Display lists that store g_gfx_head after every command and never reload it:** a local
-  `p` with `g = p + k; g_gfx_head = p + k + 1;` gets the shape, not the registers (parked).
+- **Display lists that store g_gfx_head after every command and never reload it:**
+  `gCmd(g_gfx_head++, w0, w1)` with the real gbi macro shape (`RR_rectFill`). Other writers use a local
+  `Gfx *gfx = g_gfx_head; ... g_gfx_head = gfx;`. Follow the ROM's stores.
 - **reorder.py from Git Bash:** run it as `MSYS_NO_PATHCONV=1 python -I tools/reorder.py ...`
   (otherwise `"// START"` markers become `"/ START"` and every try fails, score 1000000),
   (a FILE.c in a subfolder works since the path fix).
 - **A `const` global right after an INCLUDE_ASM lands in .text:** egcs thinks it is still in
   .rodata and emits no section switch (the ROM came out 0x10 long). Put the constants of
-  consecutive parked functions together, before the first INCLUDE_ASM (`body.c`).
+  consecutive parked functions together, before the first INCLUDE_ASM.
 - **reorder.py ignores data dependencies:** it can "improve" the count with wrong code. Use it
   only on independent statements.
-- **Long float blocks where the ROM holds more values in registers** (one more saved float
-  register, frame 8 bytes bigger): reading every field into locals in the ROM's load order
-  helps (62 → 53 in `RR_bodyPredictLinear`) but doesn't close the gap. Park.
+- **Long float blocks where the ROM holds more values in registers:** write the maths plainly, reading
+  fields and globals directly (`RR_bodyPredictLinear`).
 - **Test a function inside its full file:** prototypes of same-file functions change register
   choice, so a test file without them can mislead.
 - **egcs's rodata order isn't first use in the source** (`RR_bikeReset`'s FLT_MAX lands before
@@ -259,7 +255,7 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   writing your own.
 - **A global read in the middle of float math that stores through a pointer:** copy it into a
   local (`dt = g_frame_dt;`) right before the stores. func_80038E48 went from ~190 differences
-  to 0: this gets past the alias limitation in some cases, so try it before parking.
+  to 0.
 - **ROM reloads a field after a store through `r->body.x`:** do those stores through a
   `Body *b = &r->body` local (different base register, so egcs assumes they may alias).
   `r->body.x` vs `b->x` also picks which address stays in a saved register (CSE folds them
@@ -273,7 +269,7 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   reg-names=numeric` it, objdump the same range of baserom.us.z64 (`-b binary -m mips -EB
   --start-address/--stop-address`), and `diff -y`. Clearer than sncmp when counts shift.
 - **INCLUDE_ASM with a jump table, inside a C file's .rodata:** declare each target as
-  `extern char L8003F758[] asm("$L8003F758");` and define `void *const jtbl_80004858[] = {...};`
+  `extern char L80040D0C[] asm("$L80040D0C");` and define `void *const jtbl_80004960[] = {...};`
   in place (plus a zero word before it if the ROM pads to 8). Builds and matches (`rider.c`).
 - **The ROM shares one call between if/else branches** (only a pointer argument differs): put
   the in-branch result in a temporary and do the arithmetic after the join (28 → 0).
@@ -310,8 +306,8 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **An early `return NULL` laid out inline** (`bnez` to the main path): write
   `if (p != NULL) { ...; return p; } return NULL;`; the `if (p == NULL) return NULL;` form puts
   the NULL return last.
-- **egcs moves a zero store through a struct pointer above a store to a global scalar**; the
-  ROM doesn't, and source order can't put it back (park, `pool.c`).
+- **A zero store through a struct pointer lands above a store to a global scalar:** try the order of the
+  pointer's stores (`p->unk3C = 0; p->unk28 = -1;` after the global's store, `func_800464B8`).
 - **`ori` in an index** (`sll` by 5, then `ori 8`) is `tbl[r * 4 | 1]`, not `+ 1`. Indexing the
   array each time beat a pointer local in that loop (63 → 10).
 - **Several return blocks in the ROM:** write early `return n;` statements.
@@ -338,13 +334,13 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   (fixed five path functions together, 70 → 0).
 - **Branches ending in `return f(X.x - p.x, ...)` with different X:** egcs merges the tails
   itself; write early returns in the ROM's block order.
-- **Search loops that look unoptimised** (no strength reduction, field reloaded each pass): a
-  `goto` loop gets closest, but not exact (park).
+- **Search loops that look unoptimised** (no strength reduction, field reloaded each pass):
+  `for (i = 0;; i++) { if (...) { ...; break; } }` (`func_80051E24`).
 - **A load the ROM does before a run of zero stores** goes first in the source. A table base
   taken into a local (`t = D_8009F260; ta = t + 4; tb = t + 12;`) plus a fresh variable for a
   sum fixed one function (64 → 0).
 - **A parked function that owns all of a file's rodata** (and the C functions have none): no
-  `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
+  `const` definitions needed, a plain `rodata` piece is enough. Whoever matches it
   later moves the constants into C.
 
 - **A field the ROM reloads later instead of keeping in a register:** look for a store to an address-taken
@@ -357,6 +353,92 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   both if/else branches can fix it (egcs merges the tails).
 - **`mtc1 $zero` before a `mov.s`:** `jb = i; best = d; if (best == 0.0f)`.
 - **`blez` to a final return block:** `if (n <= 0) { ...; return a; } return b;`.
+
+### More tips, by symptom
+
+Check in this order: wrong symbol or member (the compare tools mask these), missing or extra calls, block and
+branch structure, registers last. Fix types before tuning registers: a member's new type can undo a match.
+
+**Registers**
+- **Two saved registers swapped, each holding a global's `%hi`:** change how often one global is referenced.
+  Identical `case` bodies written out separately do that without changing the code.
+- **Two saved registers swapped in a big function:** write the clean-up and `return` out in an early-return
+  block, instead of nesting to share them.
+- **Only float registers off:** group the values by the ROM register they share and let one variable serve
+  each group. A value whose register looks avoided wants its own variable.
+- **Float registers off around a division or test that several branches share:** write the whole calculation and
+  its returns out in every branch. egcs merges them.
+- **Many registers off in a multi-result solve:** try every order of the result statements before changing formulas.
+- **Vector maths:** write it plainly, without locals. Shared temporaries often hurt; use a block-local per use.
+- **Swapped `mul.s` operands:** put the product in a new variable (`fric = t * f;`).
+- **An unexplained `mov.s` copy of a product, used after a later join:** write the expression out at every use.
+- **A float constant copied from one saved register to another:** a chained assignment (`a = b = 1.0f`).
+- **A global loaded into a scratch float register, copied to a saved one, then divided by the scratch one:**
+  fresh block-local variables, the division declared first (`f32 step = D / n; f32 k = D;`).
+- **Only `$v0`/`$v1`/`$a2` choices around a call off:** the callee's prototype is missing.
+
+**Stack**
+- **Spilled locals, integers too, take their slots in declaration order.** If the wrong one of two nearly tied
+  locals is spilled, declare the one that should get the register first.
+- **Spilled pointers' slots before the floats':** the floats are declared in a nested block that opens after the
+  pointers' first use.
+- **Two spilled addresses with swapped slots:** try one more or one fewer pointer local (`mu = &table.unk30[i];`).
+- **Pointers reloaded from the stack before every use:** a local pointer array (`PathSeg *seg[3]`).
+- **A slot stored twice, numerator then quotient:** an address-taken local written `x = a; x /= b;`.
+- **A frame 8 or 32 bytes out:** a local buffer has the wrong size.
+- **`%hi` values spilled to the stack** are normal: egcs does that by itself.
+- **The same global's address rebuilt over and over (`lui $t8` / `addiu $t8`):** a pointer local set at the top.
+- **Wrong stack slots in long maths:** move the statement that sets a 0.0f variable.
+
+**Branches and blocks**
+- **`bnez a` landing on a second `beqz a`:** `if (G == NULL) { ...load... } a = G; if (a != NULL) {`.
+- **A join block recomputes a stack address the call just before it used:** that call is written in both branches.
+- **The last store finished before the epilogue's restores:** write that store in both branches.
+- **Jumps between switch cases into a shared call:** write the call out in every case. No `goto` needed.
+- **`addiu -8; sltiu 3` inside a longer `&&`/`||` chain:** a range test (`x < 8 || x > 10`), not three compares.
+- **`lw` on a pair of `u16` fields, then `beqz`:** `a->x || a->y`.
+- **`if (f < 0.0f) f = 0.0f;` and the ternary form** compile differently, and so do
+  `if (a) f = 0; else if (b) f = 0;` and `if (a || b) f = 0;`. Try both.
+- **The second half of an `||` computed in the first half's delay slot:** both values are computed before the
+  `if`, each in its own new local.
+- **An unused parameter still copied to a saved register, or a constant that loads late:** the source has a dead
+  `if` there. Use this only when the ROM shows such traces, and say in a comment that it's inferred.
+- **A zeroed register tested in a loop around dead printf code:** `s32 debug = 0;` at the top and `if (debug)`
+  in the loop.
+
+**Loads, stores and order**
+- **A store that lands after a global's load though the ROM has it before:** that global is a member of a struct.
+- **`lwc1 0x30(base + i*4)` on a table:** an array field inside a struct, not a flat array with an offset index.
+- **The same address computed twice in different forms:** the source spells it two ways. Copy the form from a
+  matched function that reads the same global.
+- **Only the argument loads before a call swapped, and a flag cleared there:** clear the flag after the call.
+- **Several locals zeroed before a loop, stores in the wrong order:** the order follows their last uses in the
+  function, not the assignments.
+- **Only the loop counters' increments in the wrong order:** move them from the `for` header to the end of the body.
+- **The wrong things hoisted out of a loop:** try an inline accessor, or a local in the outer loop, instead of a macro.
+- **A float constant loaded between two calls into a saved register:** pass the literal in both calls.
+- **Several `|=` on one struct:** a local struct pointer and local masks (`bit = 1 << id;`), which also keep
+  `sllv`/`and`.
+- **`lhu` plus a separate `lbu` of the same `u16`'s low byte:** a cast, `(u8)x & 0x1F`.
+- **`andi v0,v1,0xFFFF` left before a test of a 0/1 value:** `x & 0xFFFF` on an `s32`, not a `(u16)` cast.
+
+**Constants and display lists**
+- **Rodata order is output order**, so it doesn't always show source order.
+- **A literal `-0.0f`** compiles to a split `%hi`/`%lo` load, with its constant before the function's others.
+  It only looks like a global.
+- **Display lists:** start from the real `gbi.h` macro shapes, `MAX`/`MIN` and `CALC_DXT` included. Odd branches
+  and divides come from them.
+
+**Before you start**
+- **Code after `jr $ra` and its delay slot** can mean several functions merged into one. Split them in
+  `symbols/roadrash64.us.syms.toml`.
+- **Look for a matched sibling** (load/multiply, set/get) before writing from scratch.
+
+## -G1
+
+The C compiler gets `-G1`; `asn64` gets `-G0`, so nothing uses `$gp`. With `-G1`, egcs leaves the address of a
+one-byte global (`extern u8 g_cont_pattern;`) whole, and `asn64` expands the load with one register, as the ROM
+does. Larger globals are still split into `%hi`/`%lo`. Declare a one-byte global as a plain `u8`, not an array.
 
 ## -msplit-addresses
 
@@ -430,8 +512,7 @@ keeps a function as its original assembly. egcs copies the `.include` line
 into its output; `tools/sn_fixup.py` then inlines the splat file in SN syntax:
 comments and `nonmatching` lines dropped, `glabel`/`endlabel` turned into
 `.globl`/`.ent`/`.end`, `.L` labels into `$L`, and spimdisasm's register
-names (`$a0`, `$fv0`) into numbers. asn64 assembles it byte for byte; the
-first users were `RR_objFindGround` and `RR_objUpdateGround`.
+names (`$a0`, `$fv0`) into numbers. asn64 assembles it byte for byte.
 
 Two instructions need more than renaming, because asn64 reads them differently:
 
@@ -440,7 +521,8 @@ Two instructions need more than renaming, because asn64 reads them differently:
 
 ## Display-list writers: a compiler difference (2026-12-23)
 
-**Solved: see "-fstructure-noalias" above.** Kept as a record of the tests.
+**Solved: egcs 1.1.0 always applies the rule described here, and the `view.c` functions match (see "Which egcs?").**
+The rest of this section is a record of tests with egcs 1.1.2.
 
 Seven functions in `view.c` that write Gfx commands don't match, and the cause is
 in the compiler, not the source:

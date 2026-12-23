@@ -24,7 +24,7 @@ LDFLAGS  := -T $(TARGET).ld -T undefined_syms_auto.txt -T undefined_funcs_auto.t
             -Map $(BUILD)/$(TARGET).map --no-check-sections
 
 # C goes through the original toolchain (docs/compiler.md):
-#   egcs 1.1.2 -> tools/sn_fixup.py -> SN asn64 (Windows, run via WSL interop)
+#   egcs 1.1.0 -> tools/sn_fixup.py -> SN asn64 (Windows, run via WSL interop)
 #   -> tools/lnk2elf.py -> ELF object for GNU ld
 SN_AS    := tools/vendor/sn272_0006/asn64.exe
 
