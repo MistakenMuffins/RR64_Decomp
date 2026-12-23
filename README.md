@@ -5,10 +5,12 @@ with the original compiler to a ROM identical, byte for byte, to the retail game
 
 **No game code, assets or ROM are included.** You need your own copy of the game.
 
-## Status
+[![Progress map: every function, sized by bytes, green matched, amber parked, grey not started](docs/progress.svg)](https://mistakenmuffins.github.io/RR64_Decomp/progress.html)
 
-**Progress map:** [docs/progress.html](docs/progress.html), a treemap of every function
-(matched, parked or still asm). Rebuild it with `python -I tools/progress.py`.
+Click the map for the interactive version (hover a square for the function). Rebuild both
+with `python -I tools/progress.py`.
+
+## Status
 
 - **Compiler found:** egcs 1.1.2 + SN Systems' `asn64` (see
   [docs/compiler.md](docs/compiler.md)).

@@ -245,6 +245,16 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **Long float blocks where the ROM holds more values in registers** (one more saved float
   register, frame 8 bytes bigger): reading every field into locals in the ROM's load order
   helps (62 → 53 in `RR_bodyPredictLinear`) but doesn't close the gap. Park.
+- **Test a function inside its full file:** prototypes of same-file functions change register
+  choice, so a test file without them can mislead.
+- **egcs's rodata order isn't first use in the source** (`RR_bikeReset`'s FLT_MAX lands before
+  its 1.0f). Don't reorder statements to chase rodata order; the full build decides.
+- **Take a struct-member pointer early:** `Body *b = &k->body;` before the outer `if`, plus
+  splitting `f = (...) * b->unk28;` into two statements, fixed 47 differences (`bike.c`).
+- **Base+index `addu` operands swapped:** load the base into a local first
+  (`Rider *r = k->rider; if (r->arr[n] < 4)`).
+- **`make split` writes a stub `src/<name>.c` for a new `c` piece:** delete it or read it before
+  writing your own.
 - **A parked function that owns all of a file's rodata** (and the C functions have none): no
   `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
   later moves the constants into C.
