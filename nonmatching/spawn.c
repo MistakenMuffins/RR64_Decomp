@@ -162,37 +162,4 @@ void func_800474CC(Owner *o) {
     func_80011988(inst, D_800A1458);
 }
 
-// func_80048254: 7 of 104 differ: the ROM keeps the header pointer in $v0 and copies it into $a1 for RR_heapFree
-// (ours loads it straight into $a1), and the D_B0F6C440 load described at func_800474CC.
-void func_80048254(void) {
-    TexHdr *h;
-    s32 n;
-    s32 m;
-    s32 i;
-    s32 size;
-    TexHdrEnt *e;
-    TexHdrEnt *f;
-
-    h = D_800B1574;
-    n = h->unkC;
-    D_800D4868 = h;
-    D_800A17F4 = n / 4;
-    m = h->unkE;
-    size = (n + m) * 12 + 16;
-    RR_heapFree(0, D_800D4868);
-    func_8000CD34(&D_800B1574, 0, size, (u32)D_B0F6C440);
-    D_800D4868 = D_800B1574;
-    e = D_800B1574->e;
-    for (i = 0; i < n; i++) {
-        D_800D3840[i].ptr = NULL;
-        D_800D3840[i].off = ((u32)((u8 *)&e[i] - (u8 *)D_800D4868) + e[i].a) >> 5;
-        D_800D3840[i].size = D_800D4868->e[i].b >> 3;
-    }
-    for (i = 0; i < m; i++) {
-        f = &e[n + i];
-        func_8000CD34(&D_800D41A8[i], 0, f->b, (u32)((u8 *)f - (u8 *)D_800D4868) + f->a + (u32)D_B0F6C440);
-    }
-    RR_heapFree(0, D_800D4868);
-}
-
 // func_800470F0: not tried (0x3DC, a texture-slot ring in D_800A17D0 with signed %4 indexing, many saved registers).

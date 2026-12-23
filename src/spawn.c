@@ -132,7 +132,7 @@ void func_80047E08(void);
 void func_80047E94(void);
 void func_80048254(void);
 
-extern u8 D_B0F6C440[];
+extern u8 D_B0F6C440;       // cartridge address of the texture file (scalar u8: see -G1 in tools/egcs_cc.sh)
 extern u16 g_controller_buttons[4];
 extern s32 g_frame_count;
 
@@ -599,4 +599,34 @@ void func_80048034(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/spawn", func_80048254);
+void func_80048254(void) {
+    TexHdr *h;
+    s32 n;
+    s32 m;
+    s32 i;
+    s32 size;
+    TexHdrEnt *e;
+    TexHdrEnt *f;
+
+    h = D_800B1574;
+    n = h->unkC;
+    D_800D4868 = h;
+    D_800A17F4 = n / 4;
+    m = h->unkE;
+    size = (n + m) * 12 + 16;
+    RR_heapFree(0, D_800D4868);
+    func_8000CD34(&D_800B1574, 0, size, (u32)&D_B0F6C440);
+    D_800D4868 = D_800B1574;
+    e = D_800B1574->e;
+    for (i = 0; i < n; i++) {
+        D_800D3840[i].ptr = NULL;
+        D_800D3840[i].off = ((u32)((u8 *)&e[i] - (u8 *)D_800D4868) + e[i].a) >> 5;
+        D_800D3840[i].size = D_800D4868->e[i].b >> 3;
+    }
+    for (i = 0; i < m; i++) {
+        f = &e[n + i];
+        func_8000CD34(&D_800D41A8[i], 0, f->b, (u32)((u8 *)f - (u8 *)D_800D4868) + f->a + (u32)&D_B0F6C440);
+    }
+    RR_heapFree(0, D_800D4868);
+}
+
