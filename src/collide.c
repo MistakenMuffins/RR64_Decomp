@@ -1,0 +1,345 @@
+// Body collisions (0x800489C0 - 0x8004E828, one original file): swept-sphere tests between
+// bodies' collision spheres (up to 4 per body, local offsets in Body.unk30, radii in
+// Body.unk54), against track triangles and against points, plus the impulse responses.
+// Parked ones: attempts and notes in nonmatching/collide.c.
+#include "common.h"
+#include "include_asm.h"
+#include "bike.h"
+
+typedef struct SphereSet {
+    s32 count;
+    Vec3f p[4];
+} SphereSet;
+
+// A body with its collision spheres (radii in body.unk54[]).
+typedef struct CBody {
+    Body body;
+    SphereSet prev;
+    SphereSet cur;
+} CBody;
+
+#define CB_RADIUS(c) (&(c)->body.unk54)
+
+typedef struct Hit {
+    f32 t;
+    f32 depth;
+    s32 i;
+    s32 j;
+    Vec3f pos;
+    Vec3f normal;
+} Hit;
+
+typedef struct Prop {
+    u8 pad0[0x18];
+    Body body;
+} Prop;
+
+extern f32 D_800A2160;
+extern f32 D_800A2164;
+
+f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind);
+void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out);
+void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
+f32 RR_vec3DistanceSq(Vec3f *a, Vec3f *b);
+void RR_vec3Lerp(Vec3f *a, Vec3f *b, Vec3f *out, f32 t);
+void func_8004E754(CBody *c);
+f32 func_80048C9C(Body *a, Body *b, struct Hit *h);
+void func_80012A30(Vec2f *src, Vec2f *dst);
+f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
+f32 RR_vec2Length(Vec2f *v);
+s32 RR_bikeEvent(Bike *k, s32 event);
+f32 func_8004A2A8(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, f32 rc);
+f32 RR_vec3SegmentDistance(Vec3f *a, Vec3f *b, Vec3f *p);
+s32 RR_solveQuadratic(f32 a, f32 b, f32 c, f32 *r1, f32 *r2);
+void RR_vec3Transform(Vec3f *v, Vec3f *a, Vec3f *b, Vec3f *c, Vec3f *out);
+
+void func_800489C0(Vec3f *a, Vec3f *b, Vec3f *out) {
+    Vec3f t;
+
+    RR_vec3Scale(b, &t, RR_vec3Dot(a, b));
+    RR_vec3Sub(a, &t, out);
+}
+
+s32 func_80048A1C(Rider *r) {
+    if (0.0f < r->unk4C8 || r->unk100 == 9 || r->unk100 == 8 || r->unk818 != 0) {
+        return 1;
+    }
+    return 0;
+}
+
+// Constants of the asm functions func_80048A64 - func_80048C9C (rodata migration is off).
+const f32 D_80004B90 = -99.0f;
+const f32 D_80004B94 = -99.0f;
+const f32 D_80004B98 = 0.5f;
+const f32 D_80004B9C = 0.899999976f;
+const f32 D_80004BA0 = 1.0f;
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_80048A64);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_80048BAC);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_80048C9C);
+
+f32 func_80048FA4(Body *a, Hit *h, f32 s) {
+    Vec3f r, c, imp;
+    f32 ia, j, e, lim;
+
+    RR_vec3Lerp(&a->pos, &a->pos_next, &r, h->t);
+    RR_vec3Sub(&h->pos, &r, &r);
+    RR_vec3Cross(&r, &h->normal, &c);
+    ia = RR_bodyInertiaAbout(a, &c, 1);
+    j = (-RR_vec3Dot(&a->vel_next, &h->normal) - RR_vec3Dot(&a->ang_vel_next, &c)) * s;
+    e = RR_vec3Dot(&c, &c);
+    j = j / (1.0f / a->mass + e / ia);
+    lim = D_800A2160 * a->mass;
+    if (j < lim) {
+        j = lim;
+    }
+    j += D_800A2164 * a->mass * h->depth;
+    RR_vec3Scale(&h->normal, &imp, j);
+    RR_vec3AddMaxLength(&a->impulse, &imp, &a->impulse);
+    RR_vec3Scale(&c, &c, j);
+    RR_vec3AddMaxLength(&a->ang_impulse, &c, &a->ang_impulse);
+    return j;
+}
+
+s32 func_80049118(Body *a, Body *b, f32 d) {
+    Vec3f v;
+
+    RR_vec3Sub(&a->step, &b->step, &v);
+    if (a->unk8 + b->unk8 + RR_vec3Length(&v) < d) {
+        return 0;
+    }
+    return 1;
+}
+
+s32 func_8004918C(Body *a, Body *b, Vec3f *n, f32 d) {
+    Vec3f v;
+    f32 len, ra, rb;
+
+    RR_vec3Sub(&a->step, &b->step, &v);
+    len = RR_vec3Length(&v);
+    ra = a->unk4 * 1.1f + fabsf(RR_vec3Dot(&a->axis_x, n)) * (a->unk8 - a->unk4 * 0.9f);
+    rb = b->unk4 * 1.1f + fabsf(RR_vec3Dot(&b->axis_x, n)) * (b->unk8 - b->unk4 * 0.9f);
+    if (ra + rb + len < d) {
+        return 0;
+    }
+    return 1;
+}
+
+s32 func_80049294(Body *a, Body *b, Vec3f *n, f32 d) {
+    Vec3f v;
+    f32 len;
+
+    RR_vec3Sub(&a->step, &b->step, &v);
+    len = RR_vec3Length(&v);
+    if (a->unk4 * 1.1f + fabsf(RR_vec3Dot(&a->axis_x, n)) * (a->unk8 - a->unk4 * 0.9f) + b->unk8 + len < d) {
+        return 0;
+    }
+    return 1;
+}
+
+s32 func_80049358(Body *a, Prop *p, Vec3f *n, f32 d) {
+    Body *b = &p->body;
+    Vec3f v;
+    f32 len;
+
+    RR_vec3Sub(&a->step, &b->step, &v);
+    v.z = 0.0f;
+    len = RR_vec3Length(&v);
+    if (a->unk4 + fabsf(RR_vec3Dot(&a->axis_x, n)) * (a->unk8 - a->unk4) + b->unk4 + len < d) {
+        return 0;
+    }
+    return 1;
+}
+
+// Constants of the asm functions func_8004940C - func_8004A6E8 (rodata migration is off).
+const f32 D_80004BB8 = 1.0f;
+const f32 D_80004BBC = 1.0f;
+const f32 D_80004BC0 = 0.5f;
+const f32 D_80004BC4 = -77.0f;
+const f32 D_80004BC8 = 1.0f;
+const f32 D_80004BCC = 0.5f;
+const f32 D_80004BD0 = 1.0f;
+const f32 D_80004BD4 = -77.0f;
+const f32 D_80004BD8 = 2.0f;
+const f32 D_80004BDC = 0.5f;
+const f32 D_80004BE0 = -99.0f;
+const f32 D_80004BE4 = -77.0f;
+const f32 D_80004BE8 = 1.0f;
+const f32 D_80004BEC = 0.0199999996f;
+const f32 D_80004BF0 = 1.0f;
+const f32 D_80004BF4 = -77.0f;
+const f32 D_80004BF8 = 0.5f;
+const f32 D_80004BFC = 0.0199999996f;
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004940C);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_800496B0);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_800499E0);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_80049D80);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004A2A8);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004A378);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004A6E8);
+
+s32 func_8004AB98(Bike *k, Vec3f *p, f32 r, f32 h, s32 event) {
+    Vec2f pp, pk, st;
+    Vec3f q;
+    f32 d, t;
+    s32 i;
+    CBody *c = (CBody *)&k->body;
+    s32 *n = &k->body.unk2C;
+    SphereSet *cur = &c->cur;
+
+    func_80012A30((Vec2f *)&k->body.pos, &pk);
+    func_80012A30((Vec2f *)p, &pp);
+    func_80012A30((Vec2f *)&k->body.step, &st);
+    d = RR_vec2Distance(&pk, &pp);
+    if (r + c->body.unk8 + RR_vec2Length(&st) < d) {
+        return 0;
+    }
+    p->z -= 4.0f;
+    if (c->body.unk188 == 0) {
+        func_8004E754(c);
+    }
+    for (i = 0; i < *n; i++) {
+        func_80012A30((Vec2f *)&c->prev.p[i], &pk);
+        d = RR_vec2Distance(&pk, &pp);
+        if (p->z <= c->prev.p[i].z && c->prev.p[i].z <= p->z + h && d < CB_RADIUS(c)[i] + r) {
+            t = 0.0f;
+        } else {
+            t = func_8004A2A8((Vec2f *)&c->prev.p[i], (Vec2f *)&c->cur.p[i], CB_RADIUS(c)[i], (Vec2f *)p, r);
+            q.z = c->prev.p[i].z + t * (cur->p[i].z - c->prev.p[i].z);
+            if (!(p->z <= q.z && q.z <= p->z + h)) {
+                t = -77.0f;
+            }
+        }
+        if (0.0f <= t && t < 1.0f) {
+            p->z += 4.0f;
+            return RR_bikeEvent(k, event);
+        }
+    }
+    p->z += 4.0f;
+    return 0;
+}
+
+f32 func_8004AE40(Vec3f *p, Vec3f *a, f32 r, Vec3f *b, Vec3f *c, f32 *out) {
+    Vec3f n, e, up, w, d;
+    f32 s, dist, vd, t;
+
+    s = 1.0f;
+    up.x = up.y = 0.0f;
+    up.z = 1.0f;
+    RR_vec3Sub(a, p, &d);
+    RR_vec3Sub(c, b, &e);
+    RR_vec3Cross(&up, &e, &n);
+    RR_vec3Normalize(&n);
+    RR_vec3Sub(p, b, &w);
+    dist = RR_vec3Dot(&w, &n);
+    if (dist < 0.0f) {
+        s = -1.0f;
+    }
+    if (r < dist * s) {
+        vd = RR_vec3Dot(&d, &n);
+        if (vd * s < 0.0f) {
+            t = (r * s - dist) / vd;
+        } else {
+            t = -99.0f;
+        }
+        *out = 0.0f;
+    } else {
+        *out = r - dist * s;
+        t = 0.0f;
+    }
+    return t;
+}
+
+// Constants of the asm functions func_8004AFB0 - func_8004E2D8 (rodata migration is off).
+const f32 D_80004C20 = 1.0f;
+const f32 D_80004C24 = -1.0f;
+const f32 D_80004C28 = -99.0f;
+const f32 D_80004C2C = 1.0f;
+const f32 D_80004C30 = -37.0f;
+const f32 D_80004C34 = 1.0f;
+const f32 D_80004C38 = -1.0f;
+const f32 D_80004C3C = 1.0f;
+const f32 D_80004C40 = 1.0f;
+const f32 D_80004C44 = 1.0f;
+const f32 D_80004C48 = 1.0f;
+const f32 D_80004C4C = -1.0f;
+const f32 D_80004C50 = 1.0f;
+const f32 D_80004C54 = -1.0f;
+const f32 D_80004C58 = 0.5f;
+const f32 D_80004C5C = -0.5f;
+const f32 D_80004C60 = 1.0f;
+const f32 D_80004C64 = 0.25f;
+const f32 D_80004C68 = 1.0f;
+const f32 D_80004C6C = 1.0f;
+const f32 D_80004C70 = 1.0f;
+const f32 D_80004C74 = -1.0f;
+const f32 D_80004C78 = 1.0f;
+const f32 D_80004C7C = -1.0f;
+const f32 D_80004C80 = 1.0f;
+const f32 D_80004C84 = 1.0f;
+const f32 D_80004C88 = -1.0f;
+const f32 D_80004C8C = 1.0f;
+const f32 D_80004C90 = -99.0f;
+const f32 D_80004C94 = 99.0f;
+const f32 D_80004C98 = -137.314163f;
+const f32 D_80004C9C = 1.0f;
+const f32 D_80004CA0 = 1.0f;
+const f32 D_80004CA4 = 1.0f;
+const f32 D_80004CA8 = 0.150000006f;
+const f32 D_80004CAC = 1.0f;
+const f32 D_80004CB0 = 1.0f;
+const f32 D_80004CB4 = -137.314163f;
+const f32 D_80004CB8 = -137.314163f;
+const f32 D_80004CBC = 1.0f;
+const f32 D_80004CC0 = 1.0f;
+const f32 D_80004CC4 = 1.0f;
+const f32 D_80004CC8 = 1.0f;
+const f32 D_80004CCC = -137.314163f;
+const f32 D_80004CD0 = -137.314163f;
+const f32 D_80004CD4 = 1.0f;
+const f32 D_80004CD8 = 1.0f;
+const f32 D_80004CDC = 0.125f;
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004AFB0);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004B2E4);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004B758);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004BF5C);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004C308);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004C8F4);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004CBFC);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004D168);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004D75C);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004DBCC);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004E2D8);
+
+void func_8004E754(CBody *c) {
+    s32 i;
+    s32 *n = &c->body.unk2C;
+
+    for (i = 0; i < *n; i++) {
+        RR_vec3Transform(&((Vec3f *)&c->body.unk30)[i], &c->body.axis_x, &c->body.axis_y, &c->body.axis_z, &c->prev.p[i]);
+        RR_vec3Transform(&((Vec3f *)&c->body.unk30)[i], &c->body.axis_x_next, &c->body.axis_y_next, &c->body.axis_z_next, &c->cur.p[i]);
+        RR_vec3Add(&c->body.pos, &c->prev.p[i], &c->prev.p[i]);
+        RR_vec3Add(&c->body.pos_next, &c->cur.p[i], &c->cur.p[i]);
+    }
+    c->body.unk188 = 1;
+}
