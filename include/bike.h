@@ -9,6 +9,7 @@
 struct Inst;
 struct Node;
 struct Rider;
+struct Traffic;
 struct Bike;
 struct RacerInfo;
 struct RacerEC;
@@ -53,7 +54,8 @@ typedef struct Racer {
     s32 unk1C;
     u8 pad20[6];
     u16 unk26;
-    u8 pad28[0x60];
+    u8 pad28[4];
+    u16 unk2C[46];          // event counts, by event number (func_80063B50)
     RacerUnk88 unk88;
     struct Rider *rider;
     struct Bike *bike;
@@ -283,7 +285,12 @@ typedef struct Rider {
     u8 pad550[0xC];
     f32 unk55C;
     f32 unk560;
-    u8 pad564[0x14];
+    // The vehicle whose box each body sphere is inside of (func_8004DBCC): sphere 1, 2, 0, 1, 2.
+    struct Traffic *unk564;
+    struct Traffic *unk568;
+    struct Traffic *unk56C;
+    struct Traffic *unk570;
+    struct Traffic *unk574;
     u16 unk578;
     u16 unk57A;
     u16 unk57C;
@@ -353,6 +360,7 @@ BIKE_ASSERT_OFFSET(Rider, unk4D4, 0x4D4);
 BIKE_ASSERT_OFFSET(Rider, unk4DC, 0x4DC);
 BIKE_ASSERT_OFFSET(Rider, unk4F4, 0x4F4);
 BIKE_ASSERT_OFFSET(Rider, unk508, 0x508);
+BIKE_ASSERT_OFFSET(Rider, unk564, 0x564);
 BIKE_ASSERT_OFFSET(Rider, unk578, 0x578);
 BIKE_ASSERT_OFFSET(Rider, unk584, 0x584);
 BIKE_ASSERT_OFFSET(Rider, unk598, 0x598);
@@ -366,6 +374,8 @@ BIKE_ASSERT_OFFSET(Rider, unk624, 0x624);
 BIKE_ASSERT_OFFSET(RiderPoint, unk18, 0x18);
 BIKE_ASSERT_OFFSET(Rider, unk500, 0x500);
 BIKE_ASSERT_OFFSET(Rider, unk804, 0x804);
+BIKE_ASSERT_OFFSET(Racer, unk2C, 0x2C);
+BIKE_ASSERT_OFFSET(Racer, unk88, 0x88);
 BIKE_ASSERT_OFFSET(Racer, rider, 0xE0);
 BIKE_ASSERT_OFFSET(Racer, unk10C, 0x10C);
 BIKE_ASSERT_OFFSET(Racer, unk104, 0x104);

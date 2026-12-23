@@ -25,6 +25,10 @@ extern f32 D_800A2168;
 extern f32 D_800A216C;
 extern f32 D_800A2170;
 extern f32 D_800A2174;
+extern f32 D_800A2178;
+extern f32 D_800A217C;
+extern f32 D_800A2180;
+extern f32 D_800A2184;
 extern f32 D_800A2188;
 
 f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind);
@@ -38,6 +42,7 @@ void func_80012A30(Vec2f *src, Vec2f *dst);
 f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
 f32 RR_vec2Length(Vec2f *v);
 s32 RR_bikeEvent(Bike *k, s32 event);
+void func_80063B50(u16 *counts, s32 event, char *name, s32 kind);
 
 f32 RR_circlePointSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, f32 rc);
 f32 RR_vec3SegmentDistance(Vec3f *a, Vec3f *b, Vec3f *p);
@@ -1068,15 +1073,126 @@ f32 func_8004D75C(Body *a, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
     return max;
 }
 
-// Constants of the asm functions func_8004DBCC - func_8004E2D8.
-const f32 D_80004CC8 = 1.0f;
-const f32 D_80004CCC = -137.314163f;
-const f32 D_80004CD0 = -137.314163f;
-const f32 D_80004CD4 = 1.0f;
+// The rider's version of func_8004D75C (and func_8004D168 against a moving vehicle). Spheres
+// already inside the box note the vehicle (unk564 - unk574). A rider knocked off by the vehicle
+// is thrown along the normal, and the racer's event 0x1D is counted.
+f32 func_8004DBCC(Rider *rd, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
+    Body *b = &rd->body;
+    BodySpheres *bs = &b->spheres;
+    s32 *n = &bs->count;
+    SphereSet *prev = &b->prev;
+    SphereSet *cur = &b->cur;
+    Hit h;
+    Hit *hp = &h;
+    Vec3f c, q, nrm, nn, iv, d, old;
+    f32 depth;
+    f32 max = 0.0f;
+    s32 i, inside;
+    f32 t, imp;
+
+    RR_vec3Sub(&b->step, &v->body.step, &b->step);
+    RR_vec3Sub(&b->pos_next, &v->body.step, &b->pos_next);
+    RR_vec3Sub(&b->vel, &v->body.vel, &b->vel);
+    RR_vec3Sub(&b->vel_next, &v->body.vel, &b->vel_next);
+    t = func_8004C308(&b->pos, &b->pos_next, b->unk8, v0, v1, k, &nn, &depth);
+    if ((t < 0.0f || 1.0f < t) && t != -137.314163f) {
+        RR_vec3Add(&b->step, &v->body.step, &b->step);
+        RR_vec3Add(&b->pos_next, &v->body.step, &b->pos_next);
+        RR_vec3Add(&b->vel, &v->body.vel, &b->vel);
+        RR_vec3Add(&b->vel_next, &v->body.vel, &b->vel_next);
+        return max;
+    }
+    if (b->unk188 == 0) {
+        RR_bodySpheresUpdate(b);
+    } else {
+        for (i = 0; i < b->spheres.count; i++) {
+            RR_vec3Sub(&b->cur.p[i], &v->body.step, &b->cur.p[i]);
+        }
+    }
+    for (i = 0; i < *n; i++) {
+        t = func_8004C308(&prev->p[i], &cur->p[i], bs->r[i], v0, v1, k, &nrm, &depth);
+        inside = 0;
+        if (t == -137.314163f) {
+            t = 0.0f;
+            inside = 1;
+            if (i == 0) {
+                rd->unk56C = v;
+            } else if (i == 1) {
+                rd->unk564 = v;
+                rd->unk570 = v;
+            } else if (i == 2) {
+                rd->unk568 = v;
+                rd->unk574 = v;
+            }
+        }
+        if (0.0f <= t && t < 1.0f) {
+            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            if (v0->z - bs->r[i] <= q.z && q.z <= v0->z + hgt + bs->r[i]) {
+                hp->t = t;
+                RR_vec3Copy(&q, &c);
+                hp->i = i;
+                RR_vec3Copy(&nrm, &hp->normal);
+                RR_vec3Copy(&nrm, &nn);
+                hp->pos.x = c.x - nrm.x * bs->r[i];
+                hp->pos.y = c.y - nrm.y * bs->r[i];
+                hp->pos.z = c.z;
+                if (t == 0.0f) {
+                    hp->depth = depth;
+                } else {
+                    hp->depth = 0.0f;
+                }
+                RR_vec3Copy(&nn, &hp->normal);
+                if ((RR_vec3Dot(&nn, &rd->body.axis_x) <= 0.0f || rd->unk818 != 0)
+                    && (v->unk30 < D_800A2184 || v->body.pos.z + v->unk30 < b->pos.z + D_800A2180)
+                    && (func_80048A1C(rd) || inside)) {
+                    if (rd->unk818 != 0) {
+                        continue;
+                    }
+                    imp = -RR_vec3Dot(&rd->body.vel, &hp->normal);
+                    if (imp < 0.0f) {
+                        imp = 0.0f;
+                    }
+                    imp = D_800A217C + D_800A2178 * imp;
+                    imp *= b->mass;
+                    nn.z = D_800A2168;
+                    RR_vec3Normalize(&nn);
+                    RR_vec3Scale(&nn, &iv, imp);
+                    RR_vec3Scale(&nn, &iv, imp);
+                    RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
+                    rd->unk818 = 1;
+                    func_80063B50(rd->racer->unk2C, 0x1D, rd->racer->name, v->unk0);
+                } else if (i == 0) {
+                    if (func_800784B4(rd->inst)) {
+                        func_80078588(&hp->pos, &b->vel, &hp->normal, rd->racer->unk26);
+                    }
+                    RR_vec3Copy(&b->impulse, &old);
+                    imp = RR_bodyImpulse(b, hp, 1.02f);
+                    RR_vec3Sub(&b->impulse, &old, &d);
+                    RR_vec3Add(&rd->unkF4, &d, &rd->unkF4);
+                } else {
+                    imp = RR_bodyImpulse(b, hp, 1.02f);
+                }
+                if (max < imp) {
+                    max = imp;
+                }
+            }
+        }
+    }
+    RR_vec3Add(&b->step, &v->body.step, &b->step);
+    RR_vec3Add(&b->pos_next, &v->body.step, &b->pos_next);
+    RR_vec3Add(&b->vel, &v->body.vel, &b->vel);
+    RR_vec3Add(&b->vel_next, &v->body.vel, &b->vel_next);
+    for (i = 0; i < b->spheres.count; i++) {
+        RR_vec3Add(&b->cur.p[i], &v->body.step, &b->cur.p[i]);
+    }
+    return max;
+}
+
+// Constants of the asm function func_8004E2D8.
 const f32 D_80004CD8 = 1.0f;
 const f32 D_80004CDC = 0.125f;
-
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004DBCC);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004E2D8);
 
