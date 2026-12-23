@@ -50,7 +50,6 @@ extern TrackPos D_800D77A0[];
 void func_8003D710(Rider *r, RiderPoint *p);
 void func_8003DC4C(Rider *r, RiderPoint *p);
 
-
 typedef struct RaceState {
     u8 pad0[0x48];
     s32 leader;
@@ -1058,8 +1057,25 @@ void func_8003DE8C(Rider *r) {
 }
 
 // Not matched yet (notes in nonmatching/rider.c); its constants:
-const f32 D_80004750 = 0.0001f;
-INCLUDE_ASM("asm/nonmatchings/rider", RR_bodyInertiaAbout);
+
+// The body's moment of inertia about axis n (kind != 0: the next step's axes).
+f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind) {
+    Vec3f d;
+
+    RR_vec3Copy(n, &d);
+    if (RR_vec3Normalize(&d) < 0.0001f) {
+        return b->inertia.z;
+    }
+    if (kind != 0) {
+        return b->inertia.x * fabsf(RR_vec3Dot(&b->axis_x_next, &d))
+             + b->inertia.y * fabsf(RR_vec3Dot(&b->axis_y_next, &d))
+             + b->inertia.z * fabsf(RR_vec3Dot(&b->axis_z_next, &d));
+    } else {
+        return b->inertia.x * fabsf(RR_vec3Dot(&b->axis_x, &d))
+             + b->inertia.y * fabsf(RR_vec3Dot(&b->axis_y, &d))
+             + b->inertia.z * fabsf(RR_vec3Dot(&b->axis_z, &d));
+    }
+}
 
 // The impulse along n at offset r from the centre that stops the contact point (never negative).
 f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind) {

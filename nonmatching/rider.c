@@ -417,32 +417,6 @@ void func_8003D710(Rider *r, RiderPoint *p) {
     p->unkB0 = 0.0f;
 }
 
-// 20 of 60 differ. The ROM shares the third RR_vec3Dot call between both branches and keeps
-// the second result in $f0 across the join (moved into the third call's delay slot), then does
-// the fabsf()s at the end in place. Without fabsf in the branches the calls aren't merged (34).
-// The body's moment of inertia about axis n (kind != 0: the next step's axes).
-f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind) {
-    Vec3f d;
-    f32 dx;
-    f32 dy;
-    f32 dz;
-
-    RR_vec3Copy(n, &d);
-    if (RR_vec3Normalize(&d) < 0.0001f) {
-        return b->inertia.z;
-    }
-    if (kind == 0) {
-        dx = fabsf(RR_vec3Dot(&b->axis_x, &d));
-        dy = fabsf(RR_vec3Dot(&b->axis_y, &d));
-        dz = fabsf(RR_vec3Dot(&b->axis_z, &d));
-    } else {
-        dx = fabsf(RR_vec3Dot(&b->axis_x_next, &d));
-        dy = fabsf(RR_vec3Dot(&b->axis_y_next, &d));
-        dz = fabsf(RR_vec3Dot(&b->axis_z_next, &d));
-    }
-    return b->inertia.x * dx + b->inertia.y * dy + b->inertia.z * dz;
-}
-
 // 11 of 73 differ: float temporary registers in the denominator (order is right). The ROM puts
 // c * c in $f8 and reuses c's $f0 for unk28; egcs computes c * c in place. The ROM's multiply
 // order is (mass * unk28 * unk28) * (1 - c * c) (12 that way here). Declaration order (all 24),
