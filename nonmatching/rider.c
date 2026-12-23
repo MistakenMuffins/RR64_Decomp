@@ -1,5 +1,4 @@
-// Attempts for the parked functions of src/rider.c (Rider and RiderPoint in include/bike.h).
-// The logic below is believed right; only register choice / scheduling differs.
+// Notes on the functions of src/rider.c that are still assembly.
 
 // ---- The rest of the file (0x8003AD84 - 0x800415D4) ----
 

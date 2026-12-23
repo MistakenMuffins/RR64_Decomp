@@ -827,9 +827,7 @@ void func_80039FE8(RiderPoint *p) {
     p->unkB0 = 1.0f;
 }
 
-// Engine speed, the stall/restart timer, the drive state from the two points. Not matching yet
-// (one jump threaded differently), attempt in nonmatching/rider.c. Its constants:
-
+// Engine speed, the stall/restart timer, the drive state from the two points.
 extern f32 D_800A1818;
 extern f32 D_800A1408;
 extern f32 D_800A140C;
@@ -1205,8 +1203,6 @@ void func_8003D4BC(RiderPoint *p) {
         p->unk8C.x = p->unk8C.y = p->unk8C.z = 0.0f;
     }
 }
-
-// Not matched yet (notes in nonmatching/rider.c); the next 2 functions' constants:
 
 // The contact point's grip: how far the sideways force is over the limit (p->unkB0) and the
 // friction to use. *force gets the force, *limit the limit.
