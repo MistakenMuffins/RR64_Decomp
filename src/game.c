@@ -4,34 +4,9 @@
 // D_800B07B8 / D_800B07F0, runs the current state's render, update and post hooks, and keeps
 // a running frames-per-second figure in D_800A1828.
 #include "common.h"
+#include "sched.h"
+#include "state.h"
 
-typedef void *OSMesg;
-
-typedef struct OSMesgQueue {
-    void *mtqueue;
-    void *fullqueue;
-    s32 validCount;
-    s32 first;
-    s32 msgCount;
-    OSMesg *msg;
-} OSMesgQueue;
-
-typedef struct {
-    void (*enter)(void);
-    void (*exit)(void);
-    void (*tick)(void);
-    void (*render)(void);
-    void (*update)(void);
-    void (*post)(void);
-} StateDef;
-
-extern s32 g_state;
-extern f32 g_clock;
-extern f32 D_800A1824;
-extern f32 D_800A1828;
-extern u32 g_state_frames;
-extern u32 g_frame_count;
-extern StateDef g_state_table[58];
 extern u16 D_800A2190;
 extern s32 D_800A2194;
 extern f32 D_800A2198;
@@ -53,8 +28,6 @@ void func_8000BF8C(s32 arg0);
 s32 func_800589B4(f32 clock, s32 arg1);
 void func_80058DBC(void);
 void RR_gameStateTick(void);
-s32 osRecvMesg(OSMesgQueue *mq, OSMesg *msg, s32 flag);
-s32 osSendMesg(OSMesgQueue *mq, OSMesg msg, s32 flag);
 
 void RR_gameFrame(void) {
     f32 t;

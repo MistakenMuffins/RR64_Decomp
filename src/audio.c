@@ -4,60 +4,11 @@
 // RR_audioRunTask) let the music library run its audio tasks
 // through our scheduler (D_800AC798).
 #include "common.h"
-
-typedef void *OSMesg;
-
-typedef struct OSMesgQueue {
-    void *mtqueue;
-    void *fullqueue;
-    s32 validCount;
-    s32 first;
-    s32 msgCount;
-    OSMesg *msg;
-} OSMesgQueue;
+#include "sched.h"
 
 typedef struct OSIoMesg {
     u8 data[0x18];
 } OSIoMesg;
-
-typedef struct OSTask {
-    u32 type;
-    u32 flags;
-    void *ucode_boot;
-    u32 ucode_boot_size;
-    void *ucode;
-    u32 ucode_size;
-    void *ucode_data;
-    u32 ucode_data_size;
-    void *dram_stack;
-    u32 dram_stack_size;
-    void *output_buff;
-    void *output_buff_size;
-    void *data_ptr;
-    u32 data_size;
-    void *yield_data_ptr;
-    u32 yield_data_size;
-} OSTask; // 0x40
-
-typedef struct SchedTask {
-    s32 unk0;
-    u16 flags;
-    void *fb;
-    OSTask *task;
-    OSMesgQueue *msgQ;
-    OSMesg msg;
-} SchedTask; // 0x18
-
-typedef struct SchedClient {
-    struct SchedClient *next;
-    OSMesgQueue *mq;
-} SchedClient;
-
-typedef struct SchedMsg {
-    s16 type;
-} SchedMsg;
-
-typedef struct Sched Sched;
 
 // The music library's start-up config (libmus musConfig).
 typedef struct MusConfig {
@@ -88,9 +39,6 @@ typedef struct MusTask {
     void *ucode_data;
 } MusTask;
 
-void osCreateMesgQueue(OSMesgQueue *mq, OSMesg *msg, s32 count);
-s32 osRecvMesg(OSMesgQueue *mq, OSMesg *msg, s32 flag);
-s32 osSendMesg(OSMesgQueue *mq, OSMesg msg, s32 flag);
 void osInvalDCache(void *p, s32 n);
 s32 osPiStartDma(OSIoMesg *io, s32 pri, s32 dir, u32 rom, void *ram, u32 size, OSMesgQueue *mq);
 void *RR_heapAlloc(s32 flags, s32 size);

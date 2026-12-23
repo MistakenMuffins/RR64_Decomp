@@ -4,15 +4,7 @@
 // requested with RR_stateRequest, going through state 57 (a black transition screen) when the
 // new state needs one.
 #include "common.h"
-
-typedef struct {
-    void (*enter)(void);
-    void (*exit)(void);
-    void (*tick)(void);
-    void (*render)(void);
-    void (*update)(void);
-    void (*post)(void);
-} StateDef;
+#include "state.h"
 
 // Where each state goes next (RR_stateAdvance and friends).
 typedef struct {
@@ -23,22 +15,15 @@ typedef struct {
 
 #define STATE_TRANSITION 57
 
-extern s32 g_state;
 extern s32 g_state_next;
 extern f32 D_800A1818;
 extern f32 D_800A181C;
-extern f32 g_clock;
-extern s32 D_800A1824;
-extern f32 D_800A1828;
-extern u32 g_state_frames;
-extern u32 g_frame_count;
 extern f32 g_last_input_time;
 extern u16 D_800A1838;
 extern u16 g_state_back_request;
 extern u16 g_state_fade[58];
 extern u16 g_state_fade_keep[58];
 extern StateLinks g_state_links[58];
-extern StateDef g_state_table[58];
 extern s32 g_state_after_transition;
 extern s32 D_800A2150;
 extern u16 D_800A2154;
@@ -86,7 +71,7 @@ void RR_gameStateChange(s32 old, s32 new) {
     D_800A1818 = 0.0f;
     D_800A181C = 0.0f;
     g_state_frames = 0;
-    D_800A1824 = 0;
+    D_800A1824 = 0.0f;
     g_state = new;
     D_800A1828 = 20.0f;
     g_state_loaders[new]();
