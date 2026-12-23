@@ -156,6 +156,15 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **Saved registers permuted in a loop:** use a fresh counter variable declared after the
   existing ones (`inst_free`).
 
+- **sncmp masks relocated fields**, so two swapped globals still show 0 differences. Only the
+  full build (or `cmp -l baserom.us.z64 build/roadrash64.z64`) catches it.
+- **Two arrays cleared in one loop:** if the second array's pointer is set up first, swap the
+  two statements.
+- **`pad + 8` computed before adding a size:** write the header size as a pointer difference
+  (`(u8 *)DATA(b) - (u8 *)b`) so egcs keeps the order (`heap.c`).
+- **An unexplained `move $t0, $a1` at the start:** the source used two pointer variables for
+  the same parameter.
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`obj_find_cell`): the ROM loads a global as
