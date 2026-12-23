@@ -360,3 +360,10 @@ g_pak_free = 0x800C05B4;           // s32: free bytes, then free 256-byte pages 
 g_pak_our_files = 0x800C05B8;      // s32: files with our game/company code
 g_pak_states = 0x800C05C0;         // OSPfsState[16]
 g_save_slots = 0x800C07C8;         // SaveSlot[6], 0xF8 each
+
+// ---- Music start-up (src/audio.c) ---------------------------------------------
+RR_audioInit = 0x80020FE0;         // copies the music banks from ROM, starts the music library
+RR_romDma = 0x8002129C;            // (rom, ram, size): PI DMA in 16 KB pieces, waits for each
+RR_audioSchedInit = 0x8002134C;    // music scheduler hook: become a scheduler client
+RR_audioWaitRetrace = 0x800213B4;  // music scheduler hook: wait for a retrace message
+RR_audioRunTask = 0x80021414;      // music scheduler hook: run one audio task, wait for it

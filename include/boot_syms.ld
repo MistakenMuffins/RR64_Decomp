@@ -7,3 +7,14 @@ osCicId        = 0x80000310;
 osVersion      = 0x80000314;
 osMemSize      = 0x80000318;
 osAppNMIBuffer = 0x8000031C;
+
+/* Ends of the music banks src/audio.c copies from ROM (each is the next one's start). */
+D_B1305500_end = 0xB1312CF0;
+D_B1E06160_end = 0xB1E08380;
+D_B1E08380_end = 0xB1E083F0;
+D_B1E083F0_end = 0xB1E08460;
+D_B1E08460_end = 0xB1E084D0;
+D_B1E084D0_end = 0xB1E08540;
+D_B1E08540_end = 0xB1E085B0;
+D_B1E085B0_end = 0xB1E08620;
+D_B1E08620_end = 0xB1E08690;

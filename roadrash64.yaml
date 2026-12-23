@@ -121,7 +121,9 @@ segments:
       - [0x202F4, textbin]    # 12 bytes, "aveTable_s\x0bA": end of a file, not code
       - [0x20300, c, color]
       - [0x20560, c, save]
-      - [0x21BE0, asm]
+      - [0x21BE0, c, audio]
+      - [0x220F4, textbin]    # 12 bytes, a zero word and "\0\x08.115fa": end of a file, not code
+      - [0x22100, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 
