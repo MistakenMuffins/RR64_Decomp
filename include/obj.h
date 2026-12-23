@@ -87,7 +87,7 @@ extern s32 D_800DF080;          // world width
 u16 RR_bitsInterleave(u8 a, u8 b);
 s32 RR_vtxTriangleSample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *color);
 void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out);
-void RR_vec3Normalize(Vec3f *v);
+f32 RR_vec3Normalize(Vec3f *v);
 void RR_vec3Zero(Vec3f *v);
 void RR_vec3Copy(Vec3f *src, Vec3f *dst);
 s32 RR_objFindCell(Obj *o);

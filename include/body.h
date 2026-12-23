@@ -1,0 +1,76 @@
+#ifndef BODY_H
+#define BODY_H
+
+#include "common.h"
+
+// A rigid body (bikes and riders). The axes come in the order x, z, y.
+typedef struct Body {
+    f32 mass;
+    f32 unk4;
+    f32 unk8;
+    Vec3f inertia;          // diagonal, body space
+    Vec3f inv_inertia;      // diagonal, body space
+    s32 unk24;
+    f32 unk28;
+    s32 unk2C;
+    f32 unk30;
+    f32 unk34;
+    f32 unk38;
+    f32 unk3C;
+    f32 unk40;
+    f32 unk44;
+    f32 unk48;
+    f32 unk4C;
+    f32 unk50;
+    f32 unk54;
+    f32 unk58;
+    f32 unk5C;
+    u16 flags;              // bit 0: at rest, bit 1: never put to rest
+    u8 pad62[2];
+    Vec3f pos;
+    Vec3f vel;
+    f32 speed;
+    Vec3f accel;            // force / mass of the last step
+    Vec3f pos_next;
+    Vec3f vel_next;
+    f32 speed_next;
+    Vec3f ang_vel_next;
+    Vec3f euler_next;
+    Vec3f axis_x_next;
+    Vec3f axis_z_next;
+    Vec3f axis_y_next;
+    Vec4f quat_next;
+    Vec3f force;
+    Vec3f impulse;
+    Vec3f euler;
+    Vec3f axis_x;
+    Vec3f axis_z;
+    Vec3f axis_y;
+    Vec4f quat;
+    Vec3f ang_vel;
+    Vec3f ang_mom;
+    Vec3f torque;
+    Vec3f ang_impulse;
+    Vec3f step;             // pos_next - pos
+    u16 unk188;
+} Body;
+
+extern f32 g_frame_dt;
+extern f32 g_frame_dt_sq;   // g_frame_dt squared
+extern f32 g_frame_rate;    // 1 / g_frame_dt
+
+f32 RR_vec3Dot(Vec3f *a, Vec3f *b);
+f32 RR_vec3Normalize(Vec3f *v);
+f32 RR_vec3Length(Vec3f *v);
+void RR_vec3Add(Vec3f *a, Vec3f *b, Vec3f *out);
+void RR_vec3Sub(Vec3f *a, Vec3f *b, Vec3f *out);
+void RR_vec3Copy(Vec3f *src, Vec3f *dst);
+void RR_vec3Scale(Vec3f *v, Vec3f *out, f32 s);
+void RR_vec3Zero(Vec3f *v);
+f32 RR_quatNormalize(Vec4f *q, Vec4f *out);
+void RR_quatAdd(Vec4f *a, Vec4f *b, Vec4f *out);
+void RR_quatMul(Vec4f *a, Vec4f *b, Vec4f *out);
+void RR_quatToAxes(Vec4f *q, Vec3f *x, Vec3f *y, Vec3f *z);
+void RR_axesToEuler(Vec3f *x, Vec3f *y, Vec3f *z, Vec3f *out);
+
+#endif

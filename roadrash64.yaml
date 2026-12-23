@@ -108,7 +108,9 @@ segments:
       - [0x4A10, rodata]    # the race HUD file's (hud.c, all RR_raceHudRender's, still asm)
       - [0x4E50, .rodata, body]
       - [0x4EA8, rodata]    # two stray words (0x10000B00, 0): end of the body file's rodata
-      - [0x4EB0, rodata]
+      - [0x4EB0, .rodata, bike]
+      - [0x5064, rodata]    # three stray words ("IDI_META_EOT"): end of the bike file's rodata
+      - [0x5070, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -154,7 +156,9 @@ segments:
       - [0x34F0C, textbin]    # 4 bytes, "\x08\0\x0c\0": end of the race HUD file, not code
       - [0x34F10, c, body]
       - [0x35B5C, textbin]    # 4 bytes, "OscT": end of the body file, not code
-      - [0x35B60, asm]
+      - [0x35B60, c, bike]
+      - [0x386B4, textbin]    # 12 bytes, "r_typesR": end of the bike file, not code
+      - [0x386C0, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

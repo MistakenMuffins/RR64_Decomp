@@ -437,3 +437,16 @@ RR_bodyStepDelta = 0x80034E8C;      // (body): step = pos_next - pos, clears +0x
 RR_vec3AddMaxLength = 0x80034EC0;   // (a, b, out): a + b scaled to the longer of |a| and |b|
 g_frame_dt_sq = 0x8009CBAC;         // f32: g_frame_dt squared (1/900)
 g_frame_rate = 0x8009CBB4;          // f32: 1 / g_frame_dt (30)
+
+// ---- Bikes (src/bike.c) -------------------------------------------------------
+RR_bikeBodyParams = 0x80034F60;     // (body, kind): the bike body's constants: mass 40, inertia (28, 28, 7) and its inverse, two kind-specific sets
+RR_bikeBodyReset = 0x8003506C;      // (body, kind): RR_bikeBodyParams, then zero motion and identity orientation
+RR_bikeReset = 0x80035190;          // (bike): resets the body, both wheel contacts and the bike state
+RR_bikeInit = 0x800352F8;           // (bike, model, a2): picks the model (0x118-byte entries at 0x800D8570), then RR_bikeReset
+RR_bikeWheelContacts = 0x80035380;  // (bike): ground under both wheels, push-out impulses, lifts the body by the deeper wheel's depth
+RR_bikeWheelHeights = 0x800358DC;   // (bike): wheel heights above the ground from the predicted position
+RR_bikeGravityDrag = 0x80036948;    // (bike): gravity, linear and quadratic drag on the force and torque
+RR_bikeRiderGetOff = 0x80037554;    // (rider, bike): splits the bodies again; the bike takes the rider's spin
+RR_bikeRiderMergeMass = 0x80037808; // (rider, bike): adds the bike's mass to the rider's body, rescales inertia, copies it to the bike
+RR_bikeRiderGetOn = 0x800378B4;     // (rider, bike): links the two, merges the masses
+RR_bikeEvent = 0x80037960;          // (bike, event): 1-16; most count a per-rider tally (max 4); returns 1 if taken
