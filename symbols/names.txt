@@ -280,6 +280,7 @@ RR_atan2Fast = 0x8001B3E0;           // atan2(y, x) in 0..2pi using the table
 RR_sqrtfSafe = 0x8001B5B8;           // sqrtf, 0 for negative input
 atan_table = 0x800BACE0;           // 0x401 floats, atan(i / 1024)
 RR_instPoolInit = 0x8001B600;       // allocates the instance pool (g_inst_count entries of 0x148) and chains them into the free list
+RR_mathInit = 0x80046730;          // calls RR_atanTableInit (game init; was a false n_alSeqpDelete signature match)
 RR_instFree = 0x8001B8F4;            // releases an instance's buffers and node lists, puts it back on the free list
 RR_instAlloc = 0x8001BA58;           // takes an instance off the free list
 RR_instListFreeHead = 0x8001BA88;  // frees the head of an instance list, next one becomes the head

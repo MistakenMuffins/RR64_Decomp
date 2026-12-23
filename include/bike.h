@@ -16,7 +16,9 @@ typedef struct Racer {
     s32 unk0;
     s32 port;               // controller
     s32 unk8;
-    u8 padC[0x1A];
+    u8 padC[0x10];
+    s32 unk1C;
+    u8 pad20[6];
     u16 unk26;
     u8 pad28[0xB8];
     struct Rider *rider;

@@ -1,0 +1,511 @@
+// Race scenery instances (0x80046730 - 0x800483F4): loads model and texture data from ROM on
+// demand (D_800D3840 texture slots, D_800DACD8 model cache) and spawns instances of types 1-7
+// onto the race's instance lists (D_800A1450 ... D_800A1460).
+// The INCLUDE_ASM ones don't match yet; attempts and notes in nonmatching/spawn.c.
+#include "common.h"
+#include "include_asm.h"
+#include "bike.h"
+
+typedef struct Node {
+    s16 unk0;
+    s16 unk2;
+    u16 type;
+    s16 prev;
+    s16 next;
+    u16 flags;
+    void *unkC;
+    void *unk10;
+    void *data;
+} Node;
+
+typedef struct Owner {
+    s32 unk0;
+    s32 unk4;
+    struct Inst *inst;      // 0x08
+    s32 unkC;
+    u8 pad10[8];
+    f32 unk18;
+    f32 unk1C;
+    f32 unk20;
+    u8 pad24[8];
+    f32 unk2C;
+    f32 unk30;
+    f32 unk34;
+    f32 unk38;
+    u8 pad3C[0x5BC - 0x3C];
+    Node *unk5BC;
+} Owner;
+
+typedef struct Inst {
+    s32 type;
+    Owner *owner;
+    u8 pad8[0x20];
+    Node *model;            // 0x28
+    Node *lods[3];          // 0x2C
+    struct Inst *prev;      // 0x38
+    struct Inst *next;      // 0x3C
+    s32 unk40;
+} Inst;
+
+typedef struct ModelHdr {
+    u8 pad0[0xE];
+    u16 unkE;               // offset of the object tree, in 8-byte units
+} ModelHdr;
+
+// Model cache entry: pointer, ROM address, size, frame it expires.
+typedef struct CacheEnt {
+    ModelHdr *ptr;
+    u32 rom;
+    s32 size;
+    s32 time;
+} CacheEnt;
+
+// Texture slot: pointer, ROM offset / 32, size / 8.
+typedef struct TexEnt {
+    void *ptr;
+    u16 off;
+    u16 size;
+} TexEnt;
+
+typedef struct NodeSet {
+    void *p[3];
+} NodeSet;
+
+typedef struct DfSub {
+    u8 pad0[6];
+    s16 unk6;
+    s16 unk8;
+    s16 unkA;
+} DfSub;
+
+typedef struct DfEnt {
+    u8 pad0[3];
+    u8 unk3;
+    u8 unk4;
+    u8 pad5[3];
+    DfSub sub;
+} DfEnt;
+
+typedef struct TexHdrEnt {
+    s32 a;
+    s32 b;
+    s32 c;
+} TexHdrEnt;
+
+typedef struct TexHdr {
+    u8 pad0[0xC];
+    u16 unkC;
+    u16 unkE;
+    TexHdrEnt e[1];
+} TexHdr;
+
+typedef struct SkinRef {
+    u16 unk0;
+    s32 unk4;
+} SkinRef;
+
+void RR_atanTableInit(void);
+Inst *RR_instAlloc(void);
+void RR_instListAppend(Inst **list, Inst *p);
+void RR_instListFree(Inst *list);
+Node *RR_nodeListBuild(void *obj);
+Node *RR_nodeListBuildB(void *obj);
+Node *RR_nodeFollow(Node *n, s16 link);
+Node *RR_nodeAlloc(void);
+void RR_nodeRemoveList(Node *n);
+void *RR_heapAlloc(s32 heap, u32 size);
+void RR_heapFree(s32 heap, void *ptr);
+s32 RR_randI(s32 n);
+void RR_hudReset(void);
+void func_8000CD34(void *dst, s32 heap, s32 size, u32 rom);
+void func_8000D0C0(void *a, s32 b, s32 c);
+void func_8000D284(void *a, s32 b, s32 c);
+void func_8000D424(void *a, s32 b, s32 c, NodeSet *out);
+void func_8000D518(void *a, s32 b, s32 c, void *out, void *e);
+void func_80011988(Inst *p, Inst *list);
+void func_800465A0(void);
+void func_80046670(void);
+s32 func_8007B220(s32 a, s32 b);
+void func_8007D8D0(void);
+u32 func_80046B28(u32 n, s32 slot);
+void func_80047E08(void);
+void func_80047E94(void);
+void func_80048254(void);
+
+extern u8 D_B0F6C440[];
+extern u16 g_controller_buttons[4];
+extern s32 g_frame_count;
+
+extern Inst *D_800A1450;
+extern Inst *D_800A1454;
+extern Inst *D_800A1458;
+extern Inst *D_800A145C;
+extern Inst *D_800A1460;
+extern u32 D_800A1464[];
+extern u32 D_800A148C[];
+extern u32 D_800A14B4[];
+extern u32 D_800A14DC[];
+extern u32 D_800A1504[];
+extern u32 D_800A1510[];
+extern u32 D_800A151C[];
+extern u32 D_800A1548[];
+extern SkinRef D_800A1574[];
+extern u16 D_800A16DC[];
+extern s32 D_800A1738;
+extern s32 D_800A1740;
+extern s32 D_800A174C[];
+extern s16 D_800A17D0[4][4];
+extern s32 D_800A17F0;
+extern s32 D_800A17F4;
+extern s32 D_800A17F8;
+extern s32 D_800A17FC;
+extern s32 *D_800A1800;
+extern s32 D_800A1804;
+extern u32 D_800A6574;
+extern s32 D_800A7570;
+extern void *D_800B0AD0;
+extern s32 *D_800B1308;
+extern void *D_800B14D8;
+extern void *D_800B14DC;
+extern TexHdr *D_800B1574;
+extern void *D_800B1958;
+extern Node *D_800D3800;
+extern void *D_800D3808[];
+extern TexEnt D_800D3840[];
+extern NodeSet D_800D40C0[];
+extern Node *D_800D4168;
+extern void *D_800D4170[];
+extern void *D_800D41A8[];
+extern void *D_800D41F0[];
+extern NodeSet D_800D4228[];
+extern void *D_800D42D0[];
+extern void *D_800D42D8;
+extern void *D_800D42E0[];
+extern void *D_800D4318[];
+extern NodeSet D_800D4340[];
+extern void *D_800D43E8;
+extern TexHdr *D_800D4868;
+extern NodeSet D_800D4870[];
+extern Racer D_800D8570[];
+extern Node *D_800DAC50[];
+extern Node *D_800DAC88[];
+extern CacheEnt D_800DACD8[];
+extern DfEnt *D_800DF210[];
+
+void RR_mathInit(void) {
+    RR_atanTableInit();
+}
+
+// Rodata of the parked func_80047668 (rodata migration is off).
+const f32 D_80004B70 = 0.01f;
+const f32 D_80004B74 = 0.666f;
+
+INCLUDE_ASM("asm/nonmatchings/spawn", func_8004674C);
+
+u32 func_80046B28(u32 n, s32 slot) {
+    u32 mask = 0;
+    u32 i;
+    u32 start;
+
+    if (D_800D8570[slot].unk26 == 0) {
+        return n;
+    }
+    for (i = 0; i < D_800A6574; i++) {
+        if (D_800D8570[i].unk26 == 0 && D_800D8570[i].unk1C == n) {
+            mask |= 1 << n;
+        }
+    }
+    if (mask == 0) {
+        return n;
+    }
+    if (n < 10) {
+        start = 0;
+    } else if (n < 20) {
+        start = 10;
+    } else if (n < 30) {
+        start = 20;
+    } else if (n < 40) {
+        start = 30;
+    } else {
+        return n;
+    }
+    for (i = start; i < start + 10; i++) {
+        if (!(mask & (1 << i))) {
+            return i;
+        }
+    }
+    return n;
+}
+
+INCLUDE_ASM("asm/nonmatchings/spawn", func_80046C24);
+
+s32 func_80046F68(Owner *o, s32 arg1, u32 kind) {
+    s32 i;
+    s32 v;
+    s32 idx;
+    Inst *inst;
+
+    for (i = 0; i < 36; i++) {
+        v = D_800A174C[i];
+        if (i < 12) {
+        } else if (i < 24) {
+            v += 10;
+        } else if (i < 27) {
+            v += 20;
+        } else if (i < 37) {
+            v += 23;
+        }
+        func_8007B220(5, v + 45);
+    }
+    v = D_800A174C[kind];
+    if (kind < 12) {
+    } else if (kind < 24) {
+        v += 10;
+    } else if (kind < 27) {
+        v += 20;
+    } else if (kind < 37) {
+        v += 23;
+    }
+    idx = func_8007B220(5, v + 45);
+    if (D_800DACD8[idx].ptr == NULL) {
+        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+    }
+    D_800DACD8[idx].time = g_frame_count + 4;
+    inst = RR_instAlloc();
+    inst->type = 1;
+    inst->owner = o;
+    inst->model = inst->lods[0] =
+        RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
+    inst->unk40 = kind;
+    RR_instListAppend(&D_800A1450, inst);
+    return 1;
+}
+
+INCLUDE_ASM("asm/nonmatchings/spawn", func_800470F0);
+
+INCLUDE_ASM("asm/nonmatchings/spawn", func_800474CC);
+
+INCLUDE_ASM("asm/nonmatchings/spawn", func_80047668);
+
+INCLUDE_ASM("asm/nonmatchings/spawn", func_800478A4);
+
+void func_800479B4(Owner *o, f32 *p) {
+    Inst *inst;
+    Node *n;
+
+    inst = RR_instAlloc();
+    inst->type = 7;
+    inst->owner = o;
+    inst->unk40 = (u32)p[3];
+    inst->owner->unk18 = p[0];
+    inst->owner->unk1C = p[1];
+    inst->owner->unk20 = p[2];
+    n = RR_nodeAlloc();
+    inst->lods[0] = n;
+    n->type = 0x13;
+    inst->lods[0]->unkC = RR_heapAlloc(0, 0x20);
+    inst->model = inst->lods[0];
+    RR_instListAppend(&D_800A1460, inst);
+}
+
+void func_80047A9C(void) {
+    s32 i;
+    Inst *inst;
+    s32 idx;
+
+    if (D_800A17F8 < 5) {
+        D_800A17F8++;
+    } else {
+        D_800A17F8 = 0;
+        for (i = 0; i < 0x300; i++) {
+            if (D_800DACD8[i].ptr != NULL) {
+                RR_heapFree(5, D_800DACD8[i].ptr);
+                D_800DACD8[i].ptr = NULL;
+            }
+        }
+        inst = RR_instAlloc();
+        inst->type = 5;
+        inst->owner = NULL;
+        idx = func_8007B220(5, 0x4F);
+        if (D_800DACD8[idx].ptr == NULL) {
+            func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+        }
+        D_800DACD8[idx].time = g_frame_count + 400000000;
+        inst->model = inst->lods[0] =
+            RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
+        RR_instListAppend(&D_800A1460, inst);
+    }
+}
+
+void func_80047BC0(void) {
+    Inst *inst;
+    s32 idx;
+
+    inst = RR_instAlloc();
+    inst->type = 5;
+    inst->owner = NULL;
+    idx = func_8007B220(5, 0x50);
+    if (D_800DACD8[idx].ptr == NULL) {
+        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+    }
+    D_800DACD8[idx].time = g_frame_count + 400000000;
+    inst->model = inst->lods[0] =
+        RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
+    RR_instListAppend(&D_800A1460, inst);
+}
+
+void func_80047C94(void) {
+    Inst *inst;
+    s32 idx;
+
+    inst = RR_instAlloc();
+    inst->type = 5;
+    inst->owner = NULL;
+    idx = func_8007B220(5, 0x51);
+    if (D_800DACD8[idx].ptr == NULL) {
+        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+    }
+    D_800DACD8[idx].time = g_frame_count + 400000000;
+    inst->model = inst->lods[0] =
+        RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
+    RR_instListAppend(&D_800A1460, inst);
+}
+
+s32 func_80047D68(void) {
+    s32 idx;
+    s32 n;
+
+    idx = func_8007B220(5, 0x4F);
+    if (D_800DACD8[idx].ptr != NULL) {
+        n = D_800A17FC;
+        if (n == 0) {
+            RR_heapFree(5, D_800DACD8[idx].ptr);
+            D_800DACD8[idx].ptr = NULL;
+            if (D_800A1460 != NULL) {
+                RR_instListFree(D_800A1460);
+                D_800A1460 = NULL;
+            }
+            n = 10;
+            D_800A17FC = n;
+        } else {
+            D_800A17FC = n - 1;
+            return 0;
+        }
+    }
+    return 1;
+}
+
+void func_80047E08(void) {
+    s32 i;
+
+    for (i = 0; i < 14; i++) {
+        D_800DAC50[i] = RR_nodeListBuild(D_800D4318[1]);
+    }
+    for (i = 0; i < 14; i++) {
+        D_800DAC88[i] = RR_nodeListBuild(D_800D4318[2]);
+    }
+}
+
+void func_80047E94(void) {
+    s32 *p = D_800B1308;
+    s32 v = *p;
+
+    D_800A1800 = p + 1;
+    D_800A1804 = v;
+}
+
+void func_80047EB8(void) {
+    s32 i;
+
+    func_8000D0C0(D_800B14DC, 0, 0);
+    func_8000D284(D_800B0AD0, 0, 0);
+    for (i = 0; i < 12; i++) {
+        D_800D41F0[i] = NULL;
+    }
+    for (i = 0; i < 12; i++) {
+        D_800D3808[i] = NULL;
+    }
+    for (i = 0; i < 10; i++) {
+        D_800D4170[i] = NULL;
+    }
+    for (i = 0; i < 3; i++) {
+        D_800D42E0[i] = NULL;
+    }
+    func_80048254();
+    func_8000D518(D_800D42D8, 0, 0, D_800D4318, &D_800A1738);
+    func_80047E08();
+    func_8000D518(D_800B1958, 0, 0, &D_800D43E8, &D_800A1740);
+    func_8000D518(D_800B14D8, 0, 0, D_800D42D0, &D_800A1740);
+    D_800D3800 = RR_nodeListBuild(D_800D42D0[0]);
+    D_800D4168 = RR_nodeListBuild(D_800D42D0[1]);
+    func_8007D8D0();
+    func_80047E94();
+}
+
+void func_80048034(void) {
+    Inst *p;
+    s32 i;
+    s32 j;
+
+    RR_hudReset();
+    if (D_800A1454 != NULL) {
+        for (p = D_800A1454; p != NULL; p = p->next) {
+            if (p->owner->unk5BC != NULL) {
+                RR_nodeRemoveList(p->owner->unk5BC);
+                p->owner->unk5BC = NULL;
+            }
+        }
+        RR_instListFree(D_800A1454);
+        D_800A1454 = NULL;
+    }
+    if (D_800A1450 != NULL) {
+        RR_instListFree(D_800A1450);
+        D_800A1450 = NULL;
+    }
+    if (D_800A1458 != NULL) {
+        RR_instListFree(D_800A1458);
+        D_800A1458 = NULL;
+    }
+    if (D_800A145C != NULL) {
+        RR_instListFree(D_800A145C);
+        D_800A145C = NULL;
+    }
+    if (D_800A1460 != NULL) {
+        RR_instListFree(D_800A1460);
+        D_800A1460 = NULL;
+    }
+    func_80046670();
+    func_800465A0();
+    D_800A7570 = 0;
+    for (i = 0; i < 14; i++) {
+        if (D_800D41F0[i] != NULL) {
+            RR_heapFree(0, D_800D41F0[i]);
+            D_800D41F0[i] = NULL;
+        }
+        if (D_800D3808[i] != NULL) {
+            RR_heapFree(0, D_800D3808[i]);
+            D_800D3808[i] = NULL;
+        }
+        if (D_800D4170[i] != NULL) {
+            RR_heapFree(0, D_800D4170[i]);
+            D_800D4170[i] = NULL;
+        }
+        if (D_800D42E0[i] != NULL) {
+            RR_heapFree(0, D_800D42E0[i]);
+            D_800D42E0[i] = NULL;
+        }
+    }
+    for (i = 0; i < 0x110; i++) {
+        if (D_800D3840[i].ptr != NULL) {
+            RR_heapFree(0, D_800D3840[i].ptr);
+            D_800D3840[i].ptr = NULL;
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 4; j++) {
+            D_800A17D0[i][j] = -1;
+        }
+    }
+}
+
+INCLUDE_ASM("asm/nonmatchings/spawn", func_80048254);
