@@ -1,7 +1,7 @@
 // Computer riders (0x80051150 - 0x800526D8): setting up a racer's driving state, its tables
 // (D_800A3460 / D_800A3D80 / D_800A24F0 / D_800A4310 entries by id), the control hook that
 // reads no pad (RR_cpuReadControls) and following the track path (RR_cpuFollowPath).
-// func_800516B8, func_80051E24, func_80051F00 and func_80052038
+// func_800516B8, func_80051F00 and func_80052038
 // don't match yet (notes in nonmatching/cpu.c).
 #include "common.h"
 #include "include_asm.h"
@@ -309,7 +309,30 @@ const f32 D_80004EC4 = 6.0f;
 
 INCLUDE_ASM("asm/nonmatchings/cpu", func_800516B8);
 
-INCLUDE_ASM("asm/nonmatchings/cpu", func_80051E24);
+// Looks up the racer's three tables by the ids in its D_800A3460 entry, and its D_800D4A00 slot.
+void func_80051E24(Racer *r) {
+    s32 i;
+
+    for (i = 0;; i++) {
+        if (D_800A3D80[i].id == r->unkF4->unkD) {
+            r->unkF8 = &D_800A3D80[i];
+            break;
+        }
+    }
+    for (i = 0;; i++) {
+        if (D_800A24F0[i].id == r->unkF4->unkE) {
+            r->unkFC = &D_800A24F0[i];
+            break;
+        }
+    }
+    for (i = 0;; i++) {
+        if (D_800A4310[i].id == r->unkF4->unkF) {
+            r->unk100 = &D_800A4310[i];
+            break;
+        }
+    }
+    r->unk104 = &D_800D4A00[r->unk0];
+}
 
 INCLUDE_ASM("asm/nonmatchings/cpu", func_80051F00);
 
@@ -354,7 +377,6 @@ void RR_cpuFollowPath(Racer *r) {
 void func_8005264C(Racer *r) {
     func_8005980C(r->rider);
 }
-
 
 f32 func_80052668(Racer *r) {
     Rider *rd = r->rider;
