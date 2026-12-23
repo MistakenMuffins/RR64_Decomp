@@ -380,7 +380,7 @@ RR_audioSchedInit = 0x8002134C;    // music scheduler hook: become a scheduler c
 RR_audioWaitRetrace = 0x800213B4;  // music scheduler hook: wait for a retrace message
 RR_audioRunTask = 0x80021414;      // music scheduler hook: run one audio task, wait for it
 
-// ---- Front end (src/frontend.c, src/frontend_b.c .. src/frontend_d.c) -----------
+// ---- Front end (src/frontend.c) -----------
 RR_colorCopy = 0x80021500;          // (dst, src): copies a u8 rgba
 RR_colorPulse = 0x80021524;         // (f32 a[4], f32 b[4]): blends a and b by cos(g_clock * 10) into g_pulse_color
 RR_menuStickToDpad = 0x80021728;    // sets the d-pad bits of g_menu_buttons for a pushed stick, every 0.05 s
@@ -428,7 +428,7 @@ g_welcome_spin = 0x8009E100;       // f32: 0.04, angle step scale
 g_welcome_alpha = 0x8009E104;      // f32: 1
 g_welcome_pos = 0x800D1308;        // Vec2f[24]: offsets of the copies
 
-// ---- Front-end file end (src/frontend_d.c) ---------------------------------
+// ---- Front-end file end (src/frontend.c) ---------------------------------
 RR_buttonHintsDraw = 0x8002F364;    // (a, b, c): "+ a", "B b", "A c" hints along the bottom; NULL skips one
 RR_boxQueue = 0x8002FAB8;           // (x, y, w, h, f32 rgba[4]*): queues a filled box
 RR_boxQueueFlush = 0x8002FB00;      // draws the queued boxes (last first) with RR_rectFill, empties the queue

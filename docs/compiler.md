@@ -215,12 +215,12 @@ What has moved registers or instructions so far, when the logic was already righ
 - **Pointer loads the ROM does before a call** mean the source read them into locals first.
 - **A frame 32 bytes too big with `Vec3f` locals:** there's an unused local array (`Vec3f pos[4]`).
 - **Rodata starting off-alignment:** a C file can define the asm neighbour's last constant
-  (`const f32 D_80002718 = 98.0f;` in `frontend_c.c`) so its own doubles land 8-aligned.
+  (`const f32 D_80002718 = 98.0f;`) so its own doubles land 8-aligned.
 
 - **`li 2` in a `beqz` delay slot, then `li 1`:** `s32 pic = 2; if (roll < 50) pic = 1;`
   (the ternary and if/else forms don't match).
 - **The ROM shares one register for `lui %hi` and an `lbu` value:** the global is one byte. Declare it
-  `extern u8 g_cont_pattern;` (`frontend_d.c`); see "-G1".
+  `extern u8 g_cont_pattern;` (`frontend.c`); see "-G1".
 - **A jump table makes the C file's rodata 8-aligned** (egcs emits `.align 3`).
 - **Identical string literals are merged within one C file**, so functions sharing a literal
   have to be in the same file.

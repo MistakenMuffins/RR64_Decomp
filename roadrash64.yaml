@@ -95,15 +95,8 @@ segments:
       - [0x1B5C, rodata]    # one zero word: end of the link file's rodata
       - [0x1B60, .rodata, sprite]
       - [0x1C90, .rodata, save]
-      - [0x1DB4, rodata]    # "ROAD RASH 64" (RR_saveWrite's) and the end of the save file's rodata, then the next files'
-      - [0x1F34, .rodata, frontend]
-      - [0x1F78, rodata]    # legal text and pak messages, used only from .data
-      - [0x2238, .rodata, frontend_b]
-      - [0x23F4, rodata]    # "LTIG" (used only from .data); own piece so the next one is 8-aligned
-      - [0x23F8, rodata]
-      - [0x2F88, .rodata, frontend_c]    # starts with the credits' title line (defined in frontend_c.c), so it is 8-aligned
-      - [0x397C, rodata]
-      - [0x3B28, .rodata, frontend_d]    # starts with a string used only from .data
+      - [0x1DB4, rodata]    # "ROAD RASH 64" (RR_saveWrite's) and the end of the save file's rodata
+      - [0x1DD0, .rodata, frontend]
       - [0x4A0C, rodata]    # one stray word, "lMas": end of the front-end file's rodata; own piece so the next one is 8-aligned
       - [0x4A10, .rodata, hud]
       - [0x4E48, rodata]    # two stray words: end of the race HUD file's rodata
@@ -187,10 +180,7 @@ segments:
       - [0x20560, c, save]
       - [0x21BE0, c, audio]
       - [0x220F4, textbin]    # 12 bytes, a zero word and "\0\x08.115fa": end of a file, not code
-      - [0x22100, c, frontend]
-      - [0x2270C, c, frontend_b]    # rest of frontend.c, split off so the rodata lines up
-      - [0x23890, c, frontend_c]    # more of the same original file: code reward, options, bike, race setup and game select screens
-      - [0x28690, c, frontend_d]    # the end of the same original file: multiplayer setup screen to the button hints
+      - [0x22100, c, frontend]    # every menu and screen outside the race
       - [0x30DFC, textbin]    # 4 bytes, "\x07.63": end of the front-end file, not code
       - [0x30E00, c, hud]
       - [0x34F0C, textbin]    # 4 bytes, "\x08\0\x0c\0": end of the race HUD file, not code

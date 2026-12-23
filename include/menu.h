@@ -1,7 +1,7 @@
 #ifndef MENU_H
 #define MENU_H
 
-// Types shared by the menu screens (frontend*.c).
+// Types of the menu screens (frontend.c).
 #include "common.h"
 
 // One line of an options menu; text NULL ends the list. Positions above 0 are places on the
