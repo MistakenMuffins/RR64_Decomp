@@ -5,8 +5,8 @@
 // original file (0x8002F364 - 0x800301FC): the button hints at the bottom of the menus, the box
 // queue, RR_rectFill and the button-glyph string drawer.
 #include "common.h"
+#include "gfx.h"
 #include "sprite.h"
-#include "include_asm.h"
 
 // A filled box waiting in the box queue (RR_boxQueue).
 typedef struct {
@@ -14,6 +14,8 @@ typedef struct {
     f32 rgba[4];
 } BoxCmd;
 
+extern s32 D_800B1A20;
+extern s32 D_8009DB2C;
 extern s32 g_screen_width;
 extern s32 g_screen_height;
 extern s32 g_state;
@@ -250,20 +252,32 @@ void RR_boxQueueFlush(void) {
     g_box_queue_top = g_box_queue;
 }
 
-// RR_rectFill's constants (it is still asm), so the rodata after it lines up.
-const f32 D_80003C44 = 255.0f;
-const f32 D_80003C48 = 2147483648.0f;
-const f32 D_80003C4C = 255.0f;
-const f32 D_80003C50 = 2147483648.0f;
-const f32 D_80003C54 = 255.0f;
-const f32 D_80003C58 = 2147483648.0f;
-const f32 D_80003C5C = 255.0f;
-const f32 D_80003C60 = 2147483648.0f;
-const f32 D_80003C64 = 4.0f;
-const f32 D_80003C68 = 4.0f;
-const f32 D_80003C6C = 4.0f;
-
-INCLUDE_ASM("asm/nonmatchings/frontend_e", RR_rectFill);
+// Draws a filled rectangle: sets the 2D render state and the primitive colour, then an
+// untextured, scissored texture rectangle (clamped to 0 on the left and top).
+void RR_rectFill(f32 x, f32 y, f32 w, f32 h, f32 *rgba) {
+    D_800B1A20 = 0;
+    D_8009DB2C = 0;
+    gCmd(g_gfx_head++, 0xE7000000, 0);
+    gCmd(g_gfx_head++, 0xE3000A01, 0);
+    gCmd(g_gfx_head++, 0xE3000C00, 0);
+    gCmd(g_gfx_head++, 0xE3001001, 0);
+    gCmd(g_gfx_head++, 0xE3000F00, 0);
+    gCmd(g_gfx_head++, 0xE2001E01, 1);
+    gCmd(g_gfx_head++, 0xE3001201, 0x2000);
+    gCmd(g_gfx_head++, 0xE200001C, 0x504240);
+    gCmd(g_gfx_head++, 0xE7000000, 0);
+    gCmd(g_gfx_head++, 0xFA000000,
+         SHIFTL(rgba[0] * 255.0f, 24, 8) | SHIFTL(rgba[1] * 255.0f, 16, 8) |
+             SHIFTL(rgba[2] * 255.0f, 8, 8) | SHIFTL(rgba[3] * 255.0f, 0, 8));
+    gCmd(g_gfx_head++, 0xFCFFFFFF, 0xFFFDF6FB);
+    gCmd(g_gfx_head++, 0xD7000000, 0x80008000);
+    gCmd(g_gfx_head++,
+         0xE4000000 | SHIFTL(MAX((s16)((x + w) * 4.0f), 0), 12, 12) |
+             SHIFTL(MAX((s16)((y + h) * 4.0f), 0), 0, 12),
+         SHIFTL(MAX((s16)(x * 4.0f), 0), 12, 12) | SHIFTL(MAX((s16)(y * 4.0f), 0), 0, 12));
+    gCmd(g_gfx_head++, 0xE1000000, 0);
+    gCmd(g_gfx_head++, 0xF1000000, 0);
+}
 
 // Moves D_8009E210 towards 0 by a clamped fraction of itself; snaps to 0 below 0.001.
 void func_8002FF54(void) {

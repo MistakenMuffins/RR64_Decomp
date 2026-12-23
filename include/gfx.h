@@ -35,6 +35,7 @@ extern Mtx D_800B6568[][3][2];  // projection matrices: view, basis, buffer
 extern Mtx D_800B6DE8[][3][2];  // view matrices
 extern Mtx *D_800B6550[2];      // matrix pool per frame buffer
 
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define SHIFTL(v, s, w) (((u32)(v) & ((1 << (w)) - 1)) << (s))
 #define gCmd(pkt, a, b)            \
     {                              \
