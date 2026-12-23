@@ -9,13 +9,15 @@ typedef struct HeapBlock {
     u8 pad;         // bytes between the header and the aligned payload
 } HeapBlock;
 
-#define BLOCK_HDR(b) ((u8 *)(b) + ((b)->pad + 8) - (u8 *)(b))  // header + padding
-#define BLOCK_NEXT(b) ((HeapBlock *)((u8 *)(b) + ((b)->size + 8) + (b)->pad))
+#define HEADER_SIZE ((s32)sizeof(HeapBlock))
+
+#define BLOCK_HDR(b) ((u8 *)(b) + ((b)->pad + HEADER_SIZE) - (u8 *)(b))  // header + padding
+#define BLOCK_NEXT(b) ((HeapBlock *)((u8 *)(b) + ((b)->size + HEADER_SIZE) + (b)->pad))
 
 // The payload address. An inline function, not a macro: RR_heapFree and RR_heapAllocAt only
 // match that way.
 static inline u8 *blockData(HeapBlock *b) {
-    return (u8 *)b + (b->pad + 8);
+    return (u8 *)b + (b->pad + HEADER_SIZE);
 }
 
 extern s32 g_heap_size[16];         // D_800BBD40
@@ -48,7 +50,7 @@ void RR_heapInit(s32 heap, HeapBlock *base, s32 size, s32 align) {
     b->size = size - 16;
     b->align = align;
     m = b->align - 1;
-    p = (u32)b + 8;
+    p = (u32)b + HEADER_SIZE;
     if (p & m) {
         b->pad = b->align + (p & ~m) - p;
     } else {
@@ -80,13 +82,13 @@ void *RR_heapAlloc(s32 heap, u32 size) {
         }
     }
     b->used = 1;
-    if (size + 8 < b->size) {
-        n = (HeapBlock *)((u8 *)b + (size + 8) + b->pad);
-        n->size = b->size - size - 8;
+    if (size + HEADER_SIZE < b->size) {
+        n = (HeapBlock *)((u8 *)b + (size + HEADER_SIZE) + b->pad);
+        n->size = b->size - size - HEADER_SIZE;
         n->used = 0;
         n->align = b->align;
         m = n->align - 1;
-        p = (u32)n + 8;
+        p = (u32)n + HEADER_SIZE;
         if (p & m) {
             n->pad = b->align + (p & ~m) - p;
         } else {
@@ -97,12 +99,12 @@ void *RR_heapAlloc(s32 heap, u32 size) {
         }
     }
     pad = b->pad;
-    return (u8 *)b + (pad + 8);
+    return (u8 *)b + (pad + HEADER_SIZE);
 split:
     n->size -= n->pad;
     b->size = size;
     pad = b->pad;
-    return (u8 *)b + (pad + 8);
+    return (u8 *)b + (pad + HEADER_SIZE);
 }
 
 // Allocates size bytes at a fixed address inside a block.
@@ -119,7 +121,7 @@ void *RR_heapAllocAt(s32 heap, u32 size, u8 *addr) {
     if (size & 7) {
         size = (size & ~7) + 8;
     }
-    while (addr < (u8 *)b + 8 || addr >= blockData(b) + b->size
+    while (addr < (u8 *)b + HEADER_SIZE || addr >= blockData(b) + b->size
            || size >= (u32)(blockData(b) + b->size - addr)) {
         if (b->size != 0) {
             b = BLOCK_NEXT(b);
@@ -127,7 +129,7 @@ void *RR_heapAllocAt(s32 heap, u32 size, u8 *addr) {
     }
     end = (u8 *)BLOCK_NEXT(b);
     data = blockData(b);
-    if (data + 8 < addr) {
+    if (data + HEADER_SIZE < addr) {
         HeapBlock *h = (HeapBlock *)addr - 1;
 
         b->size = (u8 *)h - data;
@@ -145,10 +147,10 @@ void *RR_heapAllocAt(s32 heap, u32 size, u8 *addr) {
     }
     align = b->align;
     n = BLOCK_NEXT(b);
-    if ((u32)(end - (u8 *)n) > align + 8) {
+    if ((u32)(end - (u8 *)n) > align + HEADER_SIZE) {
         n->align = b->align;
         m = align - 1;
-        p = (u32)n + 8;
+        p = (u32)n + HEADER_SIZE;
         n->used = 0;
         if (p & m) {
             n->pad = b->align + (p & ~m) - p;
