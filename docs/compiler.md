@@ -303,6 +303,13 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   `dd *= ...` (86 → 0). `n *= dot; p->y += n;` when the ROM writes the product into n's register.
 - **Inline calls instead of temporaries** when the ROM puts the first call's result straight
   into the sum's register (`rhs = -dot(..) - x * dot(..) + dot(..)`; 75 → 25).
+- **Free-list pop/push:** read the count into a local before the stores
+  (`old = head; n = count; head = p; p->f = 0; p->next = old; count = n - 1;`).
+- **An early `return NULL` laid out inline** (`bnez` to the main path): write
+  `if (p != NULL) { ...; return p; } return NULL;`; the `if (p == NULL) return NULL;` form puts
+  the NULL return last.
+- **egcs moves a zero store through a struct pointer above a store to a global scalar**; the
+  ROM doesn't, and source order can't put it back (park, `pool.c`).
 - **A parked function that owns all of a file's rodata** (and the C functions have none): no
   `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
   later moves the constants into C.
