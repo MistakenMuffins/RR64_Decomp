@@ -1630,6 +1630,7 @@ g_legal_bg_color = 0x8009E12C;
 g_pulse_color_f = 0x8009E1DC;
 g_intro_text_color = 0x8009E1FC;
 g_pulse_color = 0x8009E20C;
+g_menu_slide_x = 0x8009E218;
 g_menu_input = 0x8009E238;
 g_stick_repeat_time = 0x8009E248;
 g_menu_repeat_time = 0x8009E258;

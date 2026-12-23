@@ -46,8 +46,14 @@ typedef struct TrackPos {
     f32 dist;
 } TrackPos;
 
+// One track (0x4C bytes, D_800A6524).
+typedef struct TrackInfo {
+    char name[0x18];
+    u8 pad18[0x4C - 0x18];
+} TrackInfo;
+
 typedef struct RaceState {
-    s32 unk0;
+    TrackInfo *unk0;
     u8 pad4[4];
     s32 end;                // last path node
     f32 unkC;               // length of a lap
@@ -73,6 +79,8 @@ typedef struct RaceState {
     u16 unk5C;              // tag mode
     u16 unk5E;
     u16 unk60;
+    u16 unk62;
+    u8 pad64[0xC];
 } RaceState;
 
 typedef struct {
@@ -94,12 +102,6 @@ typedef struct RaceSetup {
     f32 unk40;
     f32 unk44;
 } RaceSetup;
-
-// One track (0x4C bytes, D_800A6524).
-typedef struct TrackInfo {
-    char name[0x18];
-    u8 pad18[0x4C - 0x18];
-} TrackInfo;
 
 // The player's progress, as it is saved on the Controller Pak (0xF8 bytes; save.c).
 typedef struct PlayerInfo {
@@ -124,6 +126,7 @@ typedef struct PlayerInfo {
     u8 padF6[2];
 } PlayerInfo;
 
+typedef char RaceState_size_check[(sizeof(RaceState) == 0x70) ? 1 : -1];
 typedef char RaceSetup_size_check[(sizeof(RaceSetup) == 0x48) ? 1 : -1];
 typedef char TrackInfo_size_check[(sizeof(TrackInfo) == 0x4C) ? 1 : -1];
 typedef char PlayerInfo_size_check[(sizeof(PlayerInfo) == 0xF8) ? 1 : -1];

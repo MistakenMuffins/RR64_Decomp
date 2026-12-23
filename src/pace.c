@@ -64,7 +64,7 @@ void func_80055660(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle) {
         at.x = rd->body.pos.x;
         at.y = rd->body.pos.y;
         for (i = -1; i < 6; i++) {
-            if (D_800D7620.unk0 != 0 && seg + i == D_800A21C4 - 1) {
+            if (D_800D7620.unk0 != NULL && seg + i == D_800A21C4 - 1) {
                 if (i <= 0) {
                     f->unk24 = 1;
                 }
@@ -150,7 +150,7 @@ f32 func_80055C40(Racer *r) {
     f32 d;
     f32 k;
 
-    if (D_800D7620.unk0 != 0 && o != NULL && !o->rider->unk7F6 && !(r->unkF0->unk0 >= 0.0f)
+    if (D_800D7620.unk0 != NULL && o != NULL && !o->rider->unk7F6 && !(r->unkF0->unk0 >= 0.0f)
         && r->rider->unk48C == r->rider->params.unk48) {
         if (o->unkF0->unk0 >= 0.0f) {
             d = func_8004F2F4(r, o) - (o->rider->unk7EC - o->unkF0->unk4);
@@ -200,7 +200,7 @@ f32 func_80055EC4(Racer *r) {
     f32 k;
     f32 f;
 
-    if (D_800D7620.unk0 != 0 && o != NULL && !o->rider->unk7F6 && !(r->unkF0->unk0 >= 0.0f)) {
+    if (D_800D7620.unk0 != NULL && o != NULL && !o->rider->unk7F6 && !(r->unkF0->unk0 >= 0.0f)) {
         d = func_8004F2F4(r, o);
         if (o->unkF0->unk0 >= 0.0f) {
             d -= o->rider->unk7EC - o->unkF0->unk4;

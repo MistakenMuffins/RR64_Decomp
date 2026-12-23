@@ -51,6 +51,9 @@ D_80002BD4 = 0x80002BD4;
 D_80002BE8 = 0x80002BE8;
 D_80002C00 = 0x80002C00;
 D_80002CC0 = 0x80002CC0;
+/* "Yes" and "No", literals in src/frontend_d.c, also used by the pause menu's lines in .data. */
+D_80003248 = 0x80003248;
+D_8000324C = 0x8000324C;
 /* func_80009808 (invalidates the instruction cache) ends at 0x80000000 + 16 KB - 0x20; splat takes that
    constant for an address inside hud.c's rodata. */
 D_80003FE0 = 0x80003FE0;

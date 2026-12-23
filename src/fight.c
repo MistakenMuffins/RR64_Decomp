@@ -52,7 +52,7 @@ void RR_cpuAttack(Racer *r, u16 *held) {
     f32 t;
     f32 d;
 
-    if (D_800D7620.unk0 == 0) {
+    if (D_800D7620.unk0 == NULL) {
         q->unk20 = NULL;
         q->unk1C = NULL;
         return;

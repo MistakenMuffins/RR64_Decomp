@@ -921,14 +921,14 @@ void RR_bikeStatsDraw(f32 x, f32 y) {
 
 extern f32 D_8009E1AC[4];
 extern f32 D_8009E210;     // slide of the lower menu lines, 1 to 0
-extern f32 D_8009E218;
+extern f32 g_menu_slide_x;
 extern u32 D_8009EABC;     // opponents' skill, 0 - 4
 extern s32 D_8009EAC0;     // opponents, 0 - 2
 extern s32 D_8009EAC4;     // traffic, 0 - 3
 extern s32 D_8009EAC8;     // cops, 0 - 3
 extern s32 D_8009EACC;     // pedestrians, 0 - 3
 extern s32 D_8009EAE4;
-extern u16 D_8009EAE8;     // the skin was picked by hand
+extern u16 D_8009EAE8[4];    // the skin was picked by hand
 extern MenuLine D_8009EB4C[];
 extern Vec3f D_8009EC90;
 extern f32 D_8009EC9C;
@@ -1313,7 +1313,7 @@ void RR_raceSetupRender(void) {
             if (i >= 3) {
                 lx = x + D_8009ECB0 * D_8009ECA8;
             } else {
-                lx = x + D_8009E218 * D_8009E210;
+                lx = x + g_menu_slide_x * D_8009E210;
             }
             buf[0] = 0;
             switch (i) {
@@ -1443,7 +1443,7 @@ void RR_raceSetupRender(void) {
             func_80047D68();
             D_8009ECA0 = 1;
             D_8009E128 = 0;
-            D_8009EAE8 = 0;
+            D_8009EAE8[0] = 0;
             D_8009ECA4 = 1;
             D_8009ECA8 = 1.0f;
             D_8009E210 = 1.0f;
@@ -1460,11 +1460,11 @@ void RR_raceSetupRender(void) {
             D_800A66B0--;
         }
         if (g_menu_input[0] & 8) {
-            D_8009EAE8 = 1;
+            D_8009EAE8[0] = 1;
             D_8009ECA4 = 2;
             D_8009F670[0]++;
         } else if (g_menu_input[0] & 0x10) {
-            D_8009EAE8 = 1;
+            D_8009EAE8[0] = 1;
             D_8009ECA4 = 2;
             D_8009F670[0]--;
         }
@@ -1487,7 +1487,7 @@ void RR_raceSetupRender(void) {
             D_800D8510 = D_800A6854[D_800A6690][D_800A66B0];
             D_8009F660[0] = D_800D8510.bike;
             D_8009F5D8[0] = D_800D8510.bike;
-            if (D_8009EAE8 == 0) {
+            if (D_8009EAE8[0] == 0) {
                 D_8009F670[0] = D_8009DE90[D_800D8510.bike];
             }
         }
