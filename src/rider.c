@@ -7,6 +7,7 @@
 #include "include_asm.h"
 #include "bike.h"
 #include "race.h"
+#include "state.h"
 
 f32 RR_angleWrap(f32 a);
 f32 RR_angleDiff(f32 a, f32 b);
@@ -55,6 +56,15 @@ f32 func_8009C830(f32 x);
 void func_80039FE8(RiderPoint *p);
 void RR_objInit(Obj *o);
 void func_80063654(HitInfo *p);
+s32 RR_bodyIntegrateLinear(Body *b);
+s32 RR_bodyPredictLinear(Body *b);
+void RR_bodyPredictAngular(Body *b);
+void RR_bodyStepDelta(Body *b);
+void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out);
+void RR_riderUpdate(Rider *r);
+void func_8003E0A4(Rider *r);
+void func_80063B50(u16 *counts, s32 event, char *name, s32 kind);
+void func_80063B7C(Racer *r);
 
 f32 func_80037AC0(Rider *r) {
     f32 ret = 0.0f;
@@ -1763,41 +1773,179 @@ void func_8003F3B0(Rider *r) {
     RR_vec3Zero(&r->unkF4);
 }
 
-const f32 D_80004844 = 0.75f;
-const f32 D_80004848 = 1.5f;
-const f32 D_8000484C = 0.375f;
-const f32 D_80004850 = 0.08726646f;
-const u32 D_80004854 = 0;    // padding before the jump table
-// func_8003F4D4's jump table (its targets are jlabels in the included asm)
-extern char L8003F758[] asm("$L8003F758");
-extern char L8003F6A0[] asm("$L8003F6A0");
-extern char L8003F724[] asm("$L8003F724");
-extern char L8003F780[] asm("$L8003F780");
-extern char L8003F714[] asm("$L8003F714");
-void *const jtbl_80004858[] = { L8003F758, L8003F6A0, L8003F724, L8003F724, L8003F724, L8003F724, L8003F780, L8003F780, L8003F714 };
-const f32 D_8000487C = 2.0f;
-const f32 D_80004880 = 0.98f;
-const f32 D_80004884 = 0.98f;
-const f32 D_80004888 = 2.0f;
-const f32 D_8000488C = 0.98f;
-const f32 D_80004890 = 0.999f;
-const f32 D_80004894 = 0.999f;
-const f32 D_80004898 = 0.98f;
-const f32 D_8000489C = 1.5184364f;
-const f32 D_800048A0 = 1.25f;
-const f32 D_800048A4 = 0.1f;
-const f32 D_800048A8 = 1.5f;
-const f32 D_800048AC = 1.0f;
-const f32 D_800048B0 = 3.926991f;
-const f32 D_800048B4 = -3.926991f;
-const f32 D_800048B8 = 57.29578f;
-const f32 D_800048BC = 57.29578f;
-const f32 D_800048C0 = 3.6128316f;
-const f32 D_800048C4 = -3.6128316f;
-const f32 D_800048C8 = 57.29578f;
-const f32 D_800048CC = 0.5566f;
-const f32 D_800048D0 = 4.0f;
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003F4D4);
+// Moves the rider one physics step: impulses into the body, the angular step for its state
+// (unk100), RR_riderUpdate, damping and the predicted step, then the timers. unk4E8 adds up the
+// turn about each axis while unk4DC runs; when that ends, a big turn counts as an event (degrees).
+void func_8003F4D4(Rider *r) {
+    Body *b = &r->body;
+
+    func_8003F3B0(r);
+    if (r->unk100 == 1) {
+        if (RR_vec3Length(&r->body.impulse) < r->body.params.mass * 0.75f) {
+            RR_vec3Zero(&r->body.impulse);
+        }
+        if (RR_vec3Dot(&r->unkC4, &r->body.ang_impulse) < b->params.inertia.z * 1.5f) {
+            RR_vec3Reject(&r->body.ang_impulse, &r->unkC4, &r->body.ang_impulse);
+        }
+    }
+    if (!RR_bodyIntegrateLinear(b) && !r->unk7F6) {
+        func_80063B7C(r->racer);
+        func_8003F0E8(r);
+    }
+    r->unk4E8.z += g_frame_dt * RR_vec3Dot(&b->ang_vel, &b->axis_z);
+    r->unk4E8.y += g_frame_dt * RR_vec3Dot(&b->ang_vel, &b->axis_y);
+    r->unk4E8.x += g_frame_dt * RR_vec3Dot(&b->ang_vel, &b->axis_x);
+    if (r->unk100 == 1) {
+        if (b->speed < 0.375f) {
+            b->flags |= 1;
+        }
+        if (fabsf(b->euler.x) > 0.08726646f) {
+            b->flags &= ~1;
+        }
+    }
+    switch (r->unk100) {
+    case 2:
+        if (r->unk81A) {
+            RR_riderIntegrateAngular(r);
+        } else if (r->point[0].unkB0 == 0.0f && r->point[1].unkB0 == 0.0f) {
+            if (b->speed > 2.0f) {
+                func_80039324(r);
+            } else {
+                func_80038994(r);
+            }
+        } else {
+            func_80038E48(r);
+        }
+        break;
+    case 9:
+        func_80039324(r);
+        break;
+    case 3:
+    case 4:
+    case 5:
+    case 6:
+        RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.98f);
+        RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.98f);
+        RR_riderIntegrateAngular(r);
+        break;
+    case 1:
+        RR_vec3Reject(&b->ang_mom, &r->unkC4, &b->ang_mom);
+        RR_vec3Reject(&b->ang_vel, &r->unkC4, &b->ang_vel);
+        RR_riderIntegrateAngular(r);
+        break;
+    case 7:
+    case 8:
+    default:
+        RR_riderIntegrateAngular(r);
+        break;
+    }
+    RR_bodyClearImpulses(b);
+    RR_riderUpdate(r);
+    RR_vec3Copy(&r->body.pos, &r->unk7DC);
+    func_8003A000(r);
+    if (b->flags & 1) {
+        RR_vec3Scale(&b->vel, &b->vel, 0.98f);
+        RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.98f);
+        RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.98f);
+    }
+    if (r->unk7F6) {
+        if (r->unk100 != 8) {
+            if (b->speed < 2.0f) {
+                RR_vec3Scale(&b->vel, &b->vel, 0.98f);
+                RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.98f);
+                RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.98f);
+            } else {
+                RR_vec3Scale(&b->vel, &b->vel, 0.999f);
+                RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.999f);
+                RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.999f);
+            }
+        } else {
+            RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.999f);
+            RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.999f);
+        }
+    } else if (r->unk4F4 > 0.0f) {
+        RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.98f);
+        RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.98f);
+    }
+    if (!r->unk7F6 && r->unk100 != 1) {
+        b->flags &= ~1;
+    }
+    if (r->unk7F6 && r->unk100 != 13) {
+        b->flags &= ~1;
+    }
+    if (!RR_bodyPredictLinear(b) && !r->unk7F6) {
+        func_80063B7C(r->racer);
+        func_8003F0E8(r);
+    }
+    RR_bodyPredictAngular(b);
+    if (r->unk100 == 2) {
+        func_8003ABF8(r);
+    }
+    RR_bodyStepDelta(b);
+    func_80037C90(r);
+    func_8003F158(r);
+    func_8003DE8C(r);
+    func_8003E0A4(r);
+    if (fabsf(b->euler_next.x) > 1.5184364f && (r->unk100 < 8 || r->unk100 > 10) && !r->unk7F6) {
+        func_80063B7C(r->racer);
+        func_8003F0E8(r);
+    }
+    if (r->unk7F6) {
+        r->unk4CC += g_frame_dt;
+        r->unk4D0 += g_frame_dt;
+    }
+    if (r->unk100 == 8) {
+        r->unk4D4 += g_frame_dt;
+        r->unk4D8 = 0.0f;
+        r->unk4E4 -= g_frame_dt * 1.25f;
+        if (r->unk4E4 < 0.1f) {
+            r->unk4E4 = 0.1f;
+        }
+    } else {
+        r->unk4D8 += g_frame_dt;
+        r->unk4D4 = 0.0f;
+        r->unk4E4 += g_frame_dt * 1.5f;
+        if (r->unk4E4 > 1.0f) {
+            r->unk4E4 = 1.0f;
+        }
+    }
+    if (r->unk4DC > 0.0f) {
+        if (r->point[0].unk20 == 2 || r->point[1].unk20 == 2 || r->point[0].unk20 == 1 || r->point[1].unk20 == 1 ||
+            r->unk7F6) {
+            r->unk4DC = 0.0f;
+            if (!r->unk7F6) {
+                if (r->unk4E8.z > 3.926991f || r->unk4E8.z < -3.926991f) {
+                    func_80063B50(r->racer->unk2C, 0x10, r->racer->name, fabsf(r->unk4E8.z) * 57.29578f);
+                } else if (r->unk4E8.y > 3.926991f || r->unk4E8.y < -3.926991f) {
+                    func_80063B50(r->racer->unk2C, 0x12, r->racer->name, fabsf(r->unk4E8.y) * 57.29578f);
+                } else if (r->unk4E8.x > 3.6128316f || r->unk4E8.x < -3.6128316f) {
+                    func_80063B50(r->racer->unk2C, 0x14, r->racer->name, fabsf(r->unk4E8.x) * 57.29578f);
+                } else {
+                    func_80063B50(r->racer->unk2C, 0xF, r->racer->name, 0);
+                }
+            }
+        } else {
+            r->unk4DC += g_frame_dt;
+        }
+    } else if (!r->unk7F6 && r->unk4B4 <= 0.5566f && r->body.speed > 4.0f) {
+        r->unk4DC = g_frame_dt;
+        r->unk4E0 = g_state_frames & 1;
+        func_80063B50(r->racer->unk2C, 0xE, r->racer->name, 0);
+    }
+    if (r->unk4D8 > 0.0f && r->unk4DC == 0.0f) {
+        RR_vec3Zero(&r->unk4E8);
+    }
+    if (r->point[0].unk20 != 1 && r->point[0].unk20 != 2 && (r->point[1].unk20 == 1 || r->point[1].unk20 == 2)) {
+        r->unk7E8 = r->point[1].unk28 * r->point[1].unk4;
+    } else {
+        r->unk7E8 = r->point[0].unk28 * r->point[0].unk4;
+    }
+    r->unk7EC += g_frame_dt * r->unk7E8 * r->unk98;
+    r->unk7E8 *= r->unk7F0;
+    if (r->unk7E8 < 0.0f) {
+        r->unk7E8 = 0.0f;
+    }
+}
 
 // A racer far behind the leader: try to move it up, and take some of the rider's unk4F8.
 void func_8003FD60(Racer *p) {
