@@ -169,6 +169,10 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   the loop (`if (msg != X) { ... } else { shutdown; for (;;); }`); that also gives the ROM's
   block order (`sched.c`).
 
+- **Float zeros stored as `mtc1 $zero` + `swc1`** (not `sw $zero`) come from a chain
+  `a = b = c = 0.0f` or a local `f32 zero`; the store order follows the chain from the right.
+- **A shared tail of two branches** is merged by egcs itself: write the same statements in both.
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`obj_find_cell`): the ROM loads a global as
