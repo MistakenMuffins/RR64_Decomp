@@ -55,7 +55,7 @@ s32 func_8004F650(s32 a, s32 b) {
     return b;
 }
 
-s32 RR_pathCross(s32 unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
+s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
     Vec2f q;
     s32 n = 0;
     s32 found;
@@ -360,11 +360,11 @@ s32 func_80050D80(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
 }
 
 void func_80050F64(Racer *r) {
-    Vec2f *v = r->unkF0;
+    RacerF0 *v = r->unkF0;
 
-    if (v->x < 0.0f) {
-        v->x = D_800D7670;
-        r->unkF0->y = r->rider->unk7EC;
+    if (v->unk0 < 0.0f) {
+        v->unk0 = D_800D7670;
+        r->unkF0->unk4 = r->rider->unk7EC;
     }
 }
 

@@ -12,6 +12,22 @@ struct Bike;
 struct RacerInfo;
 struct RacerEC;
 struct Racer104;
+struct RacerF4;
+struct RacerF8;
+struct RacerFC;
+struct Racer100;
+
+// Where a racer is on the track path (Racer.unkF0; see path.c).
+typedef struct RacerF0 {
+    f32 unk0;               // < 0: not on the path
+    f32 unk4;
+    s32 seg;                // path segment
+    f32 dist;
+    f32 t;
+    Vec2f dir;
+    Vec2f unk1C;
+    s16 unk24;
+} RacerF0;
 
 // A racer (0x118 bytes, D_800D8570[]): the rider, the bike and the controls (who drives it).
 typedef struct Racer {
@@ -27,8 +43,11 @@ typedef struct Racer {
     struct Bike *bike;
     struct RacerInfo *info;
     struct RacerEC *unkEC;
-    Vec2f *unkF0;
-    u8 padF4[0x10];
+    RacerF0 *unkF0;
+    struct RacerF4 *unkF4;
+    struct RacerF8 *unkF8;
+    struct RacerFC *unkFC;
+    struct Racer100 *unk100;
     struct Racer104 *unk104;
     u8 pad108[4];
     // Control hooks: unk10C reads the controls (NULL: none), unk110 applies them.
@@ -181,7 +200,8 @@ typedef struct Rider {
     f32 unk98;
     f32 unk9C;
     f32 unkA0;
-    u8 padA4[0x14];
+    f32 unkA4;
+    u8 padA8[0x10];
     Vec3f unkB8;
     Vec3f unkC4;
     Vec3f unkD0;

@@ -125,7 +125,10 @@ segments:
       - [0x5920, .rodata, racer]
       - [0x5950, .rodata, path]
       - [0x59CC, rodata]    # one stray word ("\x04nod"): end of the path file's rodata
-      - [0x59D0, rodata]
+      - [0x59D0, rodata]    # strings only ("Cop" .. "NUL") and a stray word: names for .data tables
+      - [0x5A50, .rodata, cpu]
+      - [0x5AD4, rodata]    # three stray words (0x96, 0x0D000800, 0x14000000): end of the cpu file's rodata
+      - [0x5AE0, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -191,7 +194,9 @@ segments:
       - [0x50244, textbin]    # 12 bytes (00000B62 "_attacki"): end of the racer file, not code
       - [0x50250, c, path]
       - [0x51D4C, textbin]    # 4 bytes, "ticl": end of the path file, not code
-      - [0x51D50, asm]
+      - [0x51D50, c, cpu]
+      - [0x532DC, textbin]    # 4 bytes (0xD89E0480): end of the cpu file, not code
+      - [0x532E0, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 
