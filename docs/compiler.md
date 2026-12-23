@@ -178,7 +178,22 @@ in the compiler, not the source:
   `-fstrict-aliasing`, `-fargument-noalias(-global)`, scheduling flags, without
   `-msplit-addresses`, the pointer as a parameter, a `const` global, a struct field
   or an array element.
-- **So:** the original compiler had that alias rule. It was most likely a later SN
-  `ccn64` built on egcs/gcc 2.95, which would otherwise schedule like egcs 1.1.2.
-  Testing a gcc 2.95-based MIPS compiler is the next step. Until then these
-  functions stay as asm (`nonmatching/view.c`).
+- **So the original compiler could reorder these, and ours can't.** Which compiler,
+  and why, is still open.
+
+### Tested: decompals/old-gcc 0.17 builds (`tools/vendor/oldgcc-*`, run with `-meb`)
+
+`tools/egcs_cc.sh` takes `RR64_CC_DIR` (compiler folder) and `RR64_CFLAGS` (extra flags)
+for tests like these.
+
+- **gcc 2.91.66 (control): the whole build still matches.** Same version as ours,
+  built separately, so these builds are a fair comparison.
+- **gcc 2.95.2: not the original compiler.** Already-matched code changes a lot:
+  `vec.c` grows 0x30 bytes, and 1,217 of 1,657 instructions differ. It doesn't fix the
+  display-list writers either; their globals' loads still stay below the Gfx stores.
+- **Why strict aliasing can't help with these flags.** With `-msplit-addresses`, 2.95.2
+  gives global loads alias set 0 ("may alias anything"), even with `-fstrict-aliasing`.
+  egcs shows no effect from the flag at all.
+- **Ideas not tried yet:** a different SN `ccn64` build (the original toolchain), and
+  libultra's real types (`s32`/`u32` are `long`, Gfx words `unsigned int`) under a
+  compiler that keeps alias sets on split addresses.
