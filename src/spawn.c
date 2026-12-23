@@ -196,7 +196,71 @@ void RR_mathInit(void) {
     RR_atanTableInit();
 }
 
-INCLUDE_ASM("asm/nonmatchings/spawn", func_8004674C);
+void func_8004674C(Owner *o, s32 arg1, u32 kind) {
+    Inst *inst = NULL;
+    s32 m = D_800A174C[kind];
+    s32 i;
+
+    if (kind < 12) {
+        if (D_800D41F0[m] == NULL) {
+            func_8000CD34(&D_800D41F0[m], 0, D_800A148C[m] - D_800A1464[m], D_800A1464[m]);
+            func_8000D424(D_800D41F0[m], 0, 0, &D_800D40C0[m]);
+        }
+        inst = RR_instAlloc();
+        inst->type = 1;
+        inst->owner = o;
+        for (i = 0; i < 3; i++) {
+            inst->lods[i] = RR_nodeListBuildB(D_800D40C0[m].p[i]);
+        }
+        inst->model = inst->lods[0];
+        inst->unk40 = arg1;
+        RR_instListAppend(&D_800A1450, inst);
+    } else if (kind < 24) {
+        if (D_800D3808[m] == NULL) {
+            func_8000CD34(&D_800D3808[m], 0, D_800A1548[m] - D_800A151C[m], D_800A151C[m]);
+            func_8000D424(D_800D3808[m], 0, 0, &D_800D4340[m]);
+        }
+        inst = RR_instAlloc();
+        inst->type = 1;
+        inst->owner = o;
+        for (i = 0; i < 3; i++) {
+            inst->lods[i] = RR_nodeListBuildB(D_800D4340[m].p[i]);
+        }
+        inst->model = inst->lods[0];
+        inst->unk40 = arg1;
+        RR_instListAppend(&D_800A1450, inst);
+    } else if (kind < 27) {
+        if (D_800D42E0[m] == NULL) {
+            func_8000CD34(&D_800D42E0[m], 0, D_800A1510[m] - D_800A1504[m], D_800A1504[m]);
+            func_8000D424(D_800D42E0[m], 0, 0, &D_800D4228[m]);
+        }
+        inst = RR_instAlloc();
+        inst->type = 1;
+        inst->owner = o;
+        for (i = 0; i < 3; i++) {
+            inst->lods[i] = RR_nodeListBuildB(D_800D4228[m].p[i]);
+        }
+        inst->model = inst->lods[0];
+        inst->unk40 = arg1;
+        RR_instListAppend(&D_800A1450, inst);
+    } else if (kind < 37) {
+        if (D_800D4170[m] == NULL) {
+            func_8000CD34(&D_800D4170[m], 0, D_800A14DC[m] - D_800A14B4[m], D_800A14B4[m]);
+            func_8000D424(D_800D4170[m], 0, 0, &D_800D4870[m]);
+        }
+        inst = RR_instAlloc();
+        inst->type = 1;
+        inst->owner = o;
+        for (i = 0; i < 3; i++) {
+            inst->lods[i] = RR_nodeListBuildB(D_800D4870[m].p[i]);
+        }
+        inst->model = inst->lods[0];
+        inst->unk40 = arg1;
+        RR_instListAppend(&D_800A1450, inst);
+    }
+    o->inst = inst;
+    func_80011988(inst, D_800A1450);
+}
 
 u32 func_80046B28(u32 n, s32 slot) {
     u32 mask = 0;
