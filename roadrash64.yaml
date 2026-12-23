@@ -71,7 +71,7 @@ segments:
       - [0x1940, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
-      - [0x145D4, asm]
+      - [0x1479C, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

@@ -1,4 +1,4 @@
-// 2D and 3D vector helpers (0x80012870 - 0x800139D4).
+// 2D and 3D vector helpers (0x80012870 - 0x80013B9C).
 // The original file may start earlier or run further; these are the
 // functions matched so far.
 
@@ -446,4 +446,50 @@ void vtx_copy_pos_color(Vtx *src, Vtx *dst) {
     dst->cn[1] = src->cn[1];
     dst->cn[2] = src->cn[2];
     dst->cn[3] = src->cn[3];
+}
+
+// Distance from p to the infinite line through a and b.
+f32 vec3_line_distance(Vec3f *a, Vec3f *b, Vec3f *p) {
+    Vec3f ab;
+    Vec3f ap;
+    f32 t;
+    f32 d;
+
+    vec3_sub(b, a, &ab);
+    vec3_sub(p, a, &ap);
+    t = vec3_dot(&ab, &ap);
+    t *= t;
+    t /= vec3_dot(&ab, &ab);
+    d = vec3_dot(&ap, &ap) - t;
+    if (d < 0.0f) {
+        d = 0.0f;
+    }
+    return sqrtf(d);
+}
+
+// Distance from p to the line segment a-b.
+f32 vec3_segment_distance(Vec3f *a, Vec3f *b, Vec3f *p) {
+    Vec3f ab;
+    Vec3f ap;
+    f32 t;
+    f32 len_sq;
+    f32 d;
+
+    vec3_sub(b, a, &ab);
+    vec3_sub(p, a, &ap);
+    t = vec3_dot(&ab, &ap);
+    if (t < 0.0f) {
+        return vec3_distance(a, p);
+    }
+    t *= t;
+    len_sq = vec3_dot(&ab, &ab);
+    t /= len_sq;
+    if (t > len_sq) {
+        return vec3_distance(b, p);
+    }
+    d = vec3_dot(&ap, &ap) - t;
+    if (d < 0.0f) {
+        d = 0.0f;
+    }
+    return sqrtf(d);
 }
