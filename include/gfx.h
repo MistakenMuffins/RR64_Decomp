@@ -45,6 +45,10 @@ extern Mtx *D_800B6550[2];      // matrix pool per frame buffer
 #define gDPSetScissor(pkt, ulx, uly, lrx, lry)                                               \
     gCmd(pkt, 0xED000000 | SHIFTL((s32)((ulx) * 4.0f), 12, 12) | SHIFTL((s32)((uly) * 4.0f), 0, 12), \
          SHIFTL((s32)((lrx) * 4.0f), 12, 12) | SHIFTL((s32)((lry) * 4.0f), 0, 12))
+#define gDPSetColorImage(pkt, w, p) gCmd(pkt, 0xFF100000 | SHIFTL((w) - 1, 0, 12), (u32)(p) + 0x80000000)
+#define gDPFillRectangle(pkt, ulx, uly, lrx, lry)                                  \
+    gCmd(pkt, 0xF6000000 | SHIFTL(lrx, 14, 10) | SHIFTL(lry, 2, 10), SHIFTL(ulx, 14, 10) | SHIFTL(uly, 2, 10))
+#define gSPViewport(pkt, v) gCmd(pkt, 0xDC080008, (u32)(v) + 0x80000000)
 #define gSPPerspNormalize(pkt, s) gCmd(pkt, 0xDB0E0000, s)
 #define gSPMatrix(pkt, m, p) gCmd(pkt, 0xDA380000 | (p), (u32)(m) + 0x80000000)
 

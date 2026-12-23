@@ -1,7 +1,6 @@
 // Split-screen views and their cameras (0x80015C10 - 0x80017050).
 #include "common.h"
 #include "gfx.h"
-#include "include_asm.h"
 
 typedef struct ViewCamera {
     Vec3f eye;
@@ -64,6 +63,10 @@ extern u32 g_frame_count;
 extern f32 D_8009DBD8[];
 extern u16 D_800B6DD8;
 extern u16 D_800B6DDA;
+extern s32 D_800B6DDC;      // right edge of the current view
+extern s32 D_800B6DE0;      // bottom edge
+extern void *D_800D6860;    // z buffer
+extern void *D_800D6868[2]; // frame buffers
 void guPerspective(Mtx *m, u16 *norm, f32 fov, f32 aspect, f32 near, f32 far, f32 scale);
 void guLookAt(Mtx *m, f32, f32, f32, f32, f32, f32, f32, f32, f32);
 
@@ -84,7 +87,67 @@ void RR_viewSetLayout(s32 layout) {
     g_view_height = h;
 }
 
-INCLUDE_ASM("asm/nonmatchings/view", func_80015CFC);
+// Makes view i current: its scale, offset and edges (shrunk by border), the viewport and the
+// scissor. With clear, also fills the view's part of the z buffer and the frame buffer.
+void func_80015CFC(s32 i, s32 border, u16 clear) {
+    Gfx *gfx = g_gfx_head;
+    s32 row;
+    s32 col;
+    f32 sx;
+    f32 sy;
+    ViewportList *l;
+
+    if (i != g_view_current || g_view_dirty) {
+        row = i / g_view_cols[g_view_layout];
+        col = i - row * g_view_cols[g_view_layout];
+        g_view_current = i;
+        g_view_dirty = 0;
+        g_view_scale_x = 1.0f / g_view_cols[g_view_layout];
+        g_view_scale_y = 1.0f / g_view_rows[g_view_layout];
+        g_view_x = col * g_view_width;
+        g_view_y = row * g_view_height;
+        D_800B6DDC = g_view_x + g_view_width;
+        D_800B6DE0 = g_view_y + g_view_height;
+        if (border) {
+            g_view_x += border;
+            g_view_y += border;
+            D_800B6DDC -= border;
+            D_800B6DE0 -= border;
+        }
+    } else {
+        row = i / g_view_cols[g_view_layout];
+        col = i - row * g_view_cols[g_view_layout];
+    }
+    sx = g_screen_width * 2 * g_view_scale_x;
+    sy = g_screen_height * 2 * g_view_scale_y;
+    l = D_8009CB90;
+    l->vp[g_view_current].vp.vscale[0] = sx;
+    l->vp[g_view_current].vp.vscale[1] = sy;
+    l->vp[g_view_current].vp.vscale[2] = 0x1FF;
+    l->vp[g_view_current].vp.vscale[3] = 0;
+    l->vp[g_view_current].vp.vtrans[0] = sx + g_screen_width * col * 4 * g_view_scale_x;
+    l->vp[g_view_current].vp.vtrans[1] = sy + g_screen_height * row * 4 * g_view_scale_y;
+    l->vp[g_view_current].vp.vtrans[2] = 0x1FF;
+    l->vp[g_view_current].vp.vtrans[3] = 0;
+    gSPViewport(gfx++, &D_8009CB90->vp[g_view_current]);
+    gDPSetScissor(gfx++, 0, 0, g_screen_width, g_screen_height);
+    if (clear) {
+        gDPSetScissor(gfx++, 0, 0, g_screen_width, g_screen_height);
+        gCmd(gfx++, 0xE200001C, 0x0F0A4000);
+        gCmd(gfx++, 0xE3000A01, 0x300000);
+        gDPSetColorImage(gfx++, g_screen_width, D_800D6860);
+        gCmd(gfx++, 0xF7000000, 0xFFFCFFFC);
+        gDPFillRectangle(gfx++, g_view_x - border, g_view_y - border, D_800B6DDC + border,
+                         D_800B6DE0 + border);
+        gDPSetColorImage(gfx++, g_screen_width, D_800D6868[g_gfx_buffer]);
+        gCmd(gfx++, 0xF7000000, 0x84218421);
+        gDPFillRectangle(gfx++, g_view_x - border, g_view_y - border, D_800B6DDC + border,
+                         D_800B6DE0 + border);
+        gCmd(gfx++, 0xE3000A01, 0);
+    }
+    gDPSetScissor(gfx++, g_view_x, g_view_y, D_800B6DDC, D_800B6DE0);
+    g_gfx_head = gfx;
+}
 
 // Full-screen x to the current view's x.
 f32 RR_viewMapX(f32 x) {
