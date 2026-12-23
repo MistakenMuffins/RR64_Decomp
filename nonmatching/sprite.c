@@ -6,7 +6,7 @@
 //   loop rereads it above the `sh` of the flags; egcs rereads after each store through a
 //   pointer (the known alias limitation). The whole-bank path differs the same way (it rereads
 //   bank between the three stores).
-// RR_spriteRender (0x18E0) and RR_spriteRenderQueue (0x768): not tried. Both write display lists
+// RR_spriteRender (0x18E0): not tried. It writes display lists
 //   with globals (g_gfx_head, D_8009DCB0..), where the known global-load limitation hits.
 // Types and prototypes: see src/sprite.c.
 
