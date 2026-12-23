@@ -9,6 +9,7 @@ egcs writes a few GNU-as/ELF-only directives that asn64 rejects:
   .include "asm/nonmatchings/..."       inlined, converted from splat's GNU syntax
                                          (INCLUDE_ASM; see convert_splat below)
   .include "include/labels.inc"          dropped (GNU-as macros)
+  .string "..." / .ascii "..."           -> .byte lists (asn64 has no .string)
 Output uses CRLF line endings, which asn64 requires.
 
 Usage: python tools/sn_fixup.py in.s out.s
@@ -69,6 +70,30 @@ def convert_splat(path: str) -> list[str]:
     return out
 
 
+def string_bytes(body: str) -> list[int]:
+    """Decode the C-style escapes egcs writes inside a .string/.ascii operand."""
+    out: list[int] = []
+    i = 0
+    while i < len(body):
+        c = body[i]
+        if c != "\\":
+            out.append(ord(c))
+            i += 1
+            continue
+        i += 1
+        c = body[i]
+        if c in "01234567":
+            j = i
+            while j < len(body) and j < i + 3 and body[j] in "01234567":
+                j += 1
+            out.append(int(body[i:j], 8) & 0xFF)
+            i = j
+            continue
+        out.append({"n": 10, "t": 9, "r": 13, "b": 8, "f": 12, "v": 11, "a": 7}.get(c, ord(c)))
+        i += 1
+    return out
+
+
 def fixup(text: str) -> str:
     seen_labels: set[str] = set()
     local_syms: set[str] = set()
@@ -82,6 +107,12 @@ def fixup(text: str) -> str:
                 out += convert_splat(inc)
             elif not inc.endswith("labels.inc"):
                 out.append(line)
+            continue
+        m = re.match(r'\.(string|ascii)\s+"(.*)"$', s)
+        if m:
+            data = string_bytes(m.group(2)) + ([0] if m.group(1) == "string" else [])
+            for k in range(0, len(data), 16):
+                out.append("\t.byte\t" + ",".join(str(b) for b in data[k:k + 16]))
             continue
         if s == ".section .text":
             out.append("\t.text")

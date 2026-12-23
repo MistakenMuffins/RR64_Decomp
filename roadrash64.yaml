@@ -91,6 +91,10 @@ segments:
       - [0x1B60, .rodata, sprite]
       - [0x1B64, rodata]    # one float (sprite_render's); keeps the next piece 8-aligned
       - [0x1B68, rodata]    # rest of sprite_render's and sprite_render_queue's (asm), then the next files'
+      - [0x1F34, .rodata, frontend]
+      - [0x1F78, rodata]    # legal text and pak messages, used only from .data
+      - [0x2238, .rodata, frontend_b]
+      - [0x2340, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -123,7 +127,9 @@ segments:
       - [0x20560, c, save]
       - [0x21BE0, c, audio]
       - [0x220F4, textbin]    # 12 bytes, a zero word and "\0\x08.115fa": end of a file, not code
-      - [0x22100, asm]
+      - [0x22100, c, frontend]
+      - [0x2270C, c, frontend_b]    # rest of frontend.c, split off so the rodata lines up
+      - [0x230CC, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

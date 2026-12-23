@@ -18,3 +18,6 @@ D_B1E084D0_end = 0xB1E08540;
 D_B1E08540_end = 0xB1E085B0;
 D_B1E085B0_end = 0xB1E08620;
 D_B1E08620_end = 0xB1E08690;
+
+/* " CONTINUE" in src/frontend_b.c's rodata: the later screens (still asm) use the same string. */
+D_800016FC = 0x800016FC;
