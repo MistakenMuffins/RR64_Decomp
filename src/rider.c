@@ -1254,7 +1254,7 @@ s16 RR_angleQuadrant(f32 a) {
     return (a + 3.1415927f) / 1.5707964f;
 }
 
-// Not matched yet (notes in nonmatching/rider.c); the next 3 functions' constants:
+// func_8003F158's constants (not matched yet):
 const f32 D_80004814 = 1.0f;
 const f32 D_80004818 = 1.4660766f;
 const f32 D_8000481C = 1.4660766f;
@@ -1265,8 +1265,33 @@ const f32 D_8000482C = 0.034906585f;
 const f32 D_80004830 = 0.4537856f;
 const f32 D_80004834 = 1.4922565f;
 const f32 D_80004838 = 0.5235988f;
-const f32 D_8000483C = 1.0f;
-const f32 D_80004840 = 0.5f;
+INCLUDE_ASM("asm/nonmatchings/rider", func_8003F158);
+
+void func_8003F3B0(Rider *r) {
+    Body *b = &r->body;
+    Vec3f imp;
+    Vec3f ang;
+    f32 v;
+    f32 c;
+    f32 k;
+    f32 t;
+
+    if (r->unk100 == 2) {
+        v = RR_vec3Dot(&b->impulse, &r->unkD0);
+        c = RR_vec3Dot(&b->axis_z, &r->unkD0);
+        t = c * c;
+        t = 1.0f - t;
+        t = r->body.mass * r->unk28 * r->unk28 * t * b->inv_inertia.x + 1.0f;
+        k = -v * 0.5f / t;
+        RR_vec3Scale(&r->unkD0, &imp, k);
+        RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
+        RR_vec3Cross(&imp, &b->axis_z, &ang);
+        RR_vec3Scale(&ang, &ang, r->unk28);
+        RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
+    }
+    RR_vec3Zero(&r->unkF4);
+}
+
 const f32 D_80004844 = 0.75f;
 const f32 D_80004848 = 1.5f;
 const f32 D_8000484C = 0.375f;
@@ -1301,8 +1326,6 @@ const f32 D_800048C4 = -3.6128316f;
 const f32 D_800048C8 = 57.29578f;
 const f32 D_800048CC = 0.5566f;
 const f32 D_800048D0 = 4.0f;
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003F158);
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003F3B0);
 INCLUDE_ASM("asm/nonmatchings/rider", func_8003F4D4);
 
 // A racer far behind the leader: try to move it up, and take some of the rider's unk4F8.

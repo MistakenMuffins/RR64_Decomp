@@ -416,29 +416,3 @@ void func_8003D710(Rider *r, RiderPoint *p) {
     }
     p->unkB0 = 0.0f;
 }
-
-// 11 of 73 differ: float temporary registers in the denominator (order is right). The ROM puts
-// c * c in $f8 and reuses c's $f0 for unk28; egcs computes c * c in place. The ROM's multiply
-// order is (mass * unk28 * unk28) * (1 - c * c) (12 that way here). Declaration order (all 24),
-// separate statements for the product or the denominator: no change.
-void func_8003F3B0(Rider *r) {
-    Body *b = &r->body;
-    Vec3f imp;
-    Vec3f ang;
-    f32 m;
-    f32 v;
-    f32 c;
-    f32 k;
-
-    if (r->unk100 == 2) {
-        v = RR_vec3Dot(&b->impulse, &r->unkD0);
-        c = RR_vec3Dot(&b->axis_z, &r->unkD0);
-        k = -v * 0.5f / ((1.0f - c * c) * (r->body.mass * r->unk28 * r->unk28) * b->inv_inertia.x + 1.0f);
-        RR_vec3Scale(&r->unkD0, &imp, k);
-        RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
-        RR_vec3Cross(&imp, &b->axis_z, &ang);
-        RR_vec3Scale(&ang, &ang, r->unk28);
-        RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
-    }
-    RR_vec3Zero(&r->unkF4);
-}
