@@ -2,9 +2,8 @@
 // intro, the menu backdrop, the "Welcome to Level" screen and the per-state backdrops. The
 // original file goes on past 0x80022C90 (bigger menu screens, still asm).
 #include "common.h"
+#include "sprite.h"
 #include "race.h"
-
-typedef struct SpriteBank SpriteBank;
 
 extern s32 g_screen_width;
 extern s32 g_screen_height;

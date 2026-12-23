@@ -1,13 +1,8 @@
 // Display-list colour setters (0x8001F700 - 0x8001F960): the env and prim colours, with a
 // copy of the last values set kept in globals.
 #include "common.h"
+#include "gfx.h"
 
-typedef struct {
-    u32 w0;
-    u32 w1;
-} GfxCmd;
-
-extern GfxCmd *g_gfx_head;
 extern s16 g_env_r;
 extern s16 g_env_g;
 extern s16 g_env_b;
@@ -16,10 +11,8 @@ extern s16 g_prim_g;
 extern s16 g_prim_b;
 extern s16 g_prim_a;
 
-#define SHIFTL(v, s, w) (((u32)(v) & ((1 << (w)) - 1)) << (s))
-
 void RR_envColorSet(u8 *c) {
-    GfxCmd *g;
+    Gfx *g;
 
     g_env_r = c[0];
     g_env_g = c[1];
@@ -30,7 +23,7 @@ void RR_envColorSet(u8 *c) {
 }
 
 void RR_envColorWhite(void) {
-    GfxCmd *g;
+    Gfx *g;
 
     g_env_r = 255;
     g_env_g = 255;
@@ -41,7 +34,7 @@ void RR_envColorWhite(void) {
 }
 
 void RR_envColorBlack(void) {
-    GfxCmd *g;
+    Gfx *g;
 
     g_env_r = 0;
     g_env_g = 0;
@@ -52,7 +45,7 @@ void RR_envColorBlack(void) {
 }
 
 void RR_primColorClear(void) {
-    GfxCmd *g;
+    Gfx *g;
 
     g_prim_r = 0;
     g_prim_g = 0;
@@ -64,7 +57,7 @@ void RR_primColorClear(void) {
 }
 
 void RR_primColorWhite(void) {
-    GfxCmd *g;
+    Gfx *g;
 
     g_prim_r = 255;
     g_prim_g = 255;
@@ -76,7 +69,7 @@ void RR_primColorWhite(void) {
 }
 
 void RR_primColorSet(u8 *c) {
-    GfxCmd *g;
+    Gfx *g;
 
     g_prim_r = c[0];
     g_prim_g = c[1];
@@ -88,7 +81,7 @@ void RR_primColorSet(u8 *c) {
 }
 
 void RR_primColorGrey(s32 v) {
-    GfxCmd *g;
+    Gfx *g;
 
     g_prim_r = v;
     g_prim_g = v;

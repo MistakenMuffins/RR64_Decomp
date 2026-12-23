@@ -3,9 +3,8 @@
 // the two gang bike-range tests. Split off from frontend_c.c because five big asm screens
 // (RR_raceSetupRender .. RR_nameEntryRender) and their rodata sit in between.
 #include "common.h"
+#include "sprite.h"
 #include "race.h"
-
-typedef struct SpriteBank SpriteBank;
 
 extern s32 g_screen_width;
 extern s32 g_screen_height;

@@ -2,6 +2,7 @@
 // plus RR_memLayoutInit, which sets the pool sizes and allocates the framebuffers and work
 // buffers for low (320x240) or high (640x240) resolution.
 #include "common.h"
+#include "gfx.h"
 
 typedef struct Link {
     void *unk0;
@@ -50,7 +51,6 @@ extern u8 *D_800D6858;
 extern void *D_800D6860;
 extern void *D_800D6868[2];
 extern void *D_800AC658[2];
-extern void *D_800B6550[2];
 
 // Allocates the pool (D_800BC9A4 links) and chains them all into the free list.
 void RR_linkPoolInit(void) {

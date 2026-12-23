@@ -2,38 +2,9 @@
 // in per sprite on first use, a per-frame queue of sprites to draw (RR_spriteDraw), and the
 // code that turns the queue into display lists.
 #include "common.h"
+#include "gfx.h"
+#include "sprite.h"
 #include "include_asm.h"
-
-typedef struct SpriteEntry {
-    u32 offset;     // pixels, from the bank's data
-    u32 unk4;
-    u16 width;
-    u16 unkA;
-    u16 height;
-    u16 fmt;        // 4: 4-bit pixels
-    u16 flags;      // 1: no palette
-    u16 palette;    // index into the palette table
-    u16 slot;       // streamed banks: index into slots
-    u16 unk16;
-} SpriteEntry; // 0x18
-
-typedef struct SpriteSlot {
-    void *pixels;
-    void *palette;
-    u16 flags;      // 1: loaded, 2: loading
-    u16 age;        // frames since last drawn
-} SpriteSlot; // 0xC
-
-typedef struct SpriteBank {
-    s32 entries;    // offset of the SpriteEntry table, from the bank
-    s32 unk4;
-    s32 palettes;   // offset of the palette offset table, from the bank
-    u8 *data;       // whole banks: pixels and palettes
-    u32 rom;        // ROM address of the pixels and palettes
-    s32 streamed;
-    SpriteSlot *slots;
-    u32 slot_count;
-} SpriteBank;
 
 typedef struct SpriteLoad {
     SpriteBank *bank;
@@ -62,20 +33,6 @@ typedef struct SpriteQueued {
     u16 unk48;
 } SpriteQueued; // 0x4C
 
-typedef struct Viewport {
-    s16 vscale[4];
-    s16 vtrans[4];
-} Viewport;
-
-typedef struct ViewportList {
-    u8 pad[0x100];
-    Viewport vp[1];
-} ViewportList;
-
-typedef struct Mtx {
-    s32 m[16];
-} Mtx;
-
 extern void *RR_heapAlloc(s32 heap, s32 size);
 extern void func_8000CC70(void *dst, s32 size, u32 rom, u16 *done, s32 arg4, s32 arg5);
 extern void func_8000CD34(void *dst, s32 heap, s32 size, u32 rom);
@@ -84,12 +41,9 @@ extern void guMtxCatF(f32 a[4][4], f32 b[4][4], f32 out[4][4]);
 void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry *e, s32 arg4);
 void RR_spriteStreamIn(SpriteBank *bank, u16 id, u16 flags);
 
-extern ViewportList *D_8009CB90;
 extern s32 g_view_current;
 extern s32 D_8009DBD4;          // matrix buffer
 extern s32 g_gfx_buffer;
-extern Mtx D_800B6568[][3][2];  // perspective
-extern Mtx D_800B6DE8[][3][2];  // look-at
 extern f32 D_800BC9D8[][4][4];  // view * projection per view
 extern u16 g_sprite_counts[2];
 extern SpriteQueued g_sprite_queue[2][96];
@@ -98,12 +52,10 @@ extern SpriteLoad *g_sprite_loads;   // pending streamed loads
 
 // The current view's viewport (scale x/y, translation x/y) in pixels.
 void RR_spriteLoadViewport(void) {
-    ViewportList *l = (ViewportList *)((Viewport *)D_8009CB90 + g_view_current);
-
-    g_sprite_viewport[0] = l->vp[0].vscale[0] * 0.25f;
-    g_sprite_viewport[1] = l->vp[0].vscale[1] * 0.25f;
-    g_sprite_viewport[2] = l->vp[0].vtrans[0] * 0.25f;
-    g_sprite_viewport[3] = l->vp[0].vtrans[1] * 0.25f;
+    g_sprite_viewport[0] = D_8009CB90->vp[g_view_current].vp.vscale[0] * 0.25f;
+    g_sprite_viewport[1] = D_8009CB90->vp[g_view_current].vp.vscale[1] * 0.25f;
+    g_sprite_viewport[2] = D_8009CB90->vp[g_view_current].vp.vtrans[0] * 0.25f;
+    g_sprite_viewport[3] = D_8009CB90->vp[g_view_current].vp.vtrans[1] * 0.25f;
 }
 
 // D_800BC9D8[view] = look-at * perspective of the view's camera i.

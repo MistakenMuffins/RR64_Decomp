@@ -3,6 +3,7 @@
 // Split off from frontend_b.c because RR_codeRewardRender and RR_optionsMenuRender (asm) and their
 // rodata sit in between. The original file goes on past 0x800256C0 (asm).
 #include "common.h"
+#include "sprite.h"
 #include "include_asm.h"
 
 // The last constant of RR_optionsMenuRender (asm, before this piece). Defined here so this
@@ -44,7 +45,6 @@ void RR_viewBuildMatrices(void);
 void RR_eulerToQuat(Vec3f *e, f32 *q);
 void RR_vec3Copy(Vec3f *src, Vec3f *dst);
 void func_8000F9E8(Model *m, s32 b);
-typedef struct SpriteBank SpriteBank;
 extern s32 g_screen_width;
 extern s32 g_screen_height;
 extern SpriteBank *g_ui_sprites;

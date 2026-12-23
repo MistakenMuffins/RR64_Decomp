@@ -5,9 +5,8 @@
 // original file (0x8002F364 - 0x800301FC): the button hints at the bottom of the menus, the box
 // queue, RR_rectFill and the button-glyph string drawer.
 #include "common.h"
+#include "sprite.h"
 #include "include_asm.h"
-
-typedef struct SpriteBank SpriteBank;
 
 // A filled box waiting in the box queue (RR_boxQueue).
 typedef struct {

@@ -1,5 +1,6 @@
 // Split-screen views and their cameras (0x80015C10 - 0x80017050).
 #include "common.h"
+#include "gfx.h"
 #include "include_asm.h"
 
 typedef struct ViewCamera {
@@ -47,23 +48,11 @@ extern f32 g_view_aspect;     // aspect ratio
 extern ViewCamera g_view_cameras[];
 extern ViewBasis g_view_bases[][3];
 
-typedef struct Gfx {
-    u32 w0, w1;
-} Gfx;
-
-typedef struct Mtx {
-    s32 m[16];
-} Mtx;
-
-extern Gfx *g_gfx_head;
 extern s32 g_gfx_buffer;
 extern s32 D_8009DBD4;      // frame buffer the view matrices were built for
 extern s32 D_8009DBEC;      // basis whose matrices are loaded
 extern f32 D_8009DBE4;
 extern u16 D_800B73E8[][3][2];     // perspective normalisation: view, basis, buffer
-extern Mtx D_800B6568[][3][2];     // projection matrices
-extern Mtx D_800B6DE8[][3][2];     // view matrices
-extern Mtx *D_800B6550[2];  // matrix pool per frame buffer
 extern u32 D_800B0810;      // matrices used this frame
 extern u32 D_8009DBE8;      // most matrices used in any frame
 
@@ -71,15 +60,12 @@ void _bcopy(void *src, void *dst, s32 size);
 void guMtxF2L(f32 (*mf)[4], Mtx *m);
 void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 (*mf)[4]);
 
-#define gSPPerspNormalize(pkt, s) { Gfx *_g = (Gfx *)(pkt); _g->w0 = 0xDB0E0000; _g->w1 = (s); }
 extern u32 g_frame_count;
 extern f32 D_8009DBD8[];
 extern u16 D_800B6DD8;
 extern u16 D_800B6DDA;
 void guPerspective(Mtx *m, u16 *norm, f32 fov, f32 aspect, f32 near, f32 far, f32 scale);
 void guLookAt(Mtx *m, f32, f32, f32, f32, f32, f32, f32, f32, f32);
-
-#define gSPMatrix(pkt, m, p) { Gfx *_g = (Gfx *)(pkt); _g->w0 = 0xDA380000 | (p); _g->w1 = (u32)(m) + 0x80000000; }
 
 void RR_viewSetLayout(s32 layout) {
     s32 w;
