@@ -1,7 +1,7 @@
 // Track path as a chain of 2D quadratic Bezier segments (0x8004F650 - 0x80051148). The segments
 // (0x50 bytes each, D_800A21C8) are built from the track nodes (D_800A6544) by RR_pathBuild;
 // the rest find where a line from a point crosses the path, and nudge the control points.
-// func_8004F9C0 and func_8004FF40 don't match yet (notes in nonmatching/path.c).
+// func_8004FF40 doesn't match yet (notes in nonmatching/path.c).
 #include "common.h"
 #include "include_asm.h"
 #include "bike.h"
@@ -9,7 +9,10 @@
 #include "path.h"
 
 extern s32 D_800A21C0;      // start segment
+extern f32 D_800A21D0;      // curvature limit
+extern f32 D_800A21D4;      // how far to move the control points
 
+void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 s32 func_80017888(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *dist);
 f32 RR_clampF(f32 x, f32 min, f32 max);
@@ -112,9 +115,111 @@ void func_8004F8A8(s32 i, f32 k) {
     }
 }
 
-const f32 D_80004D5C = 1.0f;
-const f32 D_80004D60 = -1.0f;
-const f32 D_80004D64 = 0.5f;
+// Nudges control points along the path. A run of gentle segments bending the same way moves only if it
+// strays more than twice D_800A21D4 from its chord; inside a sharp run each segment moves by its
+// distance from the chord, at most D_800A21D4.
+void func_8004F9C0(void) {
+    Vec2f p0;
+    Vec2f p1;
+    Vec2f q;
+    Vec2f out;
+    f32 side;
+    s32 i;
+    s32 j;
+    s32 n;
+    s32 best;               // straightest segment of the run
+    f32 low;
+    f32 dir;
+    f32 max;
+    f32 d;
+
+    for (i = 0; i < D_800A21C4; i = j + 1) {
+        if (fabsf(D_800A21C8[i].unk28) <= D_800A21D0) {
+            if (D_800A21C8[i].unk28 >= 0.0f) {
+                side = 1.0f;
+            } else {
+                side = -1.0f;
+            }
+            best = i;
+            low = fabsf(D_800A21C8[i].unk28);
+            j = i + 1;
+            dir = side;
+            while (j < D_800A21C4 &&
+                   (fabsf(D_800A21C8[j].unk28) < D_800A21D0 ||
+                    ((j & 1) && (D_800A21C8[j].unk28 >= 0.0f ? dir == 1.0f : dir == -1.0f))) &&
+                   (D_800A21C8[j].unk28 >= 0.0f ? dir == 1.0f : dir == -1.0f)) {
+                if (fabsf(D_800A21C8[j].unk28) < low) {
+                    best = j;
+                    low = fabsf(D_800A21C8[j].unk28);
+                }
+                j++;
+            }
+            j--;
+            max = 0.0f;
+            RR_vec2Copy(&D_800A21C8[i].a, &p0);
+            RR_vec2Copy(&D_800A21C8[j].b, &p1);
+            for (n = i; n <= j; n++) {
+                RR_bezier2Point(&D_800A21C8[n].a, &D_800A21C8[n].b, &D_800A21C8[n].c, &q, 0.5f);
+                d = RR_vec2SegmentNearest(&p0, &p1, &q, &out, &side);
+                if (max < d) {
+                    max = d;
+                }
+                if (n != j) {
+                    // the same point again
+                    RR_bezier2Point(&D_800A21C8[n].a, &D_800A21C8[n].b, &D_800A21C8[n].c, &q, 0.5f);
+                    d = RR_vec2SegmentNearest(&p0, &p1, &q, &out, &side);
+                    if (max < d) {
+                        max = d;
+                    }
+                }
+                D_800A21C8[n].flags |= side > 0.0f ? 2 : 4;
+            }
+            if (max > 2.0f * D_800A21D4) {
+                // ramp up to the straightest segment, then back down
+                if (best - i > 0) {
+                    f32 k = 0.0f;
+                    f32 step = D_800A21D4 / (best - i);
+
+                    for (n = i; n <= best; n++) {
+                        func_8004F8A8(n, k * side);
+                        k += step;
+                    }
+                } else {
+                    func_8004F8A8(i, D_800A21D4 * side);
+                }
+                if (j - best > 0) {
+                    f32 step = D_800A21D4 / (j - best);
+                    f32 k = D_800A21D4;
+
+                    for (n = best + 1; n <= j; n++) {
+                        k -= step;
+                        func_8004F8A8(n, k * side);
+                    }
+                }
+            }
+        } else {
+            for (j = i; j < D_800A21C4; j++) {
+                if (!(fabsf(D_800A21C8[j].unk28) > D_800A21D0)) {
+                    break;
+                }
+            }
+            j--;
+            RR_vec2Copy(&D_800A21C8[i].a, &p0);
+            RR_vec2Copy(&D_800A21C8[j].b, &p1);
+            for (n = i + 1; n <= j - 1; n++) {
+                RR_bezier2Point(&D_800A21C8[n].a, &D_800A21C8[n].b, &D_800A21C8[n].c, &q, 0.5f);
+                d = RR_vec2SegmentNearest(&p0, &p1, &q, &out, &side);
+                if (d > D_800A21D4) {
+                    func_8004F8A8(n, D_800A21D4 * side);
+                } else {
+                    func_8004F8A8(n, d * side);
+                }
+                D_800A21C8[n].flags |= 1;
+            }
+        }
+    }
+}
+
 const char D_80004D68[] = "(%f, %f) -- ";
 const char D_80004D78[] = "(%f, %f)\n";
 const f32 D_80004D84 = 1.0f;
@@ -126,8 +231,6 @@ const f32 D_80004D98 = 10.0f;
 const f32 D_80004D9C = 200.0f;
 const f32 D_80004DA0 = 0.5f;
 const f32 D_80004DA4 = 20000.0f;
-
-INCLUDE_ASM("asm/nonmatchings/path", func_8004F9C0);
 
 INCLUDE_ASM("asm/nonmatchings/path", func_8004FF40);
 

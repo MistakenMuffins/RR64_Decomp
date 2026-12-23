@@ -12,9 +12,14 @@ typedef struct PathSeg {
     s32 node;               // track node the segment starts at
     f32 unk1C;              // lowest t
     f32 unk20;              // highest t
-    f32 unk24;
-    f32 unk28;
-    u8 pad2C[0x24];
+    f32 unk24;              // t of the turning point
+    f32 unk28;              // curvature
+    Vec2f mid;              // point at unk24
+    Vec3f normal;           // ground normal there
+    f32 unk40;              // slope along the path: cosine
+    f32 unk44;              // slope across it: sine
+    f32 unk48;              // and cosine
+    s32 flags;              // 1: sharp bend, 2/4: gentle run, by side
 } PathSeg;
 
 // A track node (0x10 bytes): widths left and right of the path (4, 5: units of 0.15; 6, 7: two
@@ -32,5 +37,7 @@ typedef struct PathNode {
 extern s32 D_800A21C4;      // segment count
 extern PathSeg *D_800A21C8;
 extern PathNode *D_800A6544;
+
+typedef char PathSeg_size_check[(sizeof(PathSeg) == 0x50) ? 1 : -1];
 
 #endif
