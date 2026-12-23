@@ -18,7 +18,7 @@ void osSpTaskLoad(OSTask *task);
 void osSpTaskStartGo(OSTask *task);
 void osSpTaskYield(void);
 s32 osSpTaskYielded(OSTask *task);
-void func_80058CBC(void);
+void RR_musicStop(void);
 void func_8000B2D0(void);
 
 extern u8 D_800A8920[];     // VI mode
@@ -77,7 +77,7 @@ void RR_schedRetraceThread(void *arg) {
                 break;
             case 4:
                 osViBlack(1);
-                func_80058CBC();
+                RR_musicStop();
                 D_8009CC50 = 0;
                 func_8000B2D0();
                 for (;;) {

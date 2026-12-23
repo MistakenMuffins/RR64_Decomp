@@ -5,6 +5,7 @@
 // a running frames-per-second figure in D_800A1828.
 #include "common.h"
 #include "sched.h"
+#include "sound.h"
 #include "state.h"
 
 extern u16 D_800A2190;
@@ -13,11 +14,7 @@ extern f32 D_800A2198;
 extern f32 D_800A219C;
 extern f32 D_800A21A0;
 extern f32 D_800A21A4;
-extern s32 D_800A4834;
-extern f32 g_frame_dt;
-extern f32 g_frame_dt_sq;
 extern f32 D_8009CBB0;
-extern f32 g_frame_rate;
 extern OSMesgQueue D_800B07B8;
 extern OSMesgQueue D_800B07F0;
 
@@ -25,8 +22,6 @@ u32 RR_profileLap(void);
 void func_8000B1DC(f32 t);
 void func_8000B1C8(void);
 void func_8000BF8C(s32 arg0);
-s32 func_800589B4(f32 clock, s32 arg1);
-void func_80058DBC(void);
 void RR_gameStateTick(void);
 
 void RR_gameFrame(void) {
@@ -53,8 +48,8 @@ void RR_gameFrame(void) {
     g_state_table[g_state].tick();
     g_state_table[g_state].update();
     g_state_table[g_state].post();
-    D_800A4834 = func_800589B4(g_clock, D_800A4834);
-    func_80058DBC();
+    g_sound_events = RR_soundEventsUpdate(g_clock, g_sound_events);
+    RR_musicUpdate();
     D_800A21A0 = RR_profileLap() * 0.0002133f;
     func_8000B1C8();
     g_state_frames++;

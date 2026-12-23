@@ -17,7 +17,7 @@ extern Vec2f D_800D4978[];
 extern f32 D_800A21B0;
 extern f32 D_800A21B4;
 
-void func_8005980C(Rider *r);
+void RR_riderSoundsUpdate(Rider *r);
 void RR_vec2Copy(Vec2f *src, Vec2f *dst);
 f32 RR_vec2Length(Vec2f *v);
 f32 RR_clampF(f32 x, f32 min, f32 max);
@@ -52,7 +52,7 @@ void func_8004EAD0(Racer *r) {
 
     a = b = 0;
     c = d = 0.0f;
-    func_8005980C(r->rider);
+    RR_riderSoundsUpdate(r->rider);
     RR_vec3Zero(&v);
     if (r->unk10C != NULL) {
         r->unk10C(r, &a, &b, &c, &d, &v);
@@ -93,7 +93,7 @@ void func_8004EB6C(Racer *r) {
     f32 b;
     f32 lean;
 
-    func_8005980C(rd);
+    RR_riderSoundsUpdate(rd);
     func_8004F494(r);
     func_8004F588(r);
     if (g_clock > q->unk8C) {

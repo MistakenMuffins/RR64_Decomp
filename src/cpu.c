@@ -26,8 +26,8 @@ extern s32 D_800A6418;
 
 s32 RR_pathCross(Racer *r, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
 void func_80050F64(Racer *r);
-void func_800597A0(Rider *r);
-void func_8005980C(Rider *r);
+void RR_riderSoundsReset(Rider *r);
+void RR_riderSoundsUpdate(Rider *r);
 f32 RR_randF(f32 max);
 f32 RR_rand01(void);
 s32 RR_randI(s32 n);
@@ -93,7 +93,7 @@ void func_80051150(Racer *r, s32 arg1) {
         e->unk40[i] = 0;
     }
     RR_pathCross(r, (Vec2f *)&rd->body.pos, &f->seg, &r->unk104->unk4, &t, &out, &f->dir);
-    func_800597A0(r->rider);
+    RR_riderSoundsReset(r->rider);
 }
 
 void func_80051268(Racer *r) {
@@ -142,7 +142,7 @@ void func_800512C8(Racer *r, s32 arg1) {
     r->unkF0->unk24 = 0;
     func_8004F478(r);
     func_8004F55C(r);
-    func_800597A0(r->rider);
+    RR_riderSoundsReset(r->rider);
 }
 
 void func_80051428(Racer *r) {
@@ -535,7 +535,7 @@ void RR_cpuFollowPath(Racer *r) {
     s32 idx;
     s32 seg;
 
-    func_8005980C(rd);
+    RR_riderSoundsUpdate(rd);
     func_8004F494(r);
     if (0.0f <= f->unk0) {
         if (g_state_frames % 28 == r->unk0 * 2) {
@@ -562,7 +562,7 @@ void RR_cpuFollowPath(Racer *r) {
 }
 
 void func_8005264C(Racer *r) {
-    func_8005980C(r->rider);
+    RR_riderSoundsUpdate(r->rider);
 }
 
 f32 func_80052668(Racer *r) {

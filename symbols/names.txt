@@ -501,3 +501,36 @@ RR_attackSide = 0x80055350;          // side to hit on: 1 or -1, towards the nea
 RR_attackPoint = 0x800554B8;         // (out, r, move): where the blow of a move lands
 RR_racerNearest = 0x800555E4;        // the nearest racer (RacerInfo.nearest)
 RR_bendSide = 0x800555F0;            // (radius): which way the path bends: 1, -1 or 0
+// sound_event.c
+RR_soundPlay = 0x80058600;           // (sound, vol, pan, restart, priority): a handle, -1 if vol <= 18
+RR_soundPlayFreq = 0x80058650;       // the same plus a frequency offset; 1 if played
+RR_soundPlayLater = 0x800586D0;      // (delay, sound, vol, pan, restart, priority), integer vol and pan
+RR_soundPlayLaterFreq = 0x8005878C;  // the same plus a frequency offset
+RR_soundEventPoolInit = 0x8005884C;
+RR_soundEventListInit = 0x80058894;  // returns an empty list (was a false __udiv_w_sdiv signature match)
+RR_soundEventAlloc = 0x8005889C;
+RR_soundEventInsert = 0x800588BC;    // (e, list): files e by its time, returns the new head
+RR_soundEventFree = 0x80058924;
+RR_soundEventRun = 0x80058938;       // plays it (sound -1: stops all songs)
+RR_soundEventsUpdate = 0x800589B4;   // (now, list): runs the due events, returns the new head
+g_sound_event_free = 0x800A4830;
+g_sound_events = 0x800A4834;         // SoundEvent *: waiting events, sorted by time
+g_sound_event_pool = 0x800D5AF0;     // SoundEvent[5]
+// music.c
+RR_musicInit = 0x80058A70;           // (music, tracks)
+RR_musicPlay = 0x80058B14;
+RR_musicShuffle = 0x80058B44;
+RR_musicStop = 0x80058CBC;
+RR_musicNext = 0x80058D94;           // stops the song; RR_musicUpdate starts the next one
+RR_musicUpdate = 0x80058DBC;         // once a frame: next song, volume
+RR_musicSetTarget = 0x80058FAC;      // (music): target volume from the current state's level
+g_music_ptr = 0x800D5BB0;            // Music *
+g_music = 0x800D5BB8;
+g_music_state_levels = 0x800A4880;   // StateVolume[]: volume level per state, ends with 58
+// sound_util.c
+RR_bikeSoundVolume = 0x80059588;     // (bike, &vol, &pan, &priority): from the distance to player 1
+RR_riderSoundVolume = 0x80059648;
+RR_trafficSoundVolume = 0x80059708;
+RR_riderSoundsReset = 0x800597A0;
+RR_riderSoundsUpdate = 0x8005980C;
+RR_racerSoundReady = 0x8005992C;     // (racer, slot, gap): 1 if the slot's last sound is gap seconds old (and stamps it)

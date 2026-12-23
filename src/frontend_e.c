@@ -49,8 +49,8 @@ void RR_textDrawEx(char *str, f32 x, f32 y, u8 r, u8 g, u8 b, u8 a, u8 r2, u8 g2
 void RR_textDraw(char *str, f32 x, f32 y, u8 *rgba, s32 mode, f32 scale);
 void RR_menuInputUpdate(void);
 void func_8000B8BC(void);
-void func_80058B14(void);
-void func_80058CBC(void);
+void RR_musicPlay(void);
+void RR_musicStop(void);
 void func_8001F9F4(void);
 void RR_introRender(void);
 void RR_menuBackdropDraw(void);
@@ -102,12 +102,12 @@ void RR_frontendRender(void) {
             RR_noControllerRender();
             func_8000B8BC();
         } else {
-            func_80058B14();
+            RR_musicPlay();
             if (g_intro_skip == 0) {
                 RR_introRender();
                 return;
             }
-            func_80058CBC();
+            RR_musicStop();
             func_8001F9F4();
         }
         g_frame_count = 21;
