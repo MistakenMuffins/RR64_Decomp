@@ -4,7 +4,6 @@
 #include "bike.h"
 
 extern Racer D_800D8570[];
-extern BikeData D_800A55D0[];
 // Struct fields, not plain globals: RR_bikeEvent reads them after storing through k.
 typedef struct BikeTune {
     f32 v;
@@ -139,9 +138,9 @@ void RR_bikeReset(Bike *k) {
     RR_objInit(&k->wheel[1]);
     k->unk308 = 0;
     k->unk310 = k->unk30C;
-    k->unk314 = 0.0f;
+    k->unk314 = NULL;
     k->unk318 = 3.4028235e38f;
-    k->unk31C = 0.0f;
+    k->unk31C = NULL;
     k->unk320 = 3.4028235e38f;
     RR_vec3Zero(&k->unk53C);
     k->unk548 = 30.0f;
@@ -150,7 +149,7 @@ void RR_bikeReset(Bike *k) {
     k->unk554 = 0.0f;
     k->unk558 = 0.0f;
     k->unk55C = 0.0f;
-    k->unk568 = &D_800A55D0[k->kind];
+    k->unk568 = &D_800A5584[k->kind][1];
     k->unk56C = 0.2f;
     k->unk570 = 0;
     k->unk572 = 1;
@@ -640,7 +639,7 @@ void func_80036B78(Bike *k) {
     Vec3f d;
     Vec3f t;
     Vec3f c;
-    BikeData *data;
+    AttackMove *data;
     f32 half;
     f32 f;
     f32 up;

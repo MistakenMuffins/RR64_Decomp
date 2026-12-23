@@ -45,6 +45,31 @@ typedef struct RacerUnk88 {
     u8 pad54[4];
 } RacerUnk88;
 
+// One attack move (0x4C bytes, D_800A5584[bike kind][move]).
+typedef struct AttackMove {
+    s32 id;
+    s32 unk4;
+    f32 unk8;               // speed of the animation
+    f32 unkC;
+    f32 unk10;
+    f32 unk14;
+    f32 unk18;
+    s32 unk1C;
+    u16 unk20;
+    u8 pad22[2];
+    Vec3f reach;            // where the blow lands, in the bike's axes
+    f32 unk30;
+    f32 unk34;
+    f32 unk38;              // radius of the blow
+    u16 unk3C;
+    u16 unk3E;
+    u16 unk40;
+    u16 unk42;
+    f32 unk44;
+    u16 unk48;
+    u16 unk4A;
+} AttackMove;
+
 // A racer (0x118 bytes, D_800D8570[]): the rider, the bike and the controls (who drives it).
 typedef struct Racer {
     s32 unk0;
@@ -53,7 +78,7 @@ typedef struct Racer {
     char name[0xC];
     s32 unk18;
     s32 unk1C;
-    s32 unk20;              // group (D_800A222C's rows, RacerF4.unk9)
+    s32 unk20;              // gang (D_800A222C's rows, RacerF4.unk9)
     u16 unk24;              // set for a slot in use
     u16 unk26;
     u8 pad28[4];
@@ -75,17 +100,6 @@ typedef struct Racer {
     void (*unk110)(struct Racer *r, u16 a, u16 b, f32 c, f32 d, Vec3f *v);
     u8 pad114[4];
 } Racer;
-
-// Per bike kind (0x720 bytes, D_800A55D0[]).
-typedef struct BikeData {
-    u8 pad0[0x14];
-    f32 unk14;
-    u8 pad18[0x2C];
-    f32 unk44;
-    u16 unk48;
-    u16 unk4A;
-    u8 pad4C[0x6D4];
-} BikeData;
 
 // A racer and a timer; all cleared when the timer runs out (func_80063668).
 typedef struct HitInfo {
@@ -111,9 +125,9 @@ typedef struct Bike {
     u8 pad30A[2];
     f32 unk30C;
     f32 unk310;
-    f32 unk314;
-    f32 unk318;
-    f32 unk31C;
+    Racer *unk314;          // nearest racer to hit
+    f32 unk318;             // and how far
+    Racer *unk31C;          // the next nearest
     f32 unk320;
     u8 pad324[0x214];
     void *unk538;
@@ -125,7 +139,7 @@ typedef struct Bike {
     f32 unk558;
     f32 unk55C;
     u8 pad560[8];
-    BikeData *unk568;
+    AttackMove *unk568;     // current move
     f32 unk56C;
     u16 unk570;
     u16 unk572;
@@ -355,8 +369,7 @@ typedef struct Rider {
 #define BIKE_ASSERT_OFFSET(T, f, o) typedef char T##_##f##_check[((u32)&((T *)0)->f == (o)) ? 1 : -1]
 BIKE_ASSERT_OFFSET(Bike, unk228, 0x228);
 BIKE_ASSERT_OFFSET(Bike, wheel, 0x230);
-BIKE_ASSERT_OFFSET(BikeData, unk4A, 0x4A);
-typedef char BikeData_size_check[(sizeof(BikeData) == 0x720) ? 1 : -1];
+BIKE_ASSERT_OFFSET(AttackMove, unk4A, 0x4A);
 BIKE_ASSERT_OFFSET(RiderPoint, unkC4, 0xC4);
 BIKE_ASSERT_OFFSET(Rider, unk98, 0x98);
 BIKE_ASSERT_OFFSET(Rider, body, 0x108);
@@ -392,9 +405,13 @@ BIKE_ASSERT_OFFSET(Racer, unk88, 0x88);
 BIKE_ASSERT_OFFSET(Racer, rider, 0xE0);
 BIKE_ASSERT_OFFSET(Racer, unk10C, 0x10C);
 BIKE_ASSERT_OFFSET(Racer, unk104, 0x104);
+extern AttackMove D_800A5584[][24];
+
+BIKE_ASSERT_OFFSET(Bike, unk568, 0x568);
 BIKE_ASSERT_OFFSET(Bike, next, 0x5C0);
 BIKE_ASSERT_OFFSET(Bike, unk5C4, 0x5C4);
 BIKE_ASSERT_OFFSET(Rider, next, 0x860);
+typedef char AttackMove_size_check[(sizeof(AttackMove) == 0x4C) ? 1 : -1];
 typedef char Bike_size_check[(sizeof(Bike) == 0x5F0) ? 1 : -1];
 typedef char RiderParams_size_check[(sizeof(RiderParams) == 0x8C) ? 1 : -1];
 typedef char Rider_size_check[(sizeof(Rider) == 0x868) ? 1 : -1];

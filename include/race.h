@@ -41,7 +41,8 @@ typedef struct TrackPos {
 } TrackPos;
 
 typedef struct RaceState {
-    u8 pad0[8];
+    s32 unk0;
+    u8 pad4[4];
     s32 end;                // last path node
     u8 padC[8];
     f32 unk14;              // finish distance
@@ -52,7 +53,9 @@ typedef struct RaceState {
     u8 pad28[4];
     s32 perps;
     s32 unk30;              // racers left out of the count shown
-    u8 pad34[0x14];
+    u8 pad34[8];
+    s32 unk3C;
+    u8 pad40[8];
     s32 leader;
     u8 pad4C[4];
     f32 unk50;

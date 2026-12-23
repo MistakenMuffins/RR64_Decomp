@@ -37,7 +37,7 @@ void func_80050F64(Racer *r);
 s32 func_80052038(Racer *r);
 void RR_cpuPickOffset(Racer *r);
 f32 RR_cpuRandOffset(Racer *r);
-void func_80053FF0(Racer *r, u16 *held);
+void RR_cpuAttack(Racer *r, u16 *held);
 void func_80055660(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle);
 s32 func_8005A9DC(Racer *r);
 void func_80063B7C(Racer *r);
@@ -172,7 +172,7 @@ void func_8004EB6C(Racer *r) {
         q->unk14 = D_800D77A0[D_800D7620.leader].unk0;
     }
     func_80055660(r, f->seg, f->t, &held, &throttle);
-    func_80053FF0(r, &held);
+    RR_cpuAttack(r, &held);
     held ^= q->unkA2;
     q->unkA2 = 0;
     pressed = held & (held ^ q->unkA0);

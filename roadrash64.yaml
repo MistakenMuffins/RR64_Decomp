@@ -134,7 +134,8 @@ segments:
       - [0x5AD4, rodata]    # three stray words (0x96, 0x0D000800, 0x14000000): end of the cpu file's rodata
       - [0x5AE0, .rodata, lane]
       - [0x5BA8, rodata]    # two stray words (0, 0x00077669): end of the lane file's rodata
-      - [0x5BB0, rodata]
+      - [0x5BB0, .rodata, fight]
+      - [0x5C50, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -204,7 +205,9 @@ segments:
       - [0x532DC, textbin]    # 4 bytes (0xD89E0480): end of the cpu file, not code
       - [0x532E0, c, lane]
       - [0x54BE4, textbin]    # 12 bytes (0x94, 0x08000C00, 0): end of the lane file, not code
-      - [0x54BF0, asm]
+      - [0x54BF0, c, fight]
+      - [0x56258, textbin]    # 8 bytes, a zero word and "\x19for": end of the fight file, not code
+      - [0x56260, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

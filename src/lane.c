@@ -22,7 +22,7 @@ void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 s32 RR_pathCross(Racer *r, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
 f32 func_8004F2F4(Racer *a, Racer *b);
 f32 func_8004F330(Racer *a, Racer *b);
-f32 func_800555F0(f32 x);
+f32 RR_bendSide(f32 x);
 void func_800671E8(f32 dist, PathNode *nodes, s32 start, s32 *node, f32 *t);
 f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want);
 f32 func_80053BE4(Racer *r, f32 d);
@@ -433,10 +433,10 @@ f32 func_80053BE4(Racer *r, f32 d) {
     }
     gap = func_8004F330(r, q->unk1C);
     i = RR_clampI((f->seg + 1) & ~1, 0, D_800A21C4 - 1);
-    v = func_800555F0(D_800A21C8[i].unk28);
+    v = RR_bendSide(D_800A21C8[i].unk28);
     if (v == 0.0f) {
         i = RR_clampI(i + 2, 0, D_800A21C4 - 1);
-        v = func_800555F0(D_800A21C8[i].unk28);
+        v = RR_bendSide(D_800A21C8[i].unk28);
     }
     if (v == 0.0f) {
         v = 1.0f;
@@ -465,10 +465,10 @@ f32 func_80053DAC(Racer *r, f32 d) {
         return q->unk8;
     }
     i = RR_clampI((r->unkF0->seg + 1) & ~1, 0, D_800A21C4 - 1);
-    v = func_800555F0(D_800A21C8[i].unk28);
+    v = RR_bendSide(D_800A21C8[i].unk28);
     if (v == 0.0f) {
         i = RR_clampI(i + 2, 0, D_800A21C4 - 1);
-        v = func_800555F0(D_800A21C8[i].unk28);
+        v = RR_bendSide(D_800A21C8[i].unk28);
     }
     if (v == 0.0f) {
         f32 gap = func_8004F330(r, o);
