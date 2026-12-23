@@ -193,27 +193,110 @@ void func_80035354(Body *b) {
     b->unk3C = 0.04f;
 }
 
-const f32 D_8000430C = -0.6f;
-const f32 D_80004310 = 4.0f;
-const f32 D_80004314 = 0.25f;
-const f32 D_80004318 = 0.3f;
-const f32 D_8000431C = 0.3f;
-const f32 D_80004320 = 0.6f;
-const f32 D_80004324 = 4.0f;
-const f32 D_80004328 = 0.25f;
-const f32 D_8000432C = 0.3f;
-const f32 D_80004330 = 0.3f;
-const f32 D_80004334 = 0.15f;
-const f32 D_80004338 = 0.15f;
-const f32 D_8000433C = 20.0f;
-const f32 D_80004340 = 10.0f;
-const f32 D_80004344 = 8.0f;
-const f32 D_80004348 = 10.0f;
-const f32 D_8000434C = 8.0f;
-const f32 D_80004350 = -0.3f;
-const f32 D_80004354 = 0.15f;
-const f32 D_80004358 = 0.5f;
-INCLUDE_ASM("asm/nonmatchings/bike", RR_bikeWheelContacts);
+void RR_bikeWheelContacts(Bike *k) {
+    Body *b;
+    Vec3f p;
+    Vec3f q;
+    Vec3f s;
+    Vec3f n;
+    Vec3f c;
+    Vec3f d;
+    f32 h0;
+    f32 h1;
+    f32 hit;
+    f32 depth;
+
+    b = &k->body;
+    RR_vec3Copy(&k->body.pos, &p);
+    p.x += b->axis_z.x * -0.6f;
+    p.y += b->axis_z.y * -0.6f;
+    p.z += b->axis_z.z * -0.6f;
+    k->wheel[0].x = p.x * 4.0f;
+    k->wheel[0].y = p.y * 4.0f;
+    k->wheel[0].z = (p.z + b->unk8) * 4.0f;
+    if (RR_objUpdateGround(&k->wheel[0])) {
+        h0 = k->wheel[0].z * 0.25f - (p.z - 0.3f);
+        k->unk308 = 0;
+    } else {
+        h0 = 0.0f - (p.z - 0.3f);
+        k->unk308 = 1;
+    }
+    RR_vec3Copy(&b->pos, &q);
+    q.x += b->axis_z.x * 0.6f;
+    q.y += b->axis_z.y * 0.6f;
+    q.z += b->axis_z.z * 0.6f;
+    k->wheel[1].x = q.x * 4.0f;
+    k->wheel[1].y = q.y * 4.0f;
+    k->wheel[1].z = (q.z + b->unk8) * 4.0f;
+    if (RR_objUpdateGround(&k->wheel[1])) {
+        if (k->unk308) {
+            h0 = 0.0f;
+        }
+        h1 = k->wheel[1].z * 0.25f - (q.z - 0.3f);
+        k->unk308 = 0;
+    } else if (k->unk308) {
+        h1 = 0.0f - (q.z - 0.3f);
+    } else {
+        h1 = 0.0f;
+    }
+    hit = 0.0f;
+    if (h0 > 0.15f) {
+        f32 imp;
+
+        RR_vec3Sub(&p, &b->pos, &d);
+        RR_vec3Copy(&k->wheel[0].normal, &n);
+        imp = RR_bodyContactImpulse(b, &n, &d, 0.85f, 0);
+        hit = (hit < imp) ? imp : hit;
+        RR_vec3Scale(&n, &s, imp);
+        RR_vec3AddMaxLength(&b->impulse, &s, &b->impulse);
+        RR_vec3Cross(&d, &s, &c);
+        RR_vec3Scale(&c, &c, 0.25f);
+        RR_vec3AddMaxLength(&b->ang_impulse, &c, &b->ang_impulse);
+        if (func_800784B4(k->inst)) {
+            func_800786A8(&p, &b->vel, &n, k->wheel[0].surface, k->racer->unk26);
+        }
+    }
+    if (h1 > 0.15f) {
+        f32 imp;
+
+        RR_vec3Sub(&q, &b->pos, &d);
+        RR_vec3Copy(&k->wheel[1].normal, &n);
+        imp = RR_bodyContactImpulse(b, &n, &d, 0.85f, 0);
+        hit = (hit < imp) ? imp : hit;
+        RR_vec3Scale(&n, &s, imp);
+        RR_vec3AddMaxLength(&b->impulse, &s, &b->impulse);
+        RR_vec3Cross(&d, &s, &c);
+        RR_vec3Scale(&c, &c, 0.25f);
+        RR_vec3AddMaxLength(&b->ang_impulse, &c, &b->ang_impulse);
+        if (func_800784B4(k->inst)) {
+            func_800786A8(&q, &b->vel, &n, k->wheel[1].surface, k->racer->unk26);
+        }
+        k->unk580 = 1;
+        func_80035354(b);
+    }
+    if (hit > 20.0f) {
+        func_800565BC(k, hit);
+    }
+    if (h0 > 10.0f && h1 < 8.0f) {
+        h0 = 0.0f;
+    } else if (h1 > 10.0f && h0 < 8.0f) {
+        h1 = 0.0f;
+    }
+    depth = (h0 > h1) ? h0 : h1;
+    if (depth < -0.3f) {
+        depth = 0.0f;
+        k->unk24 = 3;
+    } else if (k->unk20 == 3 && depth > 0.0f) {
+        k->unk24 = 2;
+    }
+    if (depth < 0.15f) {
+        depth *= 0.5f;
+        b->pos.z += depth;
+    } else {
+        depth -= 0.15f;
+        b->pos.z += depth;
+    }
+}
 
 void RR_bikeWheelHeights(Bike *k) {
     Body *b;
