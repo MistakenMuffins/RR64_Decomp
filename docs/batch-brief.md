@@ -32,6 +32,7 @@ Windows host; WSL Ubuntu runs the toolchain. main segment vram = rom + 0x7FFFF40
 - `li 2` in a beqz delay slot then `li 1`: `s32 v = 2; if (c) v = 1;`. ROM sharing one register for `lui %hi` and an `lbu`: read through a fixed address. Jump tables make the C rodata 8-aligned. Identical string literals merge within one C file.
 - An INCLUDE_ASM function's rodata: define its constants as `const` globals in the C file just before the INCLUDE_ASM (rodata migration is off). `cvt.d.w` + add 2^32 when negative = unsigned to float (`strlen(s) + 2`).
 - reorder.py: run as `MSYS_NO_PATHCONV=1 python -I tools/reorder.py ...` with FILE.c in the repo root (delete it after). make_symbols.py writes symbol_addrs.txt with CRLF: convert to LF.
+- If a parked function owns all of its file's rodata, leave it as a plain `rodata` piece (no `const` definitions needed).
 - Time-box: a function still off after a handful of tries -> park it, move on.
 
 ## Rules
