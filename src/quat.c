@@ -9,8 +9,8 @@ void vec3_cross(Vec3f *a, Vec3f *b, Vec3f *out);
 f32 vec3_dot(Vec3f *a, Vec3f *b);
 void vec4c_to_vec4f(Vec4c *in, Vec4f *out);
 f32 angle_wrap(f32 a);
-f32 func_8001B3E0(f32 y, f32 x);
-f32 func_8001B5B8(f32 x);
+f32 atan2_fast(f32 y, f32 x);
+f32 sqrtf_safe(f32 x);
 f32 func_8009C9F0(f32 x);
 f32 func_8009CAA0(f32 x);
 
@@ -114,18 +114,18 @@ void axes_to_euler(Vec3f *x, Vec3f *y, Vec3f *z, Vec3f *out) {
     f32 c;
 
     out->y = -func_8009CAA0(x->z);
-    c = func_8001B5B8(1.0f - -x->z * -x->z);
+    c = sqrtf_safe(1.0f - -x->z * -x->z);
     if (c != 0.0f) {
         f32 a;
 
-        out->z = angle_wrap(func_8001B3E0(x->y, x->x));
+        out->z = angle_wrap(atan2_fast(x->y, x->x));
         out->x = a = func_8009C9F0(z->z / c);
         if (y->z < 0.0f) {
             out->x = -a;
         }
     } else {
         out->z = 0.0f;
-        out->x = angle_wrap(func_8001B3E0(x->z * z->y, z->x));
+        out->x = angle_wrap(atan2_fast(x->z * z->y, z->x));
     }
 }
 
@@ -203,7 +203,7 @@ void quat_from_dir2(f32 x, f32 y, Vec4f *q) {
     }
     c = x * 0.5f / len;
     q->w = sqrtf(c + 0.5f);
-    q->z = sign * func_8001B5B8(0.5f - c);
+    q->z = sign * sqrtf_safe(0.5f - c);
     q->y = 0.0f;
     q->x = 0.0f;
 }

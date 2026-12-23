@@ -264,3 +264,10 @@ node_count_xforms = 0x8001AF68;    // counts the type 0x12/0x13 nodes in a list
 xform_buf_init = 0x8001AFB8;       // resets every transform in a buffer
 xform_buf_fill = 0x8001B020;       // recursively copies each object's position and rotation into the transform buffer
 node_assign_xforms = 0x8001B224;   // points each type 0x12/0x13 node at its transform
+pow_int = 0x8001B280;              // x to the power n (n >= 0), in doubles
+atan_table_init = 0x8001B2AC;      // fills atan_table with atan(i / 1024)
+atan_table_lookup = 0x8001B344;    // atan(t) for t in 0..1 from the table
+atan_fold_quadrant = 0x8001B374;   // makes x and y positive, returns their quadrant 1..4
+atan2_fast = 0x8001B3E0;           // atan2(y, x) in 0..2pi using the table
+sqrtf_safe = 0x8001B5B8;           // sqrtf, 0 for negative input
+atan_table = 0x800BACE0;           // 0x401 floats, atan(i / 1024)

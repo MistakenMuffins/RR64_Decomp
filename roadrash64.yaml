@@ -86,7 +86,8 @@ segments:
       - [0x1AF4, rodata]    # three unreferenced words; keeps the next piece 8-aligned
       - [0x1B00, .rodata, node]
       - [0x1B04, rodata]    # three unreferenced words; keeps the next piece 8-aligned
-      - [0x1B10, rodata]
+      - [0x1B10, .rodata, atan]
+      - [0x1B48, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -105,7 +106,9 @@ segments:
       - [0x1B204, textbin]    # 12 bytes after the last function: not code
       - [0x1B210, c, node]
       - [0x1BE78, textbin]    # 8 bytes, "burst\x0c": end of a file, not code
-      - [0x1BE80, asm]
+      - [0x1BE80, c, atan]
+      - [0x1C1F8, textbin]    # 8 bytes, "os\0\0" and a word: end of a file, not code
+      - [0x1C200, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

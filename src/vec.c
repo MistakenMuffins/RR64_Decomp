@@ -12,7 +12,7 @@ void vec3_copy(Vec3f *src, Vec3f *dst);
 void vec3_rotate_x(Vec3f *v, Vec3f *out, f32 angle);
 void vec3_rotate_y(Vec3f *v, Vec3f *out, f32 angle);
 void vec3_rotate_z(Vec3f *v, Vec3f *out, f32 angle);
-f32 func_8001B3E0(f32 y, f32 x);
+f32 atan2_fast(f32 y, f32 x);
 f32 angle_wrap(f32 a);
 
 f32 vec2_dot(Vec2f *a, Vec2f *b) {
@@ -242,11 +242,11 @@ void vec3_rotate_z(Vec3f *v, Vec3f *out, f32 angle) {
 void vec3_rotate_axis(Vec3f *v, Vec3f *out, Vec3f *axis, f32 angle) {
     Vec3f a;
     Vec3f b;
-    f32 yaw = angle_wrap(func_8001B3E0(axis->x, axis->z));
+    f32 yaw = angle_wrap(atan2_fast(axis->x, axis->z));
     f32 pitch;
 
     vec3_rotate_y(v, &a, -yaw);
-    pitch = angle_wrap(func_8001B3E0(axis->y, sqrtf(axis->x * axis->x + axis->z * axis->z)));
+    pitch = angle_wrap(atan2_fast(axis->y, sqrtf(axis->x * axis->x + axis->z * axis->z)));
     vec3_rotate_x(&a, &b, pitch);
     vec3_rotate_z(&b, &a, angle);
     vec3_rotate_x(&a, &b, -pitch);
