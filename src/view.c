@@ -1,18 +1,13 @@
 // Split-screen views and their cameras (0x80015C10 - 0x80017050).
 #include "common.h"
 #include "gfx.h"
+#include "view.h"
 
 typedef struct ViewCamera {
     Vec3f eye;
     Vec3f at;
     Vec3f up;
 } ViewCamera; // 0x24
-
-typedef struct ViewBasis {
-    Vec3f v[3];
-    Vec3f unk24;
-    u16 enabled;
-} ViewBasis; // 0x34
 
 void RR_vec3Copy(Vec3f *src, Vec3f *dst);
 void RR_vec3Scale(Vec3f *v, Vec3f *out, f32 s);
@@ -30,7 +25,6 @@ extern s32 g_view_count;    // view count
 extern s32 g_view_cols[3]; // columns per layout
 extern s32 g_view_rows[3]; // rows per layout
 extern u16 g_view_dirty;    // set to force a re-layout
-extern s32 D_8009DBA8;
 extern s32 g_view_width;    // view width
 extern s32 g_view_height;    // view height
 extern f32 g_view_scale_x;     // x scale of the current view
@@ -40,12 +34,10 @@ extern s32 g_view_y;     // y offset
 extern s32 g_screen_width;
 extern s32 g_screen_height;
 extern f32 g_view_far_scales[];   // far-distance multipliers
-extern f32 g_view_fov;     // field of view (degrees)
 extern f32 g_view_near;     // near distance
 extern f32 g_view_far;     // far distance
 extern f32 g_view_aspect;     // aspect ratio
 extern ViewCamera g_view_cameras[];
-extern ViewBasis g_view_bases[][3];
 
 extern s32 g_gfx_buffer;
 extern s32 D_8009DBD4;      // frame buffer the view matrices were built for

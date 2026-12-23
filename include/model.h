@@ -23,7 +23,7 @@ typedef struct Node {
     u16 type;
     s16 prev;
     s16 next;
-    u16 flags;      // bit 0 of a model's first node: no LOD switching
+    u16 flags;      // bit 0 of a model's first node: hidden (not drawn, LOD not updated)
     Xform *xform;
     void *unk10;    // texture
     ModelObj *data; // the object this node came from

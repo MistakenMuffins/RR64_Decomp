@@ -1,7 +1,16 @@
-// Small maths, string and random-number helpers (0x8001A1E4 - 0x8001A604).
+// Small maths, string and random-number helpers (0x8001A1D0 - 0x8001A604).
 #include "common.h"
 
 extern u32 D_8009DC30;
+
+s32 RR_signInt(s32 x) {
+    s32 r = 1;
+
+    if (x < 0) {
+        r = -1;
+    }
+    return r;
+}
 
 s32 RR_signI(f32 x) {
     s32 r = 1;

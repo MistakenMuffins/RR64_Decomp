@@ -11,9 +11,7 @@ typedef struct Link {
     f32 unkC;
     f32 unk10;
     f32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
+    Vec3f pos;              // 0x18
     s16 unk24;
     s16 unk26;
     struct Link *prev;

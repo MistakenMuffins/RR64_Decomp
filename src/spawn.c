@@ -639,9 +639,9 @@ void func_800479B4(Link *o, SpawnPoint *p) {
     inst->type = 7;
     inst->owner.link = o;
     inst->unk40 = (u32)p->kind;
-    inst->owner.link->unk18 = p->pos.x;
-    inst->owner.link->unk1C = p->pos.y;
-    inst->owner.link->unk20 = p->pos.z;
+    inst->owner.link->pos.x = p->pos.x;
+    inst->owner.link->pos.y = p->pos.y;
+    inst->owner.link->pos.z = p->pos.z;
     n = RR_nodeAlloc();
     inst->lods[0] = n;
     n->type = 0x13;

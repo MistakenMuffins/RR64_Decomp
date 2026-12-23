@@ -554,7 +554,7 @@ for tests like these.
 - **Why strict aliasing can't help with these flags.** With `-msplit-addresses`, 2.95.2
   gives global loads alias set 0 ("may alias anything"), even with `-fstrict-aliasing`.
   egcs shows no effect from the flag at all.
-- **Loops hit it too.** `func_8001802C` (`code_18C20.c`) reads two globals once, outside
+- **Loops hit it too.** `func_8001802C` (`anim.c`) reads two globals once, outside
   its loops, while storing through object pointers inside. egcs reloads them every time,
   with or without `-msplit-addresses`. So the original compiler's alias rule shows up
   in loop-invariant motion as well as in scheduling.
