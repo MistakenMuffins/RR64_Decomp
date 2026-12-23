@@ -656,12 +656,78 @@ f32 RR_sphereWallSweepTime(Vec3f *p, Vec3f *a, f32 r, Vec3f *b, Vec3f *c, f32 *o
     return t;
 }
 
-// Constants of the asm functions RR_sphereTriSweepTime - func_8004E2D8 (rodata migration is off).
-const f32 D_80004C20 = 1.0f;
-const f32 D_80004C24 = -1.0f;
-const f32 D_80004C28 = -99.0f;
-const f32 D_80004C2C = 1.0f;
-const f32 D_80004C30 = -37.0f;
+f32 RR_sphereTriSweepTime(Vec3f *p, Vec3f *a, f32 r, Vec3f *v0, Vec3f *v1, Vec3f *v2, f32 *out) {
+    Vec3f n, e1, e2, e3, w, d, q, c;
+    f32 sign, dist, vd, t, m, dd;
+    s32 inside;
+
+    RR_vec3Sub(a, p, &d);
+    sign = 1.0f;
+    RR_vec3Sub(v1, v0, &e1);
+    RR_vec3Sub(v2, v0, &e2);
+    RR_vec3Cross(&e1, &e2, &n);
+    RR_vec3Normalize(&n);
+    RR_vec3Sub(p, v0, &w);
+    dist = RR_vec3Dot(&w, &n);
+    if (dist < 0.0f) {
+        sign = -1.0f;
+    }
+    if (r < dist * sign) {
+        vd = RR_vec3Dot(&d, &n);
+        if (vd * sign < 0.0f) {
+            *out = 0.0f;
+            t = (r * sign - dist) / vd;
+        } else {
+            *out = 0.0f;
+            t = -99.0f;
+        }
+    } else {
+        *out = r - dist * sign;
+        t = 0.0f;
+    }
+    if (1.0f < t) {
+        return t;
+    }
+    m = 0.0f;
+    if (t < m) {
+        return t;
+    }
+    RR_vec3Lerp(p, a, &q, t);
+    inside = 1;
+    RR_vec3Sub(&q, v0, &w);
+    RR_vec3Cross(&e1, &w, &c);
+    if (RR_vec3Dot(&c, &n) < 0.0f) {
+        inside = 0;
+        dd = RR_vec3SegmentDistance(v0, v1, &q);
+        if (m < dd) {
+            m = dd;
+        }
+    }
+    RR_vec3Cross(&w, &e2, &c);
+    if (RR_vec3Dot(&c, &n) < 0.0f) {
+        inside = 0;
+        dd = RR_vec3SegmentDistance(v0, v2, &q);
+        if (m < dd) {
+            m = dd;
+        }
+    }
+    RR_vec3Sub(v2, v1, &e3);
+    RR_vec3Sub(&q, v1, &w);
+    RR_vec3Cross(&e3, &w, &c);
+    if (RR_vec3Dot(&c, &n) < 0.0f) {
+        inside = 0;
+        dd = RR_vec3SegmentDistance(v1, v2, &q);
+        if (m < dd) {
+            m = dd;
+        }
+    }
+    if (inside || m < r) {
+        return t;
+    }
+    return -37.0f;
+}
+
+// Constants of the asm functions func_8004B2E4 - func_8004E2D8 (rodata migration is off).
 const f32 D_80004C34 = 1.0f;
 const f32 D_80004C38 = -1.0f;
 const f32 D_80004C3C = 1.0f;
@@ -705,8 +771,6 @@ const f32 D_80004CD0 = -137.314163f;
 const f32 D_80004CD4 = 1.0f;
 const f32 D_80004CD8 = 1.0f;
 const f32 D_80004CDC = 0.125f;
-
-INCLUDE_ASM("asm/nonmatchings/collide", RR_sphereTriSweepTime);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004B2E4);
 
