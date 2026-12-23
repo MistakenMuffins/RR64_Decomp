@@ -984,13 +984,66 @@ void func_8003D4BC(RiderPoint *p) {
 }
 
 // Not matched yet (notes in nonmatching/rider.c); the next 2 functions' constants:
-const f32 D_800046FC = 1.55f;
-const f32 D_80004700 = 0.55f;
-const f32 D_80004704 = 0.9f;
-const f32 D_80004708 = 0.01f;
-const f32 D_8000470C = 0.99f;
-const f32 D_80004710 = 1.0f;
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003D4F8);
+
+// The contact point's grip: how far the sideways force is over the limit (p->unkB0) and the
+// friction to use. *force gets the force, *limit the limit.
+f32 func_8003D4F8(Rider *r, RiderPoint *p, f32 *force, f32 *limit) {
+    SurfaceInfo *tbl = D_8009F2B0;
+    f32 slide;
+    f32 grip;
+    f32 max;
+    f32 f;
+    f32 t;
+    f32 ax;
+    f32 az;
+    f32 hi;
+    f32 mu;
+    s32 slip;
+
+    slide = p->unk0 ? p->unk18 * tbl[r->unk624].unk0[1] : p->unk18 * tbl[r->unk690].unk0[1];
+    grip = p->unk0 ? p->unk1C * tbl[r->unk624].unk0[0] : p->unk1C * tbl[r->unk690].unk0[0];
+    max = grip * p->unk8C.z;
+    if (max < r->body.mass) {
+        max = r->body.mass;
+    }
+    *limit = max;
+    f = sqrtf(p->unk8C.y * p->unk8C.y + p->unk8C.x * p->unk8C.x);
+    *force = f;
+    if (max < f) {
+        ax = fabsf(p->unk8C.y);
+        az = fabsf(p->unk8C.x);
+        hi = max * 1.55f;
+        // The same test as func_8003D710, but its result is never used.
+        if (p->unkB4 > r->unk94 && (hi < ax || hi < az || hi * 1.5f - ax < az)) {
+            slip = 1;
+        }
+        t = (f - max) / (max * 0.55f);
+        p->unkB0 = t;
+        if (p->unk0) {
+            if (0.9f < t) {
+                p->unkB0 = 0.9f;
+            }
+        } else {
+            p->unkB0 = t + 0.01f;
+            if (0.99f < p->unkB0) {
+                p->unkB0 = 0.99f;
+            }
+        }
+        p->unkB4 += p->unkB0 * g_frame_dt;
+        if (r->unk94 < p->unkB4) {
+            p->unkB4 = r->unk94;
+        }
+        mu = p->unkB0 * slide + (1.0f - p->unkB0) * grip;
+    } else {
+        p->unkB4 -= g_frame_dt;
+        if (p->unkB4 < 0.0f) {
+            p->unkB4 = 0.0f;
+        }
+        p->unkB0 = 0.0f;
+        mu = grip;
+    }
+    return mu;
+}
 
 // A contact point that is gripping or rolling (states 1 and 2): rolling resistance, braking
 // and the sideways grip limit.
