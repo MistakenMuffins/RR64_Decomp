@@ -108,7 +108,8 @@ segments:
       - [0x1BE78, textbin]    # 8 bytes, "burst\x0c": end of a file, not code
       - [0x1BE80, c, atan]
       - [0x1C1F8, textbin]    # 8 bytes, "os\0\0" and a word: end of a file, not code
-      - [0x1C200, asm]
+      - [0x1C200, c, inst]
+      - [0x1C8F0, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 
