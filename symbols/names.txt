@@ -39,6 +39,7 @@ g_low_memory = 0x800A4F28;         // 1 when no Expansion Pak (osMemSize <= 4 MB
 g_draw_distance = 0x800A4FEC;      // 499.0 (4 MB) / 900.0 (8 MB), probable
 g_frame_dt = 0x8009CBA8;           // 1/30 s
 g_controller_buttons = 0x8009CD90; // u16[4], one per controller
+g_controller_pressed = 0x8009CD98; // u16[4]: buttons newly pressed this frame
 
 // ---- Added with the first C++ translation -----------------------------
 RR_profileLap = 0x80012110;          // CPU ticks since the previous call

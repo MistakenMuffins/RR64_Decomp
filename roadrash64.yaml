@@ -111,8 +111,8 @@ segments:
       - [0x4EB0, .rodata, bike]
       - [0x5064, rodata]    # three stray words ("IDI_META_EOT"): end of the bike file's rodata
       - [0x5070, .rodata, rider]
-      - [0x51CC, rodata]    # one word, func_8003AD84's first constant; own piece so the next one is 8-aligned
-      - [0x51D0, rodata]
+      - [0x55E8, rodata]    # 8 bytes, ".112fake": end of the rider file's rodata
+      - [0x55F0, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -161,7 +161,8 @@ segments:
       - [0x35B60, c, bike]
       - [0x386B4, textbin]    # 12 bytes, "r_typesR": end of the bike file, not code
       - [0x386C0, c, rider]
-      - [0x3B984, asm]    # func_8003AD84 .. 0x800415D4: rest of the rider file (still asm)
+      - [0x421D4, textbin]    # 12 bytes, "playerR\0" and 0x00180300: end of the rider file, not code
+      - [0x421E0, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

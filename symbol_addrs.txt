@@ -1580,6 +1580,7 @@ g_frame_dt = 0x8009CBA8;
 g_frame_dt_sq = 0x8009CBAC;
 g_frame_rate = 0x8009CBB4;
 g_controller_buttons = 0x8009CD90;
+g_controller_pressed = 0x8009CD98;
 g_stick_x = 0x8009CDA0;
 g_stick_y = 0x8009CDA4;
 g_menu_buttons = 0x8009CDA8;
