@@ -996,17 +996,85 @@ f32 func_8004D168(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
     return max;
 }
 
-// Constants of the asm functions func_8004D75C - func_8004E2D8.
-const f32 D_80004CC0 = 1.0f;
-const f32 D_80004CC4 = 1.0f;
+// func_8004C8F4 against a box on a moving vehicle: the body is put into the vehicle's frame of
+// reference (step and velocity taken off) for the test and put back afterwards. Unlike there,
+// the impulse is along the normal of the whole body's sweep (nn), not of the sphere's own.
+f32 func_8004D75C(Body *a, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
+    BodySpheres *bs = &a->spheres;
+    s32 *n = &bs->count;
+    SphereSet *prev = &a->prev;
+    SphereSet *cur = &a->cur;
+    Hit h;
+    Hit *hp = &h;
+    Vec3f c, q, nrm, nn;
+    f32 depth;
+    f32 max = 0.0f;
+    s32 i;
+    f32 t, imp;
+
+    RR_vec3Sub(&a->step, &v->body.step, &a->step);
+    RR_vec3Sub(&a->pos_next, &v->body.step, &a->pos_next);
+    RR_vec3Sub(&a->vel, &v->body.vel, &a->vel);
+    RR_vec3Sub(&a->vel_next, &v->body.vel, &a->vel_next);
+    t = func_8004C308(&a->pos, &a->pos_next, a->unk8, v0, v1, k, &nn, &depth);
+    if (t < 0.0f || 1.0f < t) {
+        RR_vec3Add(&a->step, &v->body.step, &a->step);
+        RR_vec3Add(&a->pos_next, &v->body.step, &a->pos_next);
+        RR_vec3Add(&a->vel, &v->body.vel, &a->vel);
+        RR_vec3Add(&a->vel_next, &v->body.vel, &a->vel_next);
+        return max;
+    }
+    if (a->unk188 == 0) {
+        RR_bodySpheresUpdate(a);
+    } else {
+        for (i = 0; i < a->spheres.count; i++) {
+            RR_vec3Sub(&a->cur.p[i], &v->body.step, &a->cur.p[i]);
+        }
+    }
+    for (i = 0; i < *n; i++) {
+        t = func_8004C308(&prev->p[i], &cur->p[i], bs->r[i], v0, v1, k, &nrm, &depth);
+        if (0.0f <= t && t < 1.0f) {
+            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            if (v0->z - bs->r[i] <= q.z && q.z <= v0->z + hgt + bs->r[i]) {
+                hp->t = t;
+                RR_vec3Copy(&q, &c);
+                hp->i = i;
+                RR_vec3Copy(&nrm, &hp->normal);
+                hp->pos.x = c.x - nrm.x * bs->r[i];
+                hp->pos.y = c.y - nrm.y * bs->r[i];
+                hp->pos.z = c.z;
+                if (t == 0.0f) {
+                    hp->depth = depth;
+                } else {
+                    hp->depth = 0.0f;
+                }
+                RR_vec3Copy(&nn, &hp->normal);
+                imp = RR_bodyImpulse(a, hp, 1.02f);
+                if (max < imp) {
+                    max = imp;
+                }
+            }
+        }
+    }
+    RR_vec3Add(&a->step, &v->body.step, &a->step);
+    RR_vec3Add(&a->pos_next, &v->body.step, &a->pos_next);
+    RR_vec3Add(&a->vel, &v->body.vel, &a->vel);
+    RR_vec3Add(&a->vel_next, &v->body.vel, &a->vel_next);
+    for (i = 0; i < a->spheres.count; i++) {
+        RR_vec3Add(&a->cur.p[i], &v->body.step, &a->cur.p[i]);
+    }
+    return max;
+}
+
+// Constants of the asm functions func_8004DBCC - func_8004E2D8.
 const f32 D_80004CC8 = 1.0f;
 const f32 D_80004CCC = -137.314163f;
 const f32 D_80004CD0 = -137.314163f;
 const f32 D_80004CD4 = 1.0f;
 const f32 D_80004CD8 = 1.0f;
 const f32 D_80004CDC = 0.125f;
-
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004D75C);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004DBCC);
 

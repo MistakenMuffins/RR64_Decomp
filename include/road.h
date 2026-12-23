@@ -15,13 +15,13 @@ typedef struct Traffic {
     f32 dist;               // along the track
     s32 unk28;
     f32 unk2C;
-    f32 unk30;
+    f32 unk30;              // height
     f32 unk34;              // half width
     f32 unk38;              // half length
     s32 unk3C;
-    u8 pad40[0x80];
-    f32 speed;
-    u8 padC4[0x270];
+    u8 pad40[4];
+    Body body;
+    u8 pad_body[0x334 - 0x44 - sizeof(Body)];
     u16 unk334;
     u8 pad336[0x26];
     struct Traffic *next;
@@ -53,6 +53,8 @@ typedef struct Prop {
 } Prop;
 
 typedef char Traffic_size_check[(sizeof(Traffic) == 0x360) ? 1 : -1];
+typedef char Traffic_body_check[((u32)&((Traffic *)0)->body == 0x44) ? 1 : -1];
+typedef char Traffic_unk334_check[((u32)&((Traffic *)0)->unk334 == 0x334) ? 1 : -1];
 typedef char Obstacle_size_check[(sizeof(Obstacle) == 0x20) ? 1 : -1];
 typedef char Prop_size_check[(sizeof(Prop) == 0x348) ? 1 : -1];
 

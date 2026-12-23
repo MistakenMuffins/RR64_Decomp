@@ -223,9 +223,9 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
         v = list[i];
         rel = r->rider->body.speed;
         if (0.0f < v->unkC) {
-            rel -= v->speed;
+            rel -= v->body.speed;
         } else {
-            rel += v->speed;
+            rel += v->body.speed;
         }
         dist = rel;
         if (dist <= 0.0f) {
