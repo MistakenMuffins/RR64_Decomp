@@ -159,3 +159,12 @@ obj_find_item = 0x800147D8;        // binary search of the cell's list by sub-ce
 obj_find_ground = 0x80014A10;      // ground triangle under the object: height, normal, surface, colour
 obj_update_ground = 0x80014DE4;    // per-frame: cached triangle, previous one, then a grid search
 obj_update_ground_reset = 0x80015008; // (o, reset) forgets the cached triangles first
+quat_normalize = 0x80015040;       // (q, out); returns the old length
+quat_length = 0x800150AC;
+quat_length_sq = 0x800150E8;
+quat_add = 0x80015118;
+quat_mul = 0x8001515C;             // (a, b, out) = a * b
+quat_conjugate = 0x8001525C;
+quat_inverse = 0x8001528C;
+quat_rotate = 0x8001530C;          // (q, v, out) = q v q*
+quat_to_axes = 0x8001539C;         // (q, x, y, z) rows of the rotation matrix
