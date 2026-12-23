@@ -2,9 +2,8 @@
 // with enter/exit/tick/render hooks in g_state_table and an asset loader in g_state_loaders.
 // RR_gameStateTick runs once a frame: clocks, the idle-to-attract timer, then applies a state
 // requested with RR_stateRequest, going through state 57 (a black transition screen) when the
-// new state needs one. RR_gameStateChange doesn't match yet (notes in nonmatching/state.c).
+// new state needs one.
 #include "common.h"
-#include "include_asm.h"
 
 typedef struct {
     void (*enter)(void);
@@ -82,10 +81,17 @@ void RR_stateTransitionPost(void) {
     }
 }
 
-// RR_gameStateChange's (rodata migration is off for INCLUDE_ASM functions).
-const f32 D_80004B80 = 20.0f;
-
-INCLUDE_ASM("asm/nonmatchings/state", RR_gameStateChange);
+void RR_gameStateChange(s32 old, s32 new) {
+    g_state_table[old].exit();
+    D_800A1818 = 0.0f;
+    D_800A181C = 0.0f;
+    g_state_frames = 0;
+    D_800A1824 = 0;
+    g_state = new;
+    D_800A1828 = 20.0f;
+    g_state_loaders[new]();
+    g_state_table[g_state].enter();
+}
 
 void RR_stateRequest(s32 state) {
     g_state_next = state;

@@ -1,7 +1,7 @@
 // Track path as a chain of 2D quadratic Bezier segments (0x8004F650 - 0x80051148). The segments
 // (0x50 bytes each, D_800A21C8) are built from the track nodes (D_800A6544) by RR_pathBuild;
 // the rest find where a line from a point crosses the path, and nudge the control points.
-// func_8004F8A8, func_8004F9C0 and func_8004FF40 don't match yet (notes in nonmatching/path.c).
+// func_8004F9C0 and func_8004FF40 don't match yet (notes in nonmatching/path.c).
 #include "common.h"
 #include "include_asm.h"
 #include "bike.h"
@@ -120,7 +120,26 @@ s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *ou
     return 1;
 }
 
-const f32 D_80004D58 = 0.5f;
+// Moves segment i's control point (or, for odd i, the shared end points) along its normal.
+void func_8004F8A8(s32 i, f32 k) {
+    Vec2f n;
+
+    RR_bezier2Normal(&D_800A21C8[i].a, &D_800A21C8[i].b, &D_800A21C8[i].c, &n, 0.5f);
+    n.x *= k;
+    n.y *= k;
+    if (!(i & 1)) {
+        D_800A21C8[i].c.x += n.x;
+        D_800A21C8[i].c.y += n.y;
+    } else {
+        D_800A21C8[i - 1].b.x += n.x;
+        D_800A21C8[i - 1].b.y += n.y;
+        if (i + 1 < D_800A21C4) {
+            D_800A21C8[i + 1].a.x += n.x;
+            D_800A21C8[i + 1].a.y += n.y;
+        }
+    }
+}
+
 const f32 D_80004D5C = 1.0f;
 const f32 D_80004D60 = -1.0f;
 const f32 D_80004D64 = 0.5f;
@@ -135,8 +154,6 @@ const f32 D_80004D98 = 10.0f;
 const f32 D_80004D9C = 200.0f;
 const f32 D_80004DA0 = 0.5f;
 const f32 D_80004DA4 = 20000.0f;
-
-INCLUDE_ASM("asm/nonmatchings/path", func_8004F8A8);
 
 INCLUDE_ASM("asm/nonmatchings/path", func_8004F9C0);
 

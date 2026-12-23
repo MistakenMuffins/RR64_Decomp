@@ -1,7 +1,7 @@
 // Computer riders (0x80051150 - 0x800526D8): setting up a racer's driving state, its tables
 // (D_800A3460 / D_800A3D80 / D_800A24F0 / D_800A4310 entries by id), the control hook that
 // reads no pad (RR_cpuReadControls) and following the track path (RR_cpuFollowPath).
-// func_800512C8, func_800516B8, func_80051E24, func_80051F00, func_80052038 and func_80052668
+// func_800516B8, func_80051E24, func_80051F00, func_80052038 and func_80052668
 // don't match yet (notes in nonmatching/cpu.c).
 #include "common.h"
 #include "include_asm.h"
@@ -127,12 +127,12 @@ void func_8004F494(Racer *r);
 void func_8004F55C(Racer *r);
 f32 func_80053F58(Racer *r);
 s32 func_8005A9DC(Racer *r);
-void func_80051150(Racer *r);
+void func_80051150(Racer *r, s32 arg1);
 void func_80051428(Racer *r);
 s32 func_80052038(Racer *r);
 f32 func_80052668(Racer *r);
 
-void func_80051150(Racer *r) {
+void func_80051150(Racer *r, s32 arg1) {
     Vec2f out;
     f32 t;
     RacerF0 *f = r->unkF0;
@@ -194,13 +194,33 @@ void func_80051268(Racer *r) {
     e->unk3A = 0;
 }
 
-const f32 D_80004E58 = 10.0f;
-const f32 D_80004E5C = 15.0f;
-const f32 D_80004E60 = 1.1f;
-const f32 D_80004E64 = 0.065f;
-const f32 D_80004E68 = 5.0f;
+// arg1 (a stack address in the caller) is only passed on; func_80051150 ignores it.
+void func_800512C8(Racer *r, s32 arg1) {
+    RacerF8 *g = r->unkF8;
+    Racer104 *q = r->unk104;
 
-INCLUDE_ASM("asm/nonmatchings/cpu", func_800512C8);
+    D_800D5AA0[r->unk0] = D_800A6400;
+    D_800A24C6 = D_800A54E2;
+    func_80051150(r, arg1);
+    func_80051428(r);
+    q->unk8 = func_80053F58(r);
+    q->unk8C = g_clock + 15.0f + RR_randF(10.0f);
+    q->unk0 = g->unk4;
+    q->unkC = D_800A6458[D_800A6418];
+    q->unk10 = func_80052668(r) * 1.1f;
+    q->unk14 = NULL;
+    q->unk18 = g_clock + 5.0f + r->unk0 * 0.065f;
+    q->unk9C = 0;
+    q->unkA0 = 0;
+    q->unkA2 = 0;
+    if (D_800D8570[0].unk26 == 0) {
+        q->unk14 = &D_800D8570[0];
+    }
+    r->unkF0->unk24 = 0;
+    func_8004F478(r);
+    func_8004F55C(r);
+    func_800597A0(r->rider);
+}
 
 void func_80051428(Racer *r) {
     Racer104 *q = r->unk104;

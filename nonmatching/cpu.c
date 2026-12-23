@@ -1,36 +1,5 @@
 // Attempts for cpu.c's unmatched functions (types and globals: see src/cpu.c).
 
-// func_800512C8 (0x160): 18 instructions off, all the known "global load moved above a store"
-// difference: the ROM reads D_800A54E2 before storing D_800D5AA0[r->unk0], and D_800A6418
-// before storing q->unk0. Reading both into locals first changes nothing.
-void func_800512C8(Racer *r) {
-    RacerF8 *g = r->unkF8;
-    Racer104 *q = r->unk104;
-
-    D_800D5AA0[r->unk0] = D_800A6400;
-    D_800A24C6 = D_800A54E2;
-    func_80051150(r);
-    func_80051428(r);
-    q->unk8 = func_80053F58(r);
-    q->unk8C = g_clock + 15.0f + RR_randF(10.0f);
-    q->unk0 = g->unk4;
-    q->unkC = D_800A6458[D_800A6418];
-    q->unk10 = func_80052668(r) * 1.1f;
-    q->unk14 = NULL;
-    q->unk18 = g_clock + 5.0f + r->unk0 * 0.065f;
-    q->unk9C = 0;
-    q->unkA0 = 0;
-    q->unkA2 = 0;
-    if (D_800D8570[0].unk26 == 0) {
-        q->unk14 = &D_800D8570[0];
-    }
-    r->unkF0->unk24 = 0;
-    func_8004F478(r);
-    func_8004F55C(r);
-    func_800597A0(r->rider);
-}
-
-
 // func_800516B8 (0x76C, constants D_80004E84 - D_80004E98): parked for its size.
 
 // func_80051E24 (0xDC): 33 instructions off. The ROM's three search loops look unoptimised
