@@ -96,6 +96,8 @@ segments:
       - [0x2238, .rodata, frontend_b]
       - [0x23F4, rodata]    # "LTIG" (used only from .data); own piece so the next one is 8-aligned
       - [0x23F8, rodata]
+      - [0x3318, .rodata, frontend_c]    # starts with RR_optionsMenuRender's last float (defined in frontend_c.c)
+      - [0x3370, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -131,6 +133,8 @@ segments:
       - [0x22100, c, frontend]
       - [0x2270C, c, frontend_b]    # rest of frontend.c, split off so the rodata lines up
       - [0x23890, asm]
+      - [0x253C4, c, frontend_c]    # more of the same original file, after two big asm screens
+      - [0x262C0, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 
