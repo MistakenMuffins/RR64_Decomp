@@ -84,7 +84,7 @@ segments:
       - [0x15C34, textbin]    # 12 bytes, "\x10gang_knocke": end of a file, not code
       - [0x15C40, c, quat]
       - [0x16810, c, view]
-      - [0x173BC, asm]
+      - [0x17C50, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

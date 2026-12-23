@@ -1,4 +1,4 @@
-// Split-screen views and their cameras (0x80015C10 - 0x800167BC).
+// Split-screen views and their cameras (0x80015C10 - 0x80017050).
 #include "common.h"
 #include "include_asm.h"
 
@@ -21,6 +21,8 @@ void vec3_add(Vec3f *a, Vec3f *b, Vec3f *out);
 void vec3_zero(Vec3f *v);
 f32 vec3_length(Vec3f *v);
 void view_basis_set(Vec3f *v, s32 i, f32 s);
+void func_80015CFC(s32 i, s32 border, u16 clear);
+void view_build_matrices(void);
 
 extern s32 g_view_layout;    // 0: 1x1, 1: 1x2 (two rows), 2: 2x2
 extern s32 g_view_current;    // current view
@@ -160,4 +162,33 @@ void view_set_aspect(f32 aspect) {
 
 f32 view_get_aspect(void) {
     return g_view_aspect;
+}
+
+// Not matched yet: these build and load matrices into the display list. The
+// attempts are in nonmatching/view.c.
+INCLUDE_ASM("asm/nonmatchings/view", view_build_matrices);
+
+INCLUDE_ASM("asm/nonmatchings/view", view_load_matrices);
+
+INCLUDE_ASM("asm/nonmatchings/view", mtx_load);
+
+INCLUDE_ASM("asm/nonmatchings/view", mtx_load_quat);
+
+INCLUDE_ASM("asm/nonmatchings/view", mtx_mul);
+
+INCLUDE_ASM("asm/nonmatchings/view", func_80016DE8);
+
+INCLUDE_ASM("asm/nonmatchings/view", func_80016EA4);
+
+// One full-screen view with camera 0 looking from eye to at. near is unused.
+void view_init(Vec3f *eye, Vec3f *at, Vec3f *up, f32 aspect, f32 near, f32 far, f32 fov) {
+    view_set_layout(0);
+    func_80015CFC(0, 0, 0);
+    func_80016374(0);
+    view_set_fov(fov);
+    view_set_far(far);
+    view_set_aspect(aspect);
+    view_camera_set(eye, at, up, 0);
+    view_basis_from_camera(0);
+    view_build_matrices();
 }
