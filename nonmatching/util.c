@@ -1,16 +1,10 @@
-// Attempts for util.c's asm functions: all exact with an "older egcs", 4 to 9 instructions off with ours.
+// Attempts for util.c's asm functions. They don't match with our KMC build of egcs 1.1.2.
 //
-// Older egcs: the ROM's compiler seems to be older than our egcs 1.1.2 (1.1.1 would fit; not checked
-// against a real copy). Changing two places in a copy of our cc1 leaves every matched function matching
-// and makes these match (scored function by function, not with a full build):
-// - jump.c, jump_optimize: 1.1.2 tests modified_between_p on the pattern of the jump before turning
-//   "if (c) { x = a; goto l; } x = b;" into a conditional set. The test always fails, so it never does.
-//   The older one has no such test. Exact: the eight here, func_80052668, func_800478A4, RR_saveRead and
-//   func_80037B24. (cc1 file: the jne at 0x81171dc and the one at 0x8116d9e become nops.)
-// - loop.c, scan_loop: 1.1.2 won't hoist a constant that is set in a conditional part of the loop; the
-//   older one does for compiler temporaries. Exact: RR_nodeListBuild, RR_nodeListBuildB,
-//   RR_viewBuildMatrices, func_800499E0 and func_8004A378; func_8004A6E8 goes from 139 off to 13,
-//   RR_saveWrite from 90 to 35. (cc1: the test at 0x813524a.)
+// Why: KMC added its own modified_between_p(PATTERN(temp), ...) checks to jump_optimize (jump.c), which
+// stop "if (c) { x = a; goto l; } x = b;" from becoming a conditional set. Plain egcs doesn't have them:
+// clampI, clampF, wrapI and wrapF are exact with tools/vendor/oldgcc-2.91.66. minI, maxI, minF and maxF
+// aren't yet. "Older egcs" in other notes here means a patched copy of our cc1 (those checks and the
+// loop.c rule removed). See "Which egcs?" in docs/compiler.md.
 #include "common.h"
 
 f32 RR_clampF(f32 x, f32 lo, f32 hi) {

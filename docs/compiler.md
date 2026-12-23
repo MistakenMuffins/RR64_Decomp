@@ -367,6 +367,11 @@ odd one out, `RR_bikeEvent`, matches once `D_8009F4B8` / `D_8009F4BC` are struct
 - **Read globals directly, inside the loop.** egcs now hoists them as the ROM does (`func_8001802C`).
   Local copies made to dodge the old behaviour can now be what breaks the match. A loop bound may
   still need a local (`s32 n = D_800BC9C0;`, `pool.c`).
+- **An INCLUDE_ASM function that becomes C:** delete its `const f32 D_...` lines, and put later functions'
+  constants after it. Its literals are emitted at its own position.
+- **A float-to-u32 cast** adds a 2147483648.0f literal to rodata.
+- **Near misses:** split a call's result into its own variable, or do the last use in place
+  (`k *= x; v += k;`).
 - **If a global's load now moves above a store and the ROM's doesn't,** the global is a struct field or
   array element, so declare it that way.
 - **Attempts parked before this date were judged without the flag:** retry them.
@@ -375,6 +380,30 @@ odd one out, `RR_bikeEvent`, matches once `D_8009F4B8` / `D_8009F4BC` are struct
 
 "2.8.1 SN32 BUILD 4.0.0010", from github.com/marijnvdwerf/sn64. It has the load rule, but matches only
 95 of the 377 functions, so the compiler really is egcs-based.
+
+## Which egcs? Probably plain 1.1.0 (2026-12-23)
+
+Three behaviours of the ROM, checked against the released sources:
+
+| Version | Scalar/struct load rule | Hoists constants from conditional loop code | No KMC jump.c checks |
+|---|---|---|---|
+| 1.0.x (2.90.x) | on | yes | yes |
+| **1.1.0 (2.91.57)** | **on** | **yes** | **yes** |
+| 1.1.1 (2.91.60) | on | no | yes |
+| 1.1.2 (2.91.66) | off without `-fstructure-noalias` | no | yes |
+| KMC 1.1.2 (what we build with) | off without the flag | no | **no** |
+
+1.1.0 and 1.0.x both fit the table. 1.1.0 is far closer to the 1.1.2 code that already matches
+(`mips.c`, `mips.md`, `haifa-sched.c` and `reload1.c` are identical), so try it first. Not tested yet:
+there's no ready-made build, it has to be compiled from source.
+
+Tested with what we have, function by function:
+- **Plain 2.91.66** (`tools/vendor/oldgcc-2.91.66`, `-meb`): 406 of 410 matched functions still match, and
+  8 parked ones become exact: clampF, clampI, wrapF, wrapI, func_80052668, func_800478A4, RR_saveRead,
+  func_80037B24. The 4 that break are `gSPMatrix` users in `view.c`: `+ 0x80000000` comes out as `subu`,
+  a bug the decompals KMC repo patched by hand.
+- **KMC cc1 with the loop.c rule patched:** RR_nodeListBuild, RR_nodeListBuildB, RR_viewBuildMatrices,
+  func_800499E0 and func_8004A378 become exact.
 
 ## INCLUDE_ASM (unmatched functions inside a C file)
 
