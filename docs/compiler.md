@@ -183,6 +183,12 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **Jump tables in INCLUDE_ASM code** build since 9f8a3ac (sn_fixup exports `jlabel`s,
   lnk2elf renames them back to `.L`).
 
+- **`nop` left in a `jal` delay slot before a global load:** the global is `volatile`.
+  Flags read with `lhu` must be declared `u16`.
+- **`if (arr[i] == 2) {...} return arr[i];`:** use plain indexing; a pointer local swaps the
+  `lui` and `sll`. Same when splat splits a global into base+8 symbols: index the array again
+  in each statement.
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`RR_objFindCell`): the ROM loads a global as
