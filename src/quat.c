@@ -1,4 +1,4 @@
-// Quaternion helpers (0x80015040 - 0x80015534). Vec4f holds x, y, z (the vector
+// Quaternion helpers (0x80015040 - 0x80015834). Vec4f holds x, y, z (the vector
 // part) and w (the scalar). The file starts after the stray words at 0x80015034.
 #include "common.h"
 
@@ -7,6 +7,12 @@ void func_8001344C(Vec3f *src, Vec3f *dst);
 f32 vec3_normalize(Vec3f *v);
 void vec3_cross(Vec3f *a, Vec3f *b, Vec3f *out);
 f32 vec3_dot(Vec3f *a, Vec3f *b);
+void vec4c_to_vec4f(Vec4c *in, Vec4f *out);
+f32 angle_wrap(f32 a);
+f32 func_8001B3E0(f32 y, f32 x);
+f32 func_8001B5B8(f32 x);
+f32 func_8009C9F0(f32 x);
+f32 func_8009CAA0(f32 x);
 
 f32 quat_length(Vec4f *q);
 f32 quat_length_sq(Vec4f *q);
@@ -101,4 +107,64 @@ void quat_to_axes(Vec4f *q, Vec3f *x, Vec3f *y, Vec3f *z) {
     z->y = 2.0f * (q->z * q->y - q->w * q->x);
     z->z = 1.0f - 2.0f * (q->x * q->x + q->y * q->y);
     vec3_normalize(z);
+}
+
+// Euler angles (out->x, y, z) of the rotation whose axes are x, y and z.
+void axes_to_euler(Vec3f *x, Vec3f *y, Vec3f *z, Vec3f *out) {
+    f32 c;
+
+    out->y = -func_8009CAA0(x->z);
+    c = func_8001B5B8(1.0f - -x->z * -x->z);
+    if (c != 0.0f) {
+        f32 a;
+
+        out->z = angle_wrap(func_8001B3E0(x->y, x->x));
+        out->x = a = func_8009C9F0(z->z / c);
+        if (y->z < 0.0f) {
+            out->x = -a;
+        }
+    } else {
+        out->z = 0.0f;
+        out->x = angle_wrap(func_8001B3E0(x->z * z->y, z->x));
+    }
+}
+
+// Spherical interpolation from a to b by t, the short way round. t is reused
+// for b's weight (that is what puts it in the same register as the ROM).
+void quat_slerp(f32 t, Vec4f *a, Vec4f *b, Vec4f *out) {
+    f32 cosom = a->x * b->x + a->y * b->y + a->z * b->z + a->w * b->w;
+    f32 sign;
+    f32 s0;
+    f32 omega;
+    f32 sinom;
+
+    if (cosom < 0.0f) {
+        sign = -1.0f;
+        cosom = -cosom;
+    } else {
+        sign = 1.0f;
+    }
+    if (1.0f - cosom < 0.001f) {
+        s0 = 1.0f - t;
+        t = t * sign;
+    } else {
+        omega = func_8009C9F0(cosom);
+        sinom = __sinf(omega);
+        s0 = __sinf((1.0f - t) * omega) / sinom;
+        t = sign * __sinf(t * omega) / sinom;
+    }
+    out->x = t * b->x + s0 * a->x;
+    out->y = t * b->y + s0 * a->y;
+    out->z = t * b->z + s0 * a->z;
+    out->w = t * b->w + s0 * a->w;
+}
+
+// quat_slerp on packed quaternions (each -127..127).
+void quat_slerp_packed(f32 t, Vec4c *a, Vec4c *b, Vec4f *out) {
+    Vec4f fa;
+    Vec4f fb;
+
+    vec4c_to_vec4f(a, &fa);
+    vec4c_to_vec4f(b, &fb);
+    quat_slerp(t, &fa, &fb, out);
 }

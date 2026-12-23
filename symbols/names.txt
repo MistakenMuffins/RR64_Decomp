@@ -168,3 +168,6 @@ quat_conjugate = 0x8001525C;
 quat_inverse = 0x8001528C;
 quat_rotate = 0x8001530C;          // (q, v, out) = q v q*
 quat_to_axes = 0x8001539C;         // (q, x, y, z) rows of the rotation matrix
+axes_to_euler = 0x80015534;        // (x, y, z, out) Euler angles of three axes
+quat_slerp = 0x80015634;           // (t, a, b, out)
+quat_slerp_packed = 0x800157C4;    // quat_slerp on Vec4c quaternions
