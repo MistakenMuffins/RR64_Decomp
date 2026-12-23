@@ -84,15 +84,15 @@ extern s32 D_800DEA88;          // sub-cell shift
 extern s32 D_800DEA8C;          // grid width in cells
 extern s32 D_800DF080;          // world width
 
-u16 bits_interleave(u8 a, u8 b);
-s32 vtx_triangle_sample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *color);
-void vec3_cross(Vec3f *a, Vec3f *b, Vec3f *out);
-void vec3_normalize(Vec3f *v);
-void vec3_zero(Vec3f *v);
-void vec3_copy(Vec3f *src, Vec3f *dst);
-s32 obj_find_cell(Obj *o);
-s32 obj_find_item(Obj *o);
-u16 obj_find_ground(Obj *o);
-s32 obj_update_ground(Obj *o);
+u16 RR_bitsInterleave(u8 a, u8 b);
+s32 RR_vtxTriangleSample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *color);
+void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out);
+void RR_vec3Normalize(Vec3f *v);
+void RR_vec3Zero(Vec3f *v);
+void RR_vec3Copy(Vec3f *src, Vec3f *dst);
+s32 RR_objFindCell(Obj *o);
+s32 RR_objFindItem(Obj *o);
+u16 RR_objFindGround(Obj *o);
+s32 RR_objUpdateGround(Obj *o);
 
 #endif

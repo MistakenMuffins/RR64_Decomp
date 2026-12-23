@@ -1,6 +1,6 @@
 // Heap allocator: up to 16 heaps, each a chain of blocks with 8-byte headers ending in a
-// used block of size 0 (0x8001BCF0 - 0x8001C1C0). heap_init, heap_alloc, heap_alloc_at and
-// heap_free don't match yet; attempts in nonmatching/heap.c.
+// used block of size 0 (0x8001BCF0 - 0x8001C1C0). RR_heapInit, RR_heapAlloc, RR_heapAllocAt and
+// RR_heapFree don't match yet; attempts in nonmatching/heap.c.
 #include "common.h"
 #include "include_asm.h"
 
@@ -18,7 +18,7 @@ typedef struct HeapBlock {
 extern s32 g_heap_size[16];         // D_800BBD40
 extern HeapBlock *g_heap_base[16];  // D_800BBD00
 
-void heap_reset_all(void) {
+void RR_heapResetAll(void) {
     s32 i;
 
     for (i = 0; i < 16; i++) {
@@ -27,19 +27,19 @@ void heap_reset_all(void) {
     }
 }
 
-void heap_reset(s32 heap) {
+void RR_heapReset(s32 heap) {
     g_heap_size[heap] = 0;
     g_heap_base[heap] = 0;
 }
 
 // (heap, base, size, align): one free block over the whole area plus the end block.
-INCLUDE_ASM("asm/nonmatchings/heap", heap_init);
+INCLUDE_ASM("asm/nonmatchings/heap", RR_heapInit);
 
 // First fit; splits the block when the rest can hold a header and its padding.
-INCLUDE_ASM("asm/nonmatchings/heap", heap_alloc);
+INCLUDE_ASM("asm/nonmatchings/heap", RR_heapAlloc);
 
 // Allocates size bytes at a fixed address inside a block.
-INCLUDE_ASM("asm/nonmatchings/heap", heap_alloc_at);
+INCLUDE_ASM("asm/nonmatchings/heap", RR_heapAllocAt);
 
 // Frees the block whose payload is ptr, merging free neighbours on the way.
-INCLUDE_ASM("asm/nonmatchings/heap", heap_free);
+INCLUDE_ASM("asm/nonmatchings/heap", RR_heapFree);

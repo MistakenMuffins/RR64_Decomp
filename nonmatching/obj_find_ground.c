@@ -1,4 +1,4 @@
-// func_80014A10 (obj_find_ground): best attempt so far, 195 of 245 instructions
+// func_80014A10 (RR_objFindGround): best attempt so far, 195 of 245 instructions
 // off. Logic is right; register use and loop shape are not. The ROM keeps the
 // loop counters on the stack, walks the triangle list with two pointers (the u16
 // and its low byte), and hoists &n, 0.5f and &o->normal out of both loops.
@@ -7,7 +7,7 @@
 
 // Finds the ground under the object among its item's triangles and sets its
 // height, normal, surface and colour. Returns nonzero if any was found.
-u16 obj_find_ground(Obj *o) {
+u16 RR_objFindGround(Obj *o) {
     Vec3f e1;
     Vec3f e2;
     Vec3f n;
@@ -43,7 +43,7 @@ u16 obj_find_ground(Obj *o) {
             a = &verts[(g->tris[j] >> 10) & 0x1F];
             b = &verts[(g->tris[j] >> 5) & 0x1F];
             c = &verts[g->tris[j] & 0x1F];
-            if (!vtx_triangle_sample(a, b, c, o->x - ox, o->y - oy, &h, color)) {
+            if (!RR_vtxTriangleSample(a, b, c, o->x - ox, o->y - oy, &h, color)) {
                 continue;
             }
             h *= 0.5f;
@@ -67,8 +67,8 @@ u16 obj_find_ground(Obj *o) {
             e2.z = c->ob[2] - b->ob[2];
             e1.z *= 0.5f;
             e2.z *= 0.5f;
-            vec3_cross(&e1, &e2, &n);
-            vec3_normalize(&n);
+            RR_vec3Cross(&e1, &e2, &n);
+            RR_vec3Normalize(&n);
             if (n.z < -0.14f) {
                 continue;
             }
@@ -93,7 +93,7 @@ u16 obj_find_ground(Obj *o) {
             o->tri[0] = a;
             o->tri[1] = b;
             o->tri[2] = c;
-            vec3_copy(&n, &o->normal);
+            RR_vec3Copy(&n, &o->normal);
             if (below) {
                 break;
             }

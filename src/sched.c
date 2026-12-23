@@ -1,7 +1,7 @@
 // Scheduler (0x8001C1C0 - 0x8001C844), after Nintendo's sample sched.c: a retrace thread
 // that wakes clients each vblank, an audio thread that yields the running gfx task, and a
 // gfx thread that runs gfx tasks, swaps the framebuffer and waits for the next retrace.
-// sched_retrace_thread doesn't match yet; attempt in nonmatching/sched.c.
+// RR_schedRetraceThread doesn't match yet; attempt in nonmatching/sched.c.
 #include "common.h"
 #include "include_asm.h"
 
@@ -95,12 +95,12 @@ extern u8 D_800A8920[];     // VI mode
 extern s32 D_800BBD80;      // retrace count
 extern s32 D_8009CC50;
 
-void sched_retrace_thread(void *arg);
-void sched_audio_thread(void *arg);
-void sched_gfx_thread(void *arg);
-void sched_notify_clients(Sched *sc);
+void RR_schedRetraceThread(void *arg);
+void RR_schedAudioThread(void *arg);
+void RR_schedGfxThread(void *arg);
+void RR_schedNotifyClients(Sched *sc);
 
-s32 sched_init(Sched *sc, s32 unused, u16 numGfxMsgs) {
+s32 RR_schedInit(Sched *sc, s32 unused, u16 numGfxMsgs) {
     sc->curGfx = NULL;
     sc->curAudio = NULL;
     sc->clients = NULL;
@@ -122,19 +122,19 @@ s32 sched_init(Sched *sc, s32 unused, u16 numGfxMsgs) {
     osSetEventMesg(4, &sc->spQ, (OSMesg)0x4001);
     osSetEventMesg(9, &sc->dpQ, (OSMesg)0x4002);
     osSetEventMesg(14, &sc->retraceQ, (OSMesg)4);
-    osCreateThread(&sc->retraceThread, 0x13, sched_retrace_thread, sc, &sc->stack[0][0x100], 0x78);
+    osCreateThread(&sc->retraceThread, 0x13, RR_schedRetraceThread, sc, &sc->stack[0][0x100], 0x78);
     osStartThread(&sc->retraceThread);
-    osCreateThread(&sc->audioThread, 0x12, sched_audio_thread, sc, &sc->stack[1][0x100], 0x55);
+    osCreateThread(&sc->audioThread, 0x12, RR_schedAudioThread, sc, &sc->stack[1][0x100], 0x55);
     osStartThread(&sc->audioThread);
-    osCreateThread(&sc->gfxThread, 0x11, sched_gfx_thread, sc, &sc->stack[2][0x100], 0x50);
+    osCreateThread(&sc->gfxThread, 0x11, RR_schedGfxThread, sc, &sc->stack[2][0x100], 0x50);
     osStartThread(&sc->gfxThread);
     return 0;
 }
 
 // Waits for retraces and wakes the clients; on pre-NMI blanks the screen and shuts down.
-INCLUDE_ASM("asm/nonmatchings/sched", sched_retrace_thread);
+INCLUDE_ASM("asm/nonmatchings/sched", RR_schedRetraceThread);
 
-void sched_notify_clients(Sched *sc) {
+void RR_schedNotifyClients(Sched *sc) {
     SchedClient *c;
 
     for (c = sc->clients; c != NULL; c = c->next) {
@@ -142,7 +142,7 @@ void sched_notify_clients(Sched *sc) {
     }
 }
 
-void sched_add_client(Sched *sc, SchedClient *c, OSMesgQueue *mq) {
+void RR_schedAddClient(Sched *sc, SchedClient *c, OSMesgQueue *mq) {
     u32 mask = osSetIntMask(1);
 
     c->mq = mq;
@@ -151,7 +151,7 @@ void sched_add_client(Sched *sc, SchedClient *c, OSMesgQueue *mq) {
     osSetIntMask(mask);
 }
 
-void sched_remove_client(Sched *sc, SchedClient *c) {
+void RR_schedRemoveClient(Sched *sc, SchedClient *c) {
     SchedClient *client = sc->clients;
     SchedClient *prev = NULL;
     u32 mask = osSetIntMask(1);
@@ -171,15 +171,15 @@ void sched_remove_client(Sched *sc, SchedClient *c) {
     osSetIntMask(mask);
 }
 
-OSMesgQueue *sched_get_audio_q(Sched *sc) {
+OSMesgQueue *RR_schedGetAudioQ(Sched *sc) {
     return &sc->audioQ;
 }
 
-OSMesgQueue *sched_get_gfx_q(Sched *sc) {
+OSMesgQueue *RR_schedGetGfxQ(Sched *sc) {
     return &sc->gfxQ;
 }
 
-void sched_audio_thread(void *arg) {
+void RR_schedAudioThread(void *arg) {
     Sched *sc = arg;
     SchedTask *t;
     OSMesg done = 0;
@@ -215,7 +215,7 @@ void sched_audio_thread(void *arg) {
     }
 }
 
-void sched_gfx_thread(void *arg) {
+void RR_schedGfxThread(void *arg) {
     Sched *sc = arg;
     SchedClient client;
     SchedTask *t;
@@ -253,8 +253,8 @@ void sched_gfx_thread(void *arg) {
             sc->black = 0;
             osViBlack(0);
         }
-        sched_add_client(sc, &client, &sc->vsyncQ);
+        RR_schedAddClient(sc, &client, &sc->vsyncQ);
         osRecvMesg(&sc->vsyncQ, NULL, 1);
-        sched_remove_client(sc, &client);
+        RR_schedRemoveClient(sc, &client);
     }
 }

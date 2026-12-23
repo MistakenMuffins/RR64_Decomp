@@ -6,19 +6,19 @@ How Road Rash 64 draws text, from the translated code in
 ## The path of a string
 
 ```
-text_draw(str, x, y, color, font, scale)        320x240 units, u8 RGBA colour
-  -> text_draw_ex(str, x, y, TextStyle)          queues it (64 per frame), copies the string
+RR_textDraw(str, x, y, color, font, scale)        320x240 units, u8 RGBA colour
+  -> RR_textDrawEx(str, x, y, TextStyle)          queues it (64 per frame), copies the string
 ...later in the frame, from the state's render code...
-text_queue_draw()
+RR_textQueueDraw()
   for each queued string:
-    text_set_color / text_set_box_color
-    text_draw_string(text, font, x, y, scale, box, shadow)
+    RR_textSetColor / RR_textSetBoxColor
+    RR_textDrawString(text, font, x, y, scale, box, shadow)
       prepare the string in place (capitals, glyph numbers, tab)
-      font_select(...)                           load the font image if needed
+      RR_fontSelect(...)                           load the font image if needed
       [box]    one filled rectangle in the box colour
       [shadow] every glyph again, +1 px right and down, black
-      letters: font_draw_glyph(...) per character  one texture rectangle each
-  text_queue_reset()                             empty queue, update the highlight pulse
+      letters: RR_fontDrawGlyph(...) per character  one texture rectangle each
+  RR_textQueueReset()                             empty queue, update the highlight pulse
 ```
 
 ## Fonts
@@ -49,7 +49,7 @@ text_queue_draw()
 | colour (`+0x48`) | RGBA of the letters |
 | colour 2 (`+0x4C`) | RGBA of the box behind the text |
 | `+0x56` | non-zero: draw the box (2 px wider each side, 3 px taller) |
-| `+0x57` | non-zero: drop shadow (`text_draw` always turns it on) |
+| `+0x57` | non-zero: drop shadow (`RR_textDraw` always turns it on) |
 | mode (`+0x54`) | the `Font` |
 
 A **tab** moves to column *n* x 10 px, where *n* is the number of digits and
@@ -57,8 +57,8 @@ A **tab** moves to column *n* x 10 px, where *n* is the number of digits and
 
 ## Swapping in a sharper font
 
-`font_draw_glyph` draws a single character from its cell in the image, and
-`text_draw_string` is the only code that calls it. Replacing those two
+`RR_fontDrawGlyph` draws a single character from its cell in the image, and
+`RR_textDrawString` is the only code that calls it. Replacing those two
 changes every piece of text in the game. A replacement has to keep:
 
 - **Advance widths** from the glyph tables, so the layout and the box widths

@@ -8,19 +8,19 @@ How Road Rash 64 starts up and runs a frame. The names are in
 
 ```
 entrypoint 0x80000400      clear .bss 0x800A98C0..0x800E8D00, sp = 0x803FFFF0
-└─ boot_main               osInitialize; start idle_thread (pri 8)
-   └─ idle_thread          osCreatePiManager (pri 0x96)
-      ├─ sched_init        VI manager (0xFE) + 3 scheduler threads (0x78, 0x55, 0x50)
+└─ RR_bootMain               osInitialize; start RR_idleThread (pri 8)
+   └─ RR_idleThread          osCreatePiManager (pri 0x96)
+      ├─ RR_schedInit        VI manager (0xFE) + 3 scheduler threads (0x78, 0x55, 0x50)
       ├─ func_8000CAC4     thread func_8000C7D0 (pri 0x2A), 2 queues of 8, probable audio
-      ├─ render_thread_start → render_thread (pri 0x14)
-      ├─ start game_thread_entry (pri 0x0A)
+      ├─ RR_renderThreadStart → RR_renderThread (pri 0x14)
+      ├─ start RR_gameThreadEntry (pri 0x0A)
       └─ drop to pri 0 and spin (idle)
 ```
 
-## game_thread_entry
+## RR_gameThreadEntry
 
 1. Detects the Expansion Pak (`osMemSize > 4 MB`) and sets `g_low_memory`.
-2. Sets up six heaps with `heap_init(id, base, size, align)`:
+2. Sets up six heaps with `RR_heapInit(id, base, size, align)`:
 
    | id | 4 MB base / size | 8 MB base / size | align |
    | --- | --- | --- | --- |
@@ -34,17 +34,17 @@ entrypoint 0x80000400      clear .bss 0x800A98C0..0x800E8D00, sp = 0x803FFFF0
 3. `g_draw_distance` is 499 with 4 MB and 900 with 8 MB (probable: it's the far value of a 450/x pair).
 4. Calls about 15 subsystem inits, not yet identified. One of them, `func_8001EDF0`, gets
    ROM-space addresses (`0xB1E08690`, `0xB1E0A7B0`, `0xB1F662B0`): probable asset archive setup.
-5. Loops `game_frame()` forever.
+5. Loops `RR_gameFrame()` forever.
 
-## One frame (`game_frame`, 30 fps)
+## One frame (`RR_gameFrame`, 30 fps)
 
 ```
-game_frame
-├─ game_state_tick           clocks; idle → attract after 45 s; apply g_state_next
-├─ signal render_thread ───► render_thread: func_8000A550 (begin frame)
+RR_gameFrame
+├─ RR_gameStateTick           clocks; idle → attract after 45 s; apply g_state_next
+├─ signal RR_renderThread ───► RR_renderThread: func_8000A550 (begin frame)
 │                                           g_state_table[g_state].render()
 │                                           func_8000B00C (end/submit frame)
-├─ wait for render_thread ◄─┘
+├─ wait for RR_renderThread ◄─┘
 ├─ g_state_table[g_state].tick()
 ├─ g_state_table[g_state].update()
 ├─ g_state_table[g_state].post()
@@ -58,7 +58,7 @@ frame's logic. In the port, the render thread can become an ordinary function ca
 
 `g_state_table` is `StateDef[58]`, `{enter, exit, tick, render, update, post}`.
 
-`game_state_change(from, to)` does the following, in order:
+`RR_gameStateChange(from, to)` does the following, in order:
 1. Calls `from.exit()`.
 2. Resets the state timers.
 3. Sets `g_state = to`.
@@ -69,7 +69,7 @@ A state asks for a change by writing `g_state_next`. Some targets detour through
 **state 57**. It blanks the screen for about 11 frames, then moves on to
 `g_state_after_transition`.
 
-After 45 s with no input, `game_state_tick` sends the game to **state 1**, except
+After 45 s with no input, `RR_gameStateTick` sends the game to **state 1**, except
 when it's already in states 1 or 8–11. So those are the title/attract states.
 
 ### States by the hooks they share
@@ -81,7 +81,7 @@ when it's already in states 1 or 8–11. So those are the title/attract states.
 | Intro / track select (probable) | exit 0x80073FF4, render 0x80073A70, update 0x80073AEC | 8, 17, 22, 27 |
 | 3D world, pre-race | tick 0x8006E5E0, render 0x8006A638, update 0x8006AFFC | 9, 10, 18, 19, 23, 24, 28, 29 |
 | **Race** | tick 0x8006A600, render 0x8006A638, update 0x8006AFFC, enter 0x8006E25C | 11, 20, 25, 30 |
-| Transition | enter 0x80072880, post `state_transition_post` | 57 |
+| Transition | enter 0x80072880, post `RR_stateTransitionPost` | 57 |
 | Unused | — | 0, 2–7, 12–16, 36–43 |
 
 The 3D world states repeat in a five-state sequence:

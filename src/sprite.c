@@ -1,5 +1,5 @@
 // Sprites (0x8001CE80 - 0x8001F6F4): sprite banks loaded from ROM, either whole or streamed
-// in per sprite on first use, a per-frame queue of sprites to draw (sprite_draw), and the
+// in per sprite on first use, a per-frame queue of sprites to draw (RR_spriteDraw), and the
 // code that turns the queue into display lists.
 #include "common.h"
 #include "include_asm.h"
@@ -76,13 +76,13 @@ typedef struct Mtx {
     s32 m[16];
 } Mtx;
 
-extern void *heap_alloc(s32 heap, s32 size);
+extern void *RR_heapAlloc(s32 heap, s32 size);
 extern void func_8000CC70(void *dst, s32 size, u32 rom, u16 *done, s32 arg4, s32 arg5);
 extern void func_8000CD34(void *dst, s32 heap, s32 size, u32 rom);
 extern void guMtxL2F(f32 mf[4][4], Mtx *m);
 extern void guMtxCatF(f32 a[4][4], f32 b[4][4], f32 out[4][4]);
-void sprite_render(SpriteBank *bank, void *pixels, void *palette, SpriteEntry *e, s32 arg4);
-void sprite_stream_in(SpriteBank *bank, u16 id, u16 flags);
+void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry *e, s32 arg4);
+void RR_spriteStreamIn(SpriteBank *bank, u16 id, u16 flags);
 
 extern ViewportList *D_8009CB90;
 extern s32 g_view_current;
@@ -97,7 +97,7 @@ extern f32 g_sprite_viewport[4];
 extern SpriteLoad *g_sprite_loads;   // pending streamed loads
 
 // The current view's viewport (scale x/y, translation x/y) in pixels.
-void sprite_load_viewport(void) {
+void RR_spriteLoadViewport(void) {
     ViewportList *l = (ViewportList *)((Viewport *)D_8009CB90 + g_view_current);
 
     g_sprite_viewport[0] = l->vp[0].vscale[0] * 0.25f;
@@ -107,7 +107,7 @@ void sprite_load_viewport(void) {
 }
 
 // D_800BC9D8[view] = look-at * perspective of the view's camera i.
-void sprite_view_matrix(s32 view, s32 i) {
+void RR_spriteViewMatrix(s32 view, s32 i) {
     f32 a[4][4];
     f32 b[4][4];
 
@@ -116,10 +116,10 @@ void sprite_view_matrix(s32 view, s32 i) {
     guMtxCatF(a, b, D_800BC9D8[view]);
 }
 
-INCLUDE_ASM("asm/nonmatchings/sprite", sprite_render);
+INCLUDE_ASM("asm/nonmatchings/sprite", RR_spriteRender);
 
 // Draws sprite id now; a streamed sprite only once it's loaded.
-void sprite_draw_now(SpriteBank *bank, u16 id, s32 arg2) {
+void RR_spriteDrawNow(SpriteBank *bank, u16 id, s32 arg2) {
     SpriteEntry *e;
     void *pixels;
     void *palette;
@@ -139,11 +139,11 @@ void sprite_draw_now(SpriteBank *bank, u16 id, s32 arg2) {
         pixels = bank->data + e->offset;
         palette = bank->data + ((u32 *)palette)[e->palette];
     }
-    sprite_render(bank, pixels, palette, e, arg2);
+    RR_spriteRender(bank, pixels, palette, e, arg2);
 }
 
 // Streamed banks: starts loading sprite id's pixels (and palette) unless it's loaded or loading.
-void sprite_stream_in(SpriteBank *bank, u16 id, u16 flags) {
+void RR_spriteStreamIn(SpriteBank *bank, u16 id, u16 flags) {
     SpriteEntry *e;
     u32 size;
     s32 pal_size;
@@ -164,9 +164,9 @@ void sprite_stream_in(SpriteBank *bank, u16 id, u16 flags) {
             size >>= 1;
             pal_size = 0x20;
         }
-        bank->slots[e->slot].pixels = heap_alloc(0, size);
+        bank->slots[e->slot].pixels = RR_heapAlloc(0, size);
         if (!(e->flags & 1)) {
-            bank->slots[e->slot].palette = heap_alloc(0, pal_size);
+            bank->slots[e->slot].palette = RR_heapAlloc(0, pal_size);
         } else {
             bank->slots[e->slot].palette = NULL;
         }
@@ -181,7 +181,7 @@ void sprite_stream_in(SpriteBank *bank, u16 id, u16 flags) {
         }
         func_8000CC70(bank->slots[e->slot].pixels, size, bank->rom + e->offset,
                       &bank->slots[e->slot].flags, 1, n);
-        load = heap_alloc(0, sizeof(SpriteLoad));
+        load = RR_heapAlloc(0, sizeof(SpriteLoad));
         if (g_sprite_loads != NULL) {
             load->next = g_sprite_loads;
         } else {
@@ -194,7 +194,7 @@ void sprite_stream_in(SpriteBank *bank, u16 id, u16 flags) {
 }
 
 // Queues sprite id for this frame.
-void sprite_draw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
+void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
                  f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
                  f32 arg15, u16 arg16, u16 arg17) {
     SpriteQueued *q;
@@ -220,13 +220,13 @@ void sprite_draw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 ar
         q->unk24 = arg8;
         q->unk48 = arg17;
         if (bank->streamed) {
-            sprite_stream_in(bank, id, arg16);
+            RR_spriteStreamIn(bank, id, arg16);
         }
     }
 }
 
-// sprite_draw with the arguments in a SpriteArgs.
-void sprite_draw_args(SpriteBank *bank, u16 id, SpriteArgs *a) {
+// RR_spriteDraw with the arguments in a SpriteArgs.
+void RR_spriteDrawArgs(SpriteBank *bank, u16 id, SpriteArgs *a) {
     SpriteQueued *q;
 
     if (g_sprite_counts[g_gfx_buffer] < 96) {
@@ -253,29 +253,29 @@ void sprite_draw_args(SpriteBank *bank, u16 id, SpriteArgs *a) {
         q->unk24 = a->unk10;
         q->unk48 = a->unk3E;
         if (bank->streamed) {
-            sprite_stream_in(bank, id, a->unk3C);
+            RR_spriteStreamIn(bank, id, a->unk3C);
         }
     }
 }
 
 // Forgets the pending sprite loads.
-void sprite_loads_reset(void) {
+void RR_spriteLoadsReset(void) {
     g_sprite_loads = NULL;
 }
 
 // Loads a sprite bank's header from ROM [start, end); its pixels and palettes [data, data_end)
 // too, unless streamed, then they load per sprite on first use.
-INCLUDE_ASM("asm/nonmatchings/sprite", sprite_bank_load);
+INCLUDE_ASM("asm/nonmatchings/sprite", RR_spriteBankLoad);
 
 // ROM address of sprite id's pixels.
-u32 sprite_pixels_rom(SpriteBank *bank, u16 id) {
+u32 RR_spritePixelsRom(SpriteBank *bank, u16 id) {
     SpriteEntry *e = (SpriteEntry *)((u8 *)bank + bank->entries) + id;
 
     return bank->rom + e->offset;
 }
 
 // ROM address of sprite id's palette.
-u32 sprite_palette_rom(SpriteBank *bank, u16 id) {
+u32 RR_spritePaletteRom(SpriteBank *bank, u16 id) {
     SpriteEntry *e = (SpriteEntry *)((u8 *)bank + bank->entries) + id;
     u32 *pals = (u32 *)((u8 *)bank + bank->palettes);
 
@@ -283,11 +283,11 @@ u32 sprite_palette_rom(SpriteBank *bank, u16 id) {
 }
 
 // Sprite id's entry.
-SpriteEntry *sprite_entry(SpriteBank *bank, u16 id) {
+SpriteEntry *RR_spriteEntry(SpriteBank *bank, u16 id) {
     SpriteEntry *e = (SpriteEntry *)((u8 *)bank + bank->entries);
 
     e += id;
     return e;
 }
 
-INCLUDE_ASM("asm/nonmatchings/sprite", sprite_render_queue);
+INCLUDE_ASM("asm/nonmatchings/sprite", RR_spriteRenderQueue);

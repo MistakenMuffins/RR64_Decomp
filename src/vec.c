@@ -8,19 +8,19 @@
 // rounds one bit higher and doesn't match).
 #define ONE_OVER_127 0.007874015f
 
-void vec3_copy(Vec3f *src, Vec3f *dst);
-void vec3_rotate_x(Vec3f *v, Vec3f *out, f32 angle);
-void vec3_rotate_y(Vec3f *v, Vec3f *out, f32 angle);
-void vec3_rotate_z(Vec3f *v, Vec3f *out, f32 angle);
-f32 atan2_fast(f32 y, f32 x);
-f32 angle_wrap(f32 a);
+void RR_vec3Copy(Vec3f *src, Vec3f *dst);
+void RR_vec3RotateX(Vec3f *v, Vec3f *out, f32 angle);
+void RR_vec3RotateY(Vec3f *v, Vec3f *out, f32 angle);
+void RR_vec3RotateZ(Vec3f *v, Vec3f *out, f32 angle);
+f32 RR_atan2Fast(f32 y, f32 x);
+f32 RR_angleWrap(f32 a);
 
-f32 vec2_dot(Vec2f *a, Vec2f *b) {
+f32 RR_vec2Dot(Vec2f *a, Vec2f *b) {
     return a->x * b->x + a->y * b->y;
 }
 
 // Scales v to length 1 in place. Returns its old length.
-f32 vec2_normalize(Vec2f *v) {
+f32 RR_vec2Normalize(Vec2f *v) {
     f32 len = sqrtf(v->x * v->x + v->y * v->y);
 
     if (len != 0.0f) {
@@ -31,38 +31,38 @@ f32 vec2_normalize(Vec2f *v) {
     return len;
 }
 
-f32 vec2_length(Vec2f *v) {
+f32 RR_vec2Length(Vec2f *v) {
     return sqrtf(v->x * v->x + v->y * v->y);
 }
 
-f32 vec2_distance(Vec2f *a, Vec2f *b) {
+f32 RR_vec2Distance(Vec2f *a, Vec2f *b) {
     f32 dx = a->x - b->x;
     f32 dy = a->y - b->y;
     return sqrtf(dx * dx + dy * dy);
 }
 
-f32 vec2_distance_sq(Vec2f *a, Vec2f *b) {
+f32 RR_vec2DistanceSq(Vec2f *a, Vec2f *b) {
     f32 dx = a->x - b->x;
     f32 dy = a->y - b->y;
     return dx * dx + dy * dy;
 }
 
-void vec2_add(Vec2f *a, Vec2f *b, Vec2f *out) {
+void RR_vec2Add(Vec2f *a, Vec2f *b, Vec2f *out) {
     out->x = a->x + b->x;
     out->y = a->y + b->y;
 }
 
-void vec2_sub(Vec2f *a, Vec2f *b, Vec2f *out) {
+void RR_vec2Sub(Vec2f *a, Vec2f *b, Vec2f *out) {
     out->x = a->x - b->x;
     out->y = a->y - b->y;
 }
 
-void vec2_copy(Vec2f *src, Vec2f *dst) {
+void RR_vec2Copy(Vec2f *src, Vec2f *dst) {
     dst->x = src->x;
     dst->y = src->y;
 }
 
-// Same code as vec2_copy; the original probably had three names for it.
+// Same code as RR_vec2Copy; the original probably had three names for it.
 void func_80012A30(Vec2f *src, Vec2f *dst) {
     dst->x = src->x;
     dst->y = src->y;
@@ -73,21 +73,21 @@ void func_80012A44(Vec2f *src, Vec2f *dst) {
     dst->y = src->y;
 }
 
-void vec3_cross(Vec3f *a, Vec3f *b, Vec3f *out) {
+void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out) {
     Vec3f tmp;
 
     tmp.x = a->y * b->z - b->y * a->z;
     tmp.y = a->z * b->x - b->z * a->x;
     tmp.z = a->x * b->y - b->x * a->y;
-    vec3_copy(&tmp, out);
+    RR_vec3Copy(&tmp, out);
 }
 
-f32 vec3_dot(Vec3f *a, Vec3f *b) {
+f32 RR_vec3Dot(Vec3f *a, Vec3f *b) {
     return a->x * b->x + a->y * b->y + a->z * b->z;
 }
 
 // Scales v to length 1 in place. Returns its old length.
-f32 vec3_normalize(Vec3f *v) {
+f32 RR_vec3Normalize(Vec3f *v) {
     f32 len = sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
 
     if (len != 0.0f) {
@@ -99,168 +99,168 @@ f32 vec3_normalize(Vec3f *v) {
     return len;
 }
 
-f32 vec3_length(Vec3f *v) {
+f32 RR_vec3Length(Vec3f *v) {
     return sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
 }
 
-f32 vec3_length_sq(Vec3f *v) {
+f32 RR_vec3LengthSq(Vec3f *v) {
     return v->x * v->x + v->y * v->y + v->z * v->z;
 }
 
-f32 vec3_distance(Vec3f *a, Vec3f *b) {
+f32 RR_vec3Distance(Vec3f *a, Vec3f *b) {
     f32 dx = a->x - b->x;
     f32 dy = a->y - b->y;
     f32 dz = a->z - b->z;
     return sqrtf(dx * dx + dy * dy + dz * dz);
 }
 
-f32 vec3_distance_sq(Vec3f *a, Vec3f *b) {
+f32 RR_vec3DistanceSq(Vec3f *a, Vec3f *b) {
     f32 dx = a->x - b->x;
     f32 dy = a->y - b->y;
     f32 dz = a->z - b->z;
     return dx * dx + dy * dy + dz * dz;
 }
 
-void vec3_add(Vec3f *a, Vec3f *b, Vec3f *out) {
+void RR_vec3Add(Vec3f *a, Vec3f *b, Vec3f *out) {
     out->x = a->x + b->x;
     out->y = a->y + b->y;
     out->z = a->z + b->z;
 }
 
-void vec3_sub(Vec3f *a, Vec3f *b, Vec3f *out) {
+void RR_vec3Sub(Vec3f *a, Vec3f *b, Vec3f *out) {
     out->x = a->x - b->x;
     out->y = a->y - b->y;
     out->z = a->z - b->z;
 }
 
-void vec3_negate(Vec3f *v, Vec3f *out) {
+void RR_vec3Negate(Vec3f *v, Vec3f *out) {
     out->x = -v->x;
     out->y = -v->y;
     out->z = -v->z;
 }
 
-void vec3_copy(Vec3f *src, Vec3f *dst) {
+void RR_vec3Copy(Vec3f *src, Vec3f *dst) {
     dst->x = src->x;
     dst->y = src->y;
     dst->z = src->z;
 }
 
 // Packed vector (each axis -127..127) to floats in -1..1.
-void vec3s_to_vec3f(Vec3s *in, Vec3f *out) {
+void RR_vec3sToVec3f(Vec3s *in, Vec3f *out) {
     out->x = in->x * ONE_OVER_127;
     out->y = in->y * ONE_OVER_127;
     out->z = in->z * ONE_OVER_127;
 }
 
-// Same code as vec3_copy.
+// Same code as RR_vec3Copy.
 void func_80012DA0(Vec3f *src, Vec3f *dst) {
     dst->x = src->x;
     dst->y = src->y;
     dst->z = src->z;
 }
 
-void vec3_scale(Vec3f *v, Vec3f *out, f32 s) {
+void RR_vec3Scale(Vec3f *v, Vec3f *out, f32 s) {
     out->x = s * v->x;
     out->y = s * v->y;
     out->z = s * v->z;
 }
 
-void vec3_scale_xy(Vec3f *v, Vec3f *out, f32 s) {
+void RR_vec3ScaleXy(Vec3f *v, Vec3f *out, f32 s) {
     out->x = s * v->x;
     out->y = s * v->y;
     out->z = v->z;
 }
 
-void vec3_scale_x(Vec3f *v, Vec3f *out, f32 s) {
+void RR_vec3ScaleX(Vec3f *v, Vec3f *out, f32 s) {
     out->x = s * v->x;
     out->y = v->y;
     out->z = v->z;
 }
 
-void vec3_scale_y(Vec3f *v, Vec3f *out, f32 s) {
+void RR_vec3ScaleY(Vec3f *v, Vec3f *out, f32 s) {
     out->x = v->x;
     out->y = s * v->y;
     out->z = v->z;
 }
 
-void vec3_scale_z(Vec3f *v, Vec3f *out, f32 s) {
+void RR_vec3ScaleZ(Vec3f *v, Vec3f *out, f32 s) {
     out->x = v->x;
     out->y = v->y;
     out->z = s * v->z;
 }
 
-void vec3_zero(Vec3f *v) {
+void RR_vec3Zero(Vec3f *v) {
     v->x = v->y = v->z = 0.0f;
 }
 
-void vec3_set_up(Vec3f *v) {
+void RR_vec3SetUp(Vec3f *v) {
     v->x = v->y = 0.0f;
     v->z = 1.0f;
 }
 
 // out = v.x * a + v.y * b + v.z * c, one axis at a time.
-void vec3_transform(Vec3f *v, Vec3f *a, Vec3f *b, Vec3f *c, Vec3f *out) {
+void RR_vec3Transform(Vec3f *v, Vec3f *a, Vec3f *b, Vec3f *c, Vec3f *out) {
     out->x = v->x * a->x + v->y * b->x + v->z * c->x;
     out->y = v->x * a->y + v->y * b->y + v->z * c->y;
     out->z = v->x * a->z + v->y * b->z + v->z * c->z;
 }
 
-void vec3_rotate_x(Vec3f *v, Vec3f *out, f32 angle) {
+void RR_vec3RotateX(Vec3f *v, Vec3f *out, f32 angle) {
     f32 c = __cosf(angle);
     f32 s = __sinf(angle);
     Vec3f tmp;
 
-    vec3_copy(v, &tmp);
+    RR_vec3Copy(v, &tmp);
     out->x = v->x;
     out->y = tmp.y * c - tmp.z * s;
     out->z = tmp.z * c + tmp.y * s;
 }
 
-void vec3_rotate_y(Vec3f *v, Vec3f *out, f32 angle) {
+void RR_vec3RotateY(Vec3f *v, Vec3f *out, f32 angle) {
     f32 c = __cosf(angle);
     f32 s = __sinf(angle);
     Vec3f tmp;
 
-    vec3_copy(v, &tmp);
+    RR_vec3Copy(v, &tmp);
     out->y = tmp.y;
     out->x = tmp.x * c + tmp.z * s;
     out->z = tmp.z * c - tmp.x * s;
 }
 
-void vec3_rotate_z(Vec3f *v, Vec3f *out, f32 angle) {
+void RR_vec3RotateZ(Vec3f *v, Vec3f *out, f32 angle) {
     f32 c = __cosf(angle);
     f32 s = __sinf(angle);
     Vec3f tmp;
 
-    vec3_copy(v, &tmp);
+    RR_vec3Copy(v, &tmp);
     out->z = tmp.z;
     out->x = tmp.x * c - tmp.y * s;
     out->y = tmp.y * c + tmp.x * s;
 }
 
 // Rotates v by angle around axis: turn the axis onto Z, rotate, turn back.
-void vec3_rotate_axis(Vec3f *v, Vec3f *out, Vec3f *axis, f32 angle) {
+void RR_vec3RotateAxis(Vec3f *v, Vec3f *out, Vec3f *axis, f32 angle) {
     Vec3f a;
     Vec3f b;
-    f32 yaw = angle_wrap(atan2_fast(axis->x, axis->z));
+    f32 yaw = RR_angleWrap(RR_atan2Fast(axis->x, axis->z));
     f32 pitch;
 
-    vec3_rotate_y(v, &a, -yaw);
-    pitch = angle_wrap(atan2_fast(axis->y, sqrtf(axis->x * axis->x + axis->z * axis->z)));
-    vec3_rotate_x(&a, &b, pitch);
-    vec3_rotate_z(&b, &a, angle);
-    vec3_rotate_x(&a, &b, -pitch);
-    vec3_rotate_y(&b, out, yaw);
+    RR_vec3RotateY(v, &a, -yaw);
+    pitch = RR_angleWrap(RR_atan2Fast(axis->y, sqrtf(axis->x * axis->x + axis->z * axis->z)));
+    RR_vec3RotateX(&a, &b, pitch);
+    RR_vec3RotateZ(&b, &a, angle);
+    RR_vec3RotateX(&a, &b, -pitch);
+    RR_vec3RotateY(&b, out, yaw);
 }
 
-void vec3_lerp(Vec3f *a, Vec3f *b, Vec3f *out, f32 t) {
+void RR_vec3Lerp(Vec3f *a, Vec3f *b, Vec3f *out, f32 t) {
     out->x = (1.0f - t) * a->x + t * b->x;
     out->y = (1.0f - t) * a->y + t * b->y;
     out->z = (1.0f - t) * a->z + t * b->z;
 }
 
 // Lerp between two packed vectors (-127..127), result as floats in -1..1.
-void vec3s_lerp(Vec3s *a, Vec3s *b, Vec3f *out, f32 t) {
+void RR_vec3sLerp(Vec3s *a, Vec3s *b, Vec3f *out, f32 t) {
     f32 ta = (1.0f - t) * ONE_OVER_127;
     f32 tb = t * ONE_OVER_127;
 
@@ -269,7 +269,7 @@ void vec3s_lerp(Vec3s *a, Vec3s *b, Vec3f *out, f32 t) {
     out->z = ta * a->z + tb * b->z;
 }
 
-// Same code as vec3_normalize.
+// Same code as RR_vec3Normalize.
 f32 func_80013324(Vec3f *v) {
     f32 len = sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
 
@@ -282,28 +282,28 @@ f32 func_80013324(Vec3f *v) {
     return len;
 }
 
-// Same code as vec3_length.
+// Same code as RR_vec3Length.
 f32 func_800133C8(Vec3f *v) {
     return sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
 }
 
-void vec4_identity(Vec4f *q) {
+void RR_vec4Identity(Vec4f *q) {
     q->x = q->y = q->z = 0.0f;
     q->w = 1.0f;
 }
 
-void vec4_zero(Vec4f *q) {
+void RR_vec4Zero(Vec4f *q) {
     q->x = q->y = q->z = q->w = 0.0f;
 }
 
-// Same code as vec3_copy.
+// Same code as RR_vec3Copy.
 void func_8001344C(Vec3f *src, Vec3f *dst) {
     dst->x = src->x;
     dst->y = src->y;
     dst->z = src->z;
 }
 
-void vec4_copy(Vec4f *src, Vec4f *dst) {
+void RR_vec4Copy(Vec4f *src, Vec4f *dst) {
     dst->x = src->x;
     dst->y = src->y;
     dst->z = src->z;
@@ -311,28 +311,28 @@ void vec4_copy(Vec4f *src, Vec4f *dst) {
 }
 
 // Packed 4-vector (each -127..127) to floats in -1..1.
-void vec4c_to_vec4f(Vec4c *in, Vec4f *out) {
+void RR_vec4cToVec4f(Vec4c *in, Vec4f *out) {
     out->x = in->x * ONE_OVER_127;
     out->y = in->y * ONE_OVER_127;
     out->z = in->z * ONE_OVER_127;
     out->w = in->w * ONE_OVER_127;
 }
 
-void vec4_add(Vec4f *a, Vec4f *b, Vec4f *out) {
+void RR_vec4Add(Vec4f *a, Vec4f *b, Vec4f *out) {
     out->x = a->x + b->x;
     out->y = a->y + b->y;
     out->z = a->z + b->z;
     out->w = a->w + b->w;
 }
 
-void vec4_sub(Vec4f *a, Vec4f *b, Vec4f *out) {
+void RR_vec4Sub(Vec4f *a, Vec4f *b, Vec4f *out) {
     out->x = a->x - b->x;
     out->y = a->y - b->y;
     out->z = a->z - b->z;
     out->w = a->w - b->w;
 }
 
-void vec4_scale(Vec4f *v, Vec4f *out, f32 s) {
+void RR_vec4Scale(Vec4f *v, Vec4f *out, f32 s) {
     out->x = s * v->x;
     out->y = s * v->y;
     out->z = s * v->z;
@@ -340,7 +340,7 @@ void vec4_scale(Vec4f *v, Vec4f *out, f32 s) {
 }
 
 // Wraps an angle in radians into -PI..PI.
-f32 angle_wrap(f32 a) {
+f32 RR_angleWrap(f32 a) {
     s32 n;
 
     if (a > PI) {
@@ -360,77 +360,77 @@ f32 angle_wrap(f32 a) {
 }
 
 // Signed difference a - b, wrapped into -PI..PI.
-f32 angle_diff(f32 a, f32 b) {
-    return angle_wrap(a - b);
+f32 RR_angleDiff(f32 a, f32 b) {
+    return RR_angleWrap(a - b);
 }
 
 // Blend across a triangle: b + u * (a - b) + v * (c - b).
-f32 barycentric(f32 a, f32 b, f32 c, f32 u, f32 v) {
+f32 RR_barycentric(f32 a, f32 b, f32 c, f32 u, f32 v) {
     return b + u * (a - b) + v * (c - b);
 }
 
-void vec2_rotate(Vec2f *v, Vec2f *out, f32 angle) {
+void RR_vec2Rotate(Vec2f *v, Vec2f *out, f32 angle) {
     f32 s = __sinf(angle);
     f32 c = __cosf(angle);
     Vec2f tmp;
 
-    vec2_copy(v, &tmp);
+    RR_vec2Copy(v, &tmp);
     out->x = tmp.x * c - tmp.y * s;
     out->y = tmp.y * c + tmp.x * s;
 }
 
 // Distance from p to the line segment a-b.
-f32 vec2_segment_distance(Vec2f *a, Vec2f *b, Vec2f *p) {
+f32 RR_vec2SegmentDistance(Vec2f *a, Vec2f *b, Vec2f *p) {
     Vec2f ab;
     Vec2f ap;
     f32 t;
     f32 dx;
     f32 dy;
 
-    vec2_sub(b, a, &ab);
-    vec2_sub(p, a, &ap);
-    t = vec2_dot(&ab, &ap);
+    RR_vec2Sub(b, a, &ab);
+    RR_vec2Sub(p, a, &ap);
+    t = RR_vec2Dot(&ab, &ap);
     if (t < 0.0f) {
-        return vec2_distance(a, p);
+        return RR_vec2Distance(a, p);
     }
-    t /= vec2_dot(&ab, &ab);
+    t /= RR_vec2Dot(&ab, &ab);
     if (t > 1.0f) {
-        return vec2_distance(b, p);
+        return RR_vec2Distance(b, p);
     }
     dx = ap.x - t * ab.x;
     dy = ap.y - t * ab.y;
     return sqrtf(dx * dx + dy * dy);
 }
 
-// Same code as vec3_dot.
+// Same code as RR_vec3Dot.
 f32 func_80013830(Vec3f *a, Vec3f *b) {
     return a->x * b->x + a->y * b->y + a->z * b->z;
 }
 
-s32 vec4_equal(Vec4f *a, Vec4f *b) {
+s32 RR_vec4Equal(Vec4f *a, Vec4f *b) {
     return a->x == b->x && a->y == b->y && a->z == b->z && a->w == b->w;
 }
 
-void vec3s_to_vec3f_raw(Vec3s *in, Vec3f *out) {
+void RR_vec3sToVec3fRaw(Vec3s *in, Vec3f *out) {
     out->x = in->x;
     out->y = in->y;
     out->z = in->z;
 }
 
-// Same code as vec3s_to_vec3f_raw.
+// Same code as RR_vec3sToVec3fRaw.
 void func_800138FC(Vec3s *in, Vec3f *out) {
     out->x = in->x;
     out->y = in->y;
     out->z = in->z;
 }
 
-void vec3f_to_vec3s(Vec3f *in, Vec3s *out) {
+void RR_vec3fToVec3s(Vec3f *in, Vec3s *out) {
     out->x = in->x;
     out->y = in->y;
     out->z = in->z;
 }
 
-// Same code as vec3f_to_vec3s.
+// Same code as RR_vec3fToVec3s.
 void func_80013964(Vec3f *in, Vec3s *out) {
     out->x = in->x;
     out->y = in->y;
@@ -438,7 +438,7 @@ void func_80013964(Vec3f *in, Vec3s *out) {
 }
 
 // Copies a vertex's position and colour (not its flag or texture coords).
-void vtx_copy_pos_color(Vtx *src, Vtx *dst) {
+void RR_vtxCopyPosColor(Vtx *src, Vtx *dst) {
     dst->ob[0] = src->ob[0];
     dst->ob[1] = src->ob[1];
     dst->ob[2] = src->ob[2];
@@ -449,18 +449,18 @@ void vtx_copy_pos_color(Vtx *src, Vtx *dst) {
 }
 
 // Distance from p to the infinite line through a and b.
-f32 vec3_line_distance(Vec3f *a, Vec3f *b, Vec3f *p) {
+f32 RR_vec3LineDistance(Vec3f *a, Vec3f *b, Vec3f *p) {
     Vec3f ab;
     Vec3f ap;
     f32 t;
     f32 d;
 
-    vec3_sub(b, a, &ab);
-    vec3_sub(p, a, &ap);
-    t = vec3_dot(&ab, &ap);
+    RR_vec3Sub(b, a, &ab);
+    RR_vec3Sub(p, a, &ap);
+    t = RR_vec3Dot(&ab, &ap);
     t *= t;
-    t /= vec3_dot(&ab, &ab);
-    d = vec3_dot(&ap, &ap) - t;
+    t /= RR_vec3Dot(&ab, &ab);
+    d = RR_vec3Dot(&ap, &ap) - t;
     if (d < 0.0f) {
         d = 0.0f;
     }
@@ -468,26 +468,26 @@ f32 vec3_line_distance(Vec3f *a, Vec3f *b, Vec3f *p) {
 }
 
 // Distance from p to the line segment a-b.
-f32 vec3_segment_distance(Vec3f *a, Vec3f *b, Vec3f *p) {
+f32 RR_vec3SegmentDistance(Vec3f *a, Vec3f *b, Vec3f *p) {
     Vec3f ab;
     Vec3f ap;
     f32 t;
     f32 len_sq;
     f32 d;
 
-    vec3_sub(b, a, &ab);
-    vec3_sub(p, a, &ap);
-    t = vec3_dot(&ab, &ap);
+    RR_vec3Sub(b, a, &ab);
+    RR_vec3Sub(p, a, &ap);
+    t = RR_vec3Dot(&ab, &ap);
     if (t < 0.0f) {
-        return vec3_distance(a, p);
+        return RR_vec3Distance(a, p);
     }
     t *= t;
-    len_sq = vec3_dot(&ab, &ab);
+    len_sq = RR_vec3Dot(&ab, &ab);
     t /= len_sq;
     if (t > len_sq) {
-        return vec3_distance(b, p);
+        return RR_vec3Distance(b, p);
     }
-    d = vec3_dot(&ap, &ap) - t;
+    d = RR_vec3Dot(&ap, &ap) - t;
     if (d < 0.0f) {
         d = 0.0f;
     }
@@ -495,7 +495,7 @@ f32 vec3_segment_distance(Vec3f *a, Vec3f *b, Vec3f *p) {
 }
 
 // 1 if (x, y) is inside triangle a-b-c (edge-crossing test).
-s32 vec2_in_triangle(Vec2f *a, Vec2f *b, Vec2f *c, f32 x, f32 y) {
+s32 RR_vec2InTriangle(Vec2f *a, Vec2f *b, Vec2f *c, f32 x, f32 y) {
     s32 inside = 0;
 
     if ((a->y <= y && y < c->y) || (c->y <= y && y < a->y)) {
@@ -518,7 +518,7 @@ s32 vec2_in_triangle(Vec2f *a, Vec2f *b, Vec2f *c, f32 x, f32 y) {
 
 // Weights (u, v) of point (x, y) along edges o-p and o-q of a triangle with
 // whole-number corners. Returns 1 and the weights if the point is inside.
-s32 vec3s_triangle_uv(Vec3s *p, Vec3s *o, Vec3s *q, f32 x, f32 y, f32 *u, f32 *v) {
+s32 RR_vec3sTriangleUv(Vec3s *p, Vec3s *o, Vec3s *q, f32 x, f32 y, f32 *u, f32 *v) {
     f32 px = p->x - o->x;
     f32 qx = q->x - o->x;
     f32 py = p->y - o->y;
@@ -546,7 +546,7 @@ s32 vec3s_triangle_uv(Vec3s *p, Vec3s *o, Vec3s *q, f32 x, f32 y, f32 *u, f32 *v
 
 // Height and lit colour at (x, y) on triangle p-o-q. Returns 1 if the point
 // is inside the triangle.
-s32 vtx_triangle_sample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *color) {
+s32 RR_vtxTriangleSample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *color) {
     f32 px = p->ob[0] - o->ob[0];
     f32 qx = q->ob[0] - o->ob[0];
     f32 py = p->ob[1] - o->ob[1];
@@ -566,13 +566,13 @@ s32 vtx_triangle_sample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *c
             det = 1.0f / det;
             u *= det;
             v *= det;
-            *height = barycentric(p->ob[2], o->ob[2], q->ob[2], u, v);
+            *height = RR_barycentric(p->ob[2], o->ob[2], q->ob[2], u, v);
             pc = p->cn;
             oc = o->cn;
             qc = q->cn;
-            color[0] = barycentric(pc[0], oc[0], qc[0], u, v);
-            color[1] = barycentric(pc[1], oc[1], qc[1], u, v);
-            color[2] = barycentric(pc[2], oc[2], qc[2], u, v);
+            color[0] = RR_barycentric(pc[0], oc[0], qc[0], u, v);
+            color[1] = RR_barycentric(pc[1], oc[1], qc[1], u, v);
+            color[2] = RR_barycentric(pc[2], oc[2], qc[2], u, v);
             color[0] = ((color[0] * 3) >> 2) + 64;
             color[1] = ((color[1] * 3) >> 2) + 64;
             color[2] = ((color[2] * 3) >> 2) + 64;
@@ -583,7 +583,7 @@ s32 vtx_triangle_sample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *c
 }
 
 // 1 if pt is inside triangle p-o-q.
-s32 vec2_in_triangle_uv(Vec2f *p, Vec2f *o, Vec2f *q, Vec2f *pt) {
+s32 RR_vec2InTriangleUv(Vec2f *p, Vec2f *o, Vec2f *q, Vec2f *pt) {
     f32 px;
     f32 py;
     f32 qx;

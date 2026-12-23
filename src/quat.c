@@ -4,24 +4,24 @@
 
 void func_80012DA0(Vec3f *src, Vec3f *dst);
 void func_8001344C(Vec3f *src, Vec3f *dst);
-f32 vec3_normalize(Vec3f *v);
-void vec3_cross(Vec3f *a, Vec3f *b, Vec3f *out);
-f32 vec3_dot(Vec3f *a, Vec3f *b);
-void vec4c_to_vec4f(Vec4c *in, Vec4f *out);
-f32 angle_wrap(f32 a);
-f32 atan2_fast(f32 y, f32 x);
-f32 sqrtf_safe(f32 x);
+f32 RR_vec3Normalize(Vec3f *v);
+void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out);
+f32 RR_vec3Dot(Vec3f *a, Vec3f *b);
+void RR_vec4cToVec4f(Vec4c *in, Vec4f *out);
+f32 RR_angleWrap(f32 a);
+f32 RR_atan2Fast(f32 y, f32 x);
+f32 RR_sqrtfSafe(f32 x);
 f32 func_8009C9F0(f32 x);
 f32 func_8009CAA0(f32 x);
 
-f32 quat_length(Vec4f *q);
-f32 quat_length_sq(Vec4f *q);
-void quat_conjugate(Vec4f *q, Vec4f *out);
-void quat_mul(Vec4f *a, Vec4f *b, Vec4f *out);
+f32 RR_quatLength(Vec4f *q);
+f32 RR_quatLengthSq(Vec4f *q);
+void RR_quatConjugate(Vec4f *q, Vec4f *out);
+void RR_quatMul(Vec4f *a, Vec4f *b, Vec4f *out);
 
 // Unit-length copy of q. Returns the old length; no zero check.
-f32 quat_normalize(Vec4f *q, Vec4f *out) {
-    f32 len = quat_length(q);
+f32 RR_quatNormalize(Vec4f *q, Vec4f *out) {
+    f32 len = RR_quatLength(q);
     f32 inv = 1.0f / len;
 
     out->x = q->x * inv;
@@ -31,15 +31,15 @@ f32 quat_normalize(Vec4f *q, Vec4f *out) {
     return len;
 }
 
-f32 quat_length(Vec4f *q) {
-    return sqrtf(quat_length_sq(q));
+f32 RR_quatLength(Vec4f *q) {
+    return sqrtf(RR_quatLengthSq(q));
 }
 
-f32 quat_length_sq(Vec4f *q) {
+f32 RR_quatLengthSq(Vec4f *q) {
     return q->x * q->x + q->y * q->y + q->z * q->z + q->w * q->w;
 }
 
-void quat_add(Vec4f *a, Vec4f *b, Vec4f *out) {
+void RR_quatAdd(Vec4f *a, Vec4f *b, Vec4f *out) {
     out->x = a->x + b->x;
     out->y = a->y + b->y;
     out->z = a->z + b->z;
@@ -47,31 +47,31 @@ void quat_add(Vec4f *a, Vec4f *b, Vec4f *out) {
 }
 
 // Hamilton product: out = a * b (xyz is the vector part, w the scalar).
-void quat_mul(Vec4f *a, Vec4f *b, Vec4f *out) {
+void RR_quatMul(Vec4f *a, Vec4f *b, Vec4f *out) {
     Vec3f va;
     Vec3f vb;
     Vec3f c;
 
     func_8001344C((Vec3f *)a, &va);
     func_8001344C((Vec3f *)b, &vb);
-    vec3_cross(&va, &vb, &c);
+    RR_vec3Cross(&va, &vb, &c);
     out->x = c.x + a->w * vb.x + b->w * va.x;
     out->y = c.y + a->w * vb.y + b->w * va.y;
     out->z = c.z + a->w * vb.z + b->w * va.z;
-    out->w = a->w * b->w - vec3_dot(&va, &vb);
+    out->w = a->w * b->w - RR_vec3Dot(&va, &vb);
 }
 
-void quat_conjugate(Vec4f *q, Vec4f *out) {
+void RR_quatConjugate(Vec4f *q, Vec4f *out) {
     out->x = -q->x;
     out->y = -q->y;
     out->z = -q->z;
     out->w = q->w;
 }
 
-void quat_inverse(Vec4f *q, Vec4f *out) {
-    f32 inv = 1.0f / quat_length_sq(q);
+void RR_quatInverse(Vec4f *q, Vec4f *out) {
+    f32 inv = 1.0f / RR_quatLengthSq(q);
 
-    quat_conjugate(q, out);
+    RR_quatConjugate(q, out);
     out->x *= inv;
     out->y *= inv;
     out->z *= inv;
@@ -79,59 +79,59 @@ void quat_inverse(Vec4f *q, Vec4f *out) {
 }
 
 // Rotates v by the unit quaternion q: out = q * v * conj(q).
-void quat_rotate(Vec4f *q, Vec3f *v, Vec3f *out) {
+void RR_quatRotate(Vec4f *q, Vec3f *v, Vec3f *out) {
     Vec4f conj;
     Vec4f p;
     Vec4f r;
     Vec4f t;
 
-    quat_conjugate(q, &conj);
+    RR_quatConjugate(q, &conj);
     func_80012DA0(v, (Vec3f *)&p);
     p.w = 0.0f;
-    quat_mul(q, &p, &t);
-    quat_mul(&t, &conj, &r);
+    RR_quatMul(q, &p, &t);
+    RR_quatMul(&t, &conj, &r);
     func_8001344C((Vec3f *)&r, out);
 }
 
 // The three axes (rows of the rotation matrix) of q, each normalised.
-void quat_to_axes(Vec4f *q, Vec3f *x, Vec3f *y, Vec3f *z) {
+void RR_quatToAxes(Vec4f *q, Vec3f *x, Vec3f *y, Vec3f *z) {
     x->x = 1.0f - 2.0f * (q->y * q->y + q->z * q->z);
     x->y = 2.0f * (q->x * q->y + q->w * q->z);
     x->z = 2.0f * (q->x * q->z - q->w * q->y);
-    vec3_normalize(x);
+    RR_vec3Normalize(x);
     y->x = 2.0f * (q->y * q->x - q->w * q->z);
     y->y = 1.0f - 2.0f * (q->x * q->x + q->z * q->z);
     y->z = 2.0f * (q->y * q->z + q->w * q->x);
-    vec3_normalize(y);
+    RR_vec3Normalize(y);
     z->x = 2.0f * (q->z * q->x + q->w * q->y);
     z->y = 2.0f * (q->z * q->y - q->w * q->x);
     z->z = 1.0f - 2.0f * (q->x * q->x + q->y * q->y);
-    vec3_normalize(z);
+    RR_vec3Normalize(z);
 }
 
 // Euler angles (out->x, y, z) of the rotation whose axes are x, y and z.
-void axes_to_euler(Vec3f *x, Vec3f *y, Vec3f *z, Vec3f *out) {
+void RR_axesToEuler(Vec3f *x, Vec3f *y, Vec3f *z, Vec3f *out) {
     f32 c;
 
     out->y = -func_8009CAA0(x->z);
-    c = sqrtf_safe(1.0f - -x->z * -x->z);
+    c = RR_sqrtfSafe(1.0f - -x->z * -x->z);
     if (c != 0.0f) {
         f32 a;
 
-        out->z = angle_wrap(atan2_fast(x->y, x->x));
+        out->z = RR_angleWrap(RR_atan2Fast(x->y, x->x));
         out->x = a = func_8009C9F0(z->z / c);
         if (y->z < 0.0f) {
             out->x = -a;
         }
     } else {
         out->z = 0.0f;
-        out->x = angle_wrap(atan2_fast(x->z * z->y, z->x));
+        out->x = RR_angleWrap(RR_atan2Fast(x->z * z->y, z->x));
     }
 }
 
 // Spherical interpolation from a to b by t, the short way round. t is reused
 // for b's weight (that is what puts it in the same register as the ROM).
-void quat_slerp(f32 t, Vec4f *a, Vec4f *b, Vec4f *out) {
+void RR_quatSlerp(f32 t, Vec4f *a, Vec4f *b, Vec4f *out) {
     f32 cosom = a->x * b->x + a->y * b->y + a->z * b->z + a->w * b->w;
     f32 sign;
     f32 s0;
@@ -159,18 +159,18 @@ void quat_slerp(f32 t, Vec4f *a, Vec4f *b, Vec4f *out) {
     out->w = t * b->w + s0 * a->w;
 }
 
-// quat_slerp on packed quaternions (each -127..127).
-void quat_slerp_packed(f32 t, Vec4c *a, Vec4c *b, Vec4f *out) {
+// RR_quatSlerp on packed quaternions (each -127..127).
+void RR_quatSlerpPacked(f32 t, Vec4c *a, Vec4c *b, Vec4f *out) {
     Vec4f fa;
     Vec4f fb;
 
-    vec4c_to_vec4f(a, &fa);
-    vec4c_to_vec4f(b, &fb);
-    quat_slerp(t, &fa, &fb, out);
+    RR_vec4cToVec4f(a, &fa);
+    RR_vec4cToVec4f(b, &fb);
+    RR_quatSlerp(t, &fa, &fb, out);
 }
 
 // Quaternion for the Euler angles e (radians), normalised.
-void euler_to_quat(Vec3f *e, Vec4f *q) {
+void RR_eulerToQuat(Vec3f *e, Vec4f *q) {
     f32 cx = __cosf(e->x * 0.5f);
     f32 cy = __cosf(e->y * 0.5f);
     f32 cz = __cosf(e->z * 0.5f);
@@ -182,11 +182,11 @@ void euler_to_quat(Vec3f *e, Vec4f *q) {
     q->x = sx * (cy * cz) - cx * (sy * sz);
     q->y = cx * sy * cz + sx * cy * sz;
     q->z = cx * cy * sz - sx * sy * cz;
-    quat_normalize(q, q);
+    RR_quatNormalize(q, q);
 }
 
 // Rotation about Z that turns +X towards the direction (x, y).
-void quat_from_dir2(f32 x, f32 y, Vec4f *q) {
+void RR_quatFromDir2(f32 x, f32 y, Vec4f *q) {
     f32 sign = 1.0f;
     f32 len = sqrtf(x * x + y * y);
     f32 c;
@@ -203,14 +203,14 @@ void quat_from_dir2(f32 x, f32 y, Vec4f *q) {
     }
     c = x * 0.5f / len;
     q->w = sqrtf(c + 0.5f);
-    q->z = sign * sqrtf_safe(0.5f - c);
+    q->z = sign * RR_sqrtfSafe(0.5f - c);
     q->y = 0.0f;
     q->x = 0.0f;
 }
 
 // 4x4 matrix (row vectors) for rotation q followed by translation pos,
 // filled column by column.
-void quat_to_matrix(Vec4f *q, Vec3f *pos, f32 m[4][4]) {
+void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 m[4][4]) {
     f32 x2 = q->x + q->x;
     f32 xx = q->x * x2;
     f32 y2 = q->y + q->y;
@@ -243,7 +243,7 @@ void quat_to_matrix(Vec4f *q, Vec3f *pos, f32 m[4][4]) {
 }
 
 // Rotation by angle (radians) about the unit axis.
-void quat_from_axis_angle(Vec3f *axis, f32 angle, Vec4f *q) {
+void RR_quatFromAxisAngle(Vec3f *axis, f32 angle, Vec4f *q) {
     f32 h = angle * 0.5f;
     f32 s = __sinf(h);
 

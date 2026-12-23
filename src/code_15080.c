@@ -3,7 +3,7 @@
 #include "include_asm.h"
 
 // Gathers the even bits of x (0, 2, 4 ... 14) into one byte.
-u8 bits_even(u16 x) {
+u8 RR_bitsEven(u16 x) {
     u8 r = 0;
     u16 i;
 
@@ -13,16 +13,16 @@ u8 bits_even(u16 x) {
     return r;
 }
 
-u8 bits_even_of(u16 x) {
-    return bits_even(x);
+u8 RR_bitsEvenOf(u16 x) {
+    return RR_bitsEven(x);
 }
 
-u8 bits_odd(u16 x) {
-    return bits_even(x >> 1);
+u8 RR_bitsOdd(u16 x) {
+    return RR_bitsEven(x >> 1);
 }
 
 // Interleaves two bytes: a's bits go to the even positions, b's to the odd.
-u16 bits_interleave(u8 a, u8 b) {
+u16 RR_bitsInterleave(u8 a, u8 b) {
     u16 r = 0;
     u16 i;
 
@@ -34,7 +34,7 @@ u16 bits_interleave(u8 a, u8 b) {
 }
 
 // Splits x into its even bits (*even) and odd bits (*odd).
-void bits_split(u16 x, u8 *even, u8 *odd) {
+void RR_bitsSplit(u16 x, u8 *even, u8 *odd) {
     u16 i;
 
     *even = *odd = 0;
@@ -44,7 +44,7 @@ void bits_split(u16 x, u8 *even, u8 *odd) {
     }
 }
 
-void obj_reset(Obj *o) {
+void RR_objReset(Obj *o) {
     o->prev_key = 0xDEAD;
     o->unk18 = 0;
     o->unk1A = 0;
@@ -55,10 +55,10 @@ void obj_reset(Obj *o) {
     o->prev_tri[1] = NULL;
     o->prev_tri[0] = NULL;
     o->prev_surface = 5;
-    vec3_zero(&o->prev_normal);
+    RR_vec3Zero(&o->prev_normal);
 }
 
-void obj_init(Obj *o) {
+void RR_objInit(Obj *o) {
     o->key = 0xDEAD;
     o->item = NULL;
     o->block = NULL;
@@ -73,10 +73,10 @@ void obj_init(Obj *o) {
     o->color[2] = 0x80;
     o->color[1] = 0x80;
     o->color[0] = 0x80;
-    obj_reset(o);
+    RR_objReset(o);
 }
 
-void obj_copy(Obj *src, Obj *dst) {
+void RR_objCopy(Obj *src, Obj *dst) {
     dst->prev_tri[0] = src->tri[0];
     dst->prev_tri[1] = src->tri[1];
     dst->prev_tri[2] = src->tri[2];
@@ -85,12 +85,12 @@ void obj_copy(Obj *src, Obj *dst) {
     dst->prev_block = src->block;
     dst->prev_cell = src->cell;
     dst->prev_surface = src->surface;
-    vec3_copy(&src->normal, &dst->prev_normal);
+    RR_vec3Copy(&src->normal, &dst->prev_normal);
 }
 
 // Finds the grid cell under the object. Returns 0 if it is outside the grid
 // or the cell has no data.
-s32 obj_find_cell(Obj *o) {
+s32 RR_objFindCell(Obj *o) {
     s32 width = D_800DEA8C;
     s32 size = D_800DACD0;
     f32 half = (width * size) >> 1;
@@ -127,7 +127,7 @@ s32 obj_find_cell(Obj *o) {
 }
 
 // Finds the item for the object's sub-cell in its cell's sorted list.
-s32 obj_find_item(Obj *o) {
+s32 RR_objFindItem(Obj *o) {
     GridBlock *b = o->block;
     s32 x;
     s32 y;
@@ -149,7 +149,7 @@ s32 obj_find_item(Obj *o) {
     hi = (s16)b->count;
     o->sub_x = x / sub;
     o->sub_y = y / sub;
-    key = bits_interleave(o->sub_x, o->sub_y);
+    key = RR_bitsInterleave(o->sub_x, o->sub_y);
     if (o->unk18 != 0 && key == o->key && o->item != NULL) {
         return 1;
     }
@@ -179,5 +179,5 @@ s32 obj_find_item(Obj *o) {
     return 1;
 }
 
-// Not matched yet; see nonmatching/obj_find_ground.c for the best attempt.
-INCLUDE_ASM("asm/nonmatchings/code_15080", obj_find_ground);
+// Not matched yet; see nonmatching/RR_objFindGround.c for the best attempt.
+INCLUDE_ASM("asm/nonmatchings/code_15080", RR_objFindGround);

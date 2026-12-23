@@ -67,19 +67,19 @@ typedef struct Xform {
     s32 count;
 } Xform;
 
-void heap_free(s32, void *);
-void *heap_alloc(s32, s32);
-void vec3_copy(Vec3f *src, Vec3f *dst);
-void vec4_copy(Vec4f *src, Vec4f *dst);
+void RR_heapFree(s32, void *);
+void *RR_heapAlloc(s32, s32);
+void RR_vec3Copy(Vec3f *src, Vec3f *dst);
+void RR_vec4Copy(Vec4f *src, Vec4f *dst);
 
-s16 node_link(Node *from, Node *to);
-Node *node_follow(Node *n, s16 link);
-void node_free(Node *n);
-void node_add_obj(ModelObj *obj, s32 depth);
-s32 node_count_xforms(Node *n);
-void xform_buf_init(Xform *buf, s32 count);
-void xform_buf_fill(ModelObj *obj, s32 depth, Xform *buf);
-void node_assign_xforms(Node *n, Xform *buf);
+s16 RR_nodeLink(Node *from, Node *to);
+Node *RR_nodeFollow(Node *n, s16 link);
+void RR_nodeFree(Node *n);
+void RR_nodeAddObj(ModelObj *obj, s32 depth);
+s32 RR_nodeCountXforms(Node *n);
+void RR_xformBufInit(Xform *buf, s32 count);
+void RR_xformBufFill(ModelObj *obj, s32 depth, Xform *buf);
+void RR_nodeAssignXforms(Node *n, Xform *buf);
 
 extern Node *D_8009DC40;
 extern s32 D_8009DC44;
@@ -90,14 +90,14 @@ extern Node *D_800BACD4;
 extern Node *D_800BACD8;
 
 
-s16 node_link(Node *from, Node *to) {
+s16 RR_nodeLink(Node *from, Node *to) {
     if (to != NULL) {
         return ((u32)to >> 3) - ((u32)from >> 3);
     }
     return 0;
 }
 
-Node *node_follow(Node *n, s16 link) {
+Node *RR_nodeFollow(Node *n, s16 link) {
     if (link > 0) {
         return (Node *)((u8 *)n + link * 8);
     }
@@ -107,15 +107,15 @@ Node *node_follow(Node *n, s16 link) {
     return NULL;
 }
 
-void xform_reset(Xform *x) {
+void RR_xformReset(Xform *x) {
     x->pos.x = x->pos.y = x->pos.z = 0.0f;
     x->rot.x = x->rot.y = x->rot.z = 0.0f;
     x->rot.w = 1.0f;
 }
 
-INCLUDE_ASM("asm/nonmatchings/node", node_pool_init);
+INCLUDE_ASM("asm/nonmatchings/node", RR_nodePoolInit);
 
-void node_free(Node *n) {
+void RR_nodeFree(Node *n) {
     Node *head;
 
     D_8009DC44--;
@@ -123,13 +123,13 @@ void node_free(Node *n) {
         return;
     }
     if (n->type == 0x13) {
-        heap_free(0, n->unkC);
+        RR_heapFree(0, n->unkC);
     }
     head = D_800BACD0;
     n->type = 0;
     n->data = 0;
     n->prev = 0;
-    n->next = node_link(n, head);
+    n->next = RR_nodeLink(n, head);
     n->flags = 0;
     n->unk10 = 0;
     n->unkC = 0;
@@ -138,43 +138,43 @@ void node_free(Node *n) {
     D_800BACD0 = n;
 }
 
-Node *node_alloc(void) {
+Node *RR_nodeAlloc(void) {
     Node *n;
 
     D_8009DC44++;
     n = D_800BACD0;
     if (n != NULL) {
-        D_800BACD0 = node_follow(n, n->next);
+        D_800BACD0 = RR_nodeFollow(n, n->next);
         n->next = 0;
     }
     return n;
 }
 
-void node_remove(Node *n) {
-    Node *next = node_follow(n, n->next);
-    Node *prev = node_follow(n, n->prev);
+void RR_nodeRemove(Node *n) {
+    Node *next = RR_nodeFollow(n, n->next);
+    Node *prev = RR_nodeFollow(n, n->prev);
 
-    node_free(n);
+    RR_nodeFree(n);
     if (next != NULL) {
-        next->prev = node_link(next, prev);
+        next->prev = RR_nodeLink(next, prev);
     }
     if (prev != NULL) {
-        prev->next = node_link(prev, next);
+        prev->next = RR_nodeLink(prev, next);
     }
 }
 
-void node_remove_list(Node *n) {
+void RR_nodeRemoveList(Node *n) {
     while (n->next != 0) {
-        node_remove(node_follow(n, n->next));
+        RR_nodeRemove(RR_nodeFollow(n, n->next));
     }
-    node_remove(n);
+    RR_nodeRemove(n);
 }
 
-INCLUDE_ASM("asm/nonmatchings/node", node_list_build);
+INCLUDE_ASM("asm/nonmatchings/node", RR_nodeListBuild);
 
-INCLUDE_ASM("asm/nonmatchings/node", node_list_build_b);
+INCLUDE_ASM("asm/nonmatchings/node", RR_nodeListBuildB);
 
-void node_set_obj(ModelObj *obj, Node *n) {
+void RR_nodeSetObj(ModelObj *obj, Node *n) {
     u32 type = obj->type;
 
     switch (type) {
@@ -199,12 +199,12 @@ void node_set_obj(ModelObj *obj, Node *n) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/node", node_add_obj);
+INCLUDE_ASM("asm/nonmatchings/node", RR_nodeAddObj);
 
-s32 node_count_xforms(Node *n) {
+s32 RR_nodeCountXforms(Node *n) {
     s32 count = 0;
 
-    for (; n != NULL; n = node_follow(n, n->next)) {
+    for (; n != NULL; n = RR_nodeFollow(n, n->next)) {
         if (n->type == 0x12 || n->type == 0x13) {
             count++;
         }
@@ -212,18 +212,18 @@ s32 node_count_xforms(Node *n) {
     return count;
 }
 
-void xform_buf_init(Xform *buf, s32 count) {
+void RR_xformBufInit(Xform *buf, s32 count) {
     s32 i;
 
     for (i = 0; i < count; i++) {
-        xform_reset(&buf[i]);
+        RR_xformReset(&buf[i]);
         buf[i].count = count;
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/node", xform_buf_fill);
+INCLUDE_ASM("asm/nonmatchings/node", RR_xformBufFill);
 
-void node_assign_xforms(Node *n, Xform *buf) {
+void RR_nodeAssignXforms(Node *n, Xform *buf) {
     Xform *p;
 
     if (n != NULL) {
@@ -233,7 +233,7 @@ void node_assign_xforms(Node *n, Xform *buf) {
                 n->unkC = p;
                 p++;
             }
-            n = node_follow(n, n->next);
+            n = RR_nodeFollow(n, n->next);
         } while (n != NULL);
     }
 }

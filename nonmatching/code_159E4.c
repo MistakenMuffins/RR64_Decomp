@@ -1,4 +1,4 @@
-// obj_update_ground (0x80014DE4): best attempt so far. The build uses the
+// RR_objUpdateGround (0x80014DE4): best attempt so far. The build uses the
 // original assembly (INCLUDE_ASM in src/code_159E4.c). 19 instructions off, all in the
 // "found" block: the ROM loads h and the colour bytes in a different order and
 // registers (tried: h into a local first, add operand order, 3-byte struct copy,
@@ -8,18 +8,18 @@
 // Keeps the object on the ground: re-tests the triangle it was on, then the
 // saved previous one, and only then searches its grid cell. Returns 0 (and
 // clears the lookup state) if no ground was found.
-s32 obj_update_ground(Obj *o) {
+s32 RR_objUpdateGround(Obj *o) {
     u8 color[4];
     f32 h;
     s32 r;
     Vtx *t;
 
-    r = obj_find_cell(o);
+    r = RR_objFindCell(o);
     if (r == 0) {
         goto clear;
     }
     if (o->unk18 != 0 && o->tri[0] != NULL
-        && vtx_triangle_sample(o->tri[0], o->tri[1], o->tri[2], o->x - o->cell->origin_x,
+        && RR_vtxTriangleSample(o->tri[0], o->tri[1], o->tri[2], o->x - o->cell->origin_x,
                                o->y - o->cell->origin_y, &h, color)) {
         goto found;
     }
@@ -28,7 +28,7 @@ s32 obj_update_ground(Obj *o) {
     o->tri[1] = NULL;
     o->tri[0] = NULL;
     if (t != NULL
-        && vtx_triangle_sample(t, o->prev_tri[1], o->prev_tri[2], o->x - o->prev_cell->origin_x,
+        && RR_vtxTriangleSample(t, o->prev_tri[1], o->prev_tri[2], o->x - o->prev_cell->origin_x,
                                o->y - o->prev_cell->origin_y, &h, color)) {
         o->block = o->prev_block;
         o->cell = o->prev_cell;
@@ -37,7 +37,7 @@ s32 obj_update_ground(Obj *o) {
         o->tri[0] = o->prev_tri[0];
         o->tri[1] = o->prev_tri[1];
         o->tri[2] = o->prev_tri[2];
-        vec3_copy(&o->prev_normal, &o->normal);
+        RR_vec3Copy(&o->prev_normal, &o->normal);
 found:
         o->color[0] = color[0];
         o->color[1] = color[1];
@@ -50,11 +50,11 @@ found:
     o->prev_tri[0] = NULL;
     o->item = NULL;
     o->unk18 = 0;
-    r = obj_find_item(o);
+    r = RR_objFindItem(o);
     if (r == 0) {
         goto clear;
     }
-    r = obj_find_ground(o);
+    r = RR_objFindGround(o);
     if (r != 0) {
         return r;
     }

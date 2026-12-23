@@ -3,13 +3,13 @@
 #include "include_asm.h"
 
 // Not matched yet: 19 instructions off; see nonmatching/code_159E4.c.
-INCLUDE_ASM("asm/nonmatchings/code_159E4", obj_update_ground);
+INCLUDE_ASM("asm/nonmatchings/code_159E4", RR_objUpdateGround);
 
-// Same as obj_update_ground; with reset set, forgets the cached triangles first.
-void obj_update_ground_reset(Obj *o, u16 reset) {
+// Same as RR_objUpdateGround; with reset set, forgets the cached triangles first.
+void RR_objUpdateGroundReset(Obj *o, u16 reset) {
     if (reset) {
         o->tri[0] = NULL;
         o->prev_tri[0] = NULL;
     }
-    obj_update_ground(o);
+    RR_objUpdateGround(o);
 }

@@ -1,6 +1,6 @@
 // Link pool (0x8001C850 - 0x8001CE78): a free list of 0x30-byte links like node.c's pool,
-// plus mem_layout_init, which sets the pool sizes and allocates the framebuffers and work
-// buffers for low (320x240) or high (640x240) resolution. link_pool_init and link_free don't
+// plus RR_memLayoutInit, which sets the pool sizes and allocates the framebuffers and work
+// buffers for low (320x240) or high (640x240) resolution. RR_linkPoolInit and RR_linkFree don't
 // match yet; attempts in nonmatching/link.c.
 #include "common.h"
 #include "include_asm.h"
@@ -25,11 +25,11 @@ typedef struct LinkList {
     Link *head;
 } LinkList;
 
-extern void *heap_alloc(s32 heap, s32 size);
-extern void *heap_alloc_at(s32 heap, s32 size, void *addr);
-extern void heap_free(s32 heap, void *ptr);
+extern void *RR_heapAlloc(s32 heap, s32 size);
+extern void *RR_heapAllocAt(s32 heap, s32 size, void *addr);
+extern void RR_heapFree(s32 heap, void *ptr);
 extern void func_80046030(void);
-void link_free(Link *p);
+void RR_linkFree(Link *p);
 
 extern Link *D_8009DCA0;           // the pool
 extern s32 D_8009DCA4;             // links in use
@@ -55,13 +55,13 @@ extern void *D_800AC658[2];
 extern void *D_800B6550[2];
 
 // Allocates the pool (D_800BC9A4 links) and chains them all into the free list.
-INCLUDE_ASM("asm/nonmatchings/link", link_pool_init);
+INCLUDE_ASM("asm/nonmatchings/link", RR_linkPoolInit);
 
 // Clears a link and puts it back on the free list.
-INCLUDE_ASM("asm/nonmatchings/link", link_free);
+INCLUDE_ASM("asm/nonmatchings/link", RR_linkFree);
 
 // Takes a link off the free list.
-Link *link_alloc(void) {
+Link *RR_linkAlloc(void) {
     Link *p;
 
     D_8009DCA4++;
@@ -74,7 +74,7 @@ Link *link_alloc(void) {
 }
 
 // Makes p the list's head, in front of the old head.
-void link_push(LinkList *list, Link *p) {
+void RR_linkPush(LinkList *list, Link *p) {
     Link *head = list->head;
 
     list->head = p;
@@ -89,21 +89,21 @@ void link_push(LinkList *list, Link *p) {
 }
 
 // Unlinks the list's head link and frees it.
-void link_remove(LinkList *list) {
+void RR_linkRemove(LinkList *list) {
     Link *p = list->head;
     Link *prev = p->prev;
     Link *next;
 
     if (prev != NULL) {
         next = p->next;
-        link_free(p);
+        RR_linkFree(p);
         if (next != NULL) {
             next->prev = prev;
         }
         prev->next = next;
     } else {
         next = p->next;
-        link_free(p);
+        RR_linkFree(p);
         list->head = next;
         if (next != NULL) {
             next->prev = NULL;
@@ -113,7 +113,7 @@ void link_remove(LinkList *list) {
 
 // Screen size, pool sizes, framebuffers and work buffers; hires: 640 wide, buffers at fixed
 // addresses in the expansion pak.
-void mem_layout_init(u16 hires) {
+void RR_memLayoutInit(u16 hires) {
     if (hires) {
         D_800BC9CC = 240;
         D_800BC9C4 = 640;
@@ -124,18 +124,18 @@ void mem_layout_init(u16 hires) {
         D_800BC9C8 = 20;
         D_800BC9B8 = 20;
         D_800BC9C0 = 14;
-        D_800D6868[0] = heap_alloc_at(0, 0x4B000, (void *)0x804C0000);
-        D_800D6868[1] = heap_alloc_at(0, D_800BC9CC * D_800BC9C4 * 2, (void *)0x80400000);
-        D_800D6860 = heap_alloc_at(0, D_800BC9CC * D_800BC9C4 * 2, (void *)0x80300000);
-        D_800D6854 = heap_alloc_at(0, 0x400, (void *)0x80280000);
-        D_800D6858 = heap_alloc_at(0, 0x10000, (void *)0x80210000);
+        D_800D6868[0] = RR_heapAllocAt(0, 0x4B000, (void *)0x804C0000);
+        D_800D6868[1] = RR_heapAllocAt(0, D_800BC9CC * D_800BC9C4 * 2, (void *)0x80400000);
+        D_800D6860 = RR_heapAllocAt(0, D_800BC9CC * D_800BC9C4 * 2, (void *)0x80300000);
+        D_800D6854 = RR_heapAllocAt(0, 0x400, (void *)0x80280000);
+        D_800D6858 = RR_heapAllocAt(0, 0x10000, (void *)0x80210000);
         D_800D6850 = D_800D6858 + 0x10000;
         D_800BC9A0 = 18000;
-        D_800AC658[0] = heap_alloc(0, D_800BC9A0 * 8 + 0x140);
-        D_800AC658[1] = heap_alloc(0, D_800BC9A0 * 8 + 0x140);
+        D_800AC658[0] = RR_heapAlloc(0, D_800BC9A0 * 8 + 0x140);
+        D_800AC658[1] = RR_heapAlloc(0, D_800BC9A0 * 8 + 0x140);
         D_800BC9B0 = 650;
-        D_800B6550[0] = heap_alloc(0, D_800BC9B0 * 64);
-        D_800B6550[1] = heap_alloc(0, D_800BC9B0 * 64);
+        D_800B6550[0] = RR_heapAlloc(0, D_800BC9B0 * 64);
+        D_800B6550[1] = RR_heapAlloc(0, D_800BC9B0 * 64);
     } else {
         D_800BC9CC = 240;
         D_800BC9C4 = 320;
@@ -147,18 +147,18 @@ void mem_layout_init(u16 hires) {
         D_800BC9C8 = 8;
         D_800BC9B8 = 8;
         D_800BC9C0 = 14;
-        D_800D6868[0] = heap_alloc(0, 0x25800);
-        D_800D6868[1] = heap_alloc(0, D_800BC9CC * D_800BC9C4 * 2);
-        D_800D6860 = heap_alloc(0, D_800BC9CC * D_800BC9C4 * 2);
-        D_800D6854 = heap_alloc(0, 0x400);
-        D_800D6858 = heap_alloc(0, 0x2000);
+        D_800D6868[0] = RR_heapAlloc(0, 0x25800);
+        D_800D6868[1] = RR_heapAlloc(0, D_800BC9CC * D_800BC9C4 * 2);
+        D_800D6860 = RR_heapAlloc(0, D_800BC9CC * D_800BC9C4 * 2);
+        D_800D6854 = RR_heapAlloc(0, 0x400);
+        D_800D6858 = RR_heapAlloc(0, 0x2000);
         D_800D6850 = D_800D6858 + 0x2000;
         D_800BC9A0 = 14000;
-        D_800AC658[0] = heap_alloc(0, D_800BC9A0 * 8 + 0x140);
-        D_800AC658[1] = heap_alloc(0, D_800BC9A0 * 8 + 0x140);
+        D_800AC658[0] = RR_heapAlloc(0, D_800BC9A0 * 8 + 0x140);
+        D_800AC658[1] = RR_heapAlloc(0, D_800BC9A0 * 8 + 0x140);
         D_800BC9B0 = 410;
-        D_800B6550[0] = heap_alloc(0, D_800BC9B0 * 64);
-        D_800B6550[1] = heap_alloc(0, D_800BC9B0 * 64);
+        D_800B6550[0] = RR_heapAlloc(0, D_800BC9B0 * 64);
+        D_800B6550[1] = RR_heapAlloc(0, D_800BC9B0 * 64);
     }
     func_80046030();
 }

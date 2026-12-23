@@ -1,8 +1,8 @@
 // Saved games on the Controller Pak (0x8001F960 - 0x80020FE0): six slots (files with
 // extension 'A'..'F' of game "ROAD RASH 64"), each 0xF8 bytes with a checksum, the pak
 // menu, and the last pak error.
-// pak_scan reads every file of ours into g_save_slots and works out which slots are free;
-// save_write and save_read use it. func_8000C0C8..func_8000C6A8 wrap the osPfs calls.
+// RR_pakScan reads every file of ours into g_save_slots and works out which slots are free;
+// RR_saveWrite and RR_saveRead use it. func_8000C0C8..func_8000C6A8 wrap the osPfs calls.
 #include "common.h"
 #include "include_asm.h"
 
@@ -61,7 +61,7 @@ extern s32 D_800C07C4;
 extern SaveSlot g_save_slots[6];
 extern char D_800011B4[];       // "ROAD RASH 64"
 
-s32 save_checksum(SaveSlot *s) {
+s32 RR_saveChecksum(SaveSlot *s) {
     s32 *p = (s32 *)s;
     s32 sum = 0;
 
@@ -71,12 +71,12 @@ s32 save_checksum(SaveSlot *s) {
     return sum;
 }
 
-void pak_set_error(s32 err) {
+void RR_pakSetError(s32 err) {
     func_8000B8BC();
     g_pak_error = err;
 }
 
-void pak_state_reset(void) {
+void RR_pakStateReset(void) {
     D_800C07C0 = 0;
     D_800C0440 = 0;
     D_800C0444 = 0;
@@ -87,7 +87,7 @@ void pak_state_reset(void) {
 
 INCLUDE_ASM("asm/nonmatchings/save", func_8001F9F4);
 
-s32 save_slot_info(s32 slot, char *name, s32 *a, s32 *b) {
+s32 RR_saveSlotInfo(s32 slot, char *name, s32 *a, s32 *b) {
     if (g_save_state[slot] == 2) {
         sprintf(name, g_save_slots[slot].data.name);
         *a = g_save_slots[slot].data.unk34;
@@ -96,17 +96,17 @@ s32 save_slot_info(s32 slot, char *name, s32 *a, s32 *b) {
     return g_save_state[slot];
 }
 
-INCLUDE_ASM("asm/nonmatchings/save", pak_scan);
+INCLUDE_ASM("asm/nonmatchings/save", RR_pakScan);
 
-INCLUDE_ASM("asm/nonmatchings/save", save_write);
+INCLUDE_ASM("asm/nonmatchings/save", RR_saveWrite);
 
-INCLUDE_ASM("asm/nonmatchings/save", save_read);
+INCLUDE_ASM("asm/nonmatchings/save", RR_saveRead);
 
-void pak_reinit(void) {
+void RR_pakReinit(void) {
     s32 err = func_8000C6A8(0);
 
     if (err != 0) {
-        pak_set_error(err);
+        RR_pakSetError(err);
         func_8000B8BC();
         return;
     }

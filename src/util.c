@@ -5,7 +5,7 @@
 
 extern u32 D_8009DC30;
 
-s32 sign_i(f32 x) {
+s32 RR_signI(f32 x) {
     s32 r = 1;
 
     if (x < 0.0f) {
@@ -14,7 +14,7 @@ s32 sign_i(f32 x) {
     return r;
 }
 
-f32 sign_f(f32 x) {
+f32 RR_signF(f32 x) {
     f32 r = 1.0f;
 
     if (x < 0.0f) {
@@ -23,20 +23,20 @@ f32 sign_f(f32 x) {
     return r;
 }
 
-f32 fmod_f(f32 a, f32 b) {
+f32 RR_fmodF(f32 a, f32 b) {
     return a - (s32)(a / b) * b;
 }
 
-INCLUDE_ASM("asm/nonmatchings/util", clamp_f);
+INCLUDE_ASM("asm/nonmatchings/util", RR_clampF);
 
-INCLUDE_ASM("asm/nonmatchings/util", clamp_i);
+INCLUDE_ASM("asm/nonmatchings/util", RR_clampI);
 
-INCLUDE_ASM("asm/nonmatchings/util", wrap_f);
+INCLUDE_ASM("asm/nonmatchings/util", RR_wrapF);
 
-INCLUDE_ASM("asm/nonmatchings/util", wrap_i);
+INCLUDE_ASM("asm/nonmatchings/util", RR_wrapI);
 
 // Quick length of (a, b): the larger plus 3/8 of the smaller.
-f32 approx_hypot(f32 a, f32 b) {
+f32 RR_approxHypot(f32 a, f32 b) {
     if (a < 0.0f) {
         a = -a;
     }
@@ -50,7 +50,7 @@ f32 approx_hypot(f32 a, f32 b) {
 }
 
 // How far x is outside [lo, hi]; 0 inside.
-f32 outside_range(f32 x, f32 lo, f32 hi) {
+f32 RR_outsideRange(f32 x, f32 lo, f32 hi) {
     if (lo <= x) {
         if (x <= hi) {
             return 0.0f;
@@ -60,7 +60,7 @@ f32 outside_range(f32 x, f32 lo, f32 hi) {
     return lo - x;
 }
 
-void swap_f(f32 *a, f32 *b) {
+void RR_swapF(f32 *a, f32 *b) {
     f32 t = *b;
     f32 u = *a;
 
@@ -68,16 +68,16 @@ void swap_f(f32 *a, f32 *b) {
     *b = u;
 }
 
-INCLUDE_ASM("asm/nonmatchings/util", min_i);
+INCLUDE_ASM("asm/nonmatchings/util", RR_minI);
 
-INCLUDE_ASM("asm/nonmatchings/util", max_i);
+INCLUDE_ASM("asm/nonmatchings/util", RR_maxI);
 
-INCLUDE_ASM("asm/nonmatchings/util", min_f);
+INCLUDE_ASM("asm/nonmatchings/util", RR_minF);
 
-INCLUDE_ASM("asm/nonmatchings/util", max_f);
+INCLUDE_ASM("asm/nonmatchings/util", RR_maxF);
 
 // Copies src to dst; returns the length.
-s32 str_copy(char *dst, char *src) {
+s32 RR_strCopy(char *dst, char *src) {
     s32 n = 0;
 
     while ((*dst++ = *src++) != 0) {
@@ -86,7 +86,7 @@ s32 str_copy(char *dst, char *src) {
     return n;
 }
 
-char *str_copy_n(char *dst, char *src, s32 n) {
+char *RR_strCopyN(char *dst, char *src, s32 n) {
     char *d = dst;
 
     while (*src != 0) {
@@ -99,20 +99,20 @@ char *str_copy_n(char *dst, char *src, s32 n) {
     return dst;
 }
 
-INCLUDE_ASM("asm/nonmatchings/util", str_cat);
+INCLUDE_ASM("asm/nonmatchings/util", RR_strCat);
 
-void rand_seed(u32 seed) {
+void RR_randSeed(u32 seed) {
     D_8009DC30 = seed;
 }
 
-u32 rand_next(void) {
+u32 RR_randNext(void) {
     D_8009DC30 = D_8009DC30 * 1664525 + 1013904223;
     return D_8009DC30;
 }
 
 // Random float in [0, max).
-f32 rand_f(f32 max) {
-    u32 r = rand_next();
+f32 RR_randF(f32 max) {
+    u32 r = RR_randNext();
 
     if (r == 0xFFFFFFFF) {
         r = 0xFFFFFFFE;
@@ -120,10 +120,10 @@ f32 rand_f(f32 max) {
     return r * 2.3283064e-10f * max;
 }
 
-f32 rand_01(void) {
-    return rand_next() * 2.3283064e-10f;
+f32 RR_rand01(void) {
+    return RR_randNext() * 2.3283064e-10f;
 }
 
-s32 rand_i(s32 n) {
-    return rand_f(n);
+s32 RR_randI(s32 n) {
+    return RR_randF(n);
 }

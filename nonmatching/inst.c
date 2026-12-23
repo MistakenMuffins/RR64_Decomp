@@ -1,9 +1,9 @@
-// Attempt for inst.c's inst_pool_init (0x8001B600, 0x2F4): 133 of 189 instructions differ.
+// Attempt for inst.c's RR_instPoolInit (0x8001B600, 0x2F4): 133 of 189 instructions differ.
 // The ROM loads g_inst_pool once per basic block (as if stores through Inst fields can't change
 // it, i.e. type-based aliasing) and hoists it out of the inner loops; our egcs reloads it after
 // every store. Re-fetching a local pointer per block (below) gets the block structure right;
 // what's left is register choice (a1/a2, v0/v1) and the tail block, which the ROM writes with
-// pool[count - 1] for most fields but pool[i] for the vec4_zero argument.
+// pool[count - 1] for most fields but pool[i] for the RR_vec4Zero argument.
 #include "common.h"
 
 typedef struct Model {
@@ -39,25 +39,25 @@ extern Inst *g_inst_pool;
 extern u32 g_inst_count;
 extern Inst *g_inst_free;
 
-void *heap_alloc(s32 heap, u32 size);
-void heap_free(s32 heap, void *ptr);
-void vec4_zero(Vec4f *q);
+void *RR_heapAlloc(s32 heap, u32 size);
+void RR_heapFree(s32 heap, void *ptr);
+void RR_vec4Zero(Vec4f *q);
 
-void inst_pool_init(void) {
+void RR_instPoolInit(void) {
     Inst *p;
     u32 i;
     s32 j;
 
     if (g_inst_pool != NULL) {
-        heap_free(0, g_inst_pool);
+        RR_heapFree(0, g_inst_pool);
     }
-    g_inst_pool = heap_alloc(0, g_inst_count * sizeof(Inst));
+    g_inst_pool = RR_heapAlloc(0, g_inst_count * sizeof(Inst));
     g_inst_free = g_inst_pool;
     for (i = 0; i < g_inst_count - 1; i++) {
         p = &g_inst_pool[i];
         p->type = 0;
         p->unk4 = 0;
-        vec4_zero(&p->unk18);
+        RR_vec4Zero(&p->unk18);
         p = &g_inst_pool[i];
         p->model = NULL;
         p->lod = 0;
@@ -83,7 +83,7 @@ void inst_pool_init(void) {
     p = &g_inst_pool[g_inst_count - 1];
     p->type = 0;
     p->unk4 = 0;
-    vec4_zero(&g_inst_pool[i].unk18);
+    RR_vec4Zero(&g_inst_pool[i].unk18);
     p = &g_inst_pool[g_inst_count - 1];
     p->model = NULL;
     p->lod = 0;

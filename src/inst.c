@@ -1,5 +1,5 @@
 // Instance pool: 0x148-byte entries on a free list, linked lists of them and LOD selection
-// (0x8001B600 - 0x8001BCF0). inst_pool_init doesn't match yet; attempt in nonmatching/inst.c.
+// (0x8001B600 - 0x8001BCF0). RR_instPoolInit doesn't match yet; attempt in nonmatching/inst.c.
 #include "common.h"
 #include "include_asm.h"
 
@@ -44,17 +44,17 @@ extern s32 g_view_layout;
 extern s32 g_view_cols[];
 extern s32 g_view_rows[];
 
-void *heap_alloc(s32 heap, u32 size);
-void heap_free(s32 heap, void *ptr);
-void node_remove_list(void *n);
-void vec4_zero(Vec4f *q);
-void vec4_copy(Vec4f *src, Vec4f *dst);
-void vec4_add(Vec4f *a, Vec4f *b, Vec4f *out);
+void *RR_heapAlloc(s32 heap, u32 size);
+void RR_heapFree(s32 heap, void *ptr);
+void RR_nodeRemoveList(void *n);
+void RR_vec4Zero(Vec4f *q);
+void RR_vec4Copy(Vec4f *src, Vec4f *dst);
+void RR_vec4Add(Vec4f *a, Vec4f *b, Vec4f *out);
 
 // Clears the pool and chains every entry onto the free list.
-INCLUDE_ASM("asm/nonmatchings/inst", inst_pool_init);
+INCLUDE_ASM("asm/nonmatchings/inst", RR_instPoolInit);
 
-void inst_free(Inst *p) {
+void RR_instFree(Inst *p) {
     Inst *head;
     s32 j;
     s32 i;
@@ -65,26 +65,26 @@ void inst_free(Inst *p) {
     }
     p->type = 0;
     p->unk4 = 0;
-    vec4_zero(&p->unk18);
+    RR_vec4Zero(&p->unk18);
     p->model = NULL;
     p->lod = 0;
     for (i = 0; i < 4; i++) {
         if (p->unk5C[i].a != NULL) {
-            heap_free(1, p->unk5C[i].a);
+            RR_heapFree(1, p->unk5C[i].a);
         }
         p->unk5C[i].a = NULL;
         if (p->unk5C[i].b != NULL) {
-            heap_free(1, p->unk5C[i].b);
+            RR_heapFree(1, p->unk5C[i].b);
         }
         p->unk5C[i].b = NULL;
     }
     for (j = 0; j < 3; j++) {
         if (p->lods[j] != NULL) {
-            node_remove_list(p->lods[j]);
+            RR_nodeRemoveList(p->lods[j]);
         }
         p->lods[j] = NULL;
         if (!p->shared && p->unk50[j] != NULL) {
-            heap_free(1, p->unk50[j]);
+            RR_heapFree(1, p->unk50[j]);
         }
         p->unk50[j] = NULL;
         p->unk4A[j] = 0;
@@ -99,7 +99,7 @@ void inst_free(Inst *p) {
     p->next = head;
 }
 
-Inst *inst_alloc(void) {
+Inst *RR_instAlloc(void) {
     Inst *p;
 
     g_inst_used++;
@@ -112,21 +112,21 @@ Inst *inst_alloc(void) {
 }
 
 // Frees the head of *list and makes the next one the head.
-void inst_list_free_head(Inst **list) {
+void RR_instListFreeHead(Inst **list) {
     Inst *p = *list;
     Inst *prev = p->prev;
     Inst *next;
 
     if (prev != NULL) {
         next = p->next;
-        inst_free(p);
+        RR_instFree(p);
         if (next != NULL) {
             next->prev = prev;
         }
         prev->next = next;
     } else {
         next = p->next;
-        inst_free(p);
+        RR_instFree(p);
         *list = next;
         if (next != NULL) {
             next->prev = NULL;
@@ -134,13 +134,13 @@ void inst_list_free_head(Inst **list) {
     }
 }
 
-void inst_list_free(Inst *list) {
+void RR_instListFree(Inst *list) {
     while (list != NULL) {
-        inst_list_free_head(&list);
+        RR_instListFreeHead(&list);
     }
 }
 
-void inst_list_append(Inst **list, Inst *p) {
+void RR_instListAppend(Inst **list, Inst *p) {
     Inst *q = *list;
 
     if (q != NULL) {
@@ -154,7 +154,7 @@ void inst_list_append(Inst **list, Inst *p) {
     }
 }
 
-void inst_list_prepend(Inst **list, Inst *p) {
+void RR_instListPrepend(Inst **list, Inst *p) {
     Inst *q = *list;
 
     if (q != NULL) {
@@ -166,11 +166,11 @@ void inst_list_prepend(Inst **list, Inst *p) {
     *list = p;
 }
 
-void inst_set_view_pos(Vec4f *pos) {
-    vec4_copy(pos, &D_8009DC78);
+void RR_instSetViewPos(Vec4f *pos) {
+    RR_vec4Copy(pos, &D_8009DC78);
 }
 
-void inst_update_lod(Inst *p) {
+void RR_instUpdateLod(Inst *p) {
     Vec4f d;
     s32 lod = 0;
     f32 dist;
@@ -180,9 +180,9 @@ void inst_update_lod(Inst *p) {
     if (p->model->flags & 1) {
         return;
     }
-    vec4_add(&D_8009DC58, &D_8009DC78, &d);
+    RR_vec4Add(&D_8009DC58, &D_8009DC78, &d);
     if (p->type == 2) {
-        vec4_add(&d, &D_8009DC68, &d);
+        RR_vec4Add(&d, &D_8009DC68, &d);
     }
     dist = p->lod_dist[D_8009DBA8];
     if (!(dist < d.x) && !(dist < d.y)) {

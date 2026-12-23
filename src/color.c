@@ -18,7 +18,7 @@ extern s16 g_prim_a;
 
 #define SHIFTL(v, s, w) (((u32)(v) & ((1 << (w)) - 1)) << (s))
 
-void env_color_set(u8 *c) {
+void RR_envColorSet(u8 *c) {
     GfxCmd *g;
 
     g_env_r = c[0];
@@ -29,7 +29,7 @@ void env_color_set(u8 *c) {
     g->w1 = SHIFTL(c[0], 24, 8) | SHIFTL(c[1], 16, 8) | SHIFTL(c[2], 8, 8) | SHIFTL(255, 0, 8);
 }
 
-void env_color_white(void) {
+void RR_envColorWhite(void) {
     GfxCmd *g;
 
     g_env_r = 255;
@@ -40,7 +40,7 @@ void env_color_white(void) {
     g->w1 = 0xFFFFFFFF;
 }
 
-void env_color_black(void) {
+void RR_envColorBlack(void) {
     GfxCmd *g;
 
     g_env_r = 0;
@@ -51,7 +51,7 @@ void env_color_black(void) {
     g->w1 = 0x000000FF;
 }
 
-void prim_color_clear(void) {
+void RR_primColorClear(void) {
     GfxCmd *g;
 
     g_prim_r = 0;
@@ -63,7 +63,7 @@ void prim_color_clear(void) {
     g->w1 = 0;
 }
 
-void prim_color_white(void) {
+void RR_primColorWhite(void) {
     GfxCmd *g;
 
     g_prim_r = 255;
@@ -75,7 +75,7 @@ void prim_color_white(void) {
     g->w1 = 0xFFFFFFFF;
 }
 
-void prim_color_set(u8 *c) {
+void RR_primColorSet(u8 *c) {
     GfxCmd *g;
 
     g_prim_r = c[0];
@@ -87,7 +87,7 @@ void prim_color_set(u8 *c) {
     g->w1 = SHIFTL(c[0], 24, 8) | SHIFTL(c[1], 16, 8) | SHIFTL(c[2], 8, 8) | SHIFTL(c[3], 0, 8);
 }
 
-void prim_color_grey(s32 v) {
+void RR_primColorGrey(s32 v) {
     GfxCmd *g;
 
     g_prim_r = v;

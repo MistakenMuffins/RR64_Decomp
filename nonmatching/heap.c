@@ -1,13 +1,13 @@
 // Attempts for heap.c's unmatched functions (0x8001BD50 - 0x8001C1C0).
-// heap_init (0xA8): 5 of 42 differ. The ROM computes &g_heap_base[heap] before the store to
+// RR_heapInit (0xA8): 5 of 42 differ. The ROM computes &g_heap_base[heap] before the store to
 //   g_heap_size[heap]; ours stores first. Everything else matches, including the $t0 copy of
 //   base (which needs the separate b/base variables below).
-// heap_alloc (0x108): 3 of 66 differ. In the split path the ROM loads b->pad above the store
-//   to b->size (same type-based-aliasing scheduling as inst_pool_init); ours keeps source order.
-// heap_alloc_at (0x184): 60 of 97 differ. The search loop matches exactly; after it the ROM
+// RR_heapAlloc (0x108): 3 of 66 differ. In the split path the ROM loads b->pad above the store
+//   to b->size (same type-based-aliasing scheduling as RR_instPoolInit); ours keeps source order.
+// RR_heapAllocAt (0x184): 60 of 97 differ. The search loop matches exactly; after it the ROM
 //   reuses the loop's size/pad registers for end/data and hoists the align load above stores,
 //   ours picks fresh registers and the whole tail is register-shifted.
-// heap_free (0x13C): 15 of 79 differ. Same code, different loop layout: the ROM puts the
+// RR_heapFree (0x13C): 15 of 79 differ. Same code, different loop layout: the ROM puts the
 //   DATA(b) == ptr test at the bottom of the loop and enters through it (as if from
 //   `while (!b->used || DATA(b) != ptr)` with the test copied to the top); ours tests at the top.
 //   The while form itself compiles worse here.
@@ -27,7 +27,7 @@ typedef struct HeapBlock {
 extern s32 g_heap_size[16];
 extern HeapBlock *g_heap_base[16];
 
-void heap_init(s32 heap, HeapBlock *base, s32 size, s32 align) {
+void RR_heapInit(s32 heap, HeapBlock *base, s32 size, s32 align) {
     HeapBlock *b;
     u32 p;
     s32 m;
@@ -54,7 +54,7 @@ void heap_init(s32 heap, HeapBlock *base, s32 size, s32 align) {
     b->pad = 0;
 }
 
-void *heap_alloc(s32 heap, u32 size) {
+void *RR_heapAlloc(s32 heap, u32 size) {
     HeapBlock *b;
     HeapBlock *n;
     u32 p;
@@ -91,7 +91,7 @@ void *heap_alloc(s32 heap, u32 size) {
     return BLOCK_DATA(b);
 }
 
-void *heap_alloc_at(s32 heap, u32 size, u8 *addr) {
+void *RR_heapAllocAt(s32 heap, u32 size, u8 *addr) {
     HeapBlock *b;
     HeapBlock *n;
     u8 *end;
@@ -144,7 +144,7 @@ void *heap_alloc_at(s32 heap, u32 size, u8 *addr) {
     return BLOCK_DATA(b);
 }
 
-void heap_free(s32 heap, void *ptr) {
+void RR_heapFree(s32 heap, void *ptr) {
     HeapBlock *b;
     HeapBlock *prev;
 

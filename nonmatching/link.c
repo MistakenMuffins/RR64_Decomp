@@ -1,20 +1,20 @@
 // Attempts for link.c's unmatched functions (0x8001C850 - 0x8001CA90).
-// link_pool_init (0x1C8): code and order match; the ROM hoists the load of D_800BC9A4 out of
+// RR_linkPoolInit (0x1C8): code and order match; the ROM hoists the load of D_800BC9A4 out of
 //   the loop (the known global-hoisting limitation) and so has different saved registers.
 //   With a local n = D_800BC9A4 - 1 the loop matches but the s-registers are permuted.
-// link_free (0x78): 4 of 30 differ. The ROM loads D_800BC990 and -1 above the first two
+// RR_linkFree (0x78): 4 of 30 differ. The ROM loads D_800BC990 and -1 above the first two
 //   pointer stores (the known load-above-pointer-stores limitation).
 // Types and prototypes: see src/link.c.
 
-void link_pool_init(void) {
+void RR_linkPoolInit(void) {
     s16 i;
     Link *p;
 
     D_8009DCA4 = 0;
     if (D_8009DCA0 != NULL) {
-        heap_free(0, D_8009DCA0);
+        RR_heapFree(0, D_8009DCA0);
     }
-    p = heap_alloc(0, D_800BC9A4 * sizeof(Link));
+    p = RR_heapAlloc(0, D_800BC9A4 * sizeof(Link));
     D_8009DCA0 = p;
     D_800BC990 = p;
     for (i = 0; i < D_800BC9A4 - 1; i++) {
@@ -38,7 +38,7 @@ void link_pool_init(void) {
     p->next = NULL;
 }
 
-void link_free(Link *p) {
+void RR_linkFree(Link *p) {
     Link *next;
     f32 zero;
     f32 one;

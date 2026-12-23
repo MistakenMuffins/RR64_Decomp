@@ -116,7 +116,7 @@ What has moved registers or instructions so far, when the logic was already righ
 - **Declaration order.** Variables are numbered in the order they're declared, and that breaks ties
   in register choice. Declaring without initialisers and assigning separately lets you change the
   two orders independently.
-- **Assignment order.** Even for independent statements (`dx` before `det` in `vec2_in_triangle_uv`).
+- **Assignment order.** Even for independent statements (`dx` before `det` in `RR_vec2InTriangleUv`).
 - **Reusing a variable** (`det = 1.0f / det;` rather than a new `inv`).
 - **Result variables.** `ret = 1; ... ret = 0;` puts the result in `$v0` when there are no calls;
   with calls it takes a saved register, so use plain `return`s there.
@@ -131,12 +131,12 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **Integer copies.** Fields copied with `lw`/`sw` (not `lwc1`/`swc1`) are integers, even if they
   are zeroed like vectors.
 - **Return values.** If every float register looks one pair too low and the ROM never touches
-  `$f0` after a call, the function returns that call's result (`quat_normalize` returns the length).
+  `$f0` after a call, the function returns that call's result (`RR_quatNormalize` returns the length).
 - **Branch order.** egcs keeps the `if` body first; if the ROM's blocks are swapped, invert the
-  condition (`axes_to_euler`).
+  condition (`RR_axesToEuler`).
 - **Reusing a parameter.** A result sharing a dead argument's register suggests the source
-  reused the argument (`t = t * sign;` in `quat_slerp`).
-- **Store order follows source order.** `quat_to_matrix` fills its matrix column by column.
+  reused the argument (`t = t * sign;` in `RR_quatSlerp`).
+- **Store order follows source order.** `RR_quatToMatrix` fills its matrix column by column.
 
 - **A global read before pointer stores:** copy it into a local first (`head = D_800BACD0;`).
   This works around the alias difference once, but not when the ROM rereads it every loop pass.
@@ -148,13 +148,13 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   best-aligned start, so everything after the size change shows as different.
 
 - **A variable the ROM keeps in `$s0` across a call:** declare and initialise it before the call
-  (`s32 flag = 1;` ahead of the call in `atan2_fast`); the scheduler still puts the `li` after the `jal`.
+  (`s32 flag = 1;` ahead of the call in `RR_atan2Fast`); the scheduler still puts the `li` after the `jal`.
 
 - **A float if-chain with the wrong branch kind** (likely vs plain, a value set again on the
-  fall-through): write nested "set, then maybe override" steps (`inst_update_lod`).
+  fall-through): write nested "set, then maybe override" steps (`RR_instUpdateLod`).
 - **Loads in the wrong order before a run of stores:** read the values into locals first.
 - **Saved registers permuted in a loop:** use a fresh counter variable declared after the
-  existing ones (`inst_free`).
+  existing ones (`RR_instFree`).
 
 - **sncmp masks relocated fields**, so two swapped globals still show 0 differences. Only the
   full build (or `cmp -l baserom.us.z64 build/roadrash64.z64`) catches it.
@@ -185,7 +185,7 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 
 ## -msplit-addresses
 
-Found with the first function that reads globals (`obj_find_cell`): the ROM loads a global as
+Found with the first function that reads globals (`RR_objFindCell`): the ROM loads a global as
 `lui $v1, %hi(x)` + `lw $a3, %lo(x)($v1)`, with the high half in its own register. Without the
 flag egcs emits `lw $a3, x` and the assembler expands it with one register, which shifts register
 choice everywhere. With `-msplit-addresses` egcs splits the address itself. Everything matched
@@ -199,7 +199,7 @@ into its output; `tools/sn_fixup.py` then inlines the splat file in SN syntax:
 comments and `nonmatching` lines dropped, `glabel`/`endlabel` turned into
 `.globl`/`.ent`/`.end`, `.L` labels into `$L`, and spimdisasm's register
 names (`$a0`, `$fv0`) into numbers. asn64 assembles it byte for byte; the
-first users were `obj_find_ground` and `obj_update_ground`.
+first users were `RR_objFindGround` and `RR_objUpdateGround`.
 
 Two instructions need more than renaming, because asn64 reads them differently:
 
@@ -212,7 +212,7 @@ Seven functions in `view.c` that write Gfx commands don't match, and the cause i
 in the compiler, not the source:
 
 - **What the ROM does.** Loads of scalar globals move above stores through the Gfx
-  pointer. In `mtx_load_quat`, for example, the matrix counter is read before `w0` is
+  pointer. In `RR_mtxLoadQuat`, for example, the matrix counter is read before `w0` is
   written, and `D_8009DBE8` between `w0` and `w1`. Array loads such as
   `D_800B6550[g_gfx_buffer]` stay below the stores. That is exactly GCC's later
   "a fixed-address scalar can't alias a varying struct access" rule

@@ -2,14 +2,14 @@
 // They share one problem: the ROM moves loads of globals above stores into
 // the display list (and reorders the stores) in ways these versions don't.
 //
-// view_build_matrices (0x800167BC): ~120 of 151 off. The ROM hoists buf*64,
+// RR_viewBuildMatrices (0x800167BC): ~120 of 151 off. The ROM hoists buf*64,
 //   buf*2, the constant 1 and 32767.0f out of the loop; egcs won't.
-// view_load_matrices (0x80016A18): 63 of 91 off. The ROM saves $s0 and never uses it.
-// mtx_load (0x80016B84): 22 of 53 off. mtx_load_quat (0x80016C58): 6 of 48 off.
-// mtx_mul (0x80016D18): 18 of 52 off.
+// RR_viewLoadMatrices (0x80016A18): 63 of 91 off. The ROM saves $s0 and never uses it.
+// RR_mtxLoad (0x80016B84): 22 of 53 off. RR_mtxLoadQuat (0x80016C58): 6 of 48 off.
+// RR_mtxMul (0x80016D18): 18 of 52 off.
 // Paste into src/view.c (with its types and externs) to try them.
 
-void view_build_matrices(void) {
+void RR_viewBuildMatrices(void) {
     s32 buf;
     s32 i;
     f32 far;
@@ -44,7 +44,7 @@ void view_build_matrices(void) {
 #define gSPMatrix(pkt, m, p) { Gfx *_g = (Gfx *)(pkt); _g->w0 = 0xDA380000 | (p); _g->w1 = (u32)(m) + 0x80000000; }
 
 // Loads basis i's matrices (this frame's buffer) into the display list.
-void view_load_matrices(s32 i) {
+void RR_viewLoadMatrices(s32 i) {
     Gfx *gfx = g_gfx_head;
 
     if (i != D_8009DBEC) {
@@ -59,7 +59,7 @@ void view_load_matrices(s32 i) {
     }
 }
 
-void mtx_load(Mtx *m) {
+void RR_mtxLoad(Mtx *m) {
     Gfx *gfx = g_gfx_head;
 
     _bcopy(m, D_800B6550[g_gfx_buffer] + D_800B0810, sizeof(Mtx));
@@ -70,12 +70,12 @@ void mtx_load(Mtx *m) {
     }
 }
 
-void mtx_load_quat(Vec4f *q, Vec3f *pos) {
+void RR_mtxLoadQuat(Vec4f *q, Vec3f *pos) {
     Gfx *gfx = g_gfx_head;
     f32 mf[4][4];
     Mtx *m = D_800B6550[g_gfx_buffer] + D_800B0810;
 
-    quat_to_matrix(q, pos, mf);
+    RR_quatToMatrix(q, pos, mf);
     guMtxF2L(mf, m);
     gSPMatrix(gfx++, m, 3);
     g_gfx_head = gfx;
@@ -85,7 +85,7 @@ void mtx_load_quat(Vec4f *q, Vec3f *pos) {
     }
 }
 
-void mtx_mul(Mtx *m) {
+void RR_mtxMul(Mtx *m) {
     Gfx *gfx = g_gfx_head;
 
     _bcopy(m, D_800B6550[g_gfx_buffer] + D_800B0810, sizeof(Mtx));
