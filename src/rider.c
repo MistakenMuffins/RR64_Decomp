@@ -1560,7 +1560,7 @@ void func_8003EBC0(Rider *r) {
     r->unk100 = 2;
     r->unk104 = 2;
     func_8003EB54(&r->body, r->unk0);
-    switch (D_800D8510.unk14) {
+    switch (D_800D8520.mode) {
     case 5:
     case 6:
     case 7:
@@ -1664,7 +1664,7 @@ void RR_riderInit(Rider *r, s32 idx, s32 kind) {
         r->unk4FC = r->unk4FC + 20.0f;
     }
     r->params.unk88 *= D_8009F560[D_800A6418];
-    if (D_800D8510.unk14 == 8 && r->racer->info->unk4A) {
+    if (D_800D8520.mode == 8 && r->racer->info->unk4A) {
         r->unk4F8 = r->unk4FC = 1.0f;
     } else {
         r->unk4F8 = r->unk4FC;

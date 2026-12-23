@@ -27,9 +27,12 @@ typedef struct RacerEC {
 
 // D_800A3460[] (0x10 bytes).
 typedef struct RacerF4 {
-    u8 pad0[8];
-    u8 type;
-    u8 pad9[4];
+    char *name[2];
+    u8 type;                // 12 ends the table
+    u8 unk9;                // group, 1 - 8 (Racer.unk20)
+    u8 unkA;                // Racer.unk18
+    u8 unkB;                // Racer.unk1C
+    u8 padC;
     s8 unkD;
     s8 unkE;
     s8 unkF;

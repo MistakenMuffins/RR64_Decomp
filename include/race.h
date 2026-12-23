@@ -67,9 +67,20 @@ typedef struct RaceState {
 typedef struct {
     s32 unk0;
     s32 bike;
-    u8 pad8[0xC];
-    u32 unk14;
 } Unk800D8510;
+
+// How the race about to start is set up (0x50 bytes, D_800D8520).
+typedef struct RaceSetup {
+    s32 unk0;
+    u32 mode;               // 8: tag mode
+    u8 pad8[4];
+    s16 unkC[8];
+    u8 pad1C[0xC];
+    s32 type;               // which RacerF4.type the computer riders come from
+    s16 count[8];           // racers per group, in the order of D_800A222C's row
+    f32 unk3C;
+    u8 pad40[0x10];
+} RaceSetup;
 
 // The player's progress.
 typedef struct PlayerInfo {
@@ -81,6 +92,7 @@ typedef struct PlayerInfo {
 extern TrackPos D_800D77A0[];
 extern RaceState D_800D7620;
 extern Unk800D8510 D_800D8510;
+extern RaceSetup D_800D8520;
 extern PlayerInfo D_800D6A40;
 
 #endif

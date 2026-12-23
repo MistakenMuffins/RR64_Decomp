@@ -50,9 +50,11 @@ typedef struct Racer {
     s32 unk0;
     s32 port;               // controller
     s32 unk8;
-    char name[0x10];
+    char name[0xC];
+    s32 unk18;
     s32 unk1C;
-    u8 pad20[6];
+    s32 unk20;              // group (D_800A222C's rows, RacerF4.unk9)
+    u16 unk24;              // set for a slot in use
     u16 unk26;
     u8 pad28[4];
     u16 unk2C[46];          // event counts, by event number (func_80063B50)

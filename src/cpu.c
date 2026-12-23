@@ -1,9 +1,8 @@
 // Computer riders (0x80051150 - 0x800526D8): setting up a racer's driving state, its tables
 // (D_800A3460 / D_800A3D80 / D_800A24F0 / D_800A4310 entries by id), the control hook that
-// reads no pad (RR_cpuReadControls) and following the track path (RR_cpuFollowPath).
-// func_800516B8 doesn't match yet (notes in nonmatching/cpu.c).
+// reads no pad (RR_cpuReadControls), picking the riders (func_800516B8) and following the track
+// path (RR_cpuFollowPath).
 #include "common.h"
-#include "include_asm.h"
 #include "bike.h"
 #include "event.h"
 #include "path.h"
@@ -12,6 +11,7 @@
 #include "road.h"
 #include "state.h"
 
+extern s32 D_800A222C[][8];   // each group's order for RaceSetup.count
 extern RacerF4 D_800A3460[];
 extern RacerF8 D_800A3D80[];
 extern RacerFC D_800A24F0[];
@@ -29,8 +29,13 @@ void func_80050F64(Racer *r);
 void func_800597A0(Rider *r);
 void func_8005980C(Rider *r);
 f32 RR_randF(f32 max);
+f32 RR_rand01(void);
+s32 RR_randI(s32 n);
 f32 RR_minF(f32 a, f32 b);
 f32 RR_clampF(f32 x, f32 min, f32 max);
+s32 RR_clampI(s32 x, s32 lo, s32 hi);
+s32 RR_wrapI(s32 x, s32 lo, s32 hi);
+char *RR_strCopyN(char *dst, char *src, s32 n);
 void RR_vec3Zero(Vec3f *v);
 void RR_vec2Copy(Vec2f *src, Vec2f *dst);
 void func_80012A30(Vec2f *src, Vec2f *dst);
@@ -46,6 +51,7 @@ f32 RR_cpuRandOffset(Racer *r);
 s32 func_8005A9DC(Racer *r);
 void func_80051150(Racer *r, s32 arg1);
 void func_80051428(Racer *r);
+void func_80051E24(Racer *r);
 s32 func_80052038(Racer *r);
 f32 func_80052668(Racer *r);
 
@@ -206,14 +212,159 @@ void RR_cpuReadControls(Racer *r, u16 *a, u16 *b, f32 *c, f32 *d, Vec3f *v) {
     RR_vec3Zero(v);
 }
 
-const f32 D_80004E84 = 0.5f;
-const f32 D_80004E88 = 0.99f;
-const f32 D_80004E8C = 0.01f;
-const f32 D_80004E90 = 1.0f;
-const f32 D_80004E94 = 0.25f;
-const f32 D_80004E98 = 0.75f;
+// Casts the computer riders: gives every racer slot not held by a player a D_800A3460 entry of
+// type s->type. s->count says how many racers each group gets; each player takes one place in his
+// own group (or, when that's full, in one of two others), and group 7 is picked at random. In the
+// other groups a value from 0.01 to 0.99 picks the entry, higher ones nearer the start of the
+// group's list: c for the first n riders, then falling from b towards a. Each choice is moved by
+// one now and then, and an entry used again takes its other name.
+void func_800516B8(RaceSetup *s, f32 a, f32 b, f32 c, s32 n) {
+    f32 odds[14];
+    s32 count[9];
+    s32 left[9];
+    RacerF4 *table[9][15];
+    s8 used[9][15];
+    s32 k;
+    s32 total = 0;
+    s32 sevens = 0;
+    s32 group = 3;
+    s32 i;
+    s32 j;
+    s32 slot;
+    s32 x;
+    s32 y;
+    f32 step;
+    f32 roll;
 
-INCLUDE_ASM("asm/nonmatchings/cpu", func_800516B8);
+    for (i = 0; i < 9; i++) {
+        left[i] = 0;
+        count[i] = 0;
+        for (j = 0; j < 15; j++) {
+            table[i][j] = NULL;
+            used[i][j] = 0;
+        }
+    }
+    for (i = 0; i < 8; i++) {
+        s32 g = D_800A222C[D_800D8570[0].unk20][i];
+
+        left[g] = s->count[i];
+        total += s->count[i];
+        if (g == 7) {
+            sevens += s->count[i];
+        }
+    }
+    for (i = 0; i < 14; i++) {
+        if (D_800D8570[i].unk24 != 0 && D_800D8570[i].unk26 == 0) {
+            total--;
+            if (left[D_800D8570[i].unk20] > 0) {
+                left[D_800D8570[i].unk20]--;
+            } else {
+                if (D_800D8570[i].unk20 == 1) {
+                    x = 2;
+                    y = 5;
+                    group = 3;
+                } else if (D_800D8570[i].unk20 == 2) {
+                    x = 1;
+                    y = 5;
+                    group = 4;
+                } else if (D_800D8570[i].unk20 == 3) {
+                    x = 4;
+                    y = 6;
+                    group = 1;
+                } else if (D_800D8570[i].unk20 == 4) {
+                    x = 3;
+                    y = 6;
+                    group = 2;
+                } else if (D_800D8570[i].unk20 == 5) {
+                    x = 1;
+                    y = 2;
+                    group = 3;
+                } else if (D_800D8570[i].unk20 == 6) {
+                    x = 3;
+                    y = 4;
+                    group = 1;
+                } else if (RR_rand01() < 0.5f) {
+                    x = 1;
+                    y = 2;
+                    group = 3;
+                } else {
+                    x = 3;
+                    y = 4;
+                    group = 1;
+                }
+                if (left[x] > 0) {
+                    left[x]--;
+                } else if (left[y] > 0) {
+                    left[y]--;
+                }
+            }
+        }
+    }
+    for (i = 0; D_800A3460[i].type != 12; i++) {
+        if (D_800A3460[i].type == s->type) {
+            table[D_800A3460[i].unk9][count[D_800A3460[i].unk9]] = &D_800A3460[i];
+            count[D_800A3460[i].unk9]++;
+        }
+    }
+    a = RR_clampF(a, 0.01f, 0.99f);
+    b = RR_clampF(b, 0.01f, 0.99f);
+    c = RR_clampF(c, 0.01f, 0.99f);
+    for (i = 0; i < total - sevens && i < n; i++) {
+        odds[i] = c;
+    }
+    step = (b - a) / (total - n);
+    b -= step;
+    for (i = n; i < total - sevens; i++) {
+        odds[i] = b;
+        b -= step;
+    }
+    k = 0;
+    j = 0;
+    i = 0;
+    while (i < total) {
+        while (D_800D8570[j].unk24 != 0 && D_800D8570[j].unk26 == 0) {
+            j++;
+        }
+        while (left[group] <= 0) {
+            group++;
+            group = (group >= 0 && group < 9) ? group : 1;
+        }
+        if (group == 7) {
+            slot = RR_randI(count[7] * 100) / 100;
+            if (used[group][slot] > 0) {
+                slot = RR_wrapI(slot + 1, 0, count[7] - 1);
+            }
+        } else {
+            slot = (1.0f - odds[k]) * count[group];
+            k++;
+            if (slot != 0) {
+                roll = RR_rand01();
+                if (roll < 0.25f && used[group][slot - 1] < 2) {
+                    slot--;
+                } else if (0.75f < roll) {
+                    slot++;
+                }
+                if (count[group] >= 2) {
+                    slot = RR_clampI(slot, 1, count[group] - 1);
+                } else {
+                    slot = 0;
+                }
+            }
+        }
+        slot = RR_clampI(slot, 0, count[group] - 1);
+        D_800D8570[j].unkF4 = table[group][slot];
+        func_80051E24(&D_800D8570[j]);
+        D_800D8570[j].unk18 = D_800D8570[j].unkF4->unkA;
+        D_800D8570[j].unk1C = D_800D8570[j].unkF4->unkB;
+        D_800D8570[j].unk20 = D_800D8570[j].unkF4->unk9;
+        RR_strCopyN(D_800D8570[j].name, D_800D8570[j].unkF4->name[used[group][slot] % 2], 12);
+        used[group][slot]++;
+        left[group]--;
+        i++;
+        j++;
+        group++;
+    }
+}
 
 // Looks up the racer's three tables by the ids in its D_800A3460 entry, and its D_800D4A00 slot.
 void func_80051E24(Racer *r) {

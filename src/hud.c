@@ -271,7 +271,7 @@ void RR_raceHudRender(s32 parts) {
             if (D_800A4F24 == 0) {
                 x = sx * 256.0f;
                 y = sy * 26.0f;
-                if (D_800D8510.unk14 == 8) {
+                if (D_800D8520.mode == 8) {
                     x -= sx * 8.0f;
                     sprintf(buf, "%ld Perps", D_800D7620.perps);
                     DRAW_YELLOW();
