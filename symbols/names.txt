@@ -325,3 +325,19 @@ sprite_entry = 0x8001EF6C;         // (bank, id): the sprite's 0x18-byte entry
 sprite_render_queue = 0x8001EF8C;  // draws this frame's sprite queue as display lists; also heap_frees (streamed loads?)
 g_sprite_viewport = 0x800C0420;    // f32[4]: Vp scale x/y, translation x/y in pixels
 g_sprite_loads = 0x800C0430;       // SpriteLoad*: pending streamed loads (bank, slot, next)
+
+// ---- Colour setters (src/color.c) ------------------------------------------
+env_color_set = 0x8001F700;        // (u8 rgb[3]): gDPSetEnvColor r,g,b,255 and remembers it
+env_color_white = 0x8001F76C;      // env colour 255,255,255,255
+env_color_black = 0x8001F7B0;      // env colour 0,0,0,255
+prim_color_clear = 0x8001F7F0;     // prim colour 0,0,0,0
+prim_color_white = 0x8001F834;     // prim colour 255,255,255,255
+prim_color_set = 0x8001F880;       // (u8 rgba[4])
+prim_color_grey = 0x8001F8FC;      // (v): prim colour v,v,v,255
+g_env_r = 0x8009DCD4;              // s16: last env colour set
+g_env_g = 0x8009DCD6;
+g_env_b = 0x8009DCD8;
+g_prim_r = 0x8009DCDA;             // s16: last prim colour set
+g_prim_g = 0x8009DCDC;
+g_prim_b = 0x8009DCDE;
+g_prim_a = 0x8009DCE0;

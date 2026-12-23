@@ -119,7 +119,8 @@ segments:
       - [0x1DA78, textbin]    # 8 bytes, "5\0\0\0" and a word: end of a file, not code
       - [0x1DA80, c, sprite]
       - [0x202F4, textbin]    # 12 bytes, "aveTable_s\x0bA": end of a file, not code
-      - [0x20300, asm]
+      - [0x20300, c, color]
+      - [0x20560, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 
