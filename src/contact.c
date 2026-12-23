@@ -32,9 +32,12 @@ void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out);
 f32 RR_angleDiff(f32 a, f32 b);
 f32 sqrtf(f32 x);
 f32 RR_rand01(void);
+f32 RR_maxF(f32 a, f32 b);
+f32 func_8009C760(f32 x);
+void func_80063B7C(Racer *r);
+void func_8003F0E8(Rider *r);
 
-// Not matching yet (not attempted: the two largest solvers). Their constants
-// (rodata migration is off). func_800415E0's:
+// Not matching yet (not attempted). Its constants (rodata migration is off):
 const f32 D_800049F0 = 0.8f;
 const f32 D_800049F4 = 1.0f;
 const f32 D_800049F8 = 10.0f;
@@ -42,25 +45,178 @@ const f32 D_800049FC = 0.1f;
 const f32 D_80004A00 = -0.3f;
 const f32 D_80004A04 = -0.3f;
 const f32 D_80004A08 = -0.3f;
-// func_80041F9C's:
-const f32 D_80004A0C = -0.3f;
-const f32 D_80004A10 = -0.3f;
-const f32 D_80004A14 = 10.0f;
-const f32 D_80004A18 = 0.01f;
-const f32 D_80004A1C = 0.8f;
-const f32 D_80004A20 = 0.5f;
-const f32 D_80004A24 = 0.5f;
-const f32 D_80004A28 = 1.0f;
-const f32 D_80004A2C = 0.5f;
-const f32 D_80004A30 = 100000.0f;
-const f32 D_80004A34 = 0.5f;
-const f32 D_80004A38 = 1.0f;
-const f32 D_80004A3C = 1.0f;
-const f32 D_80004A40 = 100000.0f;
 
 INCLUDE_ASM("asm/nonmatchings/contact", func_800415E0);
 
-INCLUDE_ASM("asm/nonmatchings/contact", func_80041F9C);
+// Contact forces with both points gripping. Solves for the normal (unk8C.z) and sideways (unk8C.y)
+// forces of both points, takes some of the drive off above speed 10, then checks grip: if a point
+// slides, the normal forces are solved again with its friction in proportion. Forces above 100000
+// are thrown away (and func_8003F0E8 called).
+void func_80041F9C(Rider *r) {
+    Body *b = &r->body;
+    Vec3f a, c, d, e, g, h, lift, f0, f1;
+    f32 force1, limit1, force0, limit0;
+    f32 fx, fy, rhs1, rhs2, rhs3, a1, a2, b1, b2, c2, d2, n1, n2, ba;
+    SurfaceInfo *surf = D_8009F2B0;
+    f32 k0, k1, drive, t, brake, grip, f, c1, d1, c3, d3, rhs4, rhs5, p, m, det, inv;
+
+    if (-0.3f < r->unk598[0]) {
+        k0 = r->unk9C * func_800458F0(r->unk598[0], &r->point[0].unk98, r->body.params.mass);
+    } else {
+        k0 = 0.0f;
+    }
+    if (k0 < 0.0f && 0.0f < r->unk4C8) {
+        k0 = 0.0f;
+    }
+    if (-0.3f < r->unk598[1]) {
+        k1 = r->unk9C * func_800458F0(r->unk598[1], &r->point[1].unk98, b->params.mass);
+    } else {
+        k1 = 0.0f;
+    }
+    RR_vec3Cross(&r->point[0].unk64, &r->unkC4, &a);
+    RR_vec3Cross(&r->point[0].unk64, &r->unkD0, &c);
+    RR_vec3Cross(&r->point[0].unk64, &r->unkB8, &d);
+    RR_vec3Cross(&r->point[1].unk64, &r->unkC4, &e);
+    RR_vec3Cross(&r->point[1].unk64, &r->unkD0, &g);
+    RR_vec3Cross(&r->point[1].unk64, &r->unkB8, &h);
+    RR_vec3Scale(&a, &f0, k0);
+    RR_vec3Scale(&e, &f1, k1);
+    drive = func_80037AC0(r) / r->point[0].unk4;
+    if (10.0f < b->speed) {
+        t = (b->speed_next - 10.0f) * 0.01f;
+        if (0.8f < t) {
+            t = 0.8f;
+        }
+        t *= drive;
+        drive -= t;
+    } else {
+        t = 0.0f;
+    }
+    RR_vec3Scale(&r->unkB8, &lift, -t);
+    r->point[0].unk8C.x -= drive;
+    r->point[0].unk30 = -drive * r->point[0].unk4;
+    brake = func_8003DE40(r);
+    r->point[1].unk8C.x += brake;
+    r->point[1].unk30 = -brake * r->point[1].unk4;
+    n1 = -RR_vec3Dot(&r->unkDC, &r->unkC4);
+    rhs1 = -RR_vec3Dot(&b->force, &r->unkC4) + k0 + k1;
+    n2 = -RR_vec3Dot(&r->unkDC, &r->unkD0);
+    rhs4 = -RR_vec3Dot(&b->force, &r->unkD0);
+    a1 = RR_vec3Dot(&a, &r->unkD0);
+    b1 = RR_vec3Dot(&e, &r->unkD0);
+    c1 = RR_vec3Dot(&d, &r->unkD0);
+    rhs2 = (-r->point[0].unk8C.x * c1 - r->point[1].unk8C.x * RR_vec3Dot(&h, &r->unkD0)) * 0.5f - RR_vec3Dot(&b->torque, &r->unkD0) + RR_vec3Dot(&f0, &r->unkD0) + RR_vec3Dot(&f1, &r->unkD0);
+    RR_bodyInertiaAbout(b, &r->unkD0, 1);
+    a2 = RR_vec3Dot(&a, &r->unkB8);
+    b2 = RR_vec3Dot(&e, &r->unkB8);
+    c2 = RR_vec3Dot(&c, &r->unkB8);
+    d2 = RR_vec3Dot(&g, &r->unkB8);
+    rhs3 = -RR_vec3Dot(&b->torque, &r->unkB8) + RR_vec3Dot(&f0, &r->unkB8) + RR_vec3Dot(&f1, &r->unkB8);
+    c3 = -a1;
+    d3 = -b1;
+    rhs5 = (-r->point[0].unk8C.x * -a2 - r->point[1].unk8C.x * -b2) * 0.5f - RR_vec3Dot(&b->torque, &r->unkC4);
+    m = d2 * c3 - d3 * c2;
+    p = a2 * b1 - a1 * b2;
+    c1 = c3 - d3;
+    ba = b1 - a1;
+    det = n1 * p * c1 + n2 * m * ba;
+    if (det != 0.0f) {
+        inv = 1.0f / det;
+        r->point[0].unk8C.z = (n2 * (rhs1 * b1 - rhs2) * m + n1 * (rhs4 * b1 * m + c1 * (rhs3 * b1 - rhs2 * b2) + b1 * rhs5 * (d2 - c2))) * inv;
+        r->point[1].unk8C.z = (n2 * (rhs2 - a1 * rhs1) * m + n1 * (a1 * rhs4 * m + c1 * (rhs2 * a2 - a1 * rhs3) + a1 * rhs5 * (c2 - d2))) * inv;
+        r->point[0].unk8C.y = (n2 * (d3 * rhs1 * p + ba * (rhs5 * d2 - rhs3 * d3) + rhs2 * d3 * (b2 - a2)) + n1 * (rhs5 - d3 * rhs4) * p) * inv;
+        r->point[1].unk8C.y = (n2 * (a1 * rhs1 * p + ba * (c3 * rhs3 - rhs5 * c2) + rhs2 * c3 * (a2 - b2)) + n1 * (c3 * rhs4 - rhs5) * p) * inv;
+    } else {
+        r->point[1].unk8C.z = r->point[0].unk8C.z = rhs1 * 0.5f;
+    }
+    if (100000.0f < fabsf(r->point[0].unk8C.z) || 100000.0f < fabsf(r->point[1].unk8C.z)) {
+        u16 flag = r->unk7F6;
+        Racer *racer = r->racer;
+
+        r->point[1].unk8C.z = r->point[0].unk8C.z = rhs1 * 0.5f;
+        r->point[0].unk8C.y = 0.0f;
+        r->point[1].unk8C.y = 0.0f;
+        r->point[0].unk8C.x = 0.0f;
+        r->point[1].unk8C.x = 0.0f;
+        if (flag == 0) {
+            func_80063B7C(racer);
+            func_8003F0E8(r);
+        }
+    }
+    grip = func_8003D4F8(r, &r->point[1], &force1, &limit1);
+    func_8003D4F8(r, &r->point[0], &force0, &limit0);
+    if (r->point[1].unk8C.z < 0.0f) {
+        r->point[1].unk8C.x = r->point[1].unk8C.y = 0.0f;
+    }
+    if (r->point[0].unk8C.z < 0.0f) {
+        r->point[0].unk8C.x = r->point[0].unk8C.y = 0.0f;
+    }
+    if (force1 > limit1) {
+        fy = grip * r->point[1].unk8C.y / force1;
+        fx = r->point[1].unk1C * surf[r->obj[1].surface].unk0[0] * r->point[1].unk8C.x / force1;
+        c1 = b1 + RR_vec3Dot(&h, &r->unkD0) * fx;
+        rhs4 = -RR_vec3Dot(&b->torque, &r->unkD0) + RR_vec3Dot(&f0, &r->unkD0) + RR_vec3Dot(&f1, &r->unkD0);
+        d1 = a1;
+        // Reusing drive for the 1.0f coefficients is inferred from the register the ROM uses.
+        drive = 1.0f;
+        det = c1 * drive - d1 * drive;
+        if (det != 0.0f) {
+            inv = 1.0f / det;
+            r->point[0].unk8C.z = (c1 * rhs1 - rhs4) * inv;
+            r->point[1].unk8C.z = (rhs4 - d1 * rhs1) * inv;
+            force0 = fabsf(r->point[0].unk8C.y);
+            limit0 = r->point[0].unk1C * RR_maxF(r->point[0].unk8C.z, r->point[1].unk8C.z) * surf[r->obj[0].surface].unk0[0];
+            if (limit0 < 0.0f) {
+                limit0 = 0.0f;
+            }
+            if (limit0 < force0) {
+                r->point[0].unk8C.y /= force0;
+                r->point[0].unk8C.y *= limit0;
+            }
+            r->point[1].unk8C.y = fy * r->point[1].unk8C.z;
+            r->point[1].unk8C.x = fx * r->point[1].unk8C.z;
+        }
+    } else {
+        limit0 = RR_maxF(limit0, r->point[0].unk1C * surf[r->obj[0].surface].unk0[0] * r->point[1].unk8C.z);
+        if (limit0 < force0) {
+            fy = r->point[0].unk1C * surf[r->obj[0].surface].unk0[0] * r->point[0].unk8C.y / force0;
+            fx = r->point[0].unk1C * surf[r->obj[0].surface].unk0[0] * r->point[0].unk8C.x / force0;
+            d1 = a1 + RR_vec3Dot(&d, &r->unkD0) * fx;
+            rhs4 = -RR_vec3Dot(&b->torque, &r->unkD0) + RR_vec3Dot(&f0, &r->unkD0) + RR_vec3Dot(&f1, &r->unkD0);
+            c1 = b1;
+            drive = 1.0f;
+            det = c1 * drive - d1 * drive;
+            if (det != 0.0f) {
+                inv = 1.0f / det;
+                r->point[0].unk8C.z = (c1 * rhs1 - rhs4) * inv;
+                r->point[1].unk8C.z = (rhs4 - d1 * rhs1) * inv;
+                r->point[0].unk8C.y = fy * r->point[0].unk8C.z;
+                r->point[0].unk8C.x = fx * r->point[0].unk8C.z;
+            }
+        }
+    }
+    if (100000.0f < RR_vec3Length(&r->point[0].unk8C) || 100000.0f < RR_vec3Length(&r->point[1].unk8C)) {
+        Racer *racer;
+        u16 flag;
+
+        RR_vec3Zero(&r->point[0].unk8C);
+        RR_vec3Zero(&r->point[1].unk8C);
+        flag = r->unk7F6;
+        racer = r->racer;
+        if (flag == 0) {
+            func_80063B7C(racer);
+            func_8003F0E8(r);
+        }
+    }
+    RR_vec3Add(&b->force, &lift, &b->force);
+    f = -b->params.mass * RR_vec3Dot(&r->body.vel, &r->unkB8) * func_8009C760(r->unk504);
+    b->force.x += f * r->unkDC.x;
+    b->force.y += f * r->unkDC.y;
+    b->force.z += f * r->unkDC.z;
+    r->unkE8.x += f * r->unkDC.x;
+    r->unkE8.y += f * r->unkDC.y;
+    r->unkE8.z += f * r->unkDC.z;
+}
 
 void func_80042BB8(Rider *r) {
     Body *b = &r->body;
