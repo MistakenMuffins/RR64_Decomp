@@ -20,9 +20,7 @@ extern s32 g_screen_height;
 extern s32 g_state;
 extern u32 g_frame_count;
 extern u16 g_intro_skip;
-// osContInit's bit pattern (g_cont_pattern, bit n: controller n+1 present). Read through a
-// fixed address: with the symbol egcs puts the %hi part in another register than the ROM does.
-#define CONT_PATTERN (*(u8 *)0x800A98A0)
+extern u8 g_cont_pattern;    // osContInit's bit pattern (bit n: controller n+1 present)
 extern u8 D_8009E1F8[4];
 extern SpriteBank *g_ui_sprites;
 extern BoxCmd *g_box_queue_top;
@@ -99,7 +97,7 @@ void RR_frontendRender(void) {
     RR_menuInputUpdate();
     switch (g_state) {
     case 1:
-        if (!(CONT_PATTERN & 1)) {
+        if (!(g_cont_pattern & 1)) {
             RR_noControllerRender();
             func_8000B8BC();
         } else {
