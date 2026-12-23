@@ -5,7 +5,6 @@
 #include "common.h"
 #include "include_asm.h"
 
-typedef unsigned long long u64;
 typedef void *OSMesg;
 
 typedef struct OSMesgQueue {

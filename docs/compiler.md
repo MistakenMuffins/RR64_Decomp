@@ -165,6 +165,10 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **An unexplained `move $t0, $a1` at the start:** the source used two pointer variables for
   the same parameter.
 
+- **A `lui` hoisted for a global only stored on a loop's exit path:** put the exit code inside
+  the loop (`if (msg != X) { ... } else { shutdown; for (;;); }`); that also gives the ROM's
+  block order (`sched.c`).
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`obj_find_cell`): the ROM loads a global as
