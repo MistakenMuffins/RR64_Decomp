@@ -5,8 +5,8 @@
 #include "common.h"
 #include "bike.h"
 #include "model.h"
+#include "race.h"
 #include "sprite.h"
-#include "include_asm.h"
 
 // The last constant of RR_optionsMenuRender (asm, before this piece). Defined here so this
 // file's rodata starts 8-aligned and its double lands where the ROM has it.
@@ -354,6 +354,49 @@ void func_80024EB8(s32 n, s32 unused, f32 dist) {
     }
 }
 
+extern char *D_8009DEB0[];
+extern u8 D_8009E1F8[4];
+extern u8 D_8009E208[4];
+extern f32 D_8009E18C[4];
+extern f32 g_legal_bg_color[4];
+extern s8 D_8009DE30[][3];
+
+void RR_textDraw(char *str, f32 x, f32 y, u8 *rgba, s32 mode, f32 scale);
+
+// Strings the ROM has between func_80024EB8's constants and RR_bikeStatsDraw's: menu text used only from .data
+// (still asm). Defined here so this file's rodata stays in one piece.
+const char D_80002830[] = "Options";
+const char D_80002838[] = "Race:";
+const char D_80002840[] = "Level:";
+const char D_80002848[] = "Cop Mode";
+const char D_80002854[] = "Insanity";
+const char D_80002860[] = "Scooter";
+const char D_80002868[] = "5";
+const char D_8000286C[] = "4";
+const char D_80002870[] = "3";
+const char D_80002874[] = "2";
+const char D_80002878[] = "1";
+
 // Name, then Acceleration / Handling / Durability bars of bike D_800D8510.bike at (x, y).
-// Not matched: two float registers swapped; see nonmatching/frontend_c.c.
-INCLUDE_ASM("asm/nonmatchings/frontend_c", RR_bikeStatsDraw);
+void RR_bikeStatsDraw(f32 x, f32 y) {
+    f32 sx = g_screen_width / 320.0f;
+    f32 sy = g_screen_height / 240.0f;
+    f32 w;
+
+    RR_textDraw(D_8009DEB0[D_800D8510.bike], x - 5.0f, y - 24.0f, D_8009E1F8, 3, 0.9f);
+
+    RR_textDraw("Acceleration", x, y, D_8009E208, 2, 1.0f);
+    w = D_8009DE30[D_800D8510.bike][0] * 0.7f * sx;
+    RR_boxQueue(x * sx, (y + 16.0f) * sy, w * sx, 6.0f * sy, D_8009E18C);
+    RR_boxQueue((x + 2.0f) * sx, (y + 18.0f) * sy, w * sx, 6.0f * sy, g_legal_bg_color);
+
+    RR_textDraw("Handling", x, y + 26.0f, D_8009E208, 2, 1.0f);
+    w = D_8009DE30[D_800D8510.bike][1] * 0.7f * sx;
+    RR_boxQueue(x * sx, (y + 42.0f) * sy, w * sx, 6.0f * sy, D_8009E18C);
+    RR_boxQueue((x + 2.0f) * sx, (y + 44.0f) * sy, w * sx, 6.0f * sy, g_legal_bg_color);
+
+    RR_textDraw("Durability", x, y + 52.0f, D_8009E208, 2, 1.0f);
+    w = D_8009DE30[D_800D8510.bike][2] * 0.7f * sx;
+    RR_boxQueue(x * sx, (y + 68.0f) * sy, w * sx, 6.0f * sy, D_8009E18C);
+    RR_boxQueue((x + 2.0f) * sx, (y + 70.0f) * sy, w * sx, 6.0f * sy, g_legal_bg_color);
+}
