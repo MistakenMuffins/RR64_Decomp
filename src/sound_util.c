@@ -4,17 +4,13 @@
 #include "common.h"
 #include "bike.h"
 #include "road.h"
+#include "sfx.h"
 #include "sound.h"
 #include "state.h"
 
 s32 RR_randI(s32 n);
 f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
 f32 RR_clampF(f32 x, f32 min, f32 max);
-void func_80056F48(Rider *r);
-s32 func_800571DC(Rider *r);
-void func_80057578(Rider *r);
-void func_800576D4(Rider *r);
-void func_80057860(Rider *r);
 
 extern Racer D_800D8570[];
 // Sound numbers.
@@ -209,12 +205,12 @@ void RR_riderSoundsUpdate(Rider *r) {
     s32 i;
     SfxSlot *s;
 
-    func_80056F48(r);
-    func_80057578(r);
-    func_800576D4(r);
+    RR_sfxRoll(r);
+    RR_sfxSkid(r);
+    RR_sfxSiren(r);
     func_80057860(r);
     if (r->racer->unk8 >= 0) {
-        func_800571DC(r);
+        RR_sfxEngine(r);
     }
     for (i = 0; i < 5; i++) {
         s = &D_800D5C70[r->racer->unk0][i];

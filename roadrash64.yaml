@@ -135,7 +135,11 @@ segments:
       - [0x5AE0, .rodata, lane]
       - [0x5BA8, rodata]    # two stray words (0, 0x00077669): end of the lane file's rodata
       - [0x5BB0, .rodata, fight]
-      - [0x5C50, rodata]
+      - [0x5C50, .rodata, pace]
+      - [0x5CA8, rodata]    # two stray words (0x00940A00, 0x08001000): end of the pace file's rodata
+      - [0x5CB0, rodata]    # strings only ("END OF DATA MARKER", then first names): names for .data tables
+      - [0x6540, .rodata, sfx]
+      - [0x67FC, rodata]    # one stray word ("ated"): end of the sfx file's rodata
       - [0x6800, .rodata, sound_event]
       - [0x6814, rodata]    # three stray words ("ceState_s\nvA"): end of the sound event file's rodata
       - [0x6820, .rodata, music]
@@ -214,7 +218,9 @@ segments:
       - [0x54BE4, textbin]    # 12 bytes (0x94, 0x08000C00, 0): end of the lane file, not code
       - [0x54BF0, c, fight]
       - [0x56258, textbin]    # 8 bytes, a zero word and "\x19for": end of the fight file, not code
-      - [0x56260, asm]
+      - [0x56260, c, pace]
+      - [0x56C00, c, sfx]
+      - [0x591F8, textbin]    # 8 bytes, "leRate" and a word: end of the sfx file, not code
       - [0x59200, c, sound_event]
       - [0x59668, textbin]    # 8 bytes, "\0\0\tALVoi": end of the sound event file, not code
       - [0x59670, c, music]

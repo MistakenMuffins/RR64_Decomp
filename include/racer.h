@@ -46,7 +46,7 @@ typedef struct RacerF8 {
     f32 unkC;
     f32 unk10;
     f32 unk14;
-    u8 pad18[4];
+    f32 unk18;
     f32 unk1C;
     f32 unk20;
     f32 unk24;
@@ -102,7 +102,17 @@ typedef struct RacerFC {
 // D_800A4310[] (0x30 bytes).
 typedef struct Racer100 {
     s32 id;
-    u8 pad4[0x2C];
+    f32 unk4;               // speed against the target racer's when behind it (1: the same)
+    f32 unk8;               // over how much distance that is reached
+    f32 unkC;               // from this far behind on
+    f32 unk10;              // the same three for a racer on the path, off it or not
+    f32 unk14;
+    f32 unk18;
+    u8 pad1C[4];
+    f32 unk20;              // throttle
+    f32 unk24;              // gap to the leader the pack is spread over
+    f32 unk28;
+    f32 *unk2C;             // per computer racer: place in the pack (0: none)
 } Racer100;
 
 // An attack to make (D_800A2490[]).
@@ -150,6 +160,7 @@ typedef struct Racer104 {
 
 typedef char RacerF8_size_check[(sizeof(RacerF8) == 0x34) ? 1 : -1];
 typedef char RacerFC_size_check[(sizeof(RacerFC) == 0xBC) ? 1 : -1];
+typedef char Racer100_size_check[(sizeof(Racer100) == 0x30) ? 1 : -1];
 typedef char Racer104_size_check[(sizeof(Racer104) == 0xBC) ? 1 : -1];
 
 #endif

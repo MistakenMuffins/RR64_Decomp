@@ -67,6 +67,7 @@ typedef struct SfxSlot {
     u32 frame;              // last frame it was wanted
 } SfxSlot;
 
+typedef char SfxSlot_size_check[(sizeof(SfxSlot) == 0x10) ? 1 : -1];
 typedef char SoundEvent_size_check[(sizeof(SoundEvent) == 0x24) ? 1 : -1];
 typedef char Music_size_check[(sizeof(Music) == 0xB0) ? 1 : -1];
 typedef char VoiceSounds_size_check[(sizeof(VoiceSounds) == 0x20) ? 1 : -1];
@@ -78,6 +79,7 @@ extern SfxSlot D_800D5C70[][13];    // per racer
 // The music library. The first two return a handle, the others how many channels had it.
 s32 MusStartSong(void *song);
 s32 func_80080450(s32 sound, s32 vol, s32 pan, s32 restart, s32 priority);
+s32 func_80080568(s32 flags, s32 speed);
 s32 func_800806B4(s32 handle, s32 speed);   // stop
 s32 func_80080768(s32 handle);              // still playing?
 s32 func_800807C0(s32 handle, s32 vol);
@@ -103,6 +105,25 @@ void RR_musicNext(void);
 void RR_musicUpdate(void);
 void RR_musicSetTarget(Music *m);
 
+// Pick a sound, by voice where there's an argument.
+s32 func_80059010(void);
+s32 func_80059040(void);
+s32 func_80059070(s32 voice);
+s32 func_800590C4(s32 kind);
+s32 func_8005912C(void);
+s32 func_8005915C(void);
+s32 func_8005918C(void);
+s32 func_800591BC(void);
+s32 func_800591EC(void);
+s32 func_8005921C(void);
+s32 func_8005924C(s32 voice);
+s32 func_80059294(s32 voice);
+s32 func_800592DC(s32 voice);
+
+// Volume, pan and priority by the distance to player 1.
+void func_80059324(Bike *a, Bike *b, f32 *vol, f32 *pan, s32 *priority);
+void func_800593F0(Bike *a, Rider *b, f32 *vol, f32 *pan, s32 *priority);
+void func_800594BC(Rider *a, Rider *b, f32 *vol, f32 *pan, s32 *priority);
 void RR_bikeSoundVolume(Bike *k, f32 *vol, f32 *pan, s32 *priority);
 void RR_riderSoundVolume(Rider *r, f32 *vol, f32 *pan, s32 *priority);
 void RR_trafficSoundVolume(Traffic *v, f32 *vol, f32 *pan, s32 *priority);

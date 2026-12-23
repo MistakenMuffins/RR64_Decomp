@@ -28,7 +28,7 @@ typedef struct RacerF0 {
     f32 t;
     Vec2f dir;
     Vec2f unk1C;
-    s16 unk24;
+    u16 unk24;
 } RacerF0;
 
 // Something func_80063E88 draws over the view when unk0 is set: two pairs of coordinates,
@@ -138,7 +138,8 @@ typedef struct Bike {
     f32 unk554;
     f32 unk558;
     f32 unk55C;
-    u8 pad560[8];
+    u8 pad560[4];
+    s32 unk564;             // weapon held
     AttackMove *unk568;     // current move
     f32 unk56C;
     u16 unk570;

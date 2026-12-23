@@ -23,7 +23,10 @@ typedef struct Traffic {
     Body body;
     u8 pad_body[0x334 - 0x44 - sizeof(Body)];
     u16 unk334;
-    u8 pad336[0x26];
+    u8 pad336[0x1A];
+    s32 unk350;             // its engine sound playing (-1: none)
+    s32 unk354;             // and which sound that is
+    f32 unk358;             // squared distance to beat for the passing-by sound
     struct Traffic *next;
 } Traffic;
 
@@ -55,6 +58,7 @@ typedef struct Prop {
 typedef char Traffic_size_check[(sizeof(Traffic) == 0x360) ? 1 : -1];
 typedef char Traffic_body_check[((u32)&((Traffic *)0)->body == 0x44) ? 1 : -1];
 typedef char Traffic_unk334_check[((u32)&((Traffic *)0)->unk334 == 0x334) ? 1 : -1];
+typedef char Traffic_unk350_check[((u32)&((Traffic *)0)->unk350 == 0x350) ? 1 : -1];
 typedef char Obstacle_size_check[(sizeof(Obstacle) == 0x20) ? 1 : -1];
 typedef char Prop_size_check[(sizeof(Prop) == 0x348) ? 1 : -1];
 
