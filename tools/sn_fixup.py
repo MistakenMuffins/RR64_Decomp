@@ -53,6 +53,10 @@ def convert_splat(path: str) -> list[str]:
             out.append(f"\t.end\t{m.group(1)}")
             continue
         s = re.sub(r"(?<![\w$])\.L(\w+)", r"$L\1", s)   # .L800142BC -> $L800142BC
+        m = re.match(r"jlabel\s+(\S+)", s)                 # jump-table target: global, so
+        if m:                                              # the rodata's table can reach it
+            out += [f"\t.globl\t{m.group(1)}", f"{m.group(1)}:"]
+            continue
         s = REG_RE.sub(lambda m: REGS[m.group(1)], s)
         # `div $zero, a, b` is the bare instruction to GNU as but asn64's checking
         # macro; asn64 writes the bare instruction for `div a, b`.

@@ -178,7 +178,10 @@ def write_elf(sections, symbols, locals_, path):
         shndx = lnk_to_elf.get(s.section, 0) if s.section is not None else 0
         stype = 2 if shndx and sections[s.section].name == ".text" else (1 if shndx else 0)
         sym_index[sid] = len(syms)
-        syms.append((add_str(s.name), s.value, 0, (1 << 4) | stype, 0, shndx))
+        # Jump-table targets in INCLUDE_ASM code: sn_fixup exports splat's `.L` labels as
+        # `$L` (asn64 drops `.L` symbols); give them back the name splat's rodata uses.
+        name = ".L" + s.name[2:] if s.name.startswith("$L") else s.name
+        syms.append((add_str(name), s.value, 0, (1 << 4) | stype, 0, shndx))
 
     # Relocations, addends folded into the data.
     rel_sections = []

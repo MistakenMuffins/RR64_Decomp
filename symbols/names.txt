@@ -50,7 +50,7 @@ sprite_draw = 0x8001EB90;          // queues a sprite for this frame: (bank, id,
 rect_fill = 0x8002FBA0;            // (x, y, w, h, f32 rgba[4]*): RDP rectangle into the display list
 text_draw = 0x800796F8;            // (str, x, y, u8 rgba[4]*, mode, scale), coords in 320x240 units
 state_advance = 0x800488C4;        // state_request(g_state_links[g_state].next)
-g_ui_sprites = 0x800D6870;         // sprite bank from func_8001EDF0 at boot
+g_ui_sprites = 0x800D6870;         // sprite bank from sprite_bank_load at boot
 g_intro_skip = 0x8009F250;         // u16: Start pressed in the first 20 frames
 g_title_frames = 0x8009E2C0;       // s32: frames on the title page
 g_legal_text = 0x8009E268;         // char*[]: legal notice lines, NULL-terminated
@@ -309,3 +309,19 @@ link_alloc = 0x8001CA90;           // takes a link off the free list
 link_push = 0x8001CAC0;            // (list, link): makes the link the list's head
 link_remove = 0x8001CAF0;          // unlinks a list's head link and frees it
 mem_layout_init = 0x8001CB60;      // (hires): screen size, pool sizes, framebuffers and work buffers
+
+// ---- Sprites (src/sprite.c) ------------------------------------------------
+sprite_load_viewport = 0x8001CE80; // g_sprite_viewport = the current view's Vp scale/translation in pixels
+sprite_view_matrix = 0x8001CEFC;   // (view, cam): D_800BC9D8[view] = look-at * perspective
+sprite_render = 0x8001CFB8;        // (bank, pixels, palette, entry, queued): display list for one sprite
+sprite_draw_now = 0x8001E898;      // (bank, id, queued): sprite_render, once a streamed sprite is loaded
+sprite_stream_in = 0x8001E948;     // (bank, id, flags): starts the DMA of a streamed sprite's pixels/palette
+sprite_draw_args = 0x8001ECB0;     // (bank, id, SpriteArgs*): sprite_draw with the args in a struct
+sprite_loads_reset = 0x8001EDE4;   // g_sprite_loads = NULL
+sprite_bank_load = 0x8001EDF0;     // (start, end, data, data_end, streamed): loads a sprite bank from ROM
+sprite_pixels_rom = 0x8001EF00;    // (bank, id): ROM address of the sprite's pixels
+sprite_palette_rom = 0x8001EF2C;   // (bank, id): ROM address of the sprite's palette
+sprite_entry = 0x8001EF6C;         // (bank, id): the sprite's 0x18-byte entry
+sprite_render_queue = 0x8001EF8C;  // draws this frame's sprite queue as display lists; also heap_frees (streamed loads?)
+g_sprite_viewport = 0x800C0420;    // f32[4]: Vp scale x/y, translation x/y in pixels
+g_sprite_loads = 0x800C0430;       // SpriteLoad*: pending streamed loads (bank, slot, next)
