@@ -121,7 +121,8 @@ segments:
       - [0x5780, .rodata, state]
       - [0x578C, rodata]    # one stray word (8): end of the state file's rodata
       - [0x5790, .rodata, collide]
-      - [0x58E0, rodata]
+      - [0x58E0, .rodata, game]
+      - [0x5920, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -181,7 +182,9 @@ segments:
       - [0x495BC, textbin]    # 4 bytes (0x001C0000): end of the state file, not code
       - [0x495C0, c, collide]
       - [0x4F42C, textbin]    # 4 bytes (a zero word): end of the collide file, not code
-      - [0x4F430, asm]
+      - [0x4F430, c, game]
+      - [0x4F6CC, textbin]    # 4 bytes (0x00000100): end of the game frame file, not code
+      - [0x4F6D0, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 
