@@ -7,6 +7,9 @@ with the original compiler to a ROM identical, byte for byte, to the retail game
 
 ## Status
 
+**Progress map:** [docs/progress.html](docs/progress.html), a treemap of every function
+(matched, parked or still asm). Rebuild it with `python -I tools/progress.py`.
+
 - **Compiler found:** egcs 1.1.2 + SN Systems' `asn64` (see
   [docs/compiler.md](docs/compiler.md)).
 - **All-assembly build matches:** splat splits the ROM, and `make` rebuilds
