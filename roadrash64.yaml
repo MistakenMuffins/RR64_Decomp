@@ -73,8 +73,6 @@ segments:
       - [0x1954, rodata]    # one float; keeps the next piece 8-aligned
       - [0x1958, rodata]
       - [0x1980, .rodata, code_15080]
-      - [0x1984, rodata]    # one float; keeps the next piece 8-aligned
-      - [0x1988, rodata]    # RR_objFindGround's (asm)
       - [0x199C, .rodata, code_159E4]
       - [0x19AC, rodata]    # one unreferenced word; keeps the next piece 8-aligned
       - [0x19B0, .rodata, quat]

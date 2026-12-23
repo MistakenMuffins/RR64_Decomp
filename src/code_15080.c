@@ -1,6 +1,5 @@
 // Bit interleaving, object setup and grid lookup (0x80014480 - 0x80014DE4).
 #include "obj.h"
-#include "include_asm.h"
 
 // Gathers the even bits of x (0, 2, 4 ... 14) into one byte.
 u8 RR_bitsEven(u16 x) {
@@ -179,5 +178,114 @@ s32 RR_objFindItem(Obj *o) {
     return 1;
 }
 
-// Not matched yet; see nonmatching/obj_find_ground.c for the best attempt.
-INCLUDE_ASM("asm/nonmatchings/code_15080", RR_objFindGround);
+// A group's vertices: its offset is counted in bytes from the start of the cell's data.
+#define GROUP_VERTICES(cell, g) ((Vtx *)((u8 *)(cell) + (g)->vtx_offset))
+
+// Finds the ground under the object among its item's triangles and sets its
+// height, normal, surface and colour. Returns nonzero if any was found.
+u16 RR_objFindGround(Obj *o) {
+    Vec3f e1;
+    Vec3f e2;
+    Vec3f n;
+    u8 color[4];
+    f32 h;
+    s32 count;
+    s32 groups;
+    u16 *tris;
+    s32 i;
+    s32 j;
+    s32 above;
+    s32 below;
+    f32 ox;
+    f32 oy;
+    f32 z;
+    f32 lo = -12000.0f;
+    f32 hi = 12000.0f;
+    f32 v;
+    s32 found;
+    TriGroup *g;
+    Vtx *verts;
+    Vtx *a;
+    Vtx *b;
+    Vtx *c;
+
+    above = 0;
+    below = 0;
+    ox = o->cell->origin_x;
+    oy = o->cell->origin_y;
+    z = o->z;
+    o->unkC = 3.402823466e+38f;
+    g = (TriGroup *)(o->item + 1);
+    groups = o->item->count;
+    for (i = 0; i < groups; i++) {
+        count = g->count;
+        verts = GROUP_VERTICES(o->cell, g);
+        tris = g->tris;
+        for (j = 0; j < count; j++) {
+            a = &verts[(tris[j] >> 10) & 0x1F];
+            b = &verts[(tris[j] >> 5) & 0x1F];
+            c = &verts[(u8)tris[j] & 0x1F];
+            if (!RR_vtxTriangleSample(a, b, c, o->x - ox, o->y - oy, &h, color)) {
+                continue;
+            }
+            v = h * 0.5f;
+            if (below) {
+                if (v > z) {
+                    continue;
+                }
+                if (v < lo) {
+                    break;
+                }
+            } else if (above) {
+                if (v > hi) {
+                    continue;
+                }
+            }
+            e1.x = a->ob[0] - b->ob[0];
+            e1.y = a->ob[1] - b->ob[1];
+            e1.z = a->ob[2] - b->ob[2];
+            e2.x = c->ob[0] - b->ob[0];
+            e2.y = c->ob[1] - b->ob[1];
+            e2.z = c->ob[2] - b->ob[2];
+            e1.z *= 0.5f;
+            e2.z *= 0.5f;
+            RR_vec3Cross(&e1, &e2, &n);
+            RR_vec3Normalize(&n);
+            if (n.z < -0.14f) {
+                continue;
+            }
+            o->surface = g->surface;
+            o->color[0] = color[0];
+            o->color[1] = color[1];
+            o->color[2] = color[2];
+            if (v > lo) {
+                lo = v;
+            }
+            if (v < hi) {
+                hi = v;
+            }
+            v += D_8009F2B0[o->surface].height * 4.0f;
+            o->z = v;
+            if (v >= z) {
+                above = 1;
+            } else {
+                below = 1;
+                lo = v;
+            }
+            o->tri[0] = a;
+            o->tri[1] = b;
+            o->tri[2] = c;
+            RR_vec3Copy(&n, &o->normal);
+            if (below) {
+                break;
+            }
+        }
+        g = (TriGroup *)&tris[count + (count & 1)];
+    }
+    found = above | below;
+    if (!(found & 0xFFFF)) {
+        // Clearing above is a dead store; it is inferred from the order the ROM zeroes the locals.
+        above = found = below;
+    }
+    return found;
+}
