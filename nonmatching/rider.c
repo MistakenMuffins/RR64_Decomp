@@ -613,7 +613,10 @@ f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind) {
 }
 
 // 5 of 98 differ: the ROM loads D_800A6418 before the 1.0f constant (lui order); copying the
-// global into a local first (as below) gets it from 17 to 5.
+// global into a local first (as below) gets it from 17 to 5. Reading it directly after the three
+// unk98 stores gives the ROM's first four instructions (lui F580, lui 6418, the 1.0f), but then
+// the lw stays below the stores (the alias limit). Also tried: a volatile cast, an `f32 one`
+// local, every position of `n = ...` among the stores.
 // Resets contact point p (front != 0: the front wheel).
 void RR_riderPointReset(RiderPoint *p, u16 front) {
     s32 n;
@@ -662,6 +665,8 @@ void RR_riderPointReset(RiderPoint *p, u16 front) {
 
 // 2 of 92 differ: the loop setup, `move $3, $0` comes before `addiu $4, r, 0x838` in the ROM.
 // Tried for/while/do-while, index vs pointer, reorder.py on the statements around it.
+// Setting i before p gives the right order but swaps $3/$4 (i lives one insn longer, so p wins
+// the register); also tried u32/register/reusing idx as the counter, `r->unk7EC = i = 0`.
 // Sets up rider r for racer slot idx (kind: bit 0 adds 20 to unk4FC, bits 0-1 pick unkA0).
 void RR_riderInit(Rider *r, s32 idx, s32 kind) {
     s16 *p;
@@ -702,7 +707,10 @@ void RR_riderInit(Rider *r, s32 idx, s32 kind) {
     }
 }
 
-// 11 of 73 differ: float temporary registers in the denominator (order is right).
+// 11 of 73 differ: float temporary registers in the denominator (order is right). The ROM puts
+// c * c in $f8 and reuses c's $f0 for unk28; egcs computes c * c in place. The ROM's multiply
+// order is (mass * unk28 * unk28) * (1 - c * c) (12 that way here). Declaration order (all 24),
+// separate statements for the product or the denominator: no change.
 void func_8003F3B0(Rider *r) {
     Body *b = &r->body;
     Vec3f imp;
@@ -726,7 +734,9 @@ void func_8003F3B0(Rider *r) {
 }
 
 // 3 of 116 differ: delay slots in the upshift test; the ROM fills the first bc1t's slot with
-// `gear + 1` from the shift block and uses bc1fl for the second test.
+// `gear + 1` from the shift block and uses bc1fl for the second test. egcs schedules the lui of
+// D_800A1410 first in the shift block, so that is what reorg steals. Tried all orders of the
+// block, with D_800A1410 / unk498 in locals (24 orders), and a gear local (s16 adds sll/sra).
 // Automatic gear changes.
 void RR_riderAutoShift(Rider *r) {
     f32 rpm;
@@ -768,9 +778,12 @@ void RR_riderAutoShift(Rider *r) {
     }
 }
 
-// 8 of 17 differ: the ROM loads the two stack arguments before the stores through the bike
-// pointer (the alias difference in docs/compiler.md).
-void func_800404BC(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer) {
+// 3 of 17 differ. The ROM loads the two stack arguments right after the first store through b
+// (no load in the lw's delay slot). Plain parameters: their loads sink below all four bike stores
+// (8). `Vec3f *const steer` (unchanging stack slot) lets egcs hoist that load (3, below), but it
+// goes into the lw's delay slot. `volatile` on both gives the ROM's order exactly, with b and the
+// constant 1 in swapped registers (6).
+void func_800404BC(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *const steer) {
     Bike *b = p->bike;
     f32 *br = brake;
     Vec3f *st = steer;

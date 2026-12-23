@@ -4,6 +4,7 @@
 // bytes) with the ROM spilling %hi values to the stack; not attempted yet.
 
 // 2 of 173 differ: the ROM loads 0.5f into $f6, egcs reuses $f2 (19.0f's register).
+// Tried: all 120 declaration orders, reorder.py on the first block, 0.5f * h, h *= 0.5f.
 void RR_bikeRiderGetOff(Rider *r, Bike *k) {
     Vec3f off;
     Vec3f t;
