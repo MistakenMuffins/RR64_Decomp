@@ -1,7 +1,6 @@
 // Body collisions (0x800489C0 - 0x8004E828, one original file): swept-sphere tests between
 // bodies' collision spheres (up to 4 per body, local offsets in Body.unk30, radii in
 // Body.unk54), against track triangles and against points, plus the impulse responses.
-// Parked ones: attempts and notes in nonmatching/collide.c.
 #include "common.h"
 #include "include_asm.h"
 #include "bike.h"

@@ -61,12 +61,8 @@ s32 RR_bodyPredictLinear(Body *b) {
     return ok;
 }
 
-// RR_bodyIntegrateLinear's (defined here: after an INCLUDE_ASM egcs thinks it is still in
-// .rodata and leaves them in .text).
-
 // The linear step: applies force and impulse to pos/vel, puts the body out of rest when it
-// moves. Returns 0 if clamped. Not matching yet, attempt in nonmatching/body.c.
-
+// moves. Returns 0 if clamped.
 s32 RR_bodyIntegrateLinear(Body *b) {
     Vec3f accel;
     f32 inv_mass;
@@ -183,9 +179,40 @@ void RR_bodyIntegrateAngular(Body *b) {
 }
 
 // One angular step into the *_next fields (torque only), using the mean of the old and new
-// angular velocity. Not matching yet, attempt in nonmatching/body.c. Its constant:
-const f32 D_800042A4 = 0.5f;
-INCLUDE_ASM("asm/nonmatchings/body", RR_bodyPredictAngular);
+// angular velocity.
+
+void RR_bodyPredictAngular(Body *b) {
+    Vec4f spin;
+    Vec4f dq;
+    Vec3f local;
+    Vec3f w;
+    Vec3f dmom;
+    f32 h;
+
+    RR_vec3Scale(&b->torque, &dmom, g_frame_dt);
+    local.x = RR_vec3Dot(&b->ang_mom, &b->axis_x);
+    local.y = RR_vec3Dot(&b->ang_mom, &b->axis_y);
+    local.z = RR_vec3Dot(&b->ang_mom, &b->axis_z);
+    local.x += RR_vec3Dot(&dmom, &b->axis_x);
+    local.y += RR_vec3Dot(&dmom, &b->axis_y);
+    local.z += RR_vec3Dot(&dmom, &b->axis_z);
+    w.x = local.x * b->inv_inertia.x;
+    w.y = local.y * b->inv_inertia.y;
+    w.z = local.z * b->inv_inertia.z;
+    b->ang_vel_next.x = w.x * b->axis_x.x + w.y * b->axis_y.x + w.z * b->axis_z.x;
+    b->ang_vel_next.y = w.x * b->axis_x.y + w.y * b->axis_y.y + w.z * b->axis_z.y;
+    b->ang_vel_next.z = w.x * b->axis_x.z + w.y * b->axis_y.z + w.z * b->axis_z.z;
+    h = g_frame_dt * 0.5f * 0.5f;
+    spin.x = h * (b->ang_vel.x + b->ang_vel_next.x);
+    spin.y = h * (b->ang_vel.y + b->ang_vel_next.y);
+    spin.z = h * (b->ang_vel.z + b->ang_vel_next.z);
+    spin.w = 0.0f;
+    RR_quatMul(&spin, &b->quat, &dq);
+    RR_quatAdd(&dq, &b->quat, &b->quat_next);
+    RR_quatNormalize(&b->quat_next, &b->quat_next);
+    RR_quatToAxes(&b->quat_next, &b->axis_x_next, &b->axis_y_next, &b->axis_z_next);
+    RR_axesToEuler(&b->axis_x_next, &b->axis_y_next, &b->axis_z_next, &b->euler_next);
+}
 
 void RR_bodyStepDelta(Body *b) {
     RR_vec3Sub(&b->pos_next, &b->pos, &b->step);
