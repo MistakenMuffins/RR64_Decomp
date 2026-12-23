@@ -173,6 +173,16 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   `a = b = c = 0.0f` or a local `f32 zero`; the store order follows the chain from the right.
 - **A shared tail of two branches** is merged by egcs itself: write the same statements in both.
 
+- **A pointer from a base plus an offset field:** two statements,
+  `e = (T *)((u8 *)bank + bank->entries); e += id;` (a one-liner changes register choice).
+  For a table reached that way, put its base in a local first (fixes load order).
+- **Queue counters:** `if (cnt[b] < 96) q = &queue[b][cnt[b]++];` gives the ROM's redundant
+  `andi 0xFFFF`; a `u16 n = cnt[b]` copy does not.
+- **A lone float before a double in rodata:** give the float its own plain piece so the next one
+  starts 8-aligned; otherwise the ROM comes out 0x10 bytes off.
+- **Jump tables in INCLUDE_ASM code** build since 9f8a3ac (sn_fixup exports `jlabel`s,
+  lnk2elf renames them back to `.L`).
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`obj_find_cell`): the ROM loads a global as
