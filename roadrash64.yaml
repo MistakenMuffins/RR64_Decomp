@@ -123,7 +123,9 @@ segments:
       - [0x5790, .rodata, collide]
       - [0x58E0, .rodata, game]
       - [0x5920, .rodata, racer]
-      - [0x5950, rodata]
+      - [0x5950, .rodata, path]
+      - [0x59CC, rodata]    # one stray word ("\x04nod"): end of the path file's rodata
+      - [0x59D0, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -187,7 +189,9 @@ segments:
       - [0x4F6CC, textbin]    # 4 bytes (0x00000100): end of the game frame file, not code
       - [0x4F6D0, c, racer]
       - [0x50244, textbin]    # 12 bytes (00000B62 "_attacki"): end of the racer file, not code
-      - [0x50250, asm]
+      - [0x50250, c, path]
+      - [0x51D4C, textbin]    # 4 bytes, "ticl": end of the path file, not code
+      - [0x51D50, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

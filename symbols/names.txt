@@ -486,3 +486,6 @@ RR_circlePointSweepTime = 0x8004A2A8; // (c0, c1, r, p, rp): 2D moving circle vs
 RR_sphereWallSweepTime = 0x8004AE40; // (p0, p1, r, a, b, &depth): moving sphere vs the vertical plane through a, b
 RR_sphereTriSweepTime = 0x8004AFB0; // (p0, p1, r, v0, v1, v2, &depth): moving sphere vs a triangle
 RR_bodySpheresUpdate = 0x8004E754; // world positions of a body's collision spheres (now and next step)
+RR_pathCross = 0x8004F658;           // where the line p -> p + dir crosses the path, from segment *idx on
+RR_pathBuild = 0x8005062C;           // path segments (D_800A21C8) from the track nodes
+RR_vec2SegmentNearest = 0x80050FA0;  // (a, b, p, out, &side): distance from p to segment a-b, nearest point

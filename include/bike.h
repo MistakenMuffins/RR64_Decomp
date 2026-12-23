@@ -27,7 +27,8 @@ typedef struct Racer {
     struct Bike *bike;
     struct RacerInfo *info;
     struct RacerEC *unkEC;
-    u8 padF0[0x14];
+    Vec2f *unkF0;
+    u8 padF4[0x10];
     struct Racer104 *unk104;
     u8 pad108[4];
     // Control hooks: unk10C reads the controls (NULL: none), unk110 applies them.
@@ -240,7 +241,7 @@ typedef struct Rider {
     u8 pad626[0x6A];
     u16 unk690;
     u8 pad692[0x15A];
-    s32 unk7EC;
+    f32 unk7EC;
     f32 unk7F0;
     u16 unk7F4;
     u16 unk7F6;
