@@ -37,16 +37,167 @@ f32 func_8009C760(f32 x);
 void func_80063B7C(Racer *r);
 void func_8003F0E8(Rider *r);
 
-// Not matching yet (not attempted). Its constants (rodata migration is off):
-const f32 D_800049F0 = 0.8f;
-const f32 D_800049F4 = 1.0f;
-const f32 D_800049F8 = 10.0f;
-const f32 D_800049FC = 0.1f;
-const f32 D_80004A00 = -0.3f;
-const f32 D_80004A04 = -0.3f;
-const f32 D_80004A08 = -0.3f;
+// Contact forces for a rider down on one point (states 13 - 15: obj[2], obj[3] or obj[4]). Works out the
+// normal force at that point and its friction, with some random extra when the surface has just
+// changed, then pushes each of the three points that is in the ground back out.
+void func_800415E0(Rider *r) {
+    SurfaceInfo *surf = D_8009F2B0;
+    Body *b = &r->body;
+    Vec3f n, arm, v, tq, vxa, axn, c, push, drag, push_torque, drag_torque;
+    f32 mu = 0.0f;
+    f32 rough = 0.0f;
+    f32 im, i, dn, dd, den, f, fric, d;
 
-INCLUDE_ASM("asm/nonmatchings/contact", func_800415E0);
+    if (r->unk100 == 14) {
+        RR_vec3Copy(&r->obj[3].normal, &n);
+        mu = surf[r->obj[3].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
+        RR_vec3Copy(&r->unk50C, &arm);
+        RR_vec3Copy(&r->body.vel_next, &v);
+        if (r->unk5B8 != r->obj[3].surface) {
+            rough = 0.8f;
+        }
+    } else if (r->unk100 == 15) {
+        RR_vec3Copy(&r->obj[4].normal, &n);
+        mu = surf[r->obj[4].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
+        RR_vec3Copy(&r->unk518, &arm);
+        RR_vec3Copy(&r->body.vel_next, &v);
+        if (r->unk5BC != r->obj[4].surface) {
+            rough = 0.8f;
+        }
+    } else if (r->unk100 == 13) {
+        RR_vec3Copy(&r->unkC4, &n);
+        arm.x = -b->params.unk4 * r->unkC4.x;
+        arm.y = -b->params.unk4 * r->unkC4.y;
+        arm.z = -b->params.unk4 * r->unkC4.z;
+        mu = surf[r->obj[2].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
+        RR_vec3Copy(&r->body.vel_next, &v);
+        if (r->unk5B4 != r->obj[2].surface) {
+            rough = 0.8f;
+        }
+    }
+    RR_vec3Cross(&b->ang_vel_next, &arm, &c);
+    RR_vec3Add(&v, &c, &v);
+    RR_vec3Cross(&b->torque, &arm, &tq);
+    d = RR_vec3Dot(&v, &n);
+    v.x -= d * n.x;
+    v.y -= d * n.y;
+    v.z -= d * n.z;
+    RR_vec3Cross(&arm, &v, &vxa); // not used, in the ROM too
+    RR_vec3Cross(&arm, &n, &axn);
+    im = b->params.mass / RR_bodyInertiaAbout(b, &axn, 1);
+    i = RR_bodyInertiaAbout(b, &b->torque, 1);
+    dn = RR_vec3Dot(&arm, &n);
+    dd = RR_vec3Dot(&arm, &arm);
+    RR_vec3Normalize(&v);
+    den = im * (dd - dn * dn) + 1.0f;
+    f = -RR_vec3Dot(&b->force, &r->unkC4) - b->params.mass / i * RR_vec3Dot(&tq, &r->unkC4);
+    if (den != 0.0f) {
+        f /= den;
+    }
+    if (f < 0.0f) {
+        f = 0.0f;
+    }
+    fric = mu * f;
+    if (b->params.mass * b->speed_next < fabsf(fric * g_frame_dt)) {
+        if (0.0f < fric) {
+            fric = b->params.mass * b->speed_next * g_frame_rate;
+        } else {
+            fric = -b->params.mass * b->speed_next * g_frame_rate;
+        }
+    }
+    if (RR_rand01() < rough) {
+        if (b->speed < 10.0f) {
+            rough *= b->speed * 0.1f;
+        }
+        fric *= rough * 10.0f;
+    }
+    RR_vec3Scale(&n, &push, f);
+    RR_vec3Add(&b->force, &push, &b->force);
+    RR_vec3Cross(&arm, &push, &push_torque);
+    RR_vec3Add(&b->torque, &push_torque, &b->torque);
+    RR_vec3Scale(&v, &drag, -fric);
+    RR_vec3Add(&b->force, &drag, &b->force);
+    RR_vec3Cross(&arm, &drag, &drag_torque);
+    RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+    if (-0.3f < r->unk5A4) {
+        f = r->unk9C * func_800458F0(r->unk5A4, &r->obj[3].normal, b->params.mass);
+        RR_vec3Scale(&r->obj[3].normal, &push, f);
+        RR_vec3Cross(&r->unk50C, &push, &push_torque);
+        RR_vec3Add(&b->force, &push, &b->force);
+        RR_vec3Add(&b->torque, &push_torque, &b->torque);
+        if (0.0f < f) {
+            RR_vec3Copy(&r->unk50C, &arm);
+            RR_vec3Copy(&b->vel_next, &v);
+            RR_vec3Copy(&r->obj[3].normal, &n);
+            RR_vec3Cross(&b->ang_vel_next, &arm, &c);
+            v.x += c.x;
+            v.y += c.y;
+            v.z += c.z;
+            fric = mu * f;
+            d = RR_vec3Dot(&v, &n);
+            v.x -= d * n.x;
+            v.y -= d * n.y;
+            v.z -= d * n.z;
+            RR_vec3Normalize(&v);
+            RR_vec3Scale(&v, &drag, -fric);
+            RR_vec3Add(&b->force, &drag, &b->force);
+            RR_vec3Cross(&arm, &drag, &drag_torque);
+            RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+        }
+    }
+    if (-0.3f < r->unk5A8) {
+        f = r->unk9C * func_800458F0(r->unk5A8, &r->obj[4].normal, b->params.mass);
+        RR_vec3Scale(&r->obj[4].normal, &push, f);
+        RR_vec3Cross(&r->unk518, &push, &push_torque);
+        RR_vec3Add(&b->force, &push, &b->force);
+        RR_vec3Add(&b->torque, &push_torque, &b->torque);
+        if (0.0f < f) {
+            RR_vec3Copy(&r->unk518, &arm);
+            RR_vec3Copy(&b->vel_next, &v);
+            RR_vec3Copy(&r->obj[4].normal, &n);
+            RR_vec3Cross(&b->ang_vel_next, &arm, &c);
+            v.x += c.x;
+            v.y += c.y;
+            v.z += c.z;
+            fric = mu * f;
+            d = RR_vec3Dot(&v, &n);
+            v.x -= d * n.x;
+            v.y -= d * n.y;
+            v.z -= d * n.z;
+            RR_vec3Normalize(&v);
+            RR_vec3Scale(&v, &drag, -fric);
+            RR_vec3Add(&b->force, &drag, &b->force);
+            RR_vec3Cross(&arm, &drag, &drag_torque);
+            RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+        }
+    }
+    if (-0.3f < r->unk5A0) {
+        f = r->unk9C * func_800458F0(r->unk5A0, &r->obj[2].normal, b->params.mass);
+        RR_vec3Scale(&r->obj[2].normal, &push, f);
+        RR_vec3Add(&b->force, &push, &b->force);
+        if (0.0f < f) {
+            arm.x = -b->params.unk4 * r->unkC4.x;
+            arm.y = -b->params.unk4 * r->unkC4.y;
+            arm.z = -b->params.unk4 * r->unkC4.z;
+            RR_vec3Copy(&b->vel_next, &v);
+            RR_vec3Copy(&r->obj[2].normal, &n);
+            RR_vec3Cross(&b->ang_vel_next, &arm, &c);
+            v.x += c.x;
+            v.y += c.y;
+            v.z += c.z;
+            fric = mu * f;
+            d = RR_vec3Dot(&v, &n);
+            v.x -= d * n.x;
+            v.y -= d * n.y;
+            v.z -= d * n.z;
+            RR_vec3Normalize(&v);
+            RR_vec3Scale(&v, &drag, -fric);
+            RR_vec3Add(&b->force, &drag, &b->force);
+            RR_vec3Cross(&arm, &drag, &drag_torque);
+            RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+        }
+    }
+}
 
 // Contact forces with both points gripping. Solves for the normal (unk8C.z) and sideways (unk8C.y)
 // forces of both points, takes some of the drive off above speed 10, then checks grip: if a point
