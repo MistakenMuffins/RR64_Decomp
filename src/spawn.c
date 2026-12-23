@@ -196,10 +196,6 @@ void RR_mathInit(void) {
     RR_atanTableInit();
 }
 
-// Rodata of the parked func_80047668 (rodata migration is off).
-const f32 D_80004B70 = 0.01f;
-const f32 D_80004B74 = 0.666f;
-
 INCLUDE_ASM("asm/nonmatchings/spawn", func_8004674C);
 
 u32 func_80046B28(u32 n, s32 slot) {
@@ -285,7 +281,76 @@ INCLUDE_ASM("asm/nonmatchings/spawn", func_800470F0);
 
 INCLUDE_ASM("asm/nonmatchings/spawn", func_800474CC);
 
-INCLUDE_ASM("asm/nonmatchings/spawn", func_80047668);
+void func_80047668(Owner *o, s32 arg1) {
+    u32 id;
+    Inst *inst;
+    DfEnt *d;
+    DfSub *s;
+    f32 k;
+    f32 z;
+    s32 idx;
+
+    if (arg1 == 4) {
+        id = 245;
+    } else {
+        id = RR_randI(44);
+        if (id == 245) {
+            id = 244 - RR_randI(6);
+        }
+        if (id < 42) {
+            id += 216;
+        } else {
+            id += 251;
+        }
+    }
+    if (id < 226) {
+        o->unk0 = 1;
+    } else if (id < 228) {
+        o->unk0 = 2;
+    } else if (id < 235) {
+        o->unk0 = 1;
+    } else if (id < 238) {
+        o->unk0 = 2;
+    } else if (id < 245) {
+        o->unk0 = 1;
+    } else if (id < 246) {
+        o->unk0 = 4;
+    } else if (id < 247) {
+        o->unk0 = 2;
+    } else if (id < 249) {
+        id = 247;
+        o->unk0 = 5;
+    } else if (id < 251) {
+        o->unk0 = 2;
+    } else if (id < 255) {
+        o->unk0 = 1;
+    } else if (id < 258) {
+        o->unk0 = 3;
+    } else {
+        o->unk0 = 1;
+    }
+    inst = RR_instAlloc();
+    inst->type = 4;
+    inst->owner = o;
+    d = D_800DF210[id];
+    s = &d->sub;
+    k = 0.01f;
+    o->unk30 = s->unkA * k;
+    o->unk34 = s->unk8 * k;
+    z = s->unk6 * k;
+    o->unk38 = z;
+    o->unk2C = z * 0.666f;
+    idx = func_8007B220(d->unk4, d->unk3);
+    if (D_800DACD8[idx].ptr == NULL) {
+        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+    }
+    D_800DACD8[idx].time = g_frame_count + 400000000;
+    inst->model = inst->lods[0] =
+        RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
+    inst->unk40 = idx;
+    RR_instListAppend(&D_800A145C, inst);
+    func_80011988(inst, D_800A145C);
+}
 
 INCLUDE_ASM("asm/nonmatchings/spawn", func_800478A4);
 

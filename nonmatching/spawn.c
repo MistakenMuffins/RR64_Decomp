@@ -128,7 +128,10 @@ void func_80046C24(Owner *o, s32 arg1, s32 a2, u32 kind) {
     func_80011988(inst, D_800A1454);
 }
 
-// func_800474CC: 10 of 103 differ: the ROM computes the D_800D3840 index (sll) before the table lui, and loads D_B0F6C440 straight into $s3 (lui $s3 + addiu $s3). Ours goes through a temp ($a0 -> $s3). Same hoisted-address pattern as func_80048254.
+// func_800474CC: 8 of 103 differ: the ROM loads the address hoisted out of each loop as one unit (`lui $s3; addiu $s3, $s3`,
+// scheduled after the index's `sll`); ours splits it through a temp ($a0 -> $s3). Looks like one more difference in
+// the original compiler's loop pass. No effect: the symbol's type, u32 arithmetic, a pointer to the
+// entry, r * 4 + 1, a [][4] array, inline helpers.
 void func_800474CC(Owner *o) {
     s32 r;
     Inst *inst;
@@ -159,81 +162,8 @@ void func_800474CC(Owner *o) {
     func_80011988(inst, D_800A1458);
 }
 
-// func_80047668: only 2 instructions are really wrong (sncmp shows 39 because of the shift). In the id range chain, ours inverts the `id < 238` test (beq over a `j` with `li 2`); the ROM keeps the plain bnez-to-join form throughout. u32/s16/u16 types, `<=` limits, a default-then-override chain and stores in every branch did not fix it.
-void func_80047668(Owner *o, s32 arg1) {
-    u32 id;
-    s32 t;
-    Inst *inst;
-    DfEnt *d;
-    DfSub *s;
-    f32 k;
-    f32 z;
-    s32 idx;
-
-    if (arg1 == 4) {
-        id = 245;
-    } else {
-        id = RR_randI(44);
-        if (id == 245) {
-            id = 244 - RR_randI(6);
-        }
-        if (id < 42) {
-            id += 216;
-        } else {
-            id += 251;
-        }
-    }
-    if (id < 226) {
-        t = 1;
-    } else if (id < 228) {
-        t = 2;
-    } else if (id < 235) {
-        t = 1;
-    } else if (id < 238) {
-        t = 2;
-    } else if (id < 245) {
-        t = 1;
-    } else if (id < 246) {
-        t = 4;
-    } else if (id < 247) {
-        t = 2;
-    } else if (id < 249) {
-        t = 5;
-        id = 247;
-    } else if (id < 251) {
-        t = 2;
-    } else if (id < 255) {
-        t = 1;
-    } else if (id < 258) {
-        t = 3;
-    } else {
-        t = 1;
-    }
-    o->unk0 = t;
-    inst = RR_instAlloc();
-    inst->type = 4;
-    inst->owner = o;
-    d = D_800DF210[id];
-    s = &d->sub;
-    k = 0.01f;
-    o->unk30 = s->unkA * k;
-    o->unk34 = s->unk8 * k;
-    z = s->unk6 * k;
-    o->unk38 = z;
-    o->unk2C = z * 0.666f;
-    idx = func_8007B220(d->unk4, d->unk3);
-    if (D_800DACD8[idx].ptr == NULL) {
-        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
-    }
-    D_800DACD8[idx].time = g_frame_count + 400000000;
-    inst->model = inst->lods[0] =
-        RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
-    inst->unk40 = idx;
-    RR_instListAppend(&D_800A145C, inst);
-    func_80011988(inst, D_800A145C);
-}
-
-// func_800478A4: 6 of 68 differ: the ROM puts `li $a0, 0xBB` in the beq delay slot after the two inst stores; ours schedules it above them. A ternary, a switch and other if layouts were the same or worse.
+// func_800478A4: 2 of 68 differ (`beq` over a delay slot; ours `bne` + `j`). Exact with an older egcs, see
+// "older egcs" in nonmatching/util.c.
 void func_800478A4(Owner *o, s32 arg1) {
     Inst *inst;
     s32 id;
@@ -243,12 +173,12 @@ void func_800478A4(Owner *o, s32 arg1) {
     inst = RR_instAlloc();
     inst->type = 5;
     inst->owner = o;
-    id = 0xBB;
-    if (arg1 != 1) {
+    if (arg1 == 1) {
+        id = 0xBB;
+    } else if (arg1 == 2) {
+        id = 0xC3;
+    } else {
         id = 0xC2;
-        if (arg1 == 2) {
-            id = 0xC3;
-        }
     }
     d = D_800DF210[id];
     inst->unk40 = id;
@@ -262,7 +192,8 @@ void func_800478A4(Owner *o, s32 arg1) {
     RR_instListAppend(&D_800A1460, inst);
 }
 
-// func_80048254: the ROM keeps the header pointer in $v0 and copies it into $a1 for RR_heapFree; ours loads it straight into $a1. Also D_B0F6C440 is loaded straight into $s6 (lui $s6 + addiu $s6) and ours goes through a temp, as in func_800474CC. Loop 1 and loop 2 otherwise match (loop 2 needs the `f` local for the addu operand order).
+// func_80048254: 7 of 104 differ: the ROM keeps the header pointer in $v0 and copies it into $a1 for RR_heapFree
+// (ours loads it straight into $a1), and the D_B0F6C440 load described at func_800474CC.
 void func_80048254(void) {
     TexHdr *h;
     s32 n;

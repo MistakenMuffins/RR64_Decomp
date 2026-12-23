@@ -1,5 +1,5 @@
 // Small maths, string and random-number helpers (0x8001A1E4 - 0x8001A604).
-// The INCLUDE_ASM ones differ only in register choice; attempts in nonmatching/util.c.
+// The INCLUDE_ASM ones match only with an older egcs; see nonmatching/util.c.
 #include "common.h"
 #include "include_asm.h"
 
@@ -99,7 +99,18 @@ char *RR_strCopyN(char *dst, char *src, s32 n) {
     return dst;
 }
 
-INCLUDE_ASM("asm/nonmatchings/util", RR_strCat);
+void RR_strCat(char *dst, char *src) {
+    s32 i = 0;
+    s32 j = 0;
+
+    while (dst[j] != 0) {
+        j++;
+    }
+loop:
+    if ((dst[j++] = src[i++]) != 0) {
+        goto loop;
+    }
+}
 
 void RR_randSeed(u32 seed) {
     D_8009DC30 = seed;
