@@ -125,11 +125,45 @@ f32 RR_circleSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, Vec2f *d, f32 rc) {
 }
 
 // RR_bodyPairImpulse's:
-const f32 D_80004B98 = 0.5f;
-const f32 D_80004B9C = 0.899999976f;
-const f32 D_80004BA0 = 1.0f;
 
-INCLUDE_ASM("asm/nonmatchings/collide", RR_bodyPairImpulse);
+f32 RR_bodyPairImpulse(Body *a, Body *b, Hit *h) {
+    Vec3f ra, rb, ca, cb, imp;
+    f32 ia, ib, ea, eb, j, lim;
+    f32 k = 0.9f;
+
+    ra.x = a->pos.x + h->t * (a->pos_next.x - a->pos.x);
+    ra.y = a->pos.y + h->t * (a->pos_next.y - a->pos.y);
+    ra.z = a->pos.z + h->t * (a->pos_next.z - a->pos.z);
+    rb.x = b->pos.x + h->t * (b->pos_next.x - b->pos.x);
+    rb.y = b->pos.y + h->t * (b->pos_next.y - b->pos.y);
+    rb.z = b->pos.z + h->t * (b->pos_next.z - b->pos.z);
+    RR_vec3Sub(&h->pos, &ra, &ra);
+    RR_vec3Cross(&ra, &h->normal, &ca);
+    ia = RR_bodyInertiaAbout(a, &ca, 1);
+    RR_vec3Sub(&h->pos, &rb, &rb);
+    RR_vec3Cross(&rb, &h->normal, &cb);
+    ib = RR_bodyInertiaAbout(b, &cb, 1);
+    j = RR_vec3Dot(&b->vel_next, &h->normal) + RR_vec3Dot(&b->ang_vel_next, &cb)
+        - RR_vec3Dot(&a->vel_next, &h->normal) - RR_vec3Dot(&a->ang_vel_next, &ca);
+    ea = RR_vec3Dot(&ca, &ca);
+    eb = RR_vec3Dot(&cb, &cb);
+    j *= k;
+    j /= (1.0f / a->mass + 1.0f / b->mass + ea / ia + eb / ib);
+    lim = D_800A2160 * 0.5f * (a->mass + b->mass);
+    if (j < lim) {
+        j = lim;
+    }
+    j += D_800A2164 * 0.5f * (a->mass + b->mass) * h->depth;
+    RR_vec3Scale(&h->normal, &imp, j);
+    RR_vec3AddMaxLength(&a->impulse, &imp, &a->impulse);
+    RR_vec3Scale(&h->normal, &imp, -j);
+    RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
+    RR_vec3Scale(&ca, &ca, j);
+    RR_vec3AddMaxLength(&a->ang_impulse, &ca, &a->ang_impulse);
+    RR_vec3Scale(&cb, &cb, -j);
+    RR_vec3AddMaxLength(&b->ang_impulse, &cb, &b->ang_impulse);
+    return j;
+}
 
 f32 RR_bodyImpulse(Body *a, Hit *h, f32 s) {
     Vec3f r, c, imp;

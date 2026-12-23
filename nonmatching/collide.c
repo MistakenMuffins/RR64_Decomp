@@ -1,44 +1,5 @@
 // Attempts for collide.c's unmatched functions (types and prototypes: see src/collide.c).
 
-// RR_bodyPairImpulse: 20 of 194 differ, float register choice only (the ROM keeps j in $f24 and
-// loads 0.9f into $f20). Tried splitting the dot products into variables.
-f32 RR_bodyPairImpulse(Body *a, Body *b, Hit *h) {
-    Vec3f ra, rb, ca, cb, imp;
-    f32 ia, ib, rel, ea, eb, j, lim;
-
-    ra.x = a->pos.x + h->t * (a->pos_next.x - a->pos.x);
-    ra.y = a->pos.y + h->t * (a->pos_next.y - a->pos.y);
-    ra.z = a->pos.z + h->t * (a->pos_next.z - a->pos.z);
-    rb.x = b->pos.x + h->t * (b->pos_next.x - b->pos.x);
-    rb.y = b->pos.y + h->t * (b->pos_next.y - b->pos.y);
-    rb.z = b->pos.z + h->t * (b->pos_next.z - b->pos.z);
-    RR_vec3Sub(&h->pos, &ra, &ra);
-    RR_vec3Cross(&ra, &h->normal, &ca);
-    ia = RR_bodyInertiaAbout(a, &ca, 1);
-    RR_vec3Sub(&h->pos, &rb, &rb);
-    RR_vec3Cross(&rb, &h->normal, &cb);
-    ib = RR_bodyInertiaAbout(b, &cb, 1);
-    j = RR_vec3Dot(&b->vel_next, &h->normal) + RR_vec3Dot(&b->ang_vel_next, &cb)
-        - RR_vec3Dot(&a->vel_next, &h->normal) - RR_vec3Dot(&a->ang_vel_next, &ca);
-    ea = RR_vec3Dot(&ca, &ca);
-    eb = RR_vec3Dot(&cb, &cb);
-    j = j * 0.9f / (1.0f / a->mass + 1.0f / b->mass + ea / ia + eb / ib);
-    lim = D_800A2160 * 0.5f * (a->mass + b->mass);
-    if (j < lim) {
-        j = lim;
-    }
-    j += D_800A2164 * 0.5f * (a->mass + b->mass) * h->depth;
-    RR_vec3Scale(&h->normal, &imp, j);
-    RR_vec3AddMaxLength(&a->impulse, &imp, &a->impulse);
-    RR_vec3Scale(&h->normal, &imp, -j);
-    RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
-    RR_vec3Scale(&ca, &ca, j);
-    RR_vec3AddMaxLength(&a->ang_impulse, &ca, &a->ang_impulse);
-    RR_vec3Scale(&cb, &cb, -j);
-    RR_vec3AddMaxLength(&b->ang_impulse, &cb, &b->ang_impulse);
-    return j;
-}
-
 // func_8004940C: 71 of 169 differ: the ROM keeps more loop pointers on the stack (radius
 // pointers, &h->normal); tried radius pointer locals and an &h->normal local (78-139).
 // The do/while + `Hit *hp` shape that fixed func_800499E0 was not tried here yet.
