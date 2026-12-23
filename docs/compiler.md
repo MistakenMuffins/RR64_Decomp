@@ -325,6 +325,12 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   while (++i < *n); }` (a plain `for` puts the copy first).
 - **Load order in a float compare:** `a->z >= p.z` loads `a->z` first; `p.z <= a->z` doesn't.
 - **The same constant in several statements** gets a rodata entry each, in egcs as in the ROM.
+- **A float constant reused from a callee-saved register:** write the literal at each use, not
+  a local `k` (a local made egcs hoist the load above a branch and use `bgezl`; 7 → 0).
+- **Float literals must round exactly:** 1/30 squared is 0x3A91A2B5, one ulp above
+  `1.0f / 900.0f`; write `0.0011111112f`. sncmp masks literals: only the full build catches it.
+- **The ROM branches back to an earlier `return 0` block:** `if (x >= 3) { ...; return 1; }
+  return 0;` lets egcs merge the returns.
 - **A parked function that owns all of a file's rodata** (and the C functions have none): no
   `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
   later moves the constants into C.
