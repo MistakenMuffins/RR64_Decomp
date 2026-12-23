@@ -4,6 +4,7 @@
 #include "common.h"
 #include "bike.h"
 #include "body.h"
+#include "load.h"
 #include "race.h"
 #include "racer.h"
 #include "path.h"
@@ -11,7 +12,6 @@
 extern TrackRoads *D_800B12E0;
 extern u8 D_B00AA4C0;       // cartridge address of the road network (scalar u8: see -G1 in tools/egcs_cc.sh)
 
-void func_8000CD34(void *dst, s32 heap, s32 size, u32 rom);
 void RR_heapFree(s32 heap, void *p);
 f32 RR_bezier2DistanceRough(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *p);
 void RR_bezier2Tangent(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);

@@ -4,7 +4,9 @@
 #include "common.h"
 #include "bike.h"
 #include "link.h"
+#include "load.h"
 #include "model.h"
+#include "pad.h"
 #include "road.h"
 
 typedef struct ModelHdr {
@@ -31,30 +33,6 @@ typedef struct NodeSet {
     void *p[3];
 } NodeSet;
 
-typedef struct TexHdrEnt {
-    s32 a;
-    s32 b;
-    s32 c;
-} TexHdrEnt;
-
-typedef struct TexHdr {
-    u8 pad0[0xC];
-    u16 unkC;
-    u16 unkE;
-    TexHdrEnt e[1];
-} TexHdr;
-
-// Where something is placed on the track.
-typedef struct SpawnPoint {
-    Vec3f pos;
-    f32 kind;
-} SpawnPoint;
-
-typedef struct SpawnList {
-    s32 count;
-    SpawnPoint points[1];
-} SpawnList;
-
 void RR_atanTableInit(void);
 Inst *RR_instAlloc(void);
 void RR_instListAppend(Inst **list, Inst *p);
@@ -68,7 +46,6 @@ void *RR_heapAlloc(s32 heap, u32 size);
 void RR_heapFree(s32 heap, void *ptr);
 s32 RR_randI(s32 n);
 void RR_hudReset(void);
-void func_8000CD34(void *dst, s32 heap, s32 size, u32 rom);
 void func_8000D0C0(void *a, s32 b, s32 c);
 void func_8000D284(void *a, s32 b, s32 c);
 void func_8000D424(void *a, s32 b, s32 c, NodeSet *out);
@@ -84,7 +61,6 @@ void func_80047E94(void);
 void func_80048254(void);
 
 extern u8 D_B0F6C440;       // cartridge address of the texture file (scalar u8: see -G1 in tools/egcs_cc.sh)
-extern u16 g_controller_buttons[4];
 extern u32 g_frame_count;
 
 extern u32 D_800A1464[];
@@ -109,10 +85,8 @@ extern s32 D_800A1804;
 extern u32 D_800A6574;
 extern s32 D_800A7570;
 extern void *D_800B0AD0;
-extern SpawnList *D_800B1308;
 extern void *D_800B14D8;
 extern void *D_800B14DC;
-extern TexHdr *D_800B1574;
 extern void *D_800B1958;
 extern Node *D_800D3800;
 extern void *D_800D3808[];

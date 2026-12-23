@@ -6,6 +6,7 @@
 #include "common.h"
 #include "pad.h"
 #include "sched.h"
+#include "state.h"
 
 #define COMPANY_CODE 0x3738         // "78"
 #define GAME_CODE 0x4E524F45        // "NROE"
@@ -15,24 +16,13 @@ extern OSMesgQueue D_800B0A50;      // serial interface: one message when a read
 extern OSMesg D_800B0A68[8];
 extern OSContStatus D_800B0A88[4];
 extern s16 D_800B0A98[4];           // 1: motor running
-extern u16 D_800B0AA0[4];           // 1: Controller Pak in the slot
-extern s16 D_800B0AA8[4];           // frames left to rumble
 extern OSContPad D_800B0AB0[4];
 extern s16 D_800B0AC8[4];           // 1: Rumble Pak in the slot
-extern s32 g_pak_error[4];
-extern u8 g_cont_pattern;
-extern u16 g_controller_buttons[4]; // held now
-extern u16 g_controller_pressed[4]; // changed since the last frame
-extern s8 g_stick_x[4];
-extern s8 g_stick_y[4];
-extern u16 g_menu_buttons[4];       // changed and held: just pressed
 extern u16 D_8009CDB0[4];           // changed and not held: just released
 extern u16 D_8009CDB8[4];           // held at the last read
 extern u8 D_8009CDC0[];             // Controller Pak font code to ASCII
 extern u8 D_8009CE20[];             // ASCII to Controller Pak font code
 extern char *D_8009CE80;            // "Other Game"
-extern s32 g_state;
-extern u32 g_frame_count;
 extern u16 D_800A2192;
 
 void osSetEventMesg(s32 event, OSMesgQueue *mq, OSMesg msg);

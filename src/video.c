@@ -5,6 +5,7 @@
 #include "common.h"
 #include "body.h"
 #include "gfx.h"
+#include "menu.h"
 #include "sched.h"
 #include "state.h"
 #include "video.h"
@@ -12,7 +13,6 @@
 #define GPACK_RGBA5551(r, g, b, a) ((((r) << 8) & 0xF800) | (((g) << 3) & 0x7C0) | (((b) >> 2) & 0x3E) | ((a) & 1))
 
 extern u32 osTvType;
-extern OSViMode D_800A8880[];       // libultra's table of video modes
 extern u8 D_8007E8F0[];             // rspboot
 extern u8 D_8007E8F0_end[];         // and its end (same address as the next)
 extern u8 D_8007E9C0[];             // the graphics microcode
@@ -57,7 +57,6 @@ extern s32 D_8009DB2C;
 extern s32 D_8009DBEC;
 extern s32 D_800A4F24;
 extern u16 D_800A659A;
-extern u16 D_800A77C8[];
 extern OSMesgQueue D_800AC638;      // graphics task done
 extern void *D_800AC658[2];
 extern OSMesg D_800AC678[2];
@@ -92,7 +91,6 @@ extern void *D_800D6860;
 extern void *D_800D6868[2];
 
 void _bcopy(void *src, void *dst, s32 n);
-void osViSetMode(OSViMode *mode);
 void osViSetSpecialFeatures(u32 func);
 void osViBlack(s32 active);
 void osCreateThread(OSThread *t, s32 id, void (*entry)(void *), void *arg, void *sp, s32 pri);
@@ -190,7 +188,7 @@ void RR_renderThread(void *arg) {
         osRecvMesg(&D_800B07B8, NULL, 1);
         func_8000A550();
         g_state_table[g_state].render();
-        if (D_800A77C8[13] != 0) {
+        if (D_800A77C8.unk1A != 0) {
             func_80012180(0);
             func_80012180(1);
             func_80012180(2);

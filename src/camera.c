@@ -1,6 +1,7 @@
 // The race cameras, one per view, and the instances placed relative to them (0x8005C010 - 0x8005F414).
 #include "common.h"
 #include "bike.h"
+#include "pad.h"
 #include "race.h"
 #include "road.h"
 #include "link.h"
@@ -35,8 +36,6 @@ void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 
                    f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
                    f32 arg15, u16 arg16, u16 arg17);
 
-extern u16 g_controller_buttons[4];
-extern u16 g_menu_buttons[4];
 extern u16 g_low_memory;
 extern s32 g_screen_width;
 extern s32 g_screen_height;

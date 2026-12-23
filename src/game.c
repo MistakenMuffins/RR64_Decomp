@@ -4,9 +4,11 @@
 // D_800B07B8 / D_800B07F0, runs the current state's render, update and post hooks, and keeps
 // a running frames-per-second figure in D_800A1828.
 #include "common.h"
+#include "pad.h"
 #include "sched.h"
 #include "sound.h"
 #include "state.h"
+#include "video.h"
 
 extern u16 D_800A2190;
 extern s32 D_800A2194;
@@ -19,9 +21,6 @@ extern OSMesgQueue D_800B07B8;
 extern OSMesgQueue D_800B07F0;
 
 u32 RR_profileLap(void);
-void func_8000B1DC(f32 t);
-void func_8000B1C8(void);
-void func_8000BF8C(s32 arg0);
 void RR_gameStateTick(void);
 
 void RR_gameFrame(void) {

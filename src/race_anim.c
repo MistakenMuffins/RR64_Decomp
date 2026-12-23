@@ -4,6 +4,7 @@
 #include "bike.h"
 #include "decal.h"
 #include "model.h"
+#include "pad.h"
 #include "race.h"
 #include "road.h"
 #include "state.h"
@@ -33,7 +34,6 @@ extern s32 D_800A63C4[];            // model by weapon, -1: none
 extern u16 D_800A2192;
 extern u16 D_800A65BC;
 extern BikeAnims D_800A4F30[];
-extern u16 D_800B0AA8[];            // per controller
 extern void *D_800D4318[];
 extern void *D_800D43E8[];          // weapon models
 extern Racer D_800D8570[];

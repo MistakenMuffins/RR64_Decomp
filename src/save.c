@@ -8,16 +8,6 @@
 #include "race.h"
 #include "text.h"
 
-extern void func_8000B8BC(void);
-extern void func_8000C050(u8 *src, u8 *dst, s32 n);
-extern void func_8000C0C8(char *src, u8 *dst, s32 n);
-extern s32 func_8000C124(s32 chan, s32 *max_files, void *pfs);
-extern s32 func_8000C224(s32 chan, s32 *free_bytes);
-extern s32 func_8000C2AC(s32 chan, u8 *game_name, u8 *ext_name, s32 size, void *buf);
-extern s32 func_8000C3AC(s32 chan, u8 *game_name, u8 *ext_name, s32 size, void *buf);
-extern s32 func_8000C518(s32 chan, u16 company, u32 game, u8 *game_name, u8 *ext_name);
-extern s32 func_8000C5D0(s32 chan, PfsState *states, s32 *errs, s32 count);
-extern s32 func_8000C6A8(s32 chan);
 extern void _bcopy(void *src, void *dst, s32 n);
 extern void _bzero(void *dst, s32 n);
 extern s32 sprintf(char *dst, const char *fmt, ...);
@@ -26,8 +16,6 @@ void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
 
 extern s32 g_screen_width;
 extern s32 g_screen_height;
-extern u16 g_controller_buttons[4];
-extern u16 g_controller_pressed[4];
 extern u16 g_intro_skip;
 extern char D_8009DCF0[];       // "Erase Game Note"
 extern char D_8009DD00[];       // "Game Note Name"
@@ -39,18 +27,16 @@ extern char D_8009DD74[];       // "New Controller Pak Found"
 extern char D_8009DDBC[];       // "Controller Pak is Corrupted"
 extern char D_8009DDD8[];       // "A-Button to Repair"
 extern s32 D_8009DE04;          // frames left to show the repair's result
-extern u16 D_800B0AA0;
 extern s32 g_save_state[6];     // 0: free, 1: can be saved to, 2: saved game on the pak
 extern s32 D_800C0440;          // pak menu: selected line
 extern s32 D_800C0444;          // delete prompt open (0x8000: A still held from opening it)
 extern u16 D_800C0448;     // the pak is full
-extern s32 g_pak_error;
 extern s32 D_800C0460;          // first line shown
 extern s32 g_pak_max_files;
 extern s32 D_800C0468;          // 1 until the menu has seen a frame without input
 extern u8 g_pak_buffer[0x100];
 extern s32 g_pak_errs[16];
-extern u8 D_800C05B0[];
+extern s32 D_800C05B0;            // files on the pak
 extern s32 g_pak_free;
 extern s32 g_pak_our_files;
 extern PfsState g_pak_states[16];
@@ -71,7 +57,7 @@ s32 RR_saveChecksum(PlayerInfo *s) {
 
 void RR_pakSetError(s32 err) {
     func_8000B8BC();
-    g_pak_error = err;
+    g_pak_error[0] = err;
 }
 
 void RR_pakStateReset(void) {
@@ -106,8 +92,8 @@ void func_8001F9F4(void) {
     box[3] = 1.0f;
     RR_boxQueue(0.0f, 0.0f, g_screen_width / 320.0f * 320.0f, g_screen_height / 240.0f * 240.0f, box);
     sel = -1;
-    if (g_pak_error != 0) {
-        switch (g_pak_error) {
+    if (g_pak_error[0] != 0) {
+        switch (g_pak_error[0]) {
         case 1:
             RR_textDraw(D_8009DD10, 50.0f, 80.0f, rgba, 3, 1.0f);
             RR_textDraw(D_8009DD48, 50.0f, 110.0f, rgba, 3, 1.0f);
@@ -120,7 +106,7 @@ void func_8001F9F4(void) {
                 D_800C0440 = 0;
             } else if (PAD_HIT(0x4000)) {
                 g_intro_skip = 0;
-                g_pak_error = 0;
+                g_pak_error[0] = 0;
             }
             return;
         case 2:
@@ -135,7 +121,7 @@ void func_8001F9F4(void) {
                 D_800C0440 = 0;
             } else if (PAD_HIT(0x4000)) {
                 g_intro_skip = 0;
-                g_pak_error = 0;
+                g_pak_error[0] = 0;
             }
             return;
         case 5:
@@ -150,8 +136,8 @@ void func_8001F9F4(void) {
                 if (err != 0) {
                     RR_pakSetError(err);
                 } else {
-                    D_800B0AA0 = 1;
-                    g_pak_error = 0;
+                    D_800B0AA0[0] = 1;
+                    g_pak_error[0] = 0;
                     D_800C07C0 = 0;
                     D_800C0444 = 0;
                     D_800C0460 = 0;
@@ -170,7 +156,7 @@ void func_8001F9F4(void) {
                 if (D_8009DE04 < 0) {
                     D_8009DE04 = 0;
                 }
-                if (g_pak_error != 0) {
+                if (g_pak_error[0] != 0) {
                     RR_textDraw("Repair Failed", 50.0f, 170.0f, rgba, 3, 1.0f);
                 } else {
                     RR_textDraw("Repair Successful", 50.0f, 170.0f, rgba, 3, 1.0f);
@@ -180,14 +166,14 @@ void func_8001F9F4(void) {
         }
     }
     D_8009DE04 = 0;
-    if (D_800B0AA0 == 0) {
+    if (D_800B0AA0[0] == 0) {
         RR_textDraw(D_8009DD10, 50.0f, 70.0f, rgba, 3, 1.0f);
         RR_textDraw(D_8009DD28, 50.0f, 90.0f, rgba, 3, 1.0f);
         RR_textDraw(D_8009DD48, 50.0f, 110.0f, rgba, 3, 1.0f);
         RR_textDraw(D_8009DD5C, 50.0f, 130.0f, rgba, 3, 1.0f);
         if (PAD_HIT(0x8000)) {
             func_8000B8BC();
-            if (D_800B0AA0 == 0) {
+            if (D_800B0AA0[0] == 0) {
                 D_800C07C4 = 90;
             }
             D_800C07C0 = 0;
@@ -207,7 +193,7 @@ void func_8001F9F4(void) {
         return;
     }
     if (D_800C07C0 == 0) {
-        err = func_8000C124(0, &g_pak_max_files, D_800C05B0);
+        err = func_8000C124(0, &g_pak_max_files, &D_800C05B0);
         if (err == 0) {
             err = func_8000C224(0, &g_pak_free);
             if (err == 7 || g_pak_free == 0) {
@@ -321,7 +307,7 @@ void func_80020710(void) {
     D_800C0440 = 0;
     D_800C0444 = 0;
     D_800C0460 = 0;
-    g_pak_error = 0;
+    g_pak_error[0] = 0;
 }
 
 s32 RR_saveSlotInfo(s32 slot, char *name, s32 *a, s32 *b) {
@@ -339,21 +325,21 @@ s32 RR_pakScan(void) {
     s32 err;
     s32 i;
 
-    if (D_800B0AA0 == 0) {
+    if (D_800B0AA0[0] == 0) {
         func_8000B8BC();
-        if (D_800B0AA0 == 0) {
-            return g_pak_error;
+        if (D_800B0AA0[0] == 0) {
+            return g_pak_error[0];
         }
     }
-    if (g_pak_error != 0) {
-        return g_pak_error;
+    if (g_pak_error[0] != 0) {
+        return g_pak_error[0];
     }
     if (D_800C07C0 != 0) {
         return 0;
     }
     g_save_state[0] = g_save_state[1] = g_save_state[2] = g_save_state[3] = g_save_state[4] =
         g_save_state[5] = 0;
-    err = func_8000C124(0, &g_pak_max_files, D_800C05B0);
+    err = func_8000C124(0, &g_pak_max_files, &D_800C05B0);
     if (err != 0) {
         RR_pakSetError(err);
     } else {
@@ -442,11 +428,11 @@ s32 RR_saveWrite(s32 slot, PlayerInfo *data) {
         return -1;
     }
     func_8000B8BC();
-    if (g_pak_error != 0) {
-        return g_pak_error;
+    if (g_pak_error[0] != 0) {
+        return g_pak_error[0];
     }
     err = RR_pakScan();
-    if (err == 0 && (err = func_8000C124(0, &g_pak_max_files, D_800C05B0)) == 0) {
+    if (err == 0 && (err = func_8000C124(0, &g_pak_max_files, &D_800C05B0)) == 0) {
         err = func_8000C224(0, &g_pak_free);
         if (err == 7 || g_pak_free == 0) {
             D_800C0448 = 1;
@@ -460,7 +446,7 @@ s32 RR_saveWrite(s32 slot, PlayerInfo *data) {
         } else {
             D_800C07C0 = 1;
             g_pak_our_files = 0;
-            func_8000C0C8(D_800011B4, game_name, 0xD);
+            func_8000C0C8((u8 *)D_800011B4, game_name, 0xD);
             ext[0] = slot + 0x1A;
             for (i = 0; i < g_pak_max_files; i++) {
                 if (g_pak_errs[i] == 0 && g_pak_states[i].company_code == 0x3738 &&
@@ -483,7 +469,7 @@ s32 RR_saveWrite(s32 slot, PlayerInfo *data) {
             D_800C0440 = 0;
             D_800C0444 = 0;
             D_800C0460 = 0;
-            g_pak_error = 0;
+            g_pak_error[0] = 0;
         }
         if (err == 0) {
             return 1;
@@ -501,7 +487,7 @@ s32 RR_saveRead(s32 slot, PlayerInfo *data) {
     if (g_save_state[slot] == 0) {
         return -1;
     }
-    ret = g_pak_error;
+    ret = g_pak_error[0];
     if (ret != 0) {
         return ret;
     }
@@ -522,8 +508,8 @@ void RR_pakReinit(void) {
         func_8000B8BC();
         return;
     }
-    D_800B0AA0 = 1;
-    g_pak_error = 0;
+    D_800B0AA0[0] = 1;
+    g_pak_error[0] = 0;
     D_800C07C0 = 0;
     D_800C0444 = 0;
     D_800C0460 = 0;

@@ -45,4 +45,28 @@ typedef struct PfsState {
     u8 game_name[16];
 } PfsState; // 0x20
 
+extern u16 g_controller_buttons[4]; // held now
+extern u16 g_controller_pressed[4]; // changed since the last frame
+extern u16 g_menu_buttons[4];       // changed and held: just pressed
+extern s8 g_stick_x[4];
+extern s8 g_stick_y[4];
+extern u8 g_cont_pattern;           // osContInit's bit pattern (bit n: controller n+1 present)
+extern u16 D_800B0AA0[4];           // 1: Controller Pak in the slot
+extern s16 D_800B0AA8[4];           // frames left to rumble
+extern s32 g_pak_error[4];          // osPfsInitPak's result
+
+void func_8000B2D0(void);
+void func_8000B6FC(void);
+void func_8000B8BC(void);
+void func_8000BF8C(u32 mask);
+void func_8000C050(u8 *src, u8 *dst, s32 n);
+void func_8000C0C8(u8 *src, u8 *dst, s32 n);
+s32 func_8000C124(s32 chan, s32 *max_files, s32 *files_used);
+s32 func_8000C224(s32 chan, s32 *free_bytes);
+s32 func_8000C2AC(s32 chan, u8 *game_name, u8 *ext_name, s32 size, void *buf);
+s32 func_8000C3AC(s32 chan, u8 *game_name, u8 *ext_name, s32 size, void *buf);
+s32 func_8000C518(s32 chan, u16 company, u32 game, u8 *game_name, u8 *ext_name);
+s32 func_8000C5D0(s32 chan, PfsState *states, s32 *errs, s32 count);
+s32 func_8000C6A8(s32 chan);
+
 #endif

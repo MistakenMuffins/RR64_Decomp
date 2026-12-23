@@ -30,4 +30,12 @@ typedef struct OSViMode {
     OSViFieldRegs fld[2];
 } OSViMode; // 0x50
 
+extern OSViMode D_800A8880[];       // libultra's table of video modes
+
+void osViSetMode(OSViMode *mode);
+void func_8000A060(void);
+void func_8000B1C8(void);
+void func_8000B1DC(f32 t);
+void RR_renderThreadStart(void);
+
 #endif

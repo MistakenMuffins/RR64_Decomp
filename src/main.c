@@ -2,7 +2,9 @@
 // PI manager, the scheduler, the ROM loader and the render thread, starts the game thread and
 // then spins at the lowest priority.
 #include "common.h"
+#include "load.h"
 #include "sched.h"
+#include "video.h"
 
 extern u64 g_idle_stack[0x200];
 extern u64 g_game_stack[0x200];
@@ -18,8 +20,6 @@ void osCreateThread(OSThread *t, s32 id, void (*entry)(void *), void *arg, void 
 void osStartThread(OSThread *t);
 void osSetThreadPri(OSThread *t, s32 pri);
 s32 RR_schedInit(Sched *sc, s32 unused, u16 numGfxMsgs);
-void func_8000CAC4(void);
-void RR_renderThreadStart(void);
 void RR_gameThreadEntry(void *arg);
 void RR_idleThread(void *arg);
 

@@ -4,6 +4,7 @@
 // requested with RR_stateRequest, going through state 57 (a black transition screen) when the
 // new state needs one.
 #include "common.h"
+#include "pad.h"
 #include "state.h"
 
 #define STATE_TRANSITION 57
@@ -21,7 +22,6 @@ extern u16 D_800A2154;
 extern u16 D_800A2192;
 extern void (*g_state_loaders[58])(void);
 extern f32 g_frame_dt;
-extern u16 g_controller_buttons[4];
 extern s32 D_8009CC4C;
 extern s32 D_8009CC50;
 extern s32 D_8009CD70;
@@ -30,7 +30,6 @@ void osViBlack(s32 active);
 void RR_spriteRenderQueue(void);
 void func_80048034(void);
 void func_8007AB74(s32 arg0);
-void func_8000B2D0(void);
 void RR_pakStateReset(void);
 void func_800461B0(void);
 void func_80046270(void);

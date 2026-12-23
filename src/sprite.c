@@ -3,6 +3,7 @@
 // code that turns the queue into display lists.
 #include "common.h"
 #include "gfx.h"
+#include "load.h"
 #include "sprite.h"
 
 typedef struct SpriteLoad {
@@ -37,8 +38,6 @@ typedef struct SpriteQueued {
 } SpriteQueued; // 0x4C
 
 extern void *RR_heapAlloc(s32 heap, u32 size);
-extern void func_8000CC70(void *dst, s32 size, u32 rom, u16 *done, s32 arg4, s32 arg5);
-extern void func_8000CD34(void *dst, s32 heap, s32 size, u32 rom);
 extern void RR_heapFree(s32 heap, void *ptr);
 extern f32 RR_viewGetFarScaled(s32 i);
 extern void guMtxL2F(f32 mf[4][4], Mtx *m);

@@ -2,6 +2,7 @@
 // that the other threads can go on. Requests sit in a table of 32; their indexes go through a queue.
 // Requests that nobody waits for are put off until no other request is left.
 #include "common.h"
+#include "load.h"
 #include "sched.h"
 
 #define LOAD_WAIT 1         // the caller waits for the load
@@ -38,12 +39,10 @@ extern OSMesgQueue D_800B1960;      // requests for the loader thread
 // Where the start-up files are kept.
 extern void *D_800B0AD0;
 extern void *D_800B12D8;
-extern void *D_800B1308;
 extern void *D_800B14D8;
 extern void *D_800B14DC;
 extern void *D_800B14EC;
 extern void *D_800B14F0;
-extern void *D_800B1574;
 extern void *D_800B1958;
 extern void *D_800D42D8;
 extern void *g_font_image_large;

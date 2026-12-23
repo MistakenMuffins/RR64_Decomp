@@ -4,8 +4,10 @@
 // changes and the racers' control handlers.
 #include "common.h"
 #include "bike.h"
+#include "pad.h"
 #include "race.h"
 #include "road.h"
+#include "sfx.h"
 #include "state.h"
 
 f32 RR_angleWrap(f32 a);
@@ -29,10 +31,6 @@ void func_8003A000(Rider *r);
 f32 RR_bodyContactImpulse(Body *b, Vec3f *r, Vec3f *n, f32 k, u16 kind);
 void RR_bodyLoadParams(Body *b, s32 kind);
 
-extern u16 g_controller_buttons[4];
-extern u16 g_controller_pressed[4];
-extern s8 g_stick_x[4];
-extern s8 g_stick_y[4];
 extern s32 D_800A54D8;
 extern s32 D_800A54DC;
 extern f32 D_8009F520[];
@@ -73,7 +71,6 @@ void RR_objCopy(Obj *src, Obj *dst);
 void func_8003F0E8(Rider *r);
 void func_80056724(Rider *r, f32 hit);
 void func_80056824(Rider *r, f32 hit);
-void func_80057A24(Rider *r);
 s32 func_800784B4(struct Inst *inst);
 void func_80078588(Vec3f *pos, Vec3f *vel, Vec3f *n, s32 kind);
 void func_800786A8(Vec3f *p, Vec3f *v, Vec3f *n, u16 surface, u16 a4);

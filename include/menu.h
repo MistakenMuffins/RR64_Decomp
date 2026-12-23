@@ -36,7 +36,11 @@ typedef struct CheatFlags {
     u16 unkC;
     u16 unkE;               // levels up to 4, and 6
     u16 unk10;              // levels up to 4, and 7; also more skins to choose from
+    u8 pad12[8];
+    u16 unk1A;              // draws the profile graph and the debug bars
 } CheatFlags;
+
+extern CheatFlags D_800A77C8;
 
 typedef char MenuLine_size_check[(sizeof(MenuLine) == 0x24) ? 1 : -1];
 

@@ -14,6 +14,7 @@
 #include "gfx.h"
 #include "menu.h"
 #include "model.h"
+#include "pad.h"
 #include "race.h"
 #include "racer.h"
 #include "sound.h"
@@ -44,9 +45,6 @@ typedef struct {
     f32 rgba[4];
 } BoxCmd;
 
-extern s8 g_stick_x[4];
-extern s8 g_stick_y[4];
-extern u16 g_menu_buttons[4];
 extern f32 g_pulse_color_f[4];
 extern u8 g_pulse_color[4];
 extern s32 g_menu_input[4];
@@ -54,7 +52,6 @@ extern f32 g_stick_repeat_time[4];
 extern f32 g_menu_repeat_time[4];
 extern s32 g_screen_width;
 extern s32 g_screen_height;
-extern u16 g_controller_buttons[4];
 extern u16 g_intro_skip;
 extern SpriteBank *g_ui_sprites;
 extern f32 g_legal_bg_color[4];
@@ -149,7 +146,6 @@ extern s32 D_800A7420[];   // and how many
 extern f32 D_800A74B0;
 extern f32 D_800A74B4;
 extern f32 D_800A74B8;
-extern CheatFlags D_800A77C8;
 extern u32 D_800BC9C0;     // Rider and Bike count
 extern Rider *D_800D1300;
 extern Bike *D_800D13C8;
@@ -161,9 +157,7 @@ extern char *D_8009E2BC;   // "New Controller PAK Inserted"
 extern u32 D_8009ED1C;     // Controller Pak repair: 0 none, 1 failed or done, above that frames left of trying
 extern s32 D_8009ED20;     // the pak error on screen
 extern s32 D_8009ED24;     // frames until its message shows
-extern u16 D_800B0AA0;
 extern u16 D_800C0448;     // the pak is full
-extern s32 g_pak_error;
 extern s32 D_800A68A0[]; // repair cost per level
 extern s32 D_800A68B4[]; // fine per level
 extern s32 D_8009F05C;   // which cop picture (1 or 2), 0 = pick one
@@ -192,7 +186,6 @@ extern s32 D_8009CC58;          // brightness
 extern s32 D_800A4F24;
 extern s32 D_800B1A20;
 extern s32 D_8009DB2C;
-extern u8 g_cont_pattern;    // osContInit's bit pattern (bit n: controller n+1 present)
 extern BoxCmd *g_box_queue_top;
 extern BoxCmd g_box_queue[];
 extern f32 D_8009E15C[4];
@@ -296,7 +289,6 @@ s32 RR_saveRead(s32 slot, PlayerInfo *data);
 void RR_pakReinit(void);
 void RR_playerInfoReset(PlayerInfo *p);
 void func_800561D0(void);
-void func_8000B8BC(void);
 s32 RR_randI(s32 n);
 void func_80058D0C(void);
 void func_80058D2C(void);
@@ -2235,9 +2227,9 @@ void RR_gameSelectRender(void) {
         if (D_8009ED24) {
             D_8009ED24--;
         }
-        if (g_pak_error != D_8009ED20) {
+        if (g_pak_error[0] != D_8009ED20) {
             D_8009ED24 = 30;
-            D_8009ED20 = g_pak_error;
+            D_8009ED20 = g_pak_error[0];
         }
         RR_colorCopy(color, D_8009E1F4);
         RR_textDraw("Load Game", 40.0f, y, color, 3, 1.0f);
@@ -2322,7 +2314,7 @@ void RR_gameSelectRender(void) {
                 D_800D6A40.money = 2000;
                 D_800D6A40.gang = 8;
                 RR_stateRequest(0x2C);
-            } else if (D_8009E128 > 0 && D_800B0AA0) {
+            } else if (D_8009E128 > 0 && D_800B0AA0[0]) {
                 RR_saveRead(D_8009E128 - 1, &D_800D6A40);
                 RR_stateRequest(0x2F);
             }
@@ -3446,9 +3438,9 @@ void RR_levelMenuRender(void) {
             if (D_8009ED24 != 0) {
                 D_8009ED24--;
             }
-            if (g_pak_error != D_8009ED20) {
+            if (g_pak_error[0] != D_8009ED20) {
                 D_8009ED24 = 30;
-                D_8009ED20 = g_pak_error;
+                D_8009ED20 = g_pak_error[0];
             }
             if (D_8009ED24 == 0) {
                 switch (err) {
@@ -3586,9 +3578,9 @@ void RR_levelMenuRender(void) {
             if (D_8009ED24 != 0) {
                 D_8009ED24--;
             }
-            if (g_pak_error != D_8009ED20) {
+            if (g_pak_error[0] != D_8009ED20) {
                 D_8009ED24 = 20;
-                D_8009ED20 = g_pak_error;
+                D_8009ED20 = g_pak_error[0];
             }
             if (D_8009ED24 == 0) {
                 switch (err) {

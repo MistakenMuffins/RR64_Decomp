@@ -55,6 +55,7 @@ s32 RR_sfxEngine(Rider *r);
 s32 RR_sfxSkid(Rider *r);
 void RR_sfxSiren(Rider *r);
 void func_80057860(Rider *r);
+s32 func_80057A24(Rider *r);
 s32 RR_sfxTraffic(Traffic *v);
 
 #endif
