@@ -67,10 +67,10 @@ segments:
     subsegments:
       - [0x1040, rodata]
       - [0x1900, .rodata, vec]
-      - [0x1940, rodata]
+      - [0x1950, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
-      - [0x14A3C, asm]
+      - [0x14D78, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

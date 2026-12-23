@@ -144,3 +144,4 @@ vec3_line_distance = 0x800139D4;   // (a, b, p): distance from p to the line thr
 vec3_segment_distance = 0x80013A94; // (a, b, p): distance from p to segment a-b
 vec2_in_triangle = 0x80013B9C;     // (a, b, c, x, y): edge-crossing test
 vec3s_triangle_uv = 0x80013D0C;    // (p, o, q, x, y, *u, *v): 1 if inside
+vtx_triangle_sample = 0x80013E3C;  // (p, o, q, x, y, *height, color): 1 if inside

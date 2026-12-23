@@ -1,4 +1,4 @@
-// 2D and 3D vector helpers (0x80012870 - 0x80013E3C).
+// 2D and 3D vector helpers (0x80012870 - 0x80014178).
 // The original file may start earlier or run further; these are the
 // functions matched so far.
 
@@ -542,4 +542,42 @@ s32 vec3s_triangle_uv(Vec3s *p, Vec3s *o, Vec3s *q, f32 x, f32 y, f32 *u, f32 *v
         }
     }
     return ret;
+}
+
+// Height and lit colour at (x, y) on triangle p-o-q. Returns 1 if the point
+// is inside the triangle.
+s32 vtx_triangle_sample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *color) {
+    f32 px = p->ob[0] - o->ob[0];
+    f32 qx = q->ob[0] - o->ob[0];
+    f32 py = p->ob[1] - o->ob[1];
+    f32 qy = q->ob[1] - o->ob[1];
+    f32 det = qy * px - py * qx;
+    f32 dx = (f32)o->ob[0] - x;
+    f32 dy = (f32)o->ob[1] - y;
+    f32 u;
+    f32 v;
+    u8 *pc;
+    u8 *oc;
+    u8 *qc;
+    if (det != 0.0f) {
+        u = dy * qx - dx * qy;
+        v = py * dx - px * dy;
+        if (u >= 0.0f && v >= 0.0f && u + v <= det) {
+            det = 1.0f / det;
+            u *= det;
+            v *= det;
+            *height = barycentric(p->ob[2], o->ob[2], q->ob[2], u, v);
+            pc = p->cn;
+            oc = o->cn;
+            qc = q->cn;
+            color[0] = barycentric(pc[0], oc[0], qc[0], u, v);
+            color[1] = barycentric(pc[1], oc[1], qc[1], u, v);
+            color[2] = barycentric(pc[2], oc[2], qc[2], u, v);
+            color[0] = ((color[0] * 3) >> 2) + 64;
+            color[1] = ((color[1] * 3) >> 2) + 64;
+            color[2] = ((color[2] * 3) >> 2) + 64;
+            return 1;
+        }
+    }
+    return 0;
 }
