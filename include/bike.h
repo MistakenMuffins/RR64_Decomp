@@ -115,7 +115,7 @@ typedef struct Bike {
     s32 unk5B8;
     struct Node *unk5BC;
     struct Bike *next;      // in the free list (pool.c)
-    s32 unk5C4;
+    f32 unk5C4;
     s32 unk5C8;
     s32 unk5CC;
     s32 unk5D0;
