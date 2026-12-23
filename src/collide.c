@@ -949,14 +949,78 @@ f32 func_8004B758(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt) {
     return max;
 }
 
-// Constants of the asm function func_8004BF5C (rodata migration is off).
-const f32 D_80004C78 = 1.0f;
-const f32 D_80004C7C = -1.0f;
-const f32 D_80004C80 = 1.0f;
-const f32 D_80004C84 = 1.0f;
-const f32 D_80004C88 = -1.0f;
+// A body's spheres against one track triangle (v1 is the corner both edges start from). Applies an
+// impulse for each sphere that touches it and returns the largest one.
+f32 func_8004BF5C(Body *a, Vec3f *v0, Vec3f *v1, Vec3f *v2) {
+    BodySpheres *bs = &a->params.spheres;
+    s32 *n = &bs->count;
+    SphereSet *prev = &a->prev;
+    SphereSet *cur = &a->cur;
+    Hit h;
+    Hit *hp = &h;
+    Vec3f e2, e1, c, q, nrm, w, d;
+    f32 depth;
+    f32 max;
+    f32 s;
+    s32 i;
+    f32 t, imp, dist, side;
 
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004BF5C);
+    RR_vec3Sub(v0, v1, &e1);
+    RR_vec3Sub(v2, v1, &e2);
+    RR_vec3Cross(&e2, &e1, &nrm);
+    RR_vec3Normalize(&nrm);
+    RR_vec3Sub(&a->pos, v1, &w);
+    dist = RR_vec3Dot(&w, &nrm);
+    max = 0.0f;
+    s = 1.0f;
+    if (dist < 0.0f) {
+        s = -1.0f;
+    }
+    if (a->params.unk8 < dist * s && a->params.unk8 < (dist + RR_vec3Dot(&a->step, &nrm)) * s) {
+        return max;
+    }
+    if (a->unk188 == 0) {
+        RR_bodySpheresUpdate(a);
+    }
+    for (i = 0; i < *n; i++) {
+        t = RR_sphereTriSweepTime(&prev->p[i], &cur->p[i], bs->r[i], v0, v1, v2, &depth);
+        if (0.0f <= t && t < 1.0f) {
+            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            hp->t = t;
+            RR_vec3Copy(&q, &c);
+            hp->i = i;
+            if (hp->t == 0.0f) {
+                hp->depth = depth;
+            } else {
+                hp->depth = 0.0f;
+            }
+            RR_vec3Sub(&c, v1, &d);
+            dist = RR_vec3Dot(&d, &nrm);
+            side = 1.0f;
+            if (dist < 0.0f) {
+                side = -1.0f;
+            }
+            if (0.0f < s) {
+                RR_vec3Copy(&nrm, &hp->normal);
+            } else {
+                RR_vec3Scale(&nrm, &hp->normal, -1.0f);
+            }
+            if (s != side) {
+                dist = 0.0f;
+            }
+            hp->pos.x = c.x - hp->normal.x * dist * side;
+            hp->pos.y = c.y - hp->normal.y * dist * side;
+            hp->pos.z = c.z - hp->normal.z * dist * side;
+            imp = RR_bodyImpulse(a, hp, 1.02f);
+            if (max < imp) {
+                max = imp;
+            }
+        }
+    }
+    return max;
+}
 
 // Sweeps a sphere (centre p to a, radius r) against an upright box: front face v0 - v1, thickness k
 // behind it, height ignored. Returns the time of the first touch and the touched side's normal in n.
