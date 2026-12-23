@@ -112,7 +112,7 @@ void func_80046C24(Owner *o, s32 arg1, s32 a2, u32 kind) {
             }
             if (D_800D3840[idx].ptr == NULL) {
                 func_8000CD34(&D_800D3840[idx], 0, D_800D3840[idx].size * 8,
-                              D_800D3840[idx].off * 32 + (u32)D_B0F6C440);
+                              D_800D3840[idx].off * 32 + (u32)&D_B0F6C440);
             }
             n->unk10 = D_800D3840[idx].ptr;
         }
@@ -126,40 +126,6 @@ void func_80046C24(Owner *o, s32 arg1, s32 a2, u32 kind) {
     RR_instListAppend(&D_800A1454, inst);
     o->inst = inst;
     func_80011988(inst, D_800A1454);
-}
-
-// func_800474CC: 8 of 103 differ: the ROM loads the address hoisted out of each loop as one unit (`lui $s3; addiu $s3, $s3`,
-// scheduled after the index's `sll`); ours splits it through a temp ($a0 -> $s3). Looks like one more difference in
-// the original compiler's loop pass. No effect: the symbol's type, u32 arithmetic, a pointer to the
-// entry, r * 4 + 1, a [][4] array, inline helpers.
-void func_800474CC(Owner *o) {
-    s32 r;
-    Inst *inst;
-    Node *n;
-    TexEnt *t;
-
-    r = RR_randI(D_800A17F4 - 47) + 47;
-    inst = RR_instAlloc();
-    inst->type = 3;
-    inst->owner = o;
-    inst->lods[0] = RR_nodeListBuild(D_800D41A8[12]);
-    inst->lods[1] = RR_nodeListBuild(D_800D41A8[14]);
-    for (n = inst->lods[0]; n != NULL; n = RR_nodeFollow(n, n->next)) {
-        if (D_800D3840[r * 4 | 1].ptr == NULL) {
-            func_8000CD34(&D_800D3840[r * 4 | 1], 0, D_800D3840[r * 4 | 1].size * 8, (u32)&D_B0F6C440[D_800D3840[r * 4 | 1].off * 32]);
-        }
-        n->unk10 = D_800D3840[r * 4 | 1].ptr;
-    }
-    for (n = inst->lods[1]; n != NULL; n = RR_nodeFollow(n, n->next)) {
-        if (D_800D3840[r * 4 | 2].ptr == NULL) {
-            func_8000CD34(&D_800D3840[r * 4 | 2], 0, D_800D3840[r * 4 | 2].size * 8, (u32)&D_B0F6C440[D_800D3840[r * 4 | 2].off * 32]);
-        }
-        n->unk10 = D_800D3840[r * 4 | 2].ptr;
-    }
-    inst->model = inst->lods[0];
-    inst->unk40 = o->unk4;
-    RR_instListAppend(&D_800A1458, inst);
-    func_80011988(inst, D_800A1458);
 }
 
 // func_800470F0: not tried (0x3DC, a texture-slot ring in D_800A17D0 with signed %4 indexing, many saved registers).
