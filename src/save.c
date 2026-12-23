@@ -46,7 +46,7 @@ extern char D_8009DD74[];       // "New Controller Pak Found"
 extern char D_8009DDBC[];       // "Controller Pak is Corrupted"
 extern char D_8009DDD8[];       // "A-Button to Repair"
 extern s32 D_8009DE04;          // frames left to show the repair's result
-extern volatile u16 D_800B0AA0;
+extern u16 D_800B0AA0;
 extern s32 g_save_state[6];     // 0: free, 1: can be saved to, 2: saved game on the pak
 extern s32 D_800C0440;          // pak menu: selected line
 extern s32 D_800C0444;          // delete prompt open (0x8000: A still held from opening it)

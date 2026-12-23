@@ -1534,7 +1534,7 @@ extern char *D_8009E2BC;   // "New Controller PAK Inserted"
 extern u32 D_8009ED1C;     // Controller Pak repair: 0 none, 1 failed or done, above that frames left of trying
 extern s32 D_8009ED20;     // the pak error on screen
 extern s32 D_8009ED24;     // frames until its message shows
-extern volatile u16 D_800B0AA0;
+extern u16 D_800B0AA0;
 extern u16 D_800C0448;     // the pak is full
 extern s32 g_pak_error;
 extern char D_800015C8[];  // "GAME CANNOT BE SAVED" (an earlier piece's rodata)
