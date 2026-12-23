@@ -566,3 +566,9 @@ RR_roadDirAt = 0x8005A824;  // (node, v): 1 if v points along the road, else -1
 RR_junctionNext = 0x8005A8B8;  // (route, n, junction): the road the route takes at a junction
 RR_junctionNextReverse = 0x8005A920;  // (route, end, junction): the same, riding the route backwards
 RR_racerFindNode = 0x8005A9DC;  // (racer): finds a racer's nearest path node again (RacerEC.unk0)
+// race_anim.c
+RR_bikesAnimate = 0x8005AEE0;        // poses the figures on the bikes: riding, attacks, falls
+RR_weaponsAnimate = 0x8005B63C;      // the model of the weapon a figure attacks with
+RR_skidMarksAdd = 0x8005B7DC;        // (a, b, len, &rot, model, step): lays marks from b towards a
+RR_wheelsAnimate = 0x8005B948;       // turns the wheels, suspension, skid marks
+RR_propsAnimate = 0x8005BEEC;        // moving props (types 1 and 3)

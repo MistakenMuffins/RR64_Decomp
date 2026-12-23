@@ -17,21 +17,6 @@ typedef struct Obj11 {
     ObjRef children[1];     // 0x38
 } Obj11;
 
-typedef struct Obj12 {
-    u32 type;
-    u8 pad4[0xC];
-    u16 count;      // 0x10
-    u8 pad12[4];
-    u16 unk16;
-    u16 unk18;
-    u8 pad1A[6];
-    u16 unk20;
-    u8 pad22[6];
-    Vec4f rot;      // 0x28
-    Vec3f pos;      // 0x38
-    u8 pad44[0x14];
-} Obj12;            // 0x58, followed by unk18 * 0x18 + unk20 * 0x10 bytes, then the children
-
 typedef struct Obj13 {
     u32 type;
     u8 pad4[8];

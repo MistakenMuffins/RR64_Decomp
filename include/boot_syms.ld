@@ -19,6 +19,9 @@ D_B1E08540_end = 0xB1E085B0;
 D_B1E085B0_end = 0xB1E08620;
 D_B1E08620_end = 0xB1E08690;
 
+/* End of the UI sprite bank's header (src/game_thread.c); its pixels start there. */
+D_B1E08690_end = 0xB1E0A7B0;
+
 /* " CONTINUE" in src/frontend_b.c's rodata: the later screens (still asm) use the same string. */
 D_800016FC = 0x800016FC;
 /* func_80009808 (invalidates the instruction cache) ends at 0x80000000 + 16 KB - 0x20; splat takes that

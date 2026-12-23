@@ -149,7 +149,10 @@ segments:
       - [0x6914, rodata]    # three stray words (0x94080005, 0, "\0\tma"): end of the track map file's rodata
       - [0x6920, .rodata, track_roads]
       - [0x693C, rodata]    # one stray word ("ts\x08\0"): end of the track roads file's rodata
-      - [0x6940, rodata]
+      - [0x6940, .rodata, game_thread]
+      - [0x6954, rodata]    # three stray words ("e\x04he", "ap\x0c\0", 0x9666): end of the game thread file's rodata
+      - [0x6960, .rodata, race_anim]
+      - [0x69E0, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x1507C, textbin]    # 4 bytes (0xC): end of the vector file, not code
@@ -233,7 +236,11 @@ segments:
       - [0x5AF58, textbin]    # 8 bytes, "sound$\0\0": end of the track map file, not code
       - [0x5AF60, c, track_roads]
       - [0x5B7F4, textbin]    # 12 bytes (0x96E, "extDelta"): end of the track roads file, not code
-      - [0x5B800, asm]
+      - [0x5B800, c, game_thread]
+      - [0x5BAD4, textbin]    # 12 bytes ("_s\x04bank$", 0x94): end of the game thread file, not code
+      - [0x5BAE0, c, race_anim]
+      - [0x5CC0C, textbin]    # 4 bytes ("olet"): end of the race animation file, not code
+      - [0x5CC10, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

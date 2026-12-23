@@ -61,7 +61,7 @@ typedef struct AttackMove {
     f32 unk30;
     f32 unk34;
     f32 unk38;              // radius of the blow
-    u16 unk3C;
+    s16 unk3C;              // animation of the weapon's model
     u16 unk3E;
     u16 unk40;
     u16 unk42;
@@ -129,7 +129,9 @@ typedef struct Bike {
     f32 unk318;             // and how far
     Racer *unk31C;          // the next nearest
     f32 unk320;
-    u8 pad324[0x214];
+    u8 pad324[0x204];
+    s16 unk528;             // < 0: no weapon model shown
+    u8 pad52A[0xE];
     void *unk538;
     Vec3f unk53C;
     f32 unk548;

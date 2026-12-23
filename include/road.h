@@ -48,7 +48,11 @@ typedef struct Prop {
     s32 unkC;
     u8 pad10[8];
     Body body;
-    u8 pad_body[0x324 - 0x18 - sizeof(Body)];
+    u8 pad_body[0x304 - 0x18 - sizeof(Body)];
+    s32 unk304;             // picks the animation of type 3 (1 or not)
+    u8 pad308[8];
+    f32 unk310;             // animation time
+    u8 pad314[0x10];
     f32 unk324;             // height
     u8 pad328[0x18];
     struct Prop *next;

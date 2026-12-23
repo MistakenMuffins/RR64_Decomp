@@ -35,6 +35,8 @@ typedef struct RacerInfo {
     u16 unk54;              // tag mode: it
     u8 pad56[2];
     s32 score;
+    f32 unk5C;              // animation the racer's figure plays: time (0: none)
+    s32 unk60;              // and which one (-1: the slow riding pose)
 } RacerInfo;
 
 typedef struct TrackPos {

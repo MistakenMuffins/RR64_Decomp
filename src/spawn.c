@@ -149,7 +149,7 @@ extern void *D_800D42D8;
 extern void *D_800D42E0[];
 extern void *D_800D4318[];
 extern NodeSet D_800D4340[];
-extern void *D_800D43E8;
+extern void *D_800D43E8[];
 extern TexHdr *D_800D4868;
 extern NodeSet D_800D4870[];
 extern Racer D_800D8570[];
@@ -776,7 +776,7 @@ void func_80047EB8(void) {
     func_80048254();
     func_8000D518(D_800D42D8, 0, 0, D_800D4318, &D_800A1738);
     func_80047E08();
-    func_8000D518(D_800B1958, 0, 0, &D_800D43E8, &D_800A1740);
+    func_8000D518(D_800B1958, 0, 0, D_800D43E8, &D_800A1740);
     func_8000D518(D_800B14D8, 0, 0, D_800D42D0, &D_800A1740);
     D_800D3800 = RR_nodeListBuild(D_800D42D0[0]);
     D_800D4168 = RR_nodeListBuild(D_800D42D0[1]);
