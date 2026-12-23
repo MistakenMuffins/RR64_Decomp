@@ -211,6 +211,15 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   starts means one file continues.
 - **String literals in C** assemble since ecbf080 (sn_fixup turns `.string` into `.byte`).
 
+- **sncmp also masks constant loads:** a wrong float or double literal only shows in the full build.
+- **`a = b = c = 0.0f` can also be wrong the other way:** separate statements give `sw $zero`;
+  the chain keeps 0.0f in a float register (130 differences in one function).
+- **`x + y * K` vs `y * K + x`** changes the add's destination register and the load order.
+- **Pointer loads the ROM does before a call** mean the source read them into locals first.
+- **A frame 32 bytes too big with `Vec3f` locals:** there's an unused local array (`Vec3f pos[4]`).
+- **Rodata starting off-alignment:** a C file can define the asm neighbour's last constant
+  (`const f32 D_80002718 = 98.0f;` in `frontend_c.c`) so its own doubles land 8-aligned.
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`RR_objFindCell`): the ROM loads a global as
