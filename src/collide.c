@@ -709,7 +709,7 @@ f32 RR_sphereTriSweepTime(Vec3f *p, Vec3f *a, f32 r, Vec3f *v0, Vec3f *v1, Vec3f
     return -37.0f;
 }
 
-// Constants of the asm functions func_8004B2E4 - func_8004E2D8 (rodata migration is off).
+// Constants of the asm functions func_8004B2E4 - func_8004C308 (rodata migration is off).
 const f32 D_80004C34 = 1.0f;
 const f32 D_80004C38 = -1.0f;
 const f32 D_80004C3C = 1.0f;
@@ -736,8 +736,73 @@ const f32 D_80004C8C = 1.0f;
 const f32 D_80004C90 = -99.0f;
 const f32 D_80004C94 = 99.0f;
 const f32 D_80004C98 = -137.314163f;
-const f32 D_80004C9C = 1.0f;
-const f32 D_80004CA0 = 1.0f;
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004B2E4);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004B758);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004BF5C);
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004C308);
+
+f32 func_8004C308(Vec3f *p, Vec3f *a, f32 r, Vec3f *v0, Vec3f *v1, f32 k, Vec3f *n, f32 *depth);
+
+// A body's spheres against an upright box: face v0 - v1, height hgt, thickness k. Applies an
+// impulse for each sphere that touches it and returns the largest one.
+f32 func_8004C8F4(Body *a, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
+    BodySpheres *bs = &a->spheres;
+    s32 *n = &bs->count;
+    SphereSet *prev = &a->prev;
+    SphereSet *cur = &a->cur;
+    Hit h;
+    Hit *hp = &h;
+    Vec3f c, q, nrm, nn;
+    f32 depth;
+    f32 max = 0.0f;
+    s32 i;
+    f32 t, imp;
+
+    t = func_8004C308(&a->pos, &a->pos_next, a->unk8, v0, v1, k, &nn, &depth);
+    if (t < 0.0f || 1.0f < t) {
+        return max;
+    }
+    if (a->unk188 == 0) {
+        RR_bodySpheresUpdate(a);
+    }
+    for (i = 0; i < *n; i++) {
+        t = func_8004C308(&a->prev.p[i], &a->cur.p[i], bs->r[i], v0, v1, k, &nrm, &depth);
+        if (0.0f <= t && t < 1.0f) {
+            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            if (v0->z - bs->r[i] <= q.z && q.z <= v0->z + hgt + bs->r[i]) {
+                hp->t = t;
+                RR_vec3Copy(&q, &c);
+                hp->i = i;
+                RR_vec3Copy(&nrm, &hp->normal);
+                RR_vec3Copy(&nrm, &nn);
+                hp->pos.x = c.x - nrm.x * bs->r[i];
+                hp->pos.y = c.y - nrm.y * bs->r[i];
+                hp->pos.z = c.z;
+                if (t == 0.0f) {
+                    hp->depth = depth;
+                } else {
+                    hp->depth = 0.0f;
+                }
+                RR_vec3Copy(&nn, &hp->normal);
+                imp = RR_bodyImpulse(a, hp, 1.02f);
+                if (max < imp) {
+                    max = imp;
+                }
+            }
+        }
+    }
+    return max;
+}
+
+INCLUDE_ASM("asm/nonmatchings/collide", func_8004CBFC);
+
+// Constants of the asm functions func_8004CBFC - func_8004E2D8.
 const f32 D_80004CA4 = 1.0f;
 const f32 D_80004CA8 = 0.150000006f;
 const f32 D_80004CAC = 1.0f;
@@ -753,20 +818,6 @@ const f32 D_80004CD0 = -137.314163f;
 const f32 D_80004CD4 = 1.0f;
 const f32 D_80004CD8 = 1.0f;
 const f32 D_80004CDC = 0.125f;
-
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004B2E4);
-
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004B758);
-
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004BF5C);
-
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004C308);
-
-f32 func_8004C308(Vec3f *p, Vec3f *a, f32 r, Vec3f *v0, Vec3f *v1, f32 k, Vec3f *n, f32 *depth);
-
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004C8F4);
-
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004CBFC);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004D168);
 
