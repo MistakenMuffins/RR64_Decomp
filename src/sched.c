@@ -1,9 +1,7 @@
 // Scheduler (0x8001C1C0 - 0x8001C844), after Nintendo's sample sched.c: a retrace thread
 // that wakes clients each vblank, an audio thread that yields the running gfx task, and a
 // gfx thread that runs gfx tasks, swaps the framebuffer and waits for the next retrace.
-// RR_schedRetraceThread doesn't match yet; attempt in nonmatching/sched.c.
 #include "common.h"
-#include "include_asm.h"
 
 typedef void *OSMesg;
 
@@ -132,7 +130,29 @@ s32 RR_schedInit(Sched *sc, s32 unused, u16 numGfxMsgs) {
 }
 
 // Waits for retraces and wakes the clients; on pre-NMI blanks the screen and shuts down.
-INCLUDE_ASM("asm/nonmatchings/sched", RR_schedRetraceThread);
+void RR_schedRetraceThread(void *arg) {
+    OSMesg msg = 0;
+    Sched *sc = arg;
+
+    osRecvMesg(&sc->retraceQ, &msg, 1);
+    D_800BBD80 = 0;
+    for (;;) {
+        osRecvMesg(&sc->retraceQ, &msg, 1);
+        switch ((s32)msg) {
+            case 0x4004:
+                D_800BBD80++;
+                RR_schedNotifyClients(sc);
+                break;
+            case 4:
+                osViBlack(1);
+                func_80058CBC();
+                D_8009CC50 = 0;
+                func_8000B2D0();
+                for (;;) {
+                }
+        }
+    }
+}
 
 void RR_schedNotifyClients(Sched *sc) {
     SchedClient *c;

@@ -113,7 +113,34 @@ void RR_xformReset(Xform *x) {
     x->rot.w = 1.0f;
 }
 
-INCLUDE_ASM("asm/nonmatchings/node", RR_nodePoolInit);
+void RR_nodePoolInit(void) {
+    s16 i;
+
+    if (D_8009DC40 != NULL) {
+        RR_heapFree(0, D_8009DC40);
+    }
+    D_8009DC40 = RR_heapAlloc(0, D_800BC9BC * sizeof(Node));
+    D_800BACD0 = D_8009DC40;
+    for (i = 0; i < D_800BC9BC - 1; i++) {
+        D_8009DC40[i].type = 0;
+        D_8009DC40[i].flags = 0;
+        D_8009DC40[i].unk10 = 0;
+        D_8009DC40[i].unkC = 0;
+        D_8009DC40[i].unk0 = 0;
+        D_8009DC40[i].unk2 = 0;
+        D_8009DC40[i].data = 0;
+        D_8009DC40[i].prev = 0;
+        D_8009DC40[i].next = RR_nodeLink(&D_8009DC40[i], &D_8009DC40[i + 1]);
+    }
+    D_8009DC40[D_800BC9BC - 1].type = 0;
+    D_8009DC40[D_800BC9BC - 1].prev = 0;
+    D_8009DC40[D_800BC9BC - 1].next = 0;
+    D_8009DC40[D_800BC9BC - 1].unk0 = 0;
+    D_8009DC40[D_800BC9BC - 1].unk2 = 0;
+    D_8009DC40[D_800BC9BC - 1].flags = 0;
+    D_8009DC40[D_800BC9BC - 1].unk10 = 0;
+    D_8009DC40[D_800BC9BC - 1].unkC = 0;
+}
 
 void RR_nodeFree(Node *n) {
     Node *head;
@@ -199,7 +226,60 @@ void RR_nodeSetObj(ModelObj *obj, Node *n) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/node", RR_nodeAddObj);
+void RR_nodeAddObj(ModelObj *obj, s32 depth) {
+    Node *n;
+    ObjRef *ref;
+    s32 i;
+    s32 count;
+
+    switch (obj->type) {
+        case 0x13:
+            n = RR_nodeAlloc();
+            ref = ((Obj13 *)obj)->children;
+            D_800BACD8 = n;
+            D_800BACD4 = n;
+            RR_nodeSetObj(obj, n);
+            n->unk0 = depth;
+            count = ((Obj13 *)obj)->count;
+            for (i = 0; i < count; i++) {
+                ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
+                RR_nodeAddObj(ref[i].ptr, depth + 1);
+            }
+            break;
+        case 0x12:
+            n = RR_nodeAlloc();
+            RR_nodeSetObj(obj, n);
+            n->unk0 = depth;
+            n->prev = RR_nodeLink(n, D_800BACD4);
+            D_800BACD4->next = RR_nodeLink(D_800BACD4, n);
+            D_800BACD4 = n;
+            count = ((Obj12 *)obj)->count;
+            ref = (ObjRef *)((u8 *)obj + (sizeof(Obj12) + ((Obj12 *)obj)->unk18 * 0x18
+                                     + ((Obj12 *)obj)->unk20 * 0x10));
+            for (i = 0; i < count; i++) {
+                ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
+                RR_nodeAddObj(ref[i].ptr, depth + 1);
+            }
+            D_800BACD4->flags |= 0x4000;
+            break;
+        case 0x11:
+            ref = ((Obj11 *)obj)->children;
+            count = ((Obj11 *)obj)->count;
+            for (i = 0; i < count; i++) {
+                ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
+                RR_nodeAddObj(ref[i].ptr, depth + 1);
+            }
+            break;
+        case 0x10:
+            n = RR_nodeAlloc();
+            RR_nodeSetObj(obj, n);
+            n->unk0 = depth;
+            n->prev = RR_nodeLink(n, D_800BACD4);
+            D_800BACD4->next = RR_nodeLink(D_800BACD4, n);
+            D_800BACD4 = n;
+            break;
+    }
+}
 
 s32 RR_nodeCountXforms(Node *n) {
     s32 count = 0;
@@ -221,7 +301,49 @@ void RR_xformBufInit(Xform *buf, s32 count) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/node", RR_xformBufFill);
+// Copies the tree's transforms into buf in walk order (D_8009DC48 counts them).
+void RR_xformBufFill(ModelObj *obj, s32 depth, Xform *buf) {
+    ObjRef *ref = (ObjRef *)obj;
+    s32 i;
+    s32 count;
+
+    switch (obj->type) {
+        case 0x13:
+            ref = ((Obj13 *)obj)->children;
+            D_8009DC48 = 0;
+            RR_vec3Copy(&((Obj13 *)obj)->pos, &buf->pos);
+            RR_vec4Copy(&((Obj13 *)obj)->rot, &buf[D_8009DC48].rot);
+            D_8009DC48++;
+            count = ((Obj13 *)obj)->count;
+            for (i = 0; i < count; i++) {
+                ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
+                RR_xformBufFill(ref[i].ptr, depth + 1, buf);
+            }
+            break;
+        case 0x12:
+            RR_vec3Copy(&((Obj12 *)obj)->pos, &buf[D_8009DC48].pos);
+            RR_vec4Copy(&((Obj12 *)obj)->rot, &buf[D_8009DC48].rot);
+            ref = (ObjRef *)((u8 *)obj + (sizeof(Obj12) + ((Obj12 *)obj)->unk18 * 0x18
+                                     + ((Obj12 *)obj)->unk20 * 0x10));
+            count = ((Obj12 *)obj)->count;
+            D_8009DC48++;
+            for (i = 0; i < count; i++) {
+                ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
+                RR_xformBufFill(ref[i].ptr, depth + 1, buf);
+            }
+            break;
+        case 0x11:
+            ref = ((Obj11 *)obj)->children;
+            count = ((Obj11 *)obj)->count;
+            for (i = 0; i < count; i++) {
+                ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
+                RR_xformBufFill(ref[i].ptr, depth + 1, buf);
+            }
+            break;
+        case 0x10:
+            break;
+    }
+}
 
 void RR_nodeAssignXforms(Node *n, Xform *buf) {
     Xform *p;
