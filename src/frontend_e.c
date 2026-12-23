@@ -1,7 +1,7 @@
 // The front-end state dispatcher (0x8002F050 - 0x8002F364), the fifth piece of the original
 // front-end file: the "No Controller" screen and the per-state switch that draws every menu
-// screen. Split off from frontend_d.c because three big asm screens (RR_bikeShopRender,
-// RR_gangShopRender, RR_screenAdjustRender) and their rodata sit in between. Then the end of the
+// screen. Split off from frontend_shop.c because the pause menu (RR_screenAdjustRender, asm) and
+// its rodata sit in between. Then the end of the
 // original file (0x8002F364 - 0x800301FC): the button hints at the bottom of the menus, the box
 // queue, RR_rectFill and the button-glyph string drawer.
 #include "common.h"

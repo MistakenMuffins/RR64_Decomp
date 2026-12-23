@@ -5,6 +5,7 @@
 // The original file goes on past 0x800256C0 (asm).
 #include "common.h"
 #include "bike.h"
+#include "frontend.h"
 #include "model.h"
 #include "race.h"
 #include "racer.h"
@@ -128,7 +129,7 @@ void func_80024B9C(void);
 const char D_80002388[] = "    The Road Rash 64 Team";
 
 // The reward for finishing a level: "Congratulations!" circling over the turning bikes, then a
-// cheat code to try (which one depends on D_800D6A40.unk20), then the scrolling credits.
+// cheat code to try (which one depends on D_800D6A40.first_gang), then the scrolling credits.
 void RR_codeRewardRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -188,12 +189,12 @@ void RR_codeRewardRender(void) {
         RR_colorCopy(col, D_8009E208);
         RR_textDraw("Try this code:", 40.0f, 60.0f, col, 3, 1.0f);
         y = 90.0f;
-        if (D_800D6A40.unk20 == 1 || D_800D6A40.unk20 == 2) {
+        if (D_800D6A40.first_gang == 1 || D_800D6A40.first_gang == 2) {
             func_8007DB5C(D_800A7758[6], tmp);
             RR_strCopy(msg, "Unlock insanely fast bikes.");
             func_8005F420(4, 1);
             func_8005F420(6, 0);
-        } else if (D_800D6A40.unk20 == 3 || D_800D6A40.unk20 == 4) {
+        } else if (D_800D6A40.first_gang == 3 || D_800D6A40.first_gang == 4) {
             func_8007DB5C(D_800A7758[5], tmp);
             RR_strCopy(msg, "Unlock scooters.");
             func_8005F420(4, 1);
@@ -777,7 +778,7 @@ void func_8000FF64(Node *m, s32 b);
 // Split-screen line-up of n bikes, each with a second model beside it (n = -1: one 2:1 view).
 // The bikes come from D_800A1450 and their partners from D_800A1454; each pair turns with
 // g_frame_count, the partner circling the bike at the bike's own radius and height.
-void func_80024EB8(s32 n, s32 unused, f32 dist) {
+void func_80024EB8(s32 n, Vec3f *unused, f32 dist) {
     Vec3f offs[4];
     Vec3f rot;
     Vec3f at;

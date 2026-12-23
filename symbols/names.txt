@@ -404,8 +404,8 @@ RR_wreckedCardRender = 0x8002CA08; // state 49: "Wrecked" over the menu frame
 RR_gameOverRender = 0x8002CBA8;    // state 54: "Game Over", " BUMMER"
 RR_bikeIsThrasher = 0x8002CD4C;    // (bike): bike < 12, the Thrashers' bikes (guess from the bike shop's gang offers)
 RR_bikeIsRumbler = 0x8002CD54;     // (bike): 12 <= bike < 24, the Rumblers' bikes
-RR_bikeShopRender = 0x8002CD60;    // (asm) state 46: buy a bike, "You need more money!", gang join/rejoin/switch offers
-RR_gangShopRender = 0x8002DC30;    // (asm) state 45: gang bike shop, "Win some races and maybe we'll let you join"
+RR_bikeShopRender = 0x8002CD60;    // state 46: buy a bike, "You need more money!", gang join/rejoin/switch offers
+RR_gangShopRender = 0x8002DC30;    // state 45: gang bike shop, "Win some races and maybe we'll let you join"
 RR_screenAdjustRender = 0x8002E5CC; // (asm) Normal/Wide/Letterbox Res, screen position with the C buttons
 RR_noControllerRender = 0x8002F050; // "No Controller / Please Power Off and Attach Controller"
 RR_frontendRender = 0x8002F14C;    // RR_menuInputUpdate, then switch (g_state) to the screen's render function

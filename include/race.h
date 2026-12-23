@@ -76,7 +76,7 @@ typedef struct RaceState {
 } RaceState;
 
 typedef struct {
-    s32 unk0;
+    s32 unk0;               // price
     s32 bike;
 } Unk800D8510;
 
@@ -95,11 +95,17 @@ typedef struct RaceSetup {
 
 // The player's progress.
 typedef struct PlayerInfo {
-    u8 pad0[0x20];
-    s32 unk20;              // picks the cheat code shown by RR_codeRewardRender
-    u8 pad24[0x14];
+    u8 pad0[0x14];
+    u32 bike;
+    s32 skin;               // the rider's outfit, picked in the bike shops
+    u32 gang;               // 1, 2: Thrashers, 3, 4: Rumblers, 5, 6, 8: no gang (5, 6 set by the bike's range)
+    s32 first_gang;         // the first gang joined (0: none yet); picks the cheat code RR_codeRewardRender shows
+    s32 unk24;              // index in unk54 of the last one stepped up
+    u8 pad28[0x10];
     s32 money;
     s32 level;
+    s32 wins[5];            // per level, 4 bits a race
+    s16 unk54[16];          // steps, up to 4 (at least 13 of them)
 } PlayerInfo;
 
 extern TrackPos D_800D77A0[];
