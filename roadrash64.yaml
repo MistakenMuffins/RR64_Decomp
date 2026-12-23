@@ -78,7 +78,8 @@ segments:
       - [0x19B0, .rodata, quat]
       - [0x19E8, rodata]    # starts with two unreferenced words; 1.0 and 4.0 are func_80015CFC's (asm)
       - [0x19F8, .rodata, view]
-      - [0x1A08, rodata]
+      - [0x1A14, rodata]    # one unreferenced word; keeps the next piece 8-aligned
+      - [0x1A18, rodata]
       - [0x1A20, .rodata, bezier2]
       - [0x1A40, rodata]    # bezier2_cross_line's and func_80017888's (asm)
       - [0x1A50, .rodata, bezier2_b]
@@ -90,8 +91,8 @@ segments:
       - [0x1B00, .rodata, node]
       - [0x1B04, rodata]    # three unreferenced words; keeps the next piece 8-aligned
       - [0x1B10, .rodata, atan]
-      - [0x1B48, rodata]    # "8fake..e", then RR_linkPoolInit's two 1.0f (asm)
-      - [0x1B58, .rodata, link]    # RR_linkFree's 1.0f
+      - [0x1B48, rodata]    # "8fake..e"
+      - [0x1B50, .rodata, link]
       - [0x1B5C, rodata]    # one zero word: end of the link file's rodata
       - [0x1B60, .rodata, sprite]
       - [0x1B64, rodata]    # one float (sprite_render's); keeps the next piece 8-aligned

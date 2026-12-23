@@ -57,6 +57,12 @@ typedef struct Mtx {
 
 extern Gfx *g_gfx_head;
 extern s32 g_gfx_buffer;
+extern s32 D_8009DBD4;      // frame buffer the view matrices were built for
+extern s32 D_8009DBEC;      // basis whose matrices are loaded
+extern f32 D_8009DBE4;
+extern u16 D_800B73E8[][3][2];     // perspective normalisation: view, basis, buffer
+extern Mtx D_800B6568[][3][2];     // projection matrices
+extern Mtx D_800B6DE8[][3][2];     // view matrices
 extern Mtx *D_800B6550[2];  // matrix pool per frame buffer
 extern u32 D_800B0810;      // matrices used this frame
 extern u32 D_8009DBE8;      // most matrices used in any frame
@@ -65,6 +71,7 @@ void _bcopy(void *src, void *dst, s32 size);
 void guMtxF2L(f32 (*mf)[4], Mtx *m);
 void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 (*mf)[4]);
 
+#define gSPPerspNormalize(pkt, s) { Gfx *_g = (Gfx *)(pkt); _g->w0 = 0xDB0E0000; _g->w1 = (s); }
 #define gSPMatrix(pkt, m, p) { Gfx *_g = (Gfx *)(pkt); _g->w0 = 0xDA380000 | (p); _g->w1 = (u32)(m) + 0x80000000; }
 
 void RR_viewSetLayout(s32 layout) {
@@ -184,11 +191,27 @@ f32 RR_viewGetAspect(void) {
     return g_view_aspect;
 }
 
-// Not matched yet: these two build and load the view matrices. The attempts are
-// in nonmatching/view.c.
+// Not matched yet: see nonmatching/view.c.
+const f32 D_80000E08 = 32767.0f;
+const f32 D_80000E0C = 1.0f;
+
 INCLUDE_ASM("asm/nonmatchings/view", RR_viewBuildMatrices);
 
-INCLUDE_ASM("asm/nonmatchings/view", RR_viewLoadMatrices);
+// Loads basis i's matrices (this frame's buffer) into the display list.
+void RR_viewLoadMatrices(s32 i) {
+    Gfx *gfx = g_gfx_head;
+
+    if (i != D_8009DBEC) {
+        D_8009DBEC = i;
+        gSPPerspNormalize(gfx++, (u32)(D_800B73E8[g_view_current][i][D_8009DBD4] * D_8009DBE4));
+        gSPMatrix(gfx++, &D_800B6568[g_view_current][i][D_8009DBD4], 7);
+        gSPMatrix(gfx++, &D_800B6DE8[g_view_current][i][D_8009DBD4], 5);
+        g_gfx_head = gfx;
+        if (D_800B0810 > D_8009DBE8) {
+            D_8009DBE8 = D_800B0810;
+        }
+    }
+}
 
 void RR_mtxLoad(Mtx *m) {
     Gfx *gfx = g_gfx_head;

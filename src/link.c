@@ -1,9 +1,7 @@
 // Link pool (0x8001C850 - 0x8001CE78): a free list of 0x30-byte links like node.c's pool,
 // plus RR_memLayoutInit, which sets the pool sizes and allocates the framebuffers and work
-// buffers for low (320x240) or high (640x240) resolution. RR_linkPoolInit doesn't match
-// yet; attempt in nonmatching/link.c.
+// buffers for low (320x240) or high (640x240) resolution.
 #include "common.h"
-#include "include_asm.h"
 
 typedef struct Link {
     void *unk0;
@@ -55,7 +53,38 @@ extern void *D_800AC658[2];
 extern void *D_800B6550[2];
 
 // Allocates the pool (D_800BC9A4 links) and chains them all into the free list.
-INCLUDE_ASM("asm/nonmatchings/link", RR_linkPoolInit);
+void RR_linkPoolInit(void) {
+    s16 i;
+    Link *p;
+
+    D_8009DCA4 = 0;
+    if (D_8009DCA0 != NULL) {
+        RR_heapFree(0, D_8009DCA0);
+    }
+    p = RR_heapAlloc(0, D_800BC9A4 * sizeof(Link));
+    D_8009DCA0 = p;
+    D_800BC990 = p;
+    for (i = 0; i < D_800BC9A4 - 1; i++) {
+        p[i].unk0 = NULL;
+        p[i].unk4 = NULL;
+        p[i].unk8 = p[i].unkC = p[i].unk10 = p[i].unk18 = p[i].unk1C = p[i].unk20 = 0.0f;
+        p[i].unk14 = 1.0f;
+        p[i].unk24 = -1;
+        p[i].unk26 = 0;
+        p[i].prev = NULL;
+        p[i].next = &p[i + 1];
+    }
+    D_8009DCA0[D_800BC9A4 - 1].unk0 = NULL;
+    D_8009DCA0[D_800BC9A4 - 1].unk4 = NULL;
+    D_8009DCA0[D_800BC9A4 - 1].unk8 = D_8009DCA0[D_800BC9A4 - 1].unkC =
+        D_8009DCA0[D_800BC9A4 - 1].unk10 = D_8009DCA0[D_800BC9A4 - 1].unk18 = D_8009DCA0[D_800BC9A4 - 1].unk1C =
+        D_8009DCA0[D_800BC9A4 - 1].unk20 = 0.0f;
+    D_8009DCA0[D_800BC9A4 - 1].unk14 = 1.0f;
+    D_8009DCA0[D_800BC9A4 - 1].unk24 = -1;
+    D_8009DCA0[D_800BC9A4 - 1].unk26 = 0;
+    D_8009DCA0[D_800BC9A4 - 1].prev = NULL;
+    D_8009DCA0[D_800BC9A4 - 1].next = NULL;
+}
 
 // Clears a link and puts it back on the free list.
 void RR_linkFree(Link *p) {
