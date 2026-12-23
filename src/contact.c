@@ -34,8 +34,8 @@ f32 RR_angleDiff(f32 a, f32 b);
 f32 sqrtf(f32 x);
 f32 RR_rand01(void);
 
-// Constants of the still-asm functions below (rodata migration is off).
-// func_800415E0's:
+// Not matching yet (not attempted: the two largest solvers). Their constants
+// (rodata migration is off). func_800415E0's:
 const f32 D_800049F0 = 0.8f;
 const f32 D_800049F4 = 1.0f;
 const f32 D_800049F8 = 10.0f;
@@ -43,7 +43,7 @@ const f32 D_800049FC = 0.1f;
 const f32 D_80004A00 = -0.3f;
 const f32 D_80004A04 = -0.3f;
 const f32 D_80004A08 = -0.3f;
-// func_80041F9C's, func_80042BB8's (0x80004A44-) and func_80042F0C's (0x80004A50-):
+// func_80041F9C's:
 const f32 D_80004A0C = -0.3f;
 const f32 D_80004A10 = -0.3f;
 const f32 D_80004A14 = 10.0f;
@@ -58,26 +58,102 @@ const f32 D_80004A34 = 0.5f;
 const f32 D_80004A38 = 1.0f;
 const f32 D_80004A3C = 1.0f;
 const f32 D_80004A40 = 100000.0f;
-const f32 D_80004A44 = -0.3f;
-const f32 D_80004A48 = 1.0f;
-const f32 D_80004A4C = 1.0f;
-const f32 D_80004A50 = -0.3f;
-const f32 D_80004A54 = 1.0f;
-const f32 D_80004A58 = 1.0f;
-// func_80043220's:
-const f32 D_80004A5C = -0.3f;
-const f32 D_80004A60 = 1.0f;
-const f32 D_80004A64 = 1.0f;
-const f32 D_80004A68 = 1.0f;
 
 INCLUDE_ASM("asm/nonmatchings/contact", func_800415E0);
 
 INCLUDE_ASM("asm/nonmatchings/contact", func_80041F9C);
 
-INCLUDE_ASM("asm/nonmatchings/contact", func_80042BB8);
+void func_80042BB8(Rider *r) {
+    Body *b = &r->body;
+    Vec3f a, c, d, tc, f, g, m;
+    f32 o0, o1;
+    f32 k, i, x, dc, dd, dp, y, u, e, v, det, inv, t, q;
 
-INCLUDE_ASM("asm/nonmatchings/contact", func_80042F0C);
+    RR_vec3Cross(&b->torque, &r->point[1].unk64, &tc);
+    RR_vec3Cross(&r->point[1].unk64, &r->unkC4, &a);
+    RR_vec3Cross(&r->point[1].unk64, &r->unkD0, &c);
+    RR_vec3Cross(&r->point[1].unk64, &r->unkB8, &d);
+    if (-0.3f < r->unk598[1]) {
+        k = r->unk9C * func_800458F0(r->unk598[1], &r->point[1].unk98, b->mass);
+    } else {
+        k = 0.0f;
+    }
+    RR_vec3Scale(&a, &f, k);
+    RR_vec3Cross(&f, &r->point[1].unk64, &g);
+    dc = RR_vec3Dot(&r->point[1].unk64, &r->unkC4);
+    dd = RR_vec3Dot(&r->point[1].unk64, &r->unkD0);
+    RR_vec3Dot(&r->point[1].unk64, &r->unkB8);
+    dp = RR_vec3Dot(&r->point[1].unk64, &r->point[1].unk64);
+    m.z = b->mass / RR_bodyInertiaAbout(b, &a, 1);
+    m.y = b->mass / RR_bodyInertiaAbout(b, &c, 1);
+    i = RR_bodyInertiaAbout(b, &b->torque, 1);
+    t = func_8003DE40(r);
+    r->point[1].unk8C.x += t;
+    r->point[1].unk30 = -t * r->point[1].unk4;
+    x = RR_vec3Dot(&a, &r->unkB8);
+    y = RR_vec3Dot(&c, &r->unkB8);
+    u = -RR_vec3Dot(&b->torque, &r->unkB8) + RR_vec3Dot(&f, &r->unkB8);
+    e = m.z * (dp - dc * dc) + 1.0f;
+    q = -m.y * dc * dd;
+    v = -RR_vec3Dot(&b->force, &r->unkC4) - b->mass / i * RR_vec3Dot(&tc, &r->unkC4) + k + b->mass / i * RR_vec3Dot(&g, &r->unkC4);
+    det = x * q - y * e;
+    if (det != 0.0f) {
+        inv = 1.0f / det;
+        r->point[1].unk8C.z = (q * u - y * v) * inv;
+        r->point[1].unk8C.y = (x * v - e * u) * inv;
+    } else {
+        r->point[1].unk8C.z = u;
+    }
+    func_8003D4F8(r, &r->point[0], &o0, &o1);
+    func_8003D4F8(r, &r->point[1], &o0, &o1);
+}
 
+void func_80042F0C(Rider *r) {
+    Body *b = &r->body;
+    Vec3f a, c, tc, f, g, m;
+    f32 k, i, x, dc, dd, dp, y, u, e, v, det, inv, t, q;
+
+    RR_vec3Cross(&b->torque, &r->point[1].unk64, &tc);
+    RR_vec3Cross(&r->point[1].unk64, &r->unkC4, &a);
+    RR_vec3Cross(&r->point[1].unk64, &r->unkD0, &c);
+    if (-0.3f < r->unk598[1]) {
+        k = r->unk9C * func_800458F0(r->unk598[1], &r->point[1].unk98, b->mass);
+    } else {
+        k = 0.0f;
+    }
+    RR_vec3Scale(&a, &f, k);
+    RR_vec3Cross(&f, &r->point[1].unk64, &g);
+    dc = RR_vec3Dot(&r->point[1].unk64, &r->unkC4);
+    dd = RR_vec3Dot(&r->point[1].unk64, &r->unkD0);
+    RR_vec3Dot(&r->point[1].unk64, &r->unkB8);
+    dp = RR_vec3Dot(&r->point[1].unk64, &r->point[1].unk64);
+    m.z = b->mass / RR_bodyInertiaAbout(b, &a, 1);
+    m.y = b->mass / RR_bodyInertiaAbout(b, &c, 1);
+    i = RR_bodyInertiaAbout(b, &b->torque, 1);
+    t = func_8003DE40(r);
+    r->point[1].unk8C.x += t;
+    r->point[1].unk30 = -t * r->point[1].unk4;
+    x = RR_vec3Dot(&a, &r->unkB8);
+    y = RR_vec3Dot(&c, &r->unkB8);
+    u = -RR_vec3Dot(&b->torque, &r->unkB8) + RR_vec3Dot(&f, &r->unkB8);
+    e = m.z * (dp - dc * dc) + 1.0f;
+    q = -m.y * dc * dd;
+    v = -RR_vec3Dot(&b->force, &r->unkC4) - b->mass / i * RR_vec3Dot(&tc, &r->unkC4) + k + b->mass / i * RR_vec3Dot(&g, &r->unkC4);
+    det = x * q - y * e;
+    if (det != 0.0f) {
+        inv = 1.0f / det;
+        r->point[1].unk8C.z = (q * u - y * v) * inv;
+        r->point[1].unk8C.y = (x * v - e * u) * inv;
+    } else {
+        r->point[1].unk8C.z = u;
+    }
+}
+
+// Not matching yet (register allocation of the 3x3 solve); constants:
+const f32 D_80004A5C = -0.3f;
+const f32 D_80004A60 = 1.0f;
+const f32 D_80004A64 = 1.0f;
+const f32 D_80004A68 = 1.0f;
 INCLUDE_ASM("asm/nonmatchings/contact", func_80043220);
 
 void func_80043774(Rider *r) {
@@ -447,7 +523,7 @@ void func_80044E5C(Rider *r) {
     }
 }
 
-// Not matching yet; constants:
+// Not matching yet (not attempted: a 3x3 solve like func_80043220's); constants:
 const f32 D_80004AD8 = -0.3f;
 const f32 D_80004ADC = -0.3f;
 const f32 D_80004AE0 = 0.5f;
