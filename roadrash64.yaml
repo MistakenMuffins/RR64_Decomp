@@ -80,8 +80,6 @@ segments:
       - [0x1A14, rodata]    # one unreferenced word; keeps the next piece 8-aligned
       - [0x1A18, rodata]
       - [0x1A20, .rodata, bezier2]
-      - [0x1A40, rodata]    # bezier2_cross_line's and func_80017888's (asm)
-      - [0x1A50, .rodata, bezier2_b]
       - [0x1A5C, rodata]    # one unreferenced word; keeps the next piece 8-aligned
       - [0x1A60, .rodata, code_18C20]
       - [0x1A70, rodata]
@@ -159,8 +157,6 @@ segments:
       - [0x15C40, c, quat]
       - [0x16810, c, view]
       - [0x17C50, c, bezier2]
-      - [0x18014, asm]    # bezier2_cross_line, func_80017888: same file as bezier2.c
-      - [0x189B4, c, bezier2_b]    # rest of bezier2.c, split off so the rodata lines up
       - [0x18C18, textbin]    # 8 bytes after the last function: not code
       - [0x18C20, c, code_18C20]
       - [0x18D14, asm]
