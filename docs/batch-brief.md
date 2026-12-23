@@ -39,7 +39,7 @@ Windows host; WSL Ubuntu runs the toolchain. main segment vram = rom + 0x7FFFF40
 
 ## Rules
 - Don't download anything. Don't push. Don't touch HANDOFF.md or docs/ (put new tips in your report). Don't change tools/ unless something is broken (say so).
-- Commit only when the full rebuild prints OK; only your batch's files (src/, nonmatching/, roadrash64.yaml, symbols/, symbol_addrs.txt, include/ if changed); message's last line: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Leave the tree clean apart from untracked HANDOFF.md.
+- Commit only when the full rebuild prints OK; only your batch's files (src/, nonmatching/, roadrash64.yaml, symbols/, symbol_addrs.txt, include/ if changed); no Co-Authored-By or other attribution lines in the message. Leave the tree clean apart from untracked HANDOFF.md.
 
 ## Report back (short)
 File name, range, how you decided the end; matched functions (name + one line each); parked ones with why; commit hash; rebuild result line; where the next batch starts; new tips; quirks (yaml/rodata, boundary fixes, renames, surprises).
