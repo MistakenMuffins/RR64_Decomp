@@ -28,7 +28,7 @@ typedef struct LinkList {
 extern void *RR_heapAlloc(s32 heap, s32 size);
 extern void *RR_heapAllocAt(s32 heap, s32 size, void *addr);
 extern void RR_heapFree(s32 heap, void *ptr);
-extern void func_80046030(void);
+extern void RR_poolsAlloc(void);
 void RR_linkFree(Link *p);
 
 extern Link *D_8009DCA0;           // the pool
@@ -160,5 +160,5 @@ void RR_memLayoutInit(u16 hires) {
         D_800B6550[0] = RR_heapAlloc(0, D_800BC9B0 * 64);
         D_800B6550[1] = RR_heapAlloc(0, D_800BC9B0 * 64);
     }
-    func_80046030();
+    RR_poolsAlloc();
 }
