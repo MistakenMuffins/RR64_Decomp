@@ -38,6 +38,9 @@ options:
   undefined_syms_auto_path: undefined_syms_auto.txt
 
   rodata_string_guesser_level: 2
+  # INCLUDE_ASM functions get no rodata in their .s: the C file defines their constants
+  # (sn_fixup can't take rodata inside an included function).
+  migrate_rodata_to_functions: False
   data_string_guesser_level: 2
   libultra_symbols: True
   hardware_regs: False
@@ -101,7 +104,8 @@ segments:
       - [0x40B0, .rodata, frontend_d]
       - [0x4220, rodata]
       - [0x4638, .rodata, frontend_e]    # starts with RR_screenAdjustRender's last float (defined in frontend_e.c)
-      - [0x4768, rodata]
+      - [0x4A0C, rodata]    # one stray word, "lMas": end of the front-end file's rodata; own piece so the next one is 8-aligned
+      - [0x4A10, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -142,7 +146,8 @@ segments:
       - [0x2CD3C, c, frontend_d]    # more of the same original file: end-of-race screens
       - [0x2D960, asm]    # RR_bikeShopRender, RR_gangShopRender, RR_screenAdjustRender: same file
       - [0x2FC50, c, frontend_e]    # RR_noControllerRender and the state dispatcher
-      - [0x2FF64, asm]    # text/box helpers: the same file goes on to the stray word at 0x30DFC
+      - [0x30DFC, textbin]    # 4 bytes, "\x07.63": end of the front-end file, not code
+      - [0x30E00, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

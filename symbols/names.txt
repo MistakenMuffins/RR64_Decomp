@@ -414,3 +414,11 @@ g_welcome_radius = 0x8009E0FC;     // f32: 40
 g_welcome_spin = 0x8009E100;       // f32: 0.04, angle step scale
 g_welcome_alpha = 0x8009E104;      // f32: 1
 g_welcome_pos = 0x800D1308;        // Vec2f[24]: offsets of the copies
+
+// ---- Front-end file end (src/frontend_e.c) ---------------------------------
+RR_buttonHintsDraw = 0x8002F364;    // (a, b, c): "+ a", "B b", "A c" hints along the bottom; NULL skips one
+RR_boxQueue = 0x8002FAB8;           // (x, y, w, h, f32 rgba[4]*): queues a filled box
+RR_boxQueueFlush = 0x8002FB00;      // draws the queued boxes (last first) with RR_rectFill, empties the queue
+RR_buttonGlyphsDraw = 0x8002FFD4;   // (str, x, y): button codes (A B Z L R S ^ < > v u l d r, & = "and", | = "or") as sprites
+g_box_queue_top = 0x8009F254;       // BoxCmd*: next free entry of g_box_queue
+g_box_queue = 0x800D1120;           // BoxCmd[] (0x20 bytes: x, y, w, h, f32 rgba[4])

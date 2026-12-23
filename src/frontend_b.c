@@ -31,8 +31,8 @@ f32 RR_clampF(f32 x, f32 min, f32 max);
 f32 RR_vec2Length(Vec2f *v);
 s32 sprintf(char *buf, const char *fmt, ...);
 void func_8007DB5C(void *src, void *dst);
-void func_8002FFD4(void *a, f32 x, f32 y);
-void func_8002F364(s32 a, s32 b, char *str);
+void RR_buttonGlyphsDraw(u8 *str, f32 x, f32 y);
+void RR_buttonHintsDraw(char *a, char *b, char *c);
 void RR_textDrawEx(char *str, f32 x, f32 y, u8 r, u8 g, u8 b, u8 a, u8 r2, u8 g2, u8 b2, u8 a2,
                    s32 mode, s32 unk_56, s32 unk_57, f32 scale);
 
@@ -136,7 +136,7 @@ void RR_levelWelcomeRender(void) {
     }
     sprintf(buf, "Welcome to Level %d", D_800D6A40.level + 1);
     func_8007DB5C(D_800A7758[D_800D6A40.level], tmp);
-    func_8002FFD4(tmp, 40.0f, 196.0f);
+    RR_buttonGlyphsDraw(tmp, 40.0f, 196.0f);
     for (i = 0; i < 24; i++) {
         j = i % 24;
         g_welcome_angle[i][0] += g_welcome_speed[i][0] * g_welcome_spin;
@@ -151,7 +151,7 @@ void RR_levelWelcomeRender(void) {
     }
     RR_textDrawEx(buf, 80.0f, 118.0f, g_welcome_color[0], g_welcome_color[1], g_welcome_color[2], 255, 0, 0, 0, 0, 3,
                   0, 0, 1.0f);
-    func_8002F364(0, 0, " CONTINUE");
+    RR_buttonHintsDraw(0, 0, " CONTINUE");
     if (g_menu_buttons[0] & 0x9000) {
         RR_stateRequest(0x2F);
     }

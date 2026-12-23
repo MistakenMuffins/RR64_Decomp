@@ -58,7 +58,7 @@ extern f32 D_800A4EFC;
 void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
                    f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
                    f32 arg15, u16 arg16, u16 arg17);
-void func_8002FAB8(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
+void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
 void func_80047A9C(void);
 void func_800599B0(void);
 void RR_vec3Zero(Vec3f *v);
@@ -97,8 +97,8 @@ void RR_bikePreviewDraw(void) {
         rgba[1] = 0.0f;
         rgba[2] = 0.0f;
         rgba[3] = 0.5f;
-        func_8002FAB8(x + w * 0.5, y - h * 0.5 + bh, bw, h, rgba);
-        func_8002FAB8(x - w * 0.5 + bw, y + h * 0.5, w - bw, bh, rgba);
+        RR_boxQueue(x + w * 0.5, y - h * 0.5 + bh, bw, h, rgba);
+        RR_boxQueue(x - w * 0.5 + bw, y + h * 0.5, w - bw, bh, rgba);
         RR_spriteDraw(g_ui_sprites, D_8009EB36, x, y, 0.0f, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
         return;

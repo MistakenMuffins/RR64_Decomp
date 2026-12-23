@@ -34,8 +34,8 @@ void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 
                    f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
                    f32 arg15, u16 arg16, u16 arg17);
 void RR_textDraw(char *str, f32 x, f32 y, u8 *rgba, s32 mode, f32 scale);
-void func_8002FAB8(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
-void func_8002F364(s32 a, s32 b, char *str);
+void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
+void RR_buttonHintsDraw(char *a, char *b, char *c);
 void RR_stateAdvance(void);
 void RR_stateRequest(s32 state);
 s32 RR_randI(s32 n);
@@ -54,7 +54,7 @@ void RR_bustedFineRender(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
     RR_spriteDraw(g_ui_sprites, 0x2A, sx * 227.5f, sy * 37.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
-    func_8002FAB8(D_8009E110.x, D_8009E110.y, D_8009E118.x, D_8009E118.y, D_8009E1AC);
+    RR_boxQueue(D_8009E110.x, D_8009E110.y, D_8009E118.x, D_8009E118.y, D_8009E1AC);
     if (D_8009F05C == 0) {
         s32 roll = RR_randI(100);
         s32 pic = 2;
@@ -80,7 +80,7 @@ void RR_bustedFineRender(void) {
     RR_textDraw(line1, D_8009E120.x, D_8009E120.y, D_8009E208, 2, 1.0f);
     RR_textDraw(line2, D_8009E120.x, D_8009E120.y + 21.0f, D_8009E1EC, 3, 1.0f);
     RR_textDraw(line3, D_8009E120.x, D_8009E120.y + 48.0f, D_8009E208, 2, 1.0f);
-    func_8002F364(0, 0, D_800016FC);
+    RR_buttonHintsDraw(0, 0, D_800016FC);
     if (g_menu_input[0] & 5) {
         if (D_800D6A40.money >= 0) {
             RR_stateAdvance();
@@ -103,7 +103,7 @@ void RR_repairBillRender(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
     RR_spriteDraw(g_ui_sprites, 0x2B, sx * 227.5f, sy * 37.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
-    func_8002FAB8(D_8009E110.x, D_8009E110.y, D_8009E118.x, D_8009E118.y, D_8009E1AC);
+    RR_boxQueue(D_8009E110.x, D_8009E110.y, D_8009E118.x, D_8009E118.y, D_8009E1AC);
     RR_spriteDraw(g_ui_sprites, 0x22, D_8009E108.x * sx, D_8009E108.y * sy, 0.0f, 0, 0, sx, sy,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
     sprintf(line1, "I can fix anything!");
@@ -116,7 +116,7 @@ void RR_repairBillRender(void) {
     RR_textDraw(line1, D_8009E120.x, D_8009E120.y, D_8009E208, 2, 1.0f);
     RR_textDraw(line2, D_8009E120.x, D_8009E120.y + 21.0f, D_8009E1EC, 3, 0.9f);
     RR_textDraw(line3, D_8009E120.x, D_8009E120.y + 48.0f, D_8009E208, 2, 1.0f);
-    func_8002F364(0, 0, D_800016FC);
+    RR_buttonHintsDraw(0, 0, D_800016FC);
     if (g_menu_input[0] & 5) {
         if (D_800D6A40.money >= 0) {
             RR_stateAdvance();
@@ -135,7 +135,7 @@ void RR_bustedCardRender(void) {
         RR_stateAdvance();
     }
     RR_textDraw("Busted", 108.0f, 106.0f, D_8009E1F8, 3, 1.5f);
-    func_8002F364(0, 0, D_800016FC);
+    RR_buttonHintsDraw(0, 0, D_800016FC);
     RR_spriteDraw(g_ui_sprites, 0x12, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
     RR_spriteDraw(g_ui_sprites, 0x13, sx * 227.5f, sy * 37.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
@@ -151,7 +151,7 @@ void RR_wreckedCardRender(void) {
         RR_stateAdvance();
     }
     RR_textDraw("Wrecked", 104.0f, 106.0f, D_8009E1F8, 3, 1.5f);
-    func_8002F364(0, 0, D_800016FC);
+    RR_buttonHintsDraw(0, 0, D_800016FC);
     RR_spriteDraw(g_ui_sprites, 0x12, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
     RR_spriteDraw(g_ui_sprites, 0x13, sx * 227.5f, sy * 37.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
@@ -168,7 +168,7 @@ void RR_gameOverRender(void) {
     RR_spriteDraw(g_ui_sprites, 0x24, sx * 227.5f, sy * 37.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
     RR_textDraw("Game Over", 100.0f, 106.0f, D_8009E1F8, 3, 1.5f);
-    func_8002F364(0, 0, " BUMMER");
+    RR_buttonHintsDraw(0, 0, " BUMMER");
     if (g_menu_input[0] & 5) {
         RR_stateAdvance();
     }
