@@ -3,62 +3,6 @@
 // func_80036B78, func_80035AF0 and func_80036218 are long float/vector sequences (0x728-0x878
 // bytes) with the ROM spilling %hi values to the stack; not attempted yet.
 
-// 2 of 90 differ: the ROM puts the %hi of the FLT_MAX constant in $v0, egcs picks $v1.
-// Statement order, chains and a local didn't move it (reorder.py: no gain).
-void RR_bikeReset(Bike *k) {
-    k->unk20 = 3;
-    k->unk24 = 3;
-    RR_bikeBodyReset(&k->body, k->kind);
-    k->unk21C.x = 0.0f;
-    k->unk21C.y = 0.0f;
-    k->unk21C.z = 1.0f;
-    k->unk228 = 0.0f;
-    k->unk22C = 0.0f;
-    RR_objInit(&k->wheel[0]);
-    RR_objInit(&k->wheel[1]);
-    k->unk308 = 0;
-    k->unk310 = k->unk30C;
-    k->unk314 = 0.0f;
-    k->unk318 = 3.4028235e38f;
-    k->unk31C = 0.0f;
-    k->unk320 = 3.4028235e38f;
-    RR_vec3Zero(&k->unk53C);
-    k->unk548 = 30.0f;
-    k->unk54C = 1.0f;
-    k->unk550 = 0.0f;
-    k->unk554 = 0.0f;
-    k->unk558 = 0.0f;
-    k->unk55C = 0.0f;
-    k->unk568 = &D_800A55D0[k->kind];
-    k->unk56C = 0.2f;
-    k->unk570 = 0;
-    k->unk572 = 1;
-    k->unk574 = 0;
-    k->unk576 = 0;
-    k->unk57A = 0;
-    k->unk578 = 0;
-    k->unk57C = 0;
-    k->unk57E = 0;
-    k->rider = NULL;
-    k->unk598 = 2;
-    k->unk59C = k;
-    k->unk5A0 = 0;
-    k->unk5A4 = 2;
-    k->unk5A8 = k;
-    k->unk5AC = 0;
-    k->unk5B4 = 0;
-    k->unk5B6 = 0;
-    k->unk5B8 = -1;
-    k->unk5C4 = 0;
-    k->unk5C8 = 0;
-    k->unk5CC = 0;
-    k->unk5D0 = 0;
-    k->unk580 = 0;
-    RR_vec3Zero(&k->unk5DC);
-    func_80065240(k->unk538);
-    k->unk538 = NULL;
-}
-
 // 2 of 173 differ: the ROM loads 0.5f into $f6, egcs reuses $f2 (19.0f's register).
 void RR_bikeRiderGetOff(Rider *r, Bike *k) {
     Vec3f off;

@@ -21,6 +21,7 @@ void RR_bodyClearForces(Body *b);
 void RR_bodyClearImpulses(Body *b);
 s32 RR_randI(s32 n);
 void func_80065240(void *p);
+void RR_objInit(Obj *o);
 void func_80063654(void *p);
 void RR_bodyLoadParams(Body *b, s32 kind);
 void func_80056144(s32 a, Bike *k);
@@ -116,12 +117,59 @@ void RR_bikeBodyReset(Body *b, s32 kind) {
     b->unk188 = 0;
 }
 
-// Not matching yet (register choice), attempt in nonmatching/bike.c. Its constants:
-const f32 D_800042F0 = 3.4028235e38f;
-const f32 D_800042F4 = 1.0f;
-const f32 D_800042F8 = 30.0f;
-const f32 D_800042FC = 0.2f;
-INCLUDE_ASM("asm/nonmatchings/bike", RR_bikeReset);
+void RR_bikeReset(Bike *k) {
+    k->unk20 = 3;
+    k->unk24 = 3;
+    RR_bikeBodyReset(&k->body, k->kind);
+    k->unk21C.x = 0.0f;
+    k->unk21C.y = 0.0f;
+    k->unk21C.z = 1.0f;
+    k->unk228 = 0.0f;
+    k->unk22C = 0.0f;
+    RR_objInit(&k->wheel[0]);
+    RR_objInit(&k->wheel[1]);
+    k->unk308 = 0;
+    k->unk310 = k->unk30C;
+    k->unk314 = 0.0f;
+    k->unk318 = 3.4028235e38f;
+    k->unk31C = 0.0f;
+    k->unk320 = 3.4028235e38f;
+    RR_vec3Zero(&k->unk53C);
+    k->unk548 = 30.0f;
+    k->unk54C = 1.0f;
+    k->unk550 = 0.0f;
+    k->unk554 = 0.0f;
+    k->unk558 = 0.0f;
+    k->unk55C = 0.0f;
+    k->unk568 = &D_800A55D0[k->kind];
+    k->unk56C = 0.2f;
+    k->unk570 = 0;
+    k->unk572 = 1;
+    k->unk574 = 0;
+    k->unk576 = 0;
+    k->unk57A = 0;
+    k->unk578 = 0;
+    k->unk57C = 0;
+    k->unk57E = 0;
+    k->rider = NULL;
+    k->unk598 = 2;
+    k->unk59C = k;
+    k->unk5A0 = 0;
+    k->unk5A4 = 2;
+    k->unk5A8 = k;
+    k->unk5AC = 0;
+    k->unk5B4 = 0;
+    k->unk5B6 = 0;
+    k->unk5B8 = -1;
+    k->unk5C4 = 0;
+    k->unk5C8 = 0;
+    k->unk5CC = 0;
+    k->unk5D0 = 0;
+    k->unk580 = 0;
+    RR_vec3Zero(&k->unk5DC);
+    func_80065240(k->unk538);
+    k->unk538 = NULL;
+}
 
 void RR_bikeInit(Bike *k, s32 model, s32 a2) {
     k->unk0 = a2;
