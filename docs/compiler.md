@@ -138,6 +138,15 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   reused the argument (`t = t * sign;` in `quat_slerp`).
 - **Store order follows source order.** `quat_to_matrix` fills its matrix column by column.
 
+- **A global read before pointer stores:** copy it into a local first (`head = D_800BACD0;`).
+  This works around the alias difference once, but not when the ROM rereads it every loop pass.
+- **Switch case order sets the code layout.** Keep cases separate (`case 0x10:` and
+  `case 0x11:` with their own bodies) when the ROM's decision tree tests them separately.
+- **`if (n) do { ... } while (...)`** instead of `while` can fix prologue order.
+- **Index form `ref[i]`** rather than `ref++` gives two pointer induction variables.
+- **sncmp counts look worse than they are when our function is shorter or longer:** it picks the
+  best-aligned start, so everything after the size change shows as different.
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`obj_find_cell`): the ROM loads a global as
