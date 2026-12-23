@@ -97,7 +97,8 @@ segments:
       - [0x1B50, .rodata, link]
       - [0x1B5C, rodata]    # one zero word: end of the link file's rodata
       - [0x1B60, .rodata, sprite]
-      - [0x1C90, rodata]    # the next files'
+      - [0x1C90, .rodata, save]
+      - [0x1DB4, rodata]    # "ROAD RASH 64" (RR_saveWrite's) and the end of the save file's rodata, then the next files'
       - [0x1F34, .rodata, frontend]
       - [0x1F78, rodata]    # legal text and pak messages, used only from .data
       - [0x2238, .rodata, frontend_b]
