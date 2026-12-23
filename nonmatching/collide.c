@@ -1,52 +1,5 @@
 // Attempts for collide.c's unmatched functions (types and prototypes: see src/collide.c).
 
-// func_8004940C: 71 of 169 differ: the ROM keeps more loop pointers on the stack (radius
-// pointers, &h->normal); tried radius pointer locals and an &h->normal local (78-139).
-// The do/while + `Hit *hp` shape that fixed func_800499E0 was not tried here yet.
-s32 func_8004940C(CBody *a, CBody *b, Hit *h) {
-    s32 *na = &a->body.unk2C;
-    s32 *nb = &b->body.unk2C;
-    SphereSet *pa = &a->prev;
-    SphereSet *pb = &b->prev;
-    SphereSet *ca = &a->cur;
-    SphereSet *cb = &b->cur;
-    Vec3f qa, qb;
-    f32 best = 1.0f;
-    s32 hit = 0;
-    s32 i, j;
-    f32 t;
-
-    if (a->body.unk188 == 0) {
-        RR_bodySpheresUpdate(a);
-    }
-    if (b->body.unk188 == 0) {
-        RR_bodySpheresUpdate(b);
-    }
-    h->depth = 0.0f;
-    for (i = 0; i < *na; i++) {
-        for (j = 0; j < *nb; j++) {
-            if (RR_vec3DistanceSq(&pa->p[i], &pb->p[j]) < (CB_RADIUS(a)[i] + CB_RADIUS(b)[j]) * (CB_RADIUS(a)[i] + CB_RADIUS(b)[j])) {
-                t = 0.0f;
-            } else {
-                t = RR_sphereSweepTime(&pa->p[i], &ca->p[i], CB_RADIUS(a)[i], &pb->p[j], &cb->p[j], CB_RADIUS(b)[j]);
-            }
-            if (0.0f <= t && t < best) {
-                hit = 1;
-                best = t;
-                h->i = i;
-                h->j = j;
-                h->t = t;
-                RR_vec3Lerp(&pa->p[i], &ca->p[i], &qa, t);
-                RR_vec3Lerp(&pb->p[j], &cb->p[j], &qb, t);
-                RR_vec3Lerp(&qa, &qb, &h->pos, CB_RADIUS(a)[i] / (CB_RADIUS(a)[i] + CB_RADIUS(b)[j]));
-                RR_vec3Sub(&qa, &qb, &h->normal);
-                RR_vec3Normalize(&h->normal);
-            }
-        }
-    }
-    return hit;
-}
-
 // func_800496B0: same loop shape as func_8004940C, not tuned (166 of 204).
 f32 func_800496B0(CBody *a, CBody *b) {
     s32 *na = &a->body.unk2C;

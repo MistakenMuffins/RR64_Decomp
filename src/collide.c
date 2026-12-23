@@ -238,12 +238,55 @@ s32 func_80049358(Body *a, Prop *p, Vec3f *n, f32 d) {
     return 1;
 }
 
-// Constants of the asm functions func_8004940C - func_8004A6E8 (rodata migration is off).
-const f32 D_80004BB8 = 1.0f;
+
+s32 func_8004940C(CBody *a, CBody *b, Hit *h) {
+    s32 *na = &a->body.unk2C;
+    s32 *nb = &b->body.unk2C;
+    SphereSet *pa = &a->prev;
+    SphereSet *pb = &b->prev;
+    SphereSet *ca = &a->cur;
+    SphereSet *cb = &b->cur;
+    Vec3f qa, qb;
+    f32 best = 1.0f;
+    s32 hit = 0;
+    s32 i, j;
+    f32 t;
+
+    if (a->body.unk188 == 0) {
+        RR_bodySpheresUpdate(a);
+    }
+    if (b->body.unk188 == 0) {
+        RR_bodySpheresUpdate(b);
+    }
+    h->depth = 0.0f;
+    for (i = 0; i < *na; i++) {
+        f32 *ra = CB_RADIUS(a);
+        f32 *rb = CB_RADIUS(b);
+
+        for (j = 0; j < *nb; j++) {
+            if (RR_vec3DistanceSq(&pa->p[i], &pb->p[j]) < (ra[i] + rb[j]) * (ra[i] + rb[j])) {
+                t = 0.0f;
+            } else {
+                t = RR_sphereSweepTime(&pa->p[i], &ca->p[i], ra[i], &pb->p[j], &cb->p[j], rb[j]);
+            }
+            if (0.0f <= t && t < best) {
+                hit = 1;
+                best = t;
+                h->i = i;
+                h->j = j;
+                h->t = t;
+                RR_vec3Lerp(&pa->p[i], &ca->p[i], &qa, t);
+                RR_vec3Lerp(&pb->p[j], &cb->p[j], &qb, t);
+                RR_vec3Lerp(&qa, &qb, &h->pos, ra[i] / (ra[i] + rb[j]));
+                RR_vec3Sub(&qa, &qb, &h->normal);
+                RR_vec3Normalize(&h->normal);
+            }
+        }
+    }
+    return hit;
+}
+
 const f32 D_80004BBC = 1.0f;
-
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004940C);
-
 INCLUDE_ASM("asm/nonmatchings/collide", func_800496B0);
 
 f32 func_800499E0(CBody *a, Prop *p) {
