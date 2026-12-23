@@ -1,0 +1,226 @@
+#ifndef BIKE_H
+#define BIKE_H
+
+// Bikes and riders.
+#include "common.h"
+#include "body.h"
+#include "obj.h"
+
+struct Rider;
+
+typedef struct BikeModel {
+    s32 unk0;
+    u8 pad4[4];
+    s32 unk8;
+    u8 padC[0x1A];
+    u16 unk26;
+    u8 pad28[0xF0];
+} BikeModel;   // 0x118 bytes
+
+typedef struct Bike {
+    s32 unk0;
+    BikeModel *model;
+    s32 unk8;
+    s32 kind;
+    u8 unk10[0x10];
+    s32 unk20;
+    u32 unk24;
+    Body body;
+    u8 pad1B4[0x68];
+    Vec3f unk21C;
+    f32 unk228;
+    f32 unk22C;
+    Obj wheel[2];
+    u16 unk308;
+    u8 pad30A[2];
+    f32 unk30C;
+    f32 unk310;
+    f32 unk314;
+    f32 unk318;
+    f32 unk31C;
+    f32 unk320;
+    u8 pad324[0x214];
+    void *unk538;
+    Vec3f unk53C;
+    f32 unk548;
+    f32 unk54C;
+    f32 unk550;
+    f32 unk554;
+    f32 unk558;
+    f32 unk55C;
+    u8 pad560[8];
+    void *unk568;
+    f32 unk56C;
+    u16 unk570;
+    u16 unk572;
+    u16 unk574;
+    u16 unk576;
+    u16 unk578;
+    u16 unk57A;
+    u16 unk57C;
+    u16 unk57E;
+    u16 unk580;
+    u8 pad582[2];
+    struct Rider *rider;
+    u8 pad588[0x10];
+    s32 unk598;
+    struct Bike *unk59C;
+    s32 unk5A0;
+    s32 unk5A4;
+    struct Bike *unk5A8;
+    s32 unk5AC;
+    s32 unk5B0;
+    u16 unk5B4;
+    u16 unk5B6;
+    s32 unk5B8;
+    s32 unk5BC;
+    u8 pad5C0[4];
+    s32 unk5C4;
+    s32 unk5C8;
+    s32 unk5CC;
+    s32 unk5D0;
+    s32 unk5D4;
+    f32 unk5D8;
+    Vec3f unk5DC;
+} Bike;
+
+// One of the rider's two contact points (0xC8 bytes).
+typedef struct RiderPoint {
+    u16 unk0;
+    u8 pad2[2];
+    f32 unk4;
+    f32 unk8;
+    f32 unkC;
+    u8 pad10[0x10];
+    u32 unk20;
+    u32 unk24;
+    f32 unk28;
+    u8 pad2C[4];
+    f32 unk30;
+    u8 pad34[0xC];
+    Vec3f unk40;
+    Vec3f unk4C;
+    Vec3f unk58;
+    Vec3f unk64;
+    Vec3f unk70;
+    Vec3f unk7C;
+    f32 unk88;
+    Vec3f unk8C;
+    Vec3f unk98;
+    Vec3f unkA4;
+    f32 unkB0;
+    f32 unkB4;
+    u8 padB8[8];
+    f32 unkC0;
+    u16 unkC4;
+    u8 padC6[2];
+} RiderPoint;
+
+typedef struct Rider {
+    s32 unk0;
+    BikeModel *model;
+    u8 pad8[4];
+    f32 unkC;
+    f32 unk10;
+    f32 unk14;
+    f32 unk18;
+    f32 unk1C;
+    f32 unk20;
+    f32 unk24;
+    f32 unk28;
+    f32 unk2C;
+    f32 unk30;
+    f32 unk34;
+    f32 unk38;
+    f32 unk3C;
+    f32 unk40;
+    u8 pad44[4];
+    f32 unk48;
+    f32 unk4C;
+    u8 pad50[8];
+    f32 unk58[6];
+    u8 pad70[8];
+    f32 unk78;
+    u8 pad7C[0x18];
+    f32 unk94;
+    f32 unk98;
+    f32 unk9C;
+    u8 padA0[0x18];
+    Vec3f unkB8;
+    Vec3f unkC4;
+    Vec3f unkD0;
+    Vec3f unkDC;
+    Vec3f unkE8;
+    u8 padF4[0xC];
+    s32 unk100;
+    s32 unk104;
+    Body body;
+    u8 pad294[0x68];
+    RiderPoint point[2];
+    s16 unk48C;
+    u8 pad48E[2];
+    f32 unk490;
+    f32 unk494;
+    f32 unk498;
+    u8 pad49C[0x10];
+    f32 unk4AC;
+    f32 unk4B0;
+    f32 unk4B4;
+    f32 unk4B8;
+    f32 unk4BC;
+    f32 unk4C0;
+    u8 pad4C4[4];
+    f32 unk4C8;
+    u8 pad4CC[0x28];
+    f32 unk4F4;
+    f32 unk4F8;
+    f32 unk4FC;
+    u8 pad500[0xC];
+    Vec3f unk50C;
+    Vec3f unk518;
+    Vec3f unk524;
+    Vec3f unk530;
+    Vec3f unk53C;
+    f32 unk548;
+    f32 unk54C;
+    u8 pad550[0xC];
+    f32 unk55C;
+    f32 unk560;
+    u8 pad564[0x12C];
+    u16 unk690;
+    u8 pad692[0x15E];
+    f32 unk7F0;
+    u8 pad7F4[2];
+    u16 unk7F6;
+    u16 unk7F8;
+    u8 pad7FA[2];
+    u16 unk7FC;
+    u8 pad7FE[2];
+    Bike *bike;
+    u8 pad804[0x14];
+    u16 unk818;
+    u16 unk81A;
+    u16 unk81C;
+    u8 pad81E[0x1A];
+    s16 unk838[16];
+    u8 pad858[4];
+    f32 unk85C;
+} Rider;
+
+// Compile-time offset checks.
+#define BIKE_ASSERT_OFFSET(T, f, o) typedef char T##_##f##_check[((u32)&((T *)0)->f == (o)) ? 1 : -1]
+BIKE_ASSERT_OFFSET(RiderPoint, unkC4, 0xC4);
+BIKE_ASSERT_OFFSET(Rider, unk98, 0x98);
+BIKE_ASSERT_OFFSET(Rider, body, 0x108);
+BIKE_ASSERT_OFFSET(Rider, point, 0x2FC);
+BIKE_ASSERT_OFFSET(Rider, unk48C, 0x48C);
+BIKE_ASSERT_OFFSET(Rider, unk4F8, 0x4F8);
+BIKE_ASSERT_OFFSET(Rider, unk54C, 0x54C);
+BIKE_ASSERT_OFFSET(Rider, unk690, 0x690);
+BIKE_ASSERT_OFFSET(Rider, unk7F0, 0x7F0);
+BIKE_ASSERT_OFFSET(Rider, unk7FC, 0x7FC);
+BIKE_ASSERT_OFFSET(Rider, bike, 0x800);
+BIKE_ASSERT_OFFSET(Rider, unk85C, 0x85C);
+BIKE_ASSERT_OFFSET(Rider, unk838, 0x838);
+
+#endif

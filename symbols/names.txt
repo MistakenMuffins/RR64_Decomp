@@ -450,3 +450,6 @@ RR_bikeRiderGetOff = 0x80037554;    // (rider, bike): splits the bodies again; t
 RR_bikeRiderMergeMass = 0x80037808; // (rider, bike): adds the bike's mass to the rider's body, rescales inertia, copies it to the bike
 RR_bikeRiderGetOn = 0x800378B4;     // (rider, bike): links the two, merges the masses
 RR_bikeEvent = 0x80037960;          // (bike, event): 1-16; most count a per-rider tally (max 4); returns 1 if taken
+RR_riderIntegrateAngular = 0x80038640;  // (rider): RR_bodyIntegrateAngular for the rider's body; some states never rest
+RR_riderPointAddForce = 0x8003980C;     // (rider, point): the point's force (in its axes) into the rider's accumulators
+RR_riderPointAddTorque = 0x80039960;    // (rider, point): the torque of the point's force about the body
