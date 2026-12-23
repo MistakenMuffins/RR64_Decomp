@@ -23,7 +23,7 @@ f32 RR_vec2Length(Vec2f *v);
 f32 RR_clampF(f32 x, f32 min, f32 max);
 void func_8004F52C(Vec2f *out, Racer *r);
 f32 func_8004F2D0(Racer *r);
-void func_80012A30(Vec2f *src, Vec2f *dst);
+void func_80012A30(Vec3f *src, Vec2f *dst);
 f32 RR_bezier2Radius(Vec2f *a, Vec2f *b, Vec2f *c, f32 t);
 f32 RR_randF(f32 max);
 void func_8003F0E8(Rider *r);
@@ -111,7 +111,7 @@ void func_8004EB6C(Racer *r) {
         seg = func_8005A9DC(r);
         if (seg != -1) {
             idx = seg;
-            func_80012A30((Vec2f *)&rd->unkDC, &f->dir);
+            func_80012A30(&rd->unkDC, &f->dir);
             if (!RR_pathCross(r, (Vec2f *)&bk->body.pos, &idx, &f->dist, &f->t, &out, &f->dir)) {
                 return;
             }

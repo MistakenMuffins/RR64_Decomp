@@ -62,8 +62,8 @@ void RR_vec2Copy(Vec2f *src, Vec2f *dst) {
     dst->y = src->y;
 }
 
-// Same code as RR_vec2Copy; the original probably had three names for it.
-void func_80012A30(Vec2f *src, Vec2f *dst) {
+// The x and y of a 3D vector.
+void func_80012A30(Vec3f *src, Vec2f *dst) {
     dst->x = src->x;
     dst->y = src->y;
 }

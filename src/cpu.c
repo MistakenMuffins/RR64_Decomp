@@ -38,7 +38,7 @@ s32 RR_wrapI(s32 x, s32 lo, s32 hi);
 char *RR_strCopyN(char *dst, char *src, s32 n);
 void RR_vec3Zero(Vec3f *v);
 void RR_vec2Copy(Vec2f *src, Vec2f *dst);
-void func_80012A30(Vec2f *src, Vec2f *dst);
+void func_80012A30(Vec3f *src, Vec2f *dst);
 void func_80040558(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
 s32 func_800507B0(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
 void func_80063B50(u16 *counts, s32 event, char *name, s32 kind);
@@ -542,7 +542,7 @@ void RR_cpuFollowPath(Racer *r) {
             seg = func_8005A9DC(r);
             if (seg != -1) {
                 idx = seg;
-                func_80012A30((Vec2f *)&rd->unkDC, &f->dir);
+                func_80012A30(&rd->unkDC, &f->dir);
                 if (RR_pathCross(r, (Vec2f *)&bk->body.pos, &idx, &f->dist, &f->t, &out, &f->dir)) {
                     if (func_80052038(r)) {
                         f->seg = idx;
