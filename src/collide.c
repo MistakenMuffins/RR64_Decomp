@@ -800,12 +800,99 @@ f32 func_8004C8F4(Body *a, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
     return max;
 }
 
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004CBFC);
+// The rider's version of func_8004C8F4. Spheres 1 and 2 see the box 0.15 lower. A loose rider
+// coming over the top is thrown up and back once (unk818) instead of just bouncing off.
+f32 func_8004CBFC(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
+    Body *b = &rd->body;
+    s32 *n = &b->spheres.count;
+    SphereSet *prev = &b->prev;
+    SphereSet *cur = &b->cur;
+    Hit h;
+    Hit *hp = &h;
+    Vec3f c, q, nrm, nn, iv, old;
+    f32 depth;
+    f32 max = 0.0f;
+    s32 i;
+    f32 t, imp, full;
 
-// Constants of the asm functions func_8004CBFC - func_8004E2D8.
-const f32 D_80004CA4 = 1.0f;
-const f32 D_80004CA8 = 0.150000006f;
-const f32 D_80004CAC = 1.0f;
+    t = func_8004C308(&b->pos, &b->pos_next, b->unk8, v0, v1, k, &nn, &depth);
+    if (t < 0.0f || 1.0f < t) {
+        return max;
+    }
+    if (b->unk188 == 0) {
+        RR_bodySpheresUpdate(b);
+    }
+    full = hgt;
+    for (i = 0; i < *n; i++) {
+        if (i == 1 || i == 2) {
+            hgt = full - 0.15f;
+        } else {
+            hgt = full;
+        }
+        t = func_8004C308(&b->prev.p[i], &b->cur.p[i], bodyRadii(b)[i], v0, v1, k, &nrm, &depth);
+        if (0.0f <= t && t < 1.0f) {
+            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            if (v0->z - bodyRadii(b)[i] <= q.z && q.z <= v0->z + hgt + bodyRadii(b)[i]) {
+                hp->t = t;
+                RR_vec3Copy(&q, &c);
+                hp->i = i;
+                RR_vec3Copy(&nrm, &hp->normal);
+                RR_vec3Copy(&nrm, &nn);
+                hp->pos.x = c.x - nrm.x * bodyRadii(b)[i];
+                hp->pos.y = c.y - nrm.y * bodyRadii(b)[i];
+                hp->pos.z = c.z;
+                if (t == 0.0f) {
+                    hp->depth = depth;
+                } else {
+                    hp->depth = 0.0f;
+                }
+                RR_vec3Copy(&nn, &hp->normal);
+                if ((RR_vec3Dot(&nn, &rd->unkB8) <= D_800A2188 || v0->z + hgt < b->pos.z || rd->unk818 != 0)
+                    && v0->z + hgt < b->pos.z + D_800A2174 && func_80048A1C(rd)) {
+                    if (rd->unk818 != 0) {
+                        continue;
+                    }
+                    imp = -RR_vec3Dot(&rd->body.vel, &hp->normal);
+                    if (imp < 0.0f) {
+                        imp = 0.0f;
+                    }
+                    imp = D_800A2170 + D_800A216C * imp;
+                    imp *= b->mass;
+                    nn.z = D_800A2168;
+                    RR_vec3Normalize(&nn);
+                    RR_vec3Scale(&nn, &iv, imp);
+                    iv.z -= b->mass * b->vel.z;
+                    if (iv.z < 0.0f) {
+                        imp = 0.0f;
+                    } else {
+                        imp = RR_vec3Length(&iv);
+                    }
+                    RR_vec3Scale(&nn, &iv, imp);
+                    RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
+                    rd->unk818 = 1;
+                } else if (i == 0) {
+                    if (func_800784B4(rd->inst)) {
+                        func_80078588(&hp->pos, &b->vel, &hp->normal, rd->racer->unk26);
+                    }
+                    RR_vec3Copy(&b->impulse, &old);
+                    imp = RR_bodyImpulse(b, hp, 1.02f);
+                    RR_vec3Sub(&b->impulse, &old, &iv);
+                    RR_vec3Add(&rd->unkF4, &iv, &rd->unkF4);
+                } else {
+                    imp = RR_bodyImpulse(b, hp, 1.02f);
+                }
+                if (max < imp) {
+                    max = imp;
+                }
+            }
+        }
+    }
+    return max;
+}
+
+// Constants of the asm functions func_8004D168 - func_8004E2D8.
 const f32 D_80004CB0 = 1.0f;
 const f32 D_80004CB4 = -137.314163f;
 const f32 D_80004CB8 = -137.314163f;
