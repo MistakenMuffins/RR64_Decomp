@@ -179,5 +179,5 @@ s32 RR_objFindItem(Obj *o) {
     return 1;
 }
 
-// Not matched yet; see nonmatching/RR_objFindGround.c for the best attempt.
+// Not matched yet; see nonmatching/obj_find_ground.c for the best attempt.
 INCLUDE_ASM("asm/nonmatchings/code_15080", RR_objFindGround);
