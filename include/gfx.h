@@ -27,6 +27,7 @@ typedef union Vp {
 typedef struct ViewportList {
     u8 pad0[0x100];
     Vp vp[4];               // one per view
+    Gfx gfx[0];             // 0x140: the frame's display list
 } ViewportList;
 
 extern Gfx *g_gfx_head;     // next free command

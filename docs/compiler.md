@@ -222,6 +222,11 @@ What has moved registers or instructions so far, when the logic was already righ
 - **The ROM shares one register for `lui %hi` and an `lbu` value:** the global is one byte. Declare it
   `extern u8 g_cont_pattern;` (`frontend.c`); see "-G1".
 - **A jump table makes the C file's rodata 8-aligned** (egcs emits `.align 3`).
+- **A global's name can change the code.** gcse gives out new registers in the order of a hash table,
+  and a symbol's hash comes from the text of its name. So any rename needs a full build. If the only
+  difference left is swapped stack slots of spilled values, give the globals involved proper names:
+  `RR_multiSetupRender` only matches with `g_menu_slide_x`, and `func_8000A550` with
+  `g_fog_col_red`, `g_fog_col_green` and `g_fog_col_blue`.
 - **Identical string literals are merged within one C file**, so functions sharing a literal
   have to be in the same file.
 

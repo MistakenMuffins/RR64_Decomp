@@ -15,6 +15,10 @@ typedef struct OSMesgQueue {
     OSMesg *msg;
 } OSMesgQueue;
 
+typedef struct OSIoMesg {
+    u8 data[0x18];
+} OSIoMesg;
+
 typedef struct OSThread {
     u8 data[0x1B0];
 } OSThread;

@@ -4,16 +4,9 @@
 // RR_pakScan reads every file of ours into g_save_slots and works out which slots are free;
 // RR_saveWrite and RR_saveRead use it. func_8000C0C8..func_8000C6A8 wrap the osPfs calls.
 #include "common.h"
+#include "pad.h"
 #include "race.h"
 #include "text.h"
-
-typedef struct PfsState {
-    u32 file_size;
-    u32 game_code;
-    u16 company_code;
-    u8 ext_name[4];
-    u8 game_name[16];
-} PfsState; // 0x20
 
 extern void func_8000B8BC(void);
 extern void func_8000C050(u8 *src, u8 *dst, s32 n);

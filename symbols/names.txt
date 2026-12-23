@@ -636,3 +636,12 @@ RR_nearestRacersReset = 0x80061B4C;
 RR_collidePlacedRun = 0x80061BBC;    // static grid against the instances of D_800A1460
 RR_collideStaticRun = 0x80062594;    // static grid against scenery and walls, then RR_collidePlacedRun
 RR_collideAll = 0x80063504;          // once per frame
+
+// ---- Boot, video, controllers and ROM loading (main.c, video.c, pad.c, load.c) ----
+g_idle_stack = 0x800AA420;         // u64[0x200]: the idle thread's stack
+g_game_stack = 0x800AB5D0;         // u64[0x200]: the game thread's stack
+g_render_stack = 0x800AE7B8;       // u64[0x400]: the render thread's stack
+g_load_stack = 0x800B0AD8;         // u64[0x100]: the ROM loader thread's stack
+g_fog_col_red = 0x8009CC9C;        // s32: colour the screen is cleared to, and of the fog
+g_fog_col_green = 0x8009CCA0;
+g_fog_col_blue = 0x8009CCA4;

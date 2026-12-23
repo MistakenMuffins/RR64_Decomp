@@ -68,7 +68,12 @@ segments:
     follows_vram: entry
     bss_size: 0x3F440   # entry clears 0x800A98C0..0x800E8D00
     subsegments:
-      - [0x1040, rodata]
+      - [0x1040, rodata]    # SN debug stub: jump table and end of the file's rodata ("\x07.40fake")
+      - [0x1070, .rodata, video]
+      - [0x11A4, rodata]    # three stray words (0x04000000, "\x07.35fake"): end of the video file's rodata
+      - [0x11B0, rodata]    # "Other Game" (used only from .data)
+      - [0x11BC, .rodata, pad]
+      - [0x11C0, rodata]
       - [0x1900, .rodata, vec]
       - [0x1974, rodata]    # three stray words ("e.eos", 0, 0x960D): end of the vector file's rodata
       - [0x1980, .rodata, code_15080]
@@ -148,7 +153,15 @@ segments:
       - [0x6BE0, rodata]
       - [0x6D60, .rodata, collide_game]
       - [0x6E60, rodata]
-      - [0x9230, asm]
+      - [0x9230, asm]    # SN Systems' debug stub: C from another compiler, then hand-written exception code
+      - [0xAB60, c, main]
+      - [0xAC58, textbin]    # 8 bytes, "bject\x05N6": end of the main file, not code
+      - [0xAC60, c, video]
+      - [0xBECC, textbin]    # 4 bytes, "nima": end of the video file, not code
+      - [0xBED0, c, pad]
+      - [0xD320, c, load]
+      - [0xDCB8, textbin]    # 8 bytes, "MPED_AUT": end of the load file, not code
+      - [0xDCC0, asm]
       - [0x13470, c, vec]
       - [0x1507C, textbin]    # 4 bytes (0xC): end of the vector file, not code
       - [0x15080, c, code_15080]

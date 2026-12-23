@@ -6,10 +6,6 @@
 #include "common.h"
 #include "sched.h"
 
-typedef struct OSIoMesg {
-    u8 data[0x18];
-} OSIoMesg;
-
 // The music library's start-up config (libmus musConfig).
 typedef struct MusConfig {
     u32 control_flag;
