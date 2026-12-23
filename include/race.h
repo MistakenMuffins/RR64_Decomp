@@ -39,6 +39,8 @@ typedef struct RacerInfo {
     s32 unk60;              // and which one (-1: the slow riding pose)
 } RacerInfo;
 
+typedef char RacerInfo_size_check[(sizeof(RacerInfo) == 0x64) ? 1 : -1];
+
 typedef struct TrackPos {
     Racer *unk0;
     f32 dist;

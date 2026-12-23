@@ -7,8 +7,8 @@
 s32 RR_randI(s32 n);
 
 extern StateVolume g_music_state_levels[];
-extern s32 D_800D5C68;      // options, 0 - 10: levels 2 and 3 (races, intros, the demo)
-extern s32 D_800D5C6C;      // options, 0 - 10: level 1 (loading and pre-race)
+extern s32 D_800D5C68;      // option "Elsewhere", 0 - 10: levels 2 (menus, before and after a race) and 3 (intro, demo)
+extern s32 D_800D5C6C;      // option "In Game", 0 - 10: level 1 (races: states 18, 19, 23, 24, 28, 29)
 // What the target volume was last worked out for.
 extern s32 D_800A4968;      // g_state
 extern s32 D_800A496C;      // D_800D5C6C
