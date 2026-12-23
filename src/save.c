@@ -98,7 +98,67 @@ s32 RR_saveSlotInfo(s32 slot, char *name, s32 *a, s32 *b) {
 
 INCLUDE_ASM("asm/nonmatchings/save", RR_pakScan);
 
-INCLUDE_ASM("asm/nonmatchings/save", RR_saveWrite);
+s32 RR_saveWrite(s32 slot, SaveSlot *data) {
+    u8 game_name[0x20];
+    u8 ext[8];
+    s32 err;
+    s32 i;
+
+    if (g_save_state[slot] == 0) {
+        return -1;
+    }
+    func_8000B8BC();
+    if (g_pak_error != 0) {
+        return g_pak_error;
+    }
+    err = RR_pakScan();
+    if (err == 0 && (err = func_8000C124(0, &g_pak_max_files, D_800C05B0)) == 0) {
+        err = func_8000C224(0, &g_pak_free);
+        if (err == 7 || g_pak_free == 0) {
+            D_800C0448 = 1;
+            err = 0;
+        }
+        if (err == 0) {
+            err = func_8000C5D0(0, g_pak_states, g_pak_errs, g_pak_max_files);
+        }
+        if (err != 0) {
+            RR_pakSetError(err);
+        } else {
+            D_800C07C0 = 1;
+            g_pak_our_files = 0;
+            func_8000C0C8(D_800011B4, game_name, 0xD);
+            ext[0] = slot + 0x1A;
+            for (i = 0; i < g_pak_max_files; i++) {
+                if (g_pak_errs[i] == 0 && g_pak_states[i].company_code == 0x3738 &&
+                    g_pak_states[i].game_code == 0x4E524F45 && g_pak_states[i].ext_name[0] == ext[0]) {
+                    err = func_8000C518(0, g_pak_states[i].company_code, 0x4E524F45,
+                                        g_pak_states[i].game_name, g_pak_states[i].ext_name);
+                    g_save_state[slot] = 1;
+                    if (err != 0) {
+                        goto fail;
+                    }
+                }
+            }
+            _bzero(g_pak_buffer, 0x100);
+            data->version = 4;
+            data->checksum = 0;
+            data->checksum = RR_saveChecksum(data);
+            _bcopy(data, g_pak_buffer, 0xF8);
+            err = func_8000C3AC(0, game_name, ext, 0x100, g_pak_buffer);
+            D_800C07C0 = 0;
+            D_800C0440 = 0;
+            D_800C0444 = 0;
+            D_800C0460 = 0;
+            g_pak_error = 0;
+        }
+        if (err == 0) {
+            return 1;
+        }
+    }
+fail:
+    RR_pakSetError(err);
+    return err;
+}
 
 s32 RR_saveRead(s32 slot, SaveSlot *data) {
     s32 err;
