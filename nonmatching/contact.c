@@ -9,6 +9,13 @@
 // gets 3 off, but the ROM adds (u + v) + w, so that rounds differently and is not the answer.
 // Tried: orders of the terms, factors, det and the three results, named products and
 // coefficients, 1.0f / det before or after.
+// Second session (about 4,600 variants, still 7 off): the solve in a nested block changes nothing;
+// the results must be in the order z, y, x and zero set before w. With single-use
+// products computed as tw, tv, tu, then (tu + tv + tw) * inv, the z products come out as w, v, u:
+// u's last, as in the ROM, but w and v swapped and other float registers (26 off). The ROM has the u product and its sum
+// in $f12, det in $f4 and v's coefficient in $f14; that version has $f8, $f14 and $f12. tv, tw, tu is 53 off or worse. As soon as
+// the sum is one variable set several times it gets $f12 and the rest falls into place, but
+// egcs's first scheduling pass then moves the u product back to the front (this attempt).
 void func_80043220(Rider *r) {
     Body *b = &r->body;
     Vec3f a, c, d, tc, f, g, m;
