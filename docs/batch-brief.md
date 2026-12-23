@@ -44,6 +44,7 @@ Windows host; WSL Ubuntu runs the toolchain. main segment vram = rom + 0x7FFFF40
 - Check every 4-byte "function" splat makes: it is often the stray file-end word.
 - ROM keeps `&b->count` in a register: `s32 *n = &b->unk2C;` and loop on `*n`. Local struct reached through a saved register: `T *hp = &h;`. Float compare load order: `a->z >= p.z` loads a->z first.
 - Float constant reused from a saved register: write the literal at each use. Float literals must round exactly (only the full build checks them).
+- A flag cleared in an outer loop's delay slot: make it the loop's first statement; `if (n) {...} n++;` not `if (n++)`. A load before a run of zero stores goes first in the source.
 - Time-box: a function still off after a handful of tries -> park it, move on.
 
 ## Rules

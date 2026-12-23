@@ -331,6 +331,16 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   `1.0f / 900.0f`; write `0.0011111112f`. sncmp masks literals: only the full build catches it.
 - **The ROM branches back to an earlier `return 0` block:** `if (x >= 3) { ...; return 1; }
   return 0;` lets egcs merge the returns.
+- **A flag the ROM clears in the outer loop's `blez` delay slot:** make `found = 0;` the first
+  statement inside the outer loop, and write `if (n) {...} n++;` rather than `if (n++)`
+  (fixed five path functions together, 70 → 0).
+- **Branches ending in `return f(X.x - p.x, ...)` with different X:** egcs merges the tails
+  itself; write early returns in the ROM's block order.
+- **Search loops that look unoptimised** (no strength reduction, field reloaded each pass): a
+  `goto` loop gets closest, but not exact (park).
+- **A load the ROM does before a run of zero stores** goes first in the source. A table base
+  taken into a local (`t = D_8009F260; ta = t + 4; tb = t + 12;`) plus a fresh variable for a
+  sum fixed one function (64 → 0).
 - **A parked function that owns all of a file's rodata** (and the C functions have none): no
   `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
   later moves the constants into C.
