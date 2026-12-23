@@ -368,7 +368,7 @@ RR_audioSchedInit = 0x8002134C;    // music scheduler hook: become a scheduler c
 RR_audioWaitRetrace = 0x800213B4;  // music scheduler hook: wait for a retrace message
 RR_audioRunTask = 0x80021414;      // music scheduler hook: run one audio task, wait for it
 
-// ---- Front end (src/frontend.c, src/frontend_b.c, src/frontend_c.c) -------------
+// ---- Front end (src/frontend.c, src/frontend_b.c .. src/frontend_e.c) -----------
 RR_colorCopy = 0x80021500;          // (dst, src): copies a u8 rgba
 RR_colorPulse = 0x80021524;         // (f32 a[4], f32 b[4]): blends a and b by cos(g_clock * 10) into g_pulse_color
 RR_menuStickToDpad = 0x80021728;    // sets the d-pad bits of g_menu_buttons for a pushed stick, every 0.05 s
@@ -380,6 +380,24 @@ RR_codeRewardRender = 0x80022C90;  // (asm) "Congratulations! Try this code:" un
 RR_optionsMenuRender = 0x80023860; // (asm) options: control setup, music volume, resolution, credits
 RR_bikePreviewDraw = 0x800247C4;   // bike picture on shadow bars, or the turning 3D model
 RR_bikeStatsDraw = 0x80025350;     // (x, y): bike name and Acceleration/Handling/Durability bars
+RR_raceSetupRender = 0x800256C0;   // (asm) state 33: opponents/cops/traffic/pedestrians, race length, bike, " RACE"
+RR_gameSelectRender = 0x80026F8C;  // (asm) state 34: New Game / Load Game, Controller Pak checks and repair
+RR_multiSetupRender = 0x80027A90;  // (asm) state 35: multiplayer setup, Player 1-4 bike select, "Get Ready"
+RR_levelMenuRender = 0x80029DB8;   // (asm) state 47: Go Race! / Bike Shop / Save Game / Quit Game, save flow
+RR_nameEntryRender = 0x8002B7A8;   // (asm) state 44: "Enter Name:" letter grid, DONE / DELETE
+RR_bustedFineRender = 0x8002C13C;  // state 50: cop picture, "Fine: $n", A/Start -> next or state 0x36 when broke
+RR_repairBillRender = 0x8002C520;  // state 48: mechanic, "Parts and Labor: $n", the same way out
+RR_bustedCardRender = 0x8002C868;  // state 51: "Busted" over the menu frame (sprites 0x12/0x13)
+RR_wreckedCardRender = 0x8002CA08; // state 49: "Wrecked" over the menu frame
+RR_gameOverRender = 0x8002CBA8;    // state 54: "Game Over", " BUMMER"
+RR_bikeIsThrasher = 0x8002CD4C;    // (bike): bike < 12, the Thrashers' bikes (guess from the bike shop's gang offers)
+RR_bikeIsRumbler = 0x8002CD54;     // (bike): 12 <= bike < 24, the Rumblers' bikes
+RR_bikeShopRender = 0x8002CD60;    // (asm) state 46: buy a bike, "You need more money!", gang join/rejoin/switch offers
+RR_gangShopRender = 0x8002DC30;    // (asm) state 45: gang bike shop, "Win some races and maybe we'll let you join"
+RR_screenAdjustRender = 0x8002E5CC; // (asm) Normal/Wide/Letterbox Res, screen position with the C buttons
+RR_noControllerRender = 0x8002F050; // "No Controller / Please Power Off and Attach Controller"
+RR_frontendRender = 0x8002F14C;    // RR_menuInputUpdate, then switch (g_state) to the screen's render function
+g_cont_pattern = 0x800A98A0;       // u8: osContInit bit pattern (bit n: controller n+1 present)
 g_stick_x = 0x8009CDA0;            // s8[4]
 g_stick_y = 0x8009CDA4;            // s8[4]
 g_menu_buttons = 0x8009CDA8;       // u16[4]: buttons, with the stick folded into the d-pad bits
