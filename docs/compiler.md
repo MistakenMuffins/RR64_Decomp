@@ -220,6 +220,14 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **Rodata starting off-alignment:** a C file can define the asm neighbour's last constant
   (`const f32 D_80002718 = 98.0f;` in `frontend_c.c`) so its own doubles land 8-aligned.
 
+- **`li 2` in a `beqz` delay slot, then `li 1`:** `s32 pic = 2; if (roll < 50) pic = 1;`
+  (the ternary and if/else forms don't match).
+- **The ROM shares one register for `lui %hi` and an `lbu` value:** read through a fixed address
+  (`*(u8 *)0x800A98A0`, see `CONT_PATTERN` in `frontend_e.c`).
+- **A jump table makes the C file's rodata 8-aligned** (egcs emits `.align 3`).
+- **Identical string literals are merged within one C file**, so functions sharing a literal
+  have to be in the same file.
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`RR_objFindCell`): the ROM loads a global as

@@ -22,8 +22,7 @@ SECTION_NAMES = {".rdata": ".rodata", ".text": ".text", ".data": ".data",
                  ".bss": ".bss", ".sdata": ".sdata", ".sbss": ".sbss"}
 # LNK patch type -> (ELF reloc type, field)
 R_MIPS_32, R_MIPS_26, R_MIPS_HI16, R_MIPS_LO16 = 2, 4, 5, 6
-# 0x08: the words of a C switch's jump table (seen 2026-12-23; not yet in a full build, so the
-# first matched C switch confirms it).
+# 0x08: the words of a C switch's jump table (confirmed by RR_frontendRender, 2026-12-23).
 PATCH_TYPES = {0x08: R_MIPS_32, 0x10: R_MIPS_32, 0x5C: R_MIPS_26, 0x60: R_MIPS_HI16, 0x62: R_MIPS_LO16}
 
 
