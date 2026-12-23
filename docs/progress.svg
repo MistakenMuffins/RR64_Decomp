@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="1000" height="600" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
 <rect width="1000" height="600" fill="#0d1117"/>
-<text x="12" y="26" fill="#e6edf3" font-size="18" font-weight="600">Road Rash 64 decomp: 43.57% of game code matched</text>
-<text x="12" y="46" fill="#8b949e" font-size="12">614 of 1,227 functions matched, 4 parked · 2026-12-23 · green matched, amber parked, grey not started</text>
-<rect x="12.0" y="52" width="425.2" height="6" fill="#3fb950"/>
-<rect x="437.2" y="52" width="29.4" height="6" fill="#d29922"/>
+<text x="12" y="26" fill="#e6edf3" font-size="18" font-weight="600">Road Rash 64 decomp: 44.61% of game code matched</text>
+<text x="12" y="46" fill="#8b949e" font-size="12">617 of 1,227 functions matched, 1 parked · 2026-12-23 · green matched, amber parked, grey not started</text>
+<rect x="12.0" y="52" width="435.3" height="6" fill="#3fb950"/>
+<rect x="447.3" y="52" width="19.3" height="6" fill="#d29922"/>
 <rect x="466.7" y="52" width="521.3" height="6" fill="#30363d"/>
 <rect x="1.0" y="65.0" width="72.7" height="61.0" fill="#30363d" stroke="#0d1117" stroke-width="0.5"/>
 <rect x="73.7" y="65.0" width="62.2" height="61.0" fill="#30363d" stroke="#0d1117" stroke-width="0.5"/>
@@ -591,9 +591,9 @@
 <rect x="347.2" y="64.0" width="211.4" height="201.3" fill="none" stroke="#0d1117" stroke-width="2"/>
 <rect x="348.2" y="266.3" width="64.5" height="161.3" fill="#d29922" stroke="#0d1117" stroke-width="0.5"/>
 <rect x="348.2" y="427.6" width="64.5" height="35.1" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>
-<rect x="412.7" y="266.3" width="55.3" height="40.8" fill="#d29922" stroke="#0d1117" stroke-width="0.5"/>
+<rect x="412.7" y="266.3" width="55.3" height="40.8" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>
 <rect x="468.0" y="266.3" width="46.0" height="40.8" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>
-<rect x="513.9" y="266.3" width="43.6" height="40.8" fill="#d29922" stroke="#0d1117" stroke-width="0.5"/>
+<rect x="513.9" y="266.3" width="43.6" height="40.8" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>
 <rect x="412.7" y="307.1" width="37.2" height="37.9" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>
 <rect x="449.8" y="307.1" width="36.8" height="37.9" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>
 <rect x="486.6" y="307.1" width="36.6" height="37.9" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>
@@ -693,7 +693,7 @@
 <rect x="735.4" y="167.4" width="38.9" height="40.9" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>
 <rect x="774.2" y="121.4" width="35.9" height="43.6" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>
 <rect x="774.2" y="165.0" width="35.9" height="43.3" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>
-<rect x="810.1" y="121.4" width="37.9" height="37.0" fill="#d29922" stroke="#0d1117" stroke-width="0.5"/>
+<rect x="810.1" y="121.4" width="37.9" height="37.0" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>
 <rect x="848.0" y="121.4" width="23.7" height="37.0" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>
 <rect x="810.1" y="158.4" width="32.9" height="25.3" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>
 <rect x="810.1" y="183.7" width="32.9" height="24.6" fill="#3fb950" stroke="#0d1117" stroke-width="0.5"/>

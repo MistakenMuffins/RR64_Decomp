@@ -270,7 +270,7 @@ What has moved registers or instructions so far, when the logic was already righ
   --start-address/--stop-address`), and `diff -y`. Clearer than sncmp when counts shift.
 - **INCLUDE_ASM with a jump table, inside a C file's .rodata:** declare each target as
   `extern char L80040D0C[] asm("$L80040D0C");` and define `void *const jtbl_80004960[] = {...};`
-  in place (plus a zero word before it if the ROM pads to 8). Builds and matches (`rider.c`).
+  in place (plus a zero word before it if the ROM pads to 8).
 - **The ROM shares one call between if/else branches** (only a pointer argument differs): put
   the in-branch result in a temporary and do the arithmetic after the join (28 → 0).
 - **`lhu` and `lh` of the same field, `sll/sra` at a join:** use the struct field directly
