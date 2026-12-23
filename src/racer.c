@@ -7,30 +7,9 @@
 #include "common.h"
 #include "include_asm.h"
 #include "bike.h"
+#include "race.h"
+#include "racer.h"
 
-typedef struct RacerInfo {
-    u8 pad0[0x40];
-    s32 unk40;
-} RacerInfo;
-
-typedef struct RacerEC {
-    f32 unk0;
-    f32 unk4;
-} RacerEC;
-
-typedef struct Racer104 {
-    u8 pad0[0xA8];
-    f32 unkA8;
-    u8 padAC[8];
-    f32 unkB4;
-} Racer104;
-
-typedef struct TrackPos {
-    s32 unk0;
-    f32 dist;
-} TrackPos;
-
-extern TrackPos D_800D77A0[];
 extern s16 D_800D4920[];
 extern f32 D_800D4940[];
 extern Vec2f D_800D4978[];

@@ -5,38 +5,10 @@
 #include "common.h"
 #include "include_asm.h"
 #include "bike.h"
-
-// One path segment: a quadratic Bezier from a to b with control point c.
-typedef struct PathSeg {
-    Vec2f a;
-    Vec2f c;
-    Vec2f b;
-    s32 node;               // track node the segment starts at
-    f32 unk1C;              // lowest t
-    f32 unk20;              // highest t
-    u8 pad24[0x2C];
-} PathSeg;
-
-// A track node (0x10 bytes).
-typedef struct PathNode {
-    s32 unk0;
-    s32 unk4;
-    Vec2f pos;
-} PathNode;
-
-typedef struct PathInfo {
-    u8 pad0[8];
-    s32 end;                // last node
-    u8 padC[0x10];
-    s32 start;              // node the start segment begins at (0: none)
-} PathInfo;
+#include "race.h"
+#include "path.h"
 
 extern s32 D_800A21C0;      // start segment
-extern s32 D_800A21C4;      // segment count
-extern PathSeg *D_800A21C8;
-extern PathNode *D_800A6544;
-extern PathInfo D_800D7620;
-extern f32 D_800D7670;
 
 void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 s32 func_80017888(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *dist);
@@ -380,7 +352,7 @@ void func_80050F64(Racer *r) {
     RacerF0 *v = r->unkF0;
 
     if (v->unk0 < 0.0f) {
-        v->unk0 = D_800D7670;
+        v->unk0 = D_800D7620.unk50;
         r->unkF0->unk4 = r->rider->unk7EC;
     }
 }

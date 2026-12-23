@@ -10,7 +10,6 @@ f32 func_800458F0(f32 x, Vec3f *v, f32 mass);
 f32 func_80037AC0(Rider *r);
 f32 func_8003DE40(Rider *r);
 void func_8003D4F8(Rider *r, RiderPoint *p, f32 *a, f32 *b);
-extern f32 D_8009F260[];
 void func_800415E0(Rider *r);
 void func_80041F9C(Rider *r);
 void func_80042BB8(Rider *r);
@@ -536,7 +535,7 @@ const f32 D_80004AF8 = 0.5f;
 INCLUDE_ASM("asm/nonmatchings/contact", func_80045188);
 
 f32 func_800458F0(f32 x, Vec3f *v, f32 mass) {
-    f32 k = D_8009F260[0] * 0.06667f;
+    f32 k = D_8009F260.unk0[0] * 0.06667f;
 
     if (0.15f < x) {
         x = 0.15f;
@@ -557,15 +556,15 @@ void func_80045960(Rider *r) {
     RR_vec3Zero(&r->unkE8);
     if (r->unk100 == 8) {
         if (1.0f <= r->unk4D4) {
-            b->force.z -= r->body.mass * r->unkA0 * D_8009F260[1];
+            b->force.z -= r->body.mass * r->unkA0 * D_8009F260.unk0[1];
         } else {
-            b->force.z -= r->body.mass * (r->unk4D4 * r->unkA0 * D_8009F260[1] + (1.0f - r->unk4D4) * D_8009F260[0]);
+            b->force.z -= r->body.mass * (r->unk4D4 * r->unkA0 * D_8009F260.unk0[1] + (1.0f - r->unk4D4) * D_8009F260.unk0[0]);
         }
     } else {
-        b->force.z -= r->body.mass * r->unk9C * D_8009F260[0];
+        b->force.z -= r->body.mass * r->unk9C * D_8009F260.unk0[0];
         RR_vec3Copy(&r->body.vel_next, &v);
         len = RR_vec3Normalize(&v);
-        f = (D_8009F260[2] * len + D_8009F260[3] * len * len);
+        f = (D_8009F260.unk0[2] * len + D_8009F260.unk0[3] * len * len);
         f *= b->unk28;
         f *= r->unk508;
         b->force.x -= f * v.x;
@@ -573,7 +572,7 @@ void func_80045960(Rider *r) {
         b->force.z -= f * v.z;
         RR_vec3Copy(&r->body.ang_vel_next, &v);
         len = RR_vec3Normalize(&v);
-        f = (D_8009F260[2] * len + D_8009F260[3] * len * len);
+        f = (D_8009F260.unk0[2] * len + D_8009F260.unk0[3] * len * len);
         f *= b->unk28;
         b->torque.x -= f * v.x;
         b->torque.y -= f * v.y;

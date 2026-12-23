@@ -2,6 +2,7 @@
 // intro, the menu backdrop, the "Welcome to Level" screen and the per-state backdrops. The
 // original file goes on past 0x80022C90 (bigger menu screens, still asm).
 #include "common.h"
+#include "race.h"
 
 typedef struct SpriteBank SpriteBank;
 
@@ -36,11 +37,6 @@ void RR_buttonHintsDraw(char *a, char *b, char *c);
 void RR_textDrawEx(char *str, f32 x, f32 y, u8 r, u8 g, u8 b, u8 a, u8 r2, u8 g2, u8 b2, u8 a2,
                    s32 mode, s32 unk_56, s32 unk_57, f32 scale);
 
-typedef struct {
-    u8 pad[0x3C];
-    s32 level;
-} Unk800D6A40;
-
 extern u32 g_state_frames;
 extern u16 g_menu_buttons[4];
 extern u8 g_welcome_colors[24][3];
@@ -54,7 +50,6 @@ extern f32 D_8009E13C[4];
 extern f32 D_8009E14C[4];
 extern u8 D_800A7758[][8];
 extern Vec2f g_welcome_pos[24];
-extern Unk800D6A40 D_800D6A40;
 
 // State 1: three logos, the legal text, the Expansion Pak note, then the title page.
 void RR_introRender(void) {

@@ -6,95 +6,9 @@
 // and sets Racer104.unk0 to match.
 #include "common.h"
 #include "bike.h"
-
-typedef struct RacerInfo {
-    u8 pad0[0x20];
-    f32 unk20;
-    u8 pad24[0x1C];
-    s32 unk40;
-} RacerInfo;
-
-typedef struct RacerEC {
-    s32 unk0;               // track node
-    f32 unk4;
-} RacerEC;
-
-typedef struct RacerF8 {
-    s32 id;
-    f32 unk4;
-    u8 pad8[0x1C];
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    s32 unk30;
-} RacerF8;
-
-typedef struct RacerFC {
-    s32 id;
-    u8 pad4[0x18];
-    f32 unk1C;
-    f32 unk20;
-    u8 pad24[4];
-    f32 unk28;
-    f32 unk2C;
-    f32 unk30;
-    f32 unk34;
-} RacerFC;
-
-typedef struct Racer104 {
-    f32 unk0;
-    f32 unk4;
-    f32 unk8;
-    f32 unkC;
-    f32 unk10;
-    Racer *unk14;
-    f32 unk18;
-    Racer *unk1C;
-    Racer *unk20;
-    s32 unk24;
-    s32 unk28[14];
-    u8 unk60[14];
-    u8 pad6E[0x26];
-    f32 unk94;              // wanted offset from the path
-    u8 pad98[0xA];
-    u16 unkA2;
-    f32 unkA4;              // left side: road edge, then two bands further out
-    f32 unkA8;
-    f32 unkAC;
-    f32 unkB0;              // right side
-    f32 unkB4;
-    f32 unkB8;
-} Racer104;
-
-// One path segment (see path.c).
-typedef struct PathSeg {
-    Vec2f a;
-    Vec2f c;
-    Vec2f b;
-    s32 node;
-    f32 unk1C;              // lowest t
-    f32 unk20;              // highest t
-    f32 unk24;
-    f32 unk28;
-    u8 pad2C[0x24];
-} PathSeg;
-
-// A track node (0x10 bytes): widths left and right of the path (4, 5: units of 0.15; 6, 7: two
-// outer bands, 5 bits in units of 0.3 and 3 bits in units of 1).
-typedef struct PathNode {
-    u16 unk0;
-    u16 flags;
-    u8 unk4;
-    u8 unk5;
-    u8 unk6;
-    u8 unk7;
-    Vec2f pos;
-} PathNode;
-
-typedef struct TrackPos {
-    s32 unk0;
-    f32 dist;
-} TrackPos;
+#include "race.h"
+#include "racer.h"
+#include "path.h"
 
 // A vehicle on the road.
 typedef struct Traffic {
@@ -124,13 +38,9 @@ typedef struct Obstacle {
 } Obstacle;
 
 extern u32 g_frame_count;
-extern s32 D_800A21C4;      // segment count
-extern PathSeg *D_800A21C8;
 extern s32 D_800A6528;      // vehicle count
-extern PathNode *D_800A6544;
 extern Obstacle *D_800D5AA0[];
 extern Traffic *D_800D76E0[];
-extern TrackPos D_800D77A0[];
 
 f32 RR_clampF(f32 x, f32 min, f32 max);
 s32 RR_clampI(s32 x, s32 lo, s32 hi);

@@ -3,20 +3,14 @@
 // the two gang bike-range tests. Split off from frontend_c.c because five big asm screens
 // (RR_raceSetupRender .. RR_nameEntryRender) and their rodata sit in between.
 #include "common.h"
+#include "race.h"
 
 typedef struct SpriteBank SpriteBank;
-
-typedef struct {
-    u8 pad[0x38];
-    s32 money;
-    s32 level;
-} PlayerInfo;
 
 extern s32 g_screen_width;
 extern s32 g_screen_height;
 extern SpriteBank *g_ui_sprites;
 extern s32 g_menu_input[4];
-extern PlayerInfo D_800D6A40;
 extern s32 D_800A68A0[]; // repair cost per level
 extern s32 D_800A68B4[]; // fine per level
 extern s32 D_8009F05C;   // which cop picture (1 or 2), 0 = pick one

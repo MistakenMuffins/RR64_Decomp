@@ -10,7 +10,6 @@ typedef struct BikeData {
 
 extern Racer D_800D8570[];
 extern BikeData D_800A55D0[];
-extern f32 D_8009F260[4];
 // Struct fields, not plain globals: RR_bikeEvent reads them after storing through k.
 typedef struct BikeTune {
     f32 v;
@@ -281,19 +280,19 @@ void RR_bikeGravityDrag(Bike *k) {
     b = &k->body;
     if (k->unk57C == 0) {
         if (k->unk20 == 3) {
-            b->force.z -= k->body.mass * D_8009F260[1];
+            b->force.z -= k->body.mass * D_8009F260.unk0[1];
         } else {
-            b->force.z -= k->body.mass * D_8009F260[0];
+            b->force.z -= k->body.mass * D_8009F260.unk0[0];
             RR_vec3Copy(&k->body.vel_next, &v);
             len = RR_vec3Normalize(&v);
-            f = (D_8009F260[2] * len + D_8009F260[3] * len * len);
+            f = (D_8009F260.unk0[2] * len + D_8009F260.unk0[3] * len * len);
             f *= b->unk28;
             b->force.x -= f * v.x;
             b->force.y -= f * v.y;
             b->force.z -= f * v.z;
             RR_vec3Copy(&k->body.ang_vel_next, &v);
             len = RR_vec3Normalize(&v);
-            f = (D_8009F260[2] * len + D_8009F260[3] * len * len);
+            f = (D_8009F260.unk0[2] * len + D_8009F260.unk0[3] * len * len);
             f *= b->unk28;
             b->torque.x -= f * v.x;
             b->torque.y -= f * v.y;

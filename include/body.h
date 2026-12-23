@@ -55,6 +55,13 @@ typedef struct Body {
     u16 unk188;
 } Body;
 
+// Physics tuning values.
+typedef struct PhysTune {
+    f32 unk0[12];           // 0: gravity, 1: gravity in the air, 2, 3: drag; 4..: RiderPoint.unk1C by unk14
+    f32 unk30[8];           // RiderPoint.unk18 by unk14
+} PhysTune;
+
+extern PhysTune D_8009F260;
 extern f32 g_frame_dt;
 extern f32 g_frame_dt_sq;   // g_frame_dt squared
 extern f32 g_frame_rate;    // 1 / g_frame_dt

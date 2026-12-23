@@ -5,95 +5,8 @@
 #include "common.h"
 #include "include_asm.h"
 #include "bike.h"
-
-typedef struct RacerInfo {
-    s32 unk0;
-} RacerInfo;
-
-typedef struct RacerEC {
-    s32 unk0;
-    f32 unk4;
-    s32 unk8;
-    s32 unkC;
-    s32 unk10;
-    s32 unk14;
-    s32 unk18;
-    s32 unk1C;
-    s32 unk20;
-    s32 unk24;
-    u8 unk28[14];
-    s16 unk36;
-    s16 unk38;
-    s16 unk3A;
-    s16 unk3C;
-    s16 unk3E;
-    u8 unk40[9];
-} RacerEC;
-
-// D_800A3460[] (0x10 bytes).
-typedef struct RacerF4 {
-    u8 pad0[8];
-    u8 type;
-    u8 pad9[4];
-    s8 unkD;
-    s8 unkE;
-    s8 unkF;
-} RacerF4;
-
-// D_800A3D80[] (0x34 bytes).
-typedef struct RacerF8 {
-    s32 id;
-    f32 unk4;
-    u8 pad8[4];
-    f32 unkC;
-    f32 unk10;
-    f32 unk14;
-    u8 pad18[0x1C];
-} RacerF8;
-
-// D_800A24F0[] (0xBC bytes).
-typedef struct RacerFC {
-    s32 id;
-    u8 pad4[0xAC];
-    f32 unkB0;
-    u8 padB4[8];
-} RacerFC;
-
-// D_800A4310[] (0x30 bytes).
-typedef struct Racer100 {
-    s32 id;
-    u8 pad4[0x2C];
-} Racer100;
-
-// D_800D4A00[] (0xBC bytes), one per racer.
-typedef struct Racer104 {
-    f32 unk0;
-    f32 unk4;
-    f32 unk8;
-    f32 unkC;
-    f32 unk10;
-    Racer *unk14;
-    f32 unk18;
-    s32 unk1C;
-    s32 unk20;
-    s32 unk24;
-    s32 unk28[14];
-    u8 unk60[14];
-    u8 pad6E[2];
-    f32 unk70;
-    f32 unk74;
-    f32 unk78;
-    u8 pad7C[8];
-    f32 unk84;
-    f32 unk88;
-    f32 unk8C;
-    f32 unk90;
-    u8 pad94[8];
-    s32 unk9C;
-    s16 unkA0;
-    s16 unkA2;
-    u8 padA4[0x18];
-} Racer104;
+#include "race.h"
+#include "racer.h"
 
 extern RacerF4 D_800A3460[];
 extern RacerF8 D_800A3D80[];
@@ -110,7 +23,6 @@ extern f32 g_clock;
 extern u32 g_state_frames;
 extern f32 D_800A6458[];
 extern s32 D_800A6418;
-extern f32 D_8009F260[];
 
 s32 RR_pathCross(Racer *r, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
 void func_80050F64(Racer *r);
@@ -246,7 +158,7 @@ void func_80051428(Racer *r) {
     q->unk84 = -1.0f;
     q->unk88 = g_clock + r->unkFC->unkB0 * 0.3f;
     v = RR_randF(r->unkFC->unkB0);
-    t = D_8009F260;
+    t = D_8009F260.unk0;
     w = q->unk88 + v;
     q->unk90 = g_clock;
     ta = t + 4;
@@ -430,5 +342,5 @@ f32 func_80052668(Racer *r) {
 
     m = (a <= b) ? a : b;
     v = D_800A6458[D_800A6418];
-    return v * v / (m * k * D_8009F260[0]);
+    return v * v / (m * k * D_8009F260.unk0[0]);
 }

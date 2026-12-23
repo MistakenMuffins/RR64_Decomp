@@ -6,6 +6,7 @@
 #include "common.h"
 #include "include_asm.h"
 #include "bike.h"
+#include "race.h"
 
 f32 RR_angleWrap(f32 a);
 f32 RR_angleDiff(f32 a, f32 b);
@@ -27,52 +28,22 @@ void func_8003A000(Rider *r);
 f32 RR_bodyContactImpulse(Body *b, Vec3f *r, Vec3f *n, f32 k, u16 kind);
 void RR_bodyLoadParams(Body *b, s32 kind);
 
-typedef struct RacerInfo {
-    u8 pad0[0x20];
-    f32 unk20;
-    u8 pad24[0x1C];
-    s32 unk40;
-    u8 pad44[6];
-    u16 unk4A;
-} RacerInfo;
-
-typedef struct TrackPos {
-    s32 unk0;
-    f32 dist;
-} TrackPos;
-
 extern u16 g_controller_buttons[4];
 extern u16 g_controller_pressed[4];
 extern s8 g_stick_x[4];
 extern s8 g_stick_y[4];
 extern u16 D_800A54D8[];
-extern TrackPos D_800D77A0[];
 void func_8003D710(Rider *r, RiderPoint *p);
 void func_8003DC4C(Rider *r, RiderPoint *p);
 
-typedef struct RaceState {
-    u8 pad0[0x48];
-    s32 leader;
-    u8 pad4C[0xE];
-    u16 unk5A;
-} RaceState;
-extern RaceState D_800D7620;
 s32 func_80068E20(Racer *p, f32 dist, f32 range, s32 k);
 void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
 extern f32 D_800A1410;
 extern Racer D_800D8570[];
 extern s32 D_800A6418;
-typedef struct {
-    s32 unk0;
-    s32 bike;
-    u8 pad8[0xC];
-    s32 unk14;
-} Unk800D8510;
-extern Unk800D8510 D_800D8510;
 extern f32 D_8009F500[];
 extern f32 D_8009F560[];
 void func_8003EBC0(Rider *r);
-extern f32 D_8009F260[][4];
 extern f32 D_8009F580[];
 extern s32 D_8009F5A0[];
 f32 __sinf(f32 x);
@@ -1380,7 +1351,7 @@ void func_8003DC4C(Rider *r, RiderPoint *p) {
         lean = b->euler.x;
         if (fabsf(lean) < r->unk4A8 + r->unk4A4) {
             if (1.0f < fabsf(ratio) * k) {
-                t = -func_8009C760(lean) * D_8009F260[0][0] * r->unk9C / v;
+                t = -func_8009C760(lean) * D_8009F260.unk0[0] * r->unk9C / v;
                 if (fabsf(r->unk4B0) < p->unk10 && fabsf(b->ang_vel.z - t) < r->unk3C * 0.7f &&
                     p->unkC4 == 0) {
                     p->unk24 = 2;
@@ -1517,8 +1488,8 @@ void RR_riderPointReset(RiderPoint *p, u16 front) {
     p->unk98.z = 1.0f;
     p->unk10 = __sinf((D_8009F580[D_800A6418] + 45.0f) * 0.017453292f);
     p->unk14 = D_8009F5A0[D_800A6418];
-    p->unk18 = D_8009F260[3][p->unk14];
-    p->unk1C = D_8009F260[1][p->unk14];
+    p->unk18 = D_8009F260.unk30[p->unk14];
+    p->unk1C = (&D_8009F260.unk0[4])[p->unk14];
     p->unkB0 = 0.0f;
     p->unkB4 = 0.0f;
     p->unkB8 = 1200.0f;
