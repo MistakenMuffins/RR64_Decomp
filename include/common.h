@@ -30,6 +30,16 @@ typedef struct Vec3s {
     s16 x, y, z;
 } Vec3s;
 
+// N64 vertex (same layout as libultra's Vtx_t).
+typedef struct Vtx {
+    s16 ob[3];
+    u16 flag;
+    s16 tc[2];
+    u8 cn[4];
+} Vtx;
+
+#define PI 3.14159265f
+
 f32 sqrtf(f32);
 f32 __sinf(f32);
 f32 __cosf(f32);

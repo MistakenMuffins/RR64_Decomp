@@ -1,4 +1,4 @@
-// 2D and 3D vector helpers (0x80012870 - 0x800134E8).
+// 2D and 3D vector helpers (0x80012870 - 0x800139D4).
 // The original file may start earlier or run further; these are the
 // functions matched so far.
 
@@ -13,7 +13,7 @@ void vec3_rotate_x(Vec3f *v, Vec3f *out, f32 angle);
 void vec3_rotate_y(Vec3f *v, Vec3f *out, f32 angle);
 void vec3_rotate_z(Vec3f *v, Vec3f *out, f32 angle);
 f32 func_8001B3E0(f32 y, f32 x);
-f32 func_800135A8(f32 angle);
+f32 angle_wrap(f32 a);
 
 f32 vec2_dot(Vec2f *a, Vec2f *b) {
     return a->x * b->x + a->y * b->y;
@@ -242,11 +242,11 @@ void vec3_rotate_z(Vec3f *v, Vec3f *out, f32 angle) {
 void vec3_rotate_axis(Vec3f *v, Vec3f *out, Vec3f *axis, f32 angle) {
     Vec3f a;
     Vec3f b;
-    f32 yaw = func_800135A8(func_8001B3E0(axis->x, axis->z));
+    f32 yaw = angle_wrap(func_8001B3E0(axis->x, axis->z));
     f32 pitch;
 
     vec3_rotate_y(v, &a, -yaw);
-    pitch = func_800135A8(func_8001B3E0(axis->y, sqrtf(axis->x * axis->x + axis->z * axis->z)));
+    pitch = angle_wrap(func_8001B3E0(axis->y, sqrtf(axis->x * axis->x + axis->z * axis->z)));
     vec3_rotate_x(&a, &b, pitch);
     vec3_rotate_z(&b, &a, angle);
     vec3_rotate_x(&a, &b, -pitch);
@@ -316,4 +316,134 @@ void vec4c_to_vec4f(Vec4c *in, Vec4f *out) {
     out->y = in->y * ONE_OVER_127;
     out->z = in->z * ONE_OVER_127;
     out->w = in->w * ONE_OVER_127;
+}
+
+void vec4_add(Vec4f *a, Vec4f *b, Vec4f *out) {
+    out->x = a->x + b->x;
+    out->y = a->y + b->y;
+    out->z = a->z + b->z;
+    out->w = a->w + b->w;
+}
+
+void vec4_sub(Vec4f *a, Vec4f *b, Vec4f *out) {
+    out->x = a->x - b->x;
+    out->y = a->y - b->y;
+    out->z = a->z - b->z;
+    out->w = a->w - b->w;
+}
+
+void vec4_scale(Vec4f *v, Vec4f *out, f32 s) {
+    out->x = s * v->x;
+    out->y = s * v->y;
+    out->z = s * v->z;
+    out->w = s * v->w;
+}
+
+// Wraps an angle in radians into -PI..PI.
+f32 angle_wrap(f32 a) {
+    s32 n;
+
+    if (a > PI) {
+        n = a * (1.0f / PI);
+        a -= n * PI;
+        if (n & 1) {
+            a -= PI;
+        }
+    } else if (a <= -PI) {
+        n = -a * (1.0f / PI);
+        a += n * PI;
+        if (n & 1) {
+            a += PI;
+        }
+    }
+    return a;
+}
+
+// Signed difference a - b, wrapped into -PI..PI.
+f32 angle_diff(f32 a, f32 b) {
+    return angle_wrap(a - b);
+}
+
+// Blend across a triangle: b + u * (a - b) + v * (c - b).
+f32 barycentric(f32 a, f32 b, f32 c, f32 u, f32 v) {
+    return b + u * (a - b) + v * (c - b);
+}
+
+void vec2_rotate(Vec2f *v, Vec2f *out, f32 angle) {
+    f32 s = __sinf(angle);
+    f32 c = __cosf(angle);
+    Vec2f tmp;
+
+    vec2_copy(v, &tmp);
+    out->x = tmp.x * c - tmp.y * s;
+    out->y = tmp.y * c + tmp.x * s;
+}
+
+// Distance from p to the line segment a-b.
+f32 vec2_segment_distance(Vec2f *a, Vec2f *b, Vec2f *p) {
+    Vec2f ab;
+    Vec2f ap;
+    f32 t;
+    f32 dx;
+    f32 dy;
+
+    vec2_sub(b, a, &ab);
+    vec2_sub(p, a, &ap);
+    t = vec2_dot(&ab, &ap);
+    if (t < 0.0f) {
+        return vec2_distance(a, p);
+    }
+    t /= vec2_dot(&ab, &ab);
+    if (t > 1.0f) {
+        return vec2_distance(b, p);
+    }
+    dx = ap.x - t * ab.x;
+    dy = ap.y - t * ab.y;
+    return sqrtf(dx * dx + dy * dy);
+}
+
+// Same code as vec3_dot.
+f32 func_80013830(Vec3f *a, Vec3f *b) {
+    return a->x * b->x + a->y * b->y + a->z * b->z;
+}
+
+s32 vec4_equal(Vec4f *a, Vec4f *b) {
+    return a->x == b->x && a->y == b->y && a->z == b->z && a->w == b->w;
+}
+
+void vec3s_to_vec3f_raw(Vec3s *in, Vec3f *out) {
+    out->x = in->x;
+    out->y = in->y;
+    out->z = in->z;
+}
+
+// Same code as vec3s_to_vec3f_raw.
+void func_800138FC(Vec3s *in, Vec3f *out) {
+    out->x = in->x;
+    out->y = in->y;
+    out->z = in->z;
+}
+
+void vec3f_to_vec3s(Vec3f *in, Vec3s *out) {
+    out->x = in->x;
+    out->y = in->y;
+    out->z = in->z;
+}
+
+// Same code as vec3f_to_vec3s.
+void func_80013964(Vec3f *in, Vec3s *out) {
+    out->x = in->x;
+    out->y = in->y;
+    out->z = in->z;
+}
+
+// Copies a vertex's position and colour (not its flag or texture coords).
+void vtx_copy_pos_color(Vtx *src, Vtx *dst) {
+    dst->ob[0] = src->ob[0];
+    dst->ob[1] = src->ob[1];
+    dst->ob[2] = src->ob[2];
+    dst->cn[0] = src->cn[0];
+    dst->cn[1] = src->cn[1];
+    dst->cn[2] = src->cn[2];
+    dst->cn[3] = src->cn[3];
 }
