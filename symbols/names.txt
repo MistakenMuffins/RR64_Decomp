@@ -10,7 +10,6 @@ sched_init = 0x8001C1C0;           // VI manager + 3 scheduler threads (pri 0x78
 render_thread_start = 0x8000A4C8;  // creates render_thread (pri 0x14)
 render_thread = 0x8000A3F4;        // per frame: wait, begin, state render hook, end, reply
 game_thread_entry = 0x8005AC00;    // heaps, subsystem init, then game_frame forever
-heap_init = 0x8001BD50;            // (id, base, size, align), probable
 
 // ---- Main loop and state machine --------------------------------------
 game_frame = 0x8004E830;           // one 30 fps frame
@@ -284,3 +283,13 @@ g_inst_used = 0x8009DC50;          // s32, allocated instances
 g_inst_pool = 0x8009DC54;
 g_inst_free = 0x800BBCF0;
 g_inst_count = 0x800BC9B4;
+
+// ---- Heap allocator (src/heap.c) ----------------------------------------
+heap_reset_all = 0x8001BCF0;       // clears all 16 heap slots
+heap_reset = 0x8001BD28;           // clears one heap slot
+heap_init = 0x8001BD50;            // (heap, base, size, align): one free block plus the end block
+heap_alloc = 0x8001BDF8;           // (heap, size): first fit, size rounded up to 8
+heap_alloc_at = 0x8001BF00;        // (heap, size, addr): allocates at a fixed address
+heap_free = 0x8001C084;            // (heap, ptr): frees and merges free neighbours
+g_heap_base = 0x800BBD00;          // HeapBlock *[16], first block of each heap
+g_heap_size = 0x800BBD40;          // s32[16], total bytes given to heap_init

@@ -39,8 +39,8 @@ extern Inst *g_inst_pool;
 extern u32 g_inst_count;
 extern Inst *g_inst_free;
 
-void *func_8001BDF8(s32 heap, u32 size);
-void func_8001C084(s32 heap, void *ptr);
+void *heap_alloc(s32 heap, u32 size);
+void heap_free(s32 heap, void *ptr);
 void vec4_zero(Vec4f *q);
 
 void inst_pool_init(void) {
@@ -49,9 +49,9 @@ void inst_pool_init(void) {
     s32 j;
 
     if (g_inst_pool != NULL) {
-        func_8001C084(0, g_inst_pool);
+        heap_free(0, g_inst_pool);
     }
-    g_inst_pool = func_8001BDF8(0, g_inst_count * sizeof(Inst));
+    g_inst_pool = heap_alloc(0, g_inst_count * sizeof(Inst));
     g_inst_free = g_inst_pool;
     for (i = 0; i < g_inst_count - 1; i++) {
         p = &g_inst_pool[i];

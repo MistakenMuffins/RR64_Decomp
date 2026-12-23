@@ -65,8 +65,8 @@ typedef struct Xform {
     s32 count;
 } Xform;
 
-void func_8001C084(s32, void *);
-void *func_8001BDF8(s32, s32);
+void heap_free(s32, void *);
+void *heap_alloc(s32, s32);
 void vec3_copy(Vec3f *src, Vec3f *dst);
 void vec4_copy(Vec4f *src, Vec4f *dst);
 
@@ -95,9 +95,9 @@ void node_pool_init(void) {
     Node *next;
 
     if (D_8009DC40 != NULL) {
-        func_8001C084(0, D_8009DC40);
+        heap_free(0, D_8009DC40);
     }
-    D_8009DC40 = func_8001BDF8(0, D_800BC9BC * sizeof(Node));
+    D_8009DC40 = heap_alloc(0, D_800BC9BC * sizeof(Node));
     D_800BACD0 = D_8009DC40;
     for (i = 0; i < D_800BC9BC - 1; i++) {
         n = &D_8009DC40[i];
@@ -159,7 +159,7 @@ Node *node_list_build(ModelObj *obj) {
         }
     }
     count = node_count_xforms(D_800BACD8);
-    buf = func_8001BDF8(0, count * sizeof(Xform));
+    buf = heap_alloc(0, count * sizeof(Xform));
     xform_buf_init(buf, count);
     xform_buf_fill(obj, 0, buf);
     node_assign_xforms(D_800BACD8, buf);
@@ -202,7 +202,7 @@ Node *node_list_build_b(ModelObj *obj) {
         }
     }
     count = node_count_xforms(D_800BACD8);
-    buf = func_8001BDF8(0, count * sizeof(Xform));
+    buf = heap_alloc(0, count * sizeof(Xform));
     xform_buf_init(buf, count);
     xform_buf_fill(obj, 0, buf);
     node_assign_xforms(D_800BACD8, buf);

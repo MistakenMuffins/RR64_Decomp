@@ -67,8 +67,8 @@ typedef struct Xform {
     s32 count;
 } Xform;
 
-void func_8001C084(s32, void *);
-void *func_8001BDF8(s32, s32);
+void heap_free(s32, void *);
+void *heap_alloc(s32, s32);
 void vec3_copy(Vec3f *src, Vec3f *dst);
 void vec4_copy(Vec4f *src, Vec4f *dst);
 
@@ -123,7 +123,7 @@ void node_free(Node *n) {
         return;
     }
     if (n->type == 0x13) {
-        func_8001C084(0, n->unkC);
+        heap_free(0, n->unkC);
     }
     head = D_800BACD0;
     n->type = 0;

@@ -44,8 +44,8 @@ extern s32 g_view_layout;
 extern s32 g_view_cols[];
 extern s32 g_view_rows[];
 
-void *func_8001BDF8(s32 heap, u32 size);
-void func_8001C084(s32 heap, void *ptr);
+void *heap_alloc(s32 heap, u32 size);
+void heap_free(s32 heap, void *ptr);
 void node_remove_list(void *n);
 void vec4_zero(Vec4f *q);
 void vec4_copy(Vec4f *src, Vec4f *dst);
@@ -70,11 +70,11 @@ void inst_free(Inst *p) {
     p->lod = 0;
     for (i = 0; i < 4; i++) {
         if (p->unk5C[i].a != NULL) {
-            func_8001C084(1, p->unk5C[i].a);
+            heap_free(1, p->unk5C[i].a);
         }
         p->unk5C[i].a = NULL;
         if (p->unk5C[i].b != NULL) {
-            func_8001C084(1, p->unk5C[i].b);
+            heap_free(1, p->unk5C[i].b);
         }
         p->unk5C[i].b = NULL;
     }
@@ -84,7 +84,7 @@ void inst_free(Inst *p) {
         }
         p->lods[j] = NULL;
         if (!p->shared && p->unk50[j] != NULL) {
-            func_8001C084(1, p->unk50[j]);
+            heap_free(1, p->unk50[j]);
         }
         p->unk50[j] = NULL;
         p->unk4A[j] = 0;
