@@ -892,11 +892,111 @@ f32 func_8004CBFC(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
     return max;
 }
 
-// Constants of the asm functions func_8004D168 - func_8004E2D8.
-const f32 D_80004CB0 = 1.0f;
-const f32 D_80004CB4 = -137.314163f;
-const f32 D_80004CB8 = -137.314163f;
-const f32 D_80004CBC = 1.0f;
+// func_8004CBFC with one height for all spheres. The sweep's special result -137.314163 counts as
+// a touch at t = 0 here, and the top's height is noted for that sphere (unk578 - unk594).
+f32 func_8004D168(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
+    Body *b = &rd->body;
+    BodySpheres *bs = &b->spheres;
+    s32 *n = &bs->count;
+    SphereSet *prev = &b->prev;
+    SphereSet *cur = &b->cur;
+    Hit h;
+    Hit *hp = &h;
+    Vec3f c, q, nrm, nn, iv, old;
+    f32 depth;
+    f32 max = 0.0f;
+    s32 i;
+    f32 t, imp;
+
+    t = func_8004C308(&b->pos, &b->pos_next, b->unk8, v0, v1, k, &nn, &depth);
+    if ((t < 0.0f || 1.0f < t) && t != -137.314163f) {
+        return max;
+    }
+    if (b->unk188 == 0) {
+        RR_bodySpheresUpdate(b);
+    }
+    for (i = 0; i < *n; i++) {
+        t = func_8004C308(&prev->p[i], &cur->p[i], bs->r[i], v0, v1, k, &nrm, &depth);
+        if (t == -137.314163f) {
+            t = 0.0f;
+            if (i == 0) {
+                rd->unk57C = 1;
+                rd->unk58C = v0->z + hgt;
+            } else if (i == 1) {
+                rd->unk578 = 1;
+                rd->unk57E = 1;
+                rd->unk584 = v0->z + hgt;
+                rd->unk590 = v0->z + hgt;
+            } else if (i == 2) {
+                rd->unk57A = 1;
+                rd->unk580 = 1;
+                rd->unk588 = v0->z + hgt;
+                rd->unk594 = v0->z + hgt;
+            }
+        }
+        if (0.0f <= t && t < 1.0f) {
+            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            if (v0->z - bs->r[i] <= q.z && q.z <= v0->z + hgt + bs->r[i]) {
+                hp->t = t;
+                RR_vec3Copy(&q, &c);
+                hp->i = i;
+                RR_vec3Copy(&nrm, &hp->normal);
+                RR_vec3Copy(&nrm, &nn);
+                hp->pos.x = c.x - nrm.x * bs->r[i];
+                hp->pos.y = c.y - nrm.y * bs->r[i];
+                hp->pos.z = c.z;
+                if (t == 0.0f) {
+                    hp->depth = depth;
+                } else {
+                    hp->depth = 0.0f;
+                }
+                RR_vec3Copy(&nn, &hp->normal);
+                if ((RR_vec3Dot(&nn, &rd->unkB8) <= D_800A2188 || v0->z + hgt < b->pos.z || rd->unk818 != 0)
+                    && v0->z + hgt < b->pos.z + D_800A2174 && func_80048A1C(rd)) {
+                    if (rd->unk818 != 0) {
+                        continue;
+                    }
+                    imp = -RR_vec3Dot(&rd->body.vel, &hp->normal);
+                    if (imp < 0.0f) {
+                        imp = 0.0f;
+                    }
+                    imp = D_800A2170 + D_800A216C * imp;
+                    imp *= b->mass;
+                    nn.z = D_800A2168;
+                    RR_vec3Normalize(&nn);
+                    RR_vec3Scale(&nn, &iv, imp);
+                    iv.z -= b->mass * b->vel.z;
+                    if (iv.z < 0.0f) {
+                        imp = 0.0f;
+                    } else {
+                        imp = RR_vec3Length(&iv);
+                    }
+                    RR_vec3Scale(&nn, &iv, imp);
+                    RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
+                    rd->unk818 = 1;
+                } else if (i == 0) {
+                    if (func_800784B4(rd->inst)) {
+                        func_80078588(&hp->pos, &b->vel, &hp->normal, rd->racer->unk26);
+                    }
+                    RR_vec3Copy(&b->impulse, &old);
+                    imp = RR_bodyImpulse(b, hp, 1.02f);
+                    RR_vec3Sub(&b->impulse, &old, &iv);
+                    RR_vec3Add(&rd->unkF4, &iv, &rd->unkF4);
+                } else {
+                    imp = RR_bodyImpulse(b, hp, 1.02f);
+                }
+                if (max < imp) {
+                    max = imp;
+                }
+            }
+        }
+    }
+    return max;
+}
+
+// Constants of the asm functions func_8004D75C - func_8004E2D8.
 const f32 D_80004CC0 = 1.0f;
 const f32 D_80004CC4 = 1.0f;
 const f32 D_80004CC8 = 1.0f;
@@ -905,8 +1005,6 @@ const f32 D_80004CD0 = -137.314163f;
 const f32 D_80004CD4 = 1.0f;
 const f32 D_80004CD8 = 1.0f;
 const f32 D_80004CDC = 0.125f;
-
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004D168);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004D75C);
 
