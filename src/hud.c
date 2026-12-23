@@ -1,4 +1,4 @@
-// The in-race HUD (0x80030200 - 0x80034F0C): RR_hudReset and the one big RR_raceHudRender.
+// The in-race HUD (0x80030200 - 0x8003430C): RR_hudReset and the one big RR_raceHudRender.
 // Its rodata (0x4A10 - 0x4E50: "%.3ld", "Lap %ld", "Wrecked", "Catch up!", ... and the HUD's
 // float constants) is all RR_raceHudRender's, so it stays a plain rodata piece for now.
 #include "common.h"

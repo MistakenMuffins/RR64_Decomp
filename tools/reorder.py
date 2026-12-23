@@ -5,7 +5,8 @@
 Takes the non-blank lines between the two markers in FILE.c, and keeps swapping or moving
 one at a time, keeping any order that scores no worse (tools/try_match.sh's count).
 FILE.c is never changed: tries go to FILE.try.c and the best order to FILE.best.c.
-Each try takes about half a second. Run it from Git Bash in the repo root.
+Each try takes about half a second. Run it from Git Bash in the repo root, as
+MSYS_NO_PATHCONV=1 python -I tools/reorder.py ... (otherwise "// X" markers lose a slash).
 Use it when the code is right and only store order or register choice is off.
 """
 import random, re, subprocess, sys
@@ -30,7 +31,7 @@ def main():
 
     def score(order):
         trial.write_text(build(order), encoding="utf-8", newline="\n")
-        r = subprocess.run([BASH, "tools/try_match.sh", str(trial), off, size],
+        r = subprocess.run([BASH, "tools/try_match.sh", trial.as_posix(), off, size],
                            capture_output=True, text=True)
         m = re.search(r"(\d+) of \d+ instructions differ", r.stdout)
         return int(m.group(1)) if m else 10**6

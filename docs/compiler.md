@@ -236,11 +236,10 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   `p` with `g = p + k; g_gfx_head = p + k + 1;` gets the shape, not the registers (parked).
 - **reorder.py from Git Bash:** run it as `MSYS_NO_PATHCONV=1 python -I tools/reorder.py ...`
   (otherwise `"// START"` markers become `"/ START"` and every try fails, score 1000000),
-  and keep FILE.c in the repo root (a subfolder path breaks `try_match.sh`'s `cp`).
+  (a FILE.c in a subfolder works since the path fix).
 - **A parked function that owns all of a file's rodata** (and the C functions have none): no
   `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
   later moves the constants into C.
-- **tools/make_symbols.py writes symbol_addrs.txt with CRLF:** convert back to LF before committing.
 
 ## -msplit-addresses
 

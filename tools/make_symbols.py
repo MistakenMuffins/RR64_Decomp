@@ -50,7 +50,7 @@ def main() -> None:
             print(f"skipped {name} (0x{vram:08X}): inside .text but not a known function")
             continue
         lines.append(f"{name} = 0x{vram:08X};")
-    (ROOT / "symbol_addrs.txt").write_text("\n".join(lines) + "\n")
+    (ROOT / "symbol_addrs.txt").write_text("\n".join(lines) + "\n", newline="\n")
     print(f"wrote {len(lines) - 1} symbols")
 
 
