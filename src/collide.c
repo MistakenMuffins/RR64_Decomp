@@ -4,6 +4,7 @@
 #include "common.h"
 #include "include_asm.h"
 #include "bike.h"
+#include "road.h"
 
 typedef struct SphereSet {
     s32 count;
@@ -29,13 +30,6 @@ typedef struct Hit {
     Vec3f pos;
     Vec3f normal;
 } Hit;
-
-typedef struct Prop {
-    u8 pad0[0x18];
-    Body body;
-    u8 pad1A4[0x324 - 0x1A4];
-    f32 unk324;             // height
-} Prop;
 
 extern f32 D_800A2160;
 extern f32 D_800A2164;

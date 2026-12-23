@@ -7,6 +7,7 @@
 #include "bike.h"
 #include "race.h"
 #include "racer.h"
+#include "road.h"
 
 extern RacerF4 D_800A3460[];
 extern RacerF8 D_800A3D80[];
@@ -15,8 +16,6 @@ extern Racer100 D_800A4310[];
 extern Racer104 D_800D4A00[];
 extern Racer D_800D8570[];
 extern u32 D_800A656C;      // racer count
-extern s32 D_800D5AA0[];
-extern s32 D_800A6400;
 extern u16 D_800A54E2;
 extern u16 D_800A24C6;
 extern f32 g_clock;

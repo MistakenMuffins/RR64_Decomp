@@ -9,38 +9,9 @@
 #include "race.h"
 #include "racer.h"
 #include "path.h"
-
-// A vehicle on the road.
-typedef struct Traffic {
-    s32 unk0;
-    s32 unk4;
-    f32 unk8;
-    f32 unkC;
-    u8 pad10[0x14];
-    f32 dist;               // along the track
-    u8 pad28[0xC];
-    f32 unk34;              // half width
-    f32 unk38;              // half length
-    u8 pad3C[0x84];
-    f32 speed;
-    u8 padC4[0x270];
-    u16 unk334;
-} Traffic;
-
-// Something standing on the road, in a list sorted by distance.
-typedef struct Obstacle {
-    Vec2f pos;
-    f32 unk8;
-    f32 radius;
-    u8 pad10[8];
-    struct Obstacle *next;
-    f32 dist;
-} Obstacle;
+#include "road.h"
 
 extern u32 g_frame_count;
-extern s32 D_800A6528;      // vehicle count
-extern Obstacle *D_800D5AA0[];
-extern Traffic *D_800D76E0[];
 
 f32 RR_clampF(f32 x, f32 min, f32 max);
 s32 RR_clampI(s32 x, s32 lo, s32 hi);

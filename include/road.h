@@ -1,0 +1,64 @@
+#ifndef ROAD_H
+#define ROAD_H
+
+// What stands or moves on the road besides the racers.
+#include "common.h"
+#include "body.h"
+
+// A vehicle on the road (0x360 bytes, from a pool: pool.c).
+typedef struct Traffic {
+    s32 unk0;
+    s32 unk4;
+    f32 unk8;
+    f32 unkC;
+    u8 pad10[0x14];
+    f32 dist;               // along the track
+    s32 unk28;
+    f32 unk2C;
+    f32 unk30;
+    f32 unk34;              // half width
+    f32 unk38;              // half length
+    s32 unk3C;
+    u8 pad40[0x80];
+    f32 speed;
+    u8 padC4[0x270];
+    u16 unk334;
+    u8 pad336[0x26];
+    struct Traffic *next;
+} Traffic;
+
+// Something standing on the road, in a list sorted by distance (0x20 bytes, from a pool: pool.c).
+typedef struct Obstacle {
+    Vec2f pos;
+    f32 unk8;
+    f32 radius;
+    u8 pad10[8];
+    struct Obstacle *next;
+    f32 dist;               // -1: free
+} Obstacle;
+
+// An upright thing with a body that racers can hit (0x348 bytes, from a pool: pool.c).
+typedef struct Prop {
+    s32 unk0;
+    s32 unk4;
+    s32 unk8;
+    s32 unkC;
+    u8 pad10[8];
+    Body body;
+    u8 pad_body[0x324 - 0x18 - sizeof(Body)];
+    f32 unk324;             // height
+    u8 pad328[0x18];
+    struct Prop *next;
+    s32 unk344;
+} Prop;
+
+typedef char Traffic_size_check[(sizeof(Traffic) == 0x360) ? 1 : -1];
+typedef char Obstacle_size_check[(sizeof(Obstacle) == 0x20) ? 1 : -1];
+typedef char Prop_size_check[(sizeof(Prop) == 0x348) ? 1 : -1];
+
+extern s32 D_800A6528;      // vehicle count
+extern Traffic *D_800D76E0[];
+extern Obstacle *D_800A6400;      // all obstacles
+extern Obstacle *D_800D5AA0[];    // per racer: the first one not passed yet
+
+#endif
