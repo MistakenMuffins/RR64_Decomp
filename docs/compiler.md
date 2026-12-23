@@ -255,6 +255,21 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   (`Rider *r = k->rider; if (r->arr[n] < 4)`).
 - **`make split` writes a stub `src/<name>.c` for a new `c` piece:** delete it or read it before
   writing your own.
+- **A global read in the middle of float math that stores through a pointer:** copy it into a
+  local (`dt = g_frame_dt;`) right before the stores. func_80038E48 went from ~190 differences
+  to 0: this gets past the alias limitation in some cases, so try it before parking.
+- **ROM reloads a field after a store through `r->body.x`:** do those stores through a
+  `Body *b = &r->body` local (different base register, so egcs assumes they may alias).
+  `r->body.x` vs `b->x` also picks which address stays in a saved register (CSE folds them
+  within a block, not across a branch join).
+- **First-load register off:** read that field into a fresh temporary declared before the
+  constants (`f32 h = r->unk4AC;`). Reusing one float variable for two unrelated values can
+  fix the saved-register choice (func_80039324).
+- **Compile-time offset checks:** egcs 1.1 has no `__builtin_offsetof`; use
+  `typedef char x[((u32)&((T *)0)->f == o) ? 1 : -1];` (`BIKE_ASSERT_OFFSET` in include/bike.h).
+- **Side-by-side diff:** convert out.obj with lnk2elf.py, `mips-linux-gnu-objdump -d -M
+  reg-names=numeric` it, objdump the same range of baserom.us.z64 (`-b binary -m mips -EB
+  --start-address/--stop-address`), and `diff -y`. Clearer than sncmp when counts shift.
 - **A parked function that owns all of a file's rodata** (and the C functions have none): no
   `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
   later moves the constants into C.
