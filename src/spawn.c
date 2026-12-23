@@ -1,9 +1,7 @@
 // Race scenery instances (0x80046730 - 0x800483F4): loads model and texture data from ROM on
 // demand (D_800D3840 texture slots, D_800DACD8 model cache) and spawns instances of types 1-7
 // onto the race's instance lists (D_800A1450 ... D_800A1460).
-// The INCLUDE_ASM ones don't match yet; attempts and notes in nonmatching/spawn.c.
 #include "common.h"
-#include "include_asm.h"
 #include "bike.h"
 #include "link.h"
 #include "model.h"
@@ -399,7 +397,106 @@ s32 func_80046F68(Rider *o, s32 arg1, u32 kind) {
     return 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/spawn", func_800470F0);
+void func_800470F0(Bike *o, s32 arg1, s32 skin, u32 kind) {
+    Inst *inst;
+    Node *n;
+    s32 idx;
+    s32 i;
+    s32 j;
+    s32 off;
+
+    inst = RR_instAlloc();
+    off = 0;
+    inst->type = 2;
+    inst->owner.bike = o;
+    if (kind < 12) {
+        o->kind = 0;
+        off = (D_800A1574[skin].unk0 == 0) * 2;
+        if (D_800A16DC[skin] == 0) {
+            off++;
+        }
+    } else if (kind < 24) {
+        o->kind = 1;
+        if (D_800A1574[skin].unk0 == 0) {
+            off = 5;
+        } else {
+            off = 4;
+        }
+    } else if (kind < 27) {
+        o->kind = 0;
+        off = (D_800A1574[skin].unk0 == 0) * 2;
+        if (D_800A16DC[skin] == 0) {
+            off++;
+        }
+    } else if (kind < 28) {
+        o->kind = 1;
+        if (D_800A1574[skin].unk0 == 0) {
+            off = 5;
+        } else {
+            off = 4;
+        }
+    } else if (kind < 30) {
+        o->kind = 0;
+        off = (D_800A1574[skin].unk0 == 0) * 2;
+        if (D_800A16DC[skin] == 0) {
+            off++;
+        }
+    } else if (kind < 31) {
+        o->kind = 1;
+        if (D_800A1574[skin].unk0 == 0) {
+            off = 5;
+        } else {
+            off = 4;
+        }
+    } else if (kind < 32) {
+        o->kind = 0;
+        off = (D_800A1574[skin].unk0 == 0) * 2;
+        if (D_800A16DC[skin] == 0) {
+            off++;
+        }
+    }
+    idx = func_8007B220(5, off + 0x49);
+    if (D_800DACD8[idx].ptr == NULL) {
+        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+    }
+    n = inst->lods[0] =
+        RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
+    for (; n != NULL; n = RR_nodeFollow(n, n->next)) {
+        if (n->type == 0x10) {
+            if (n->next == 0) {
+                idx = D_800A1574[skin].unk4 * 4 + 1;
+            } else {
+                idx = D_800A1574[skin].unk4 * 4;
+            }
+            if (D_800D3840[idx].ptr == NULL) {
+                func_8000CD34(&D_800D3840[idx], 0, D_800D3840[idx].size * 8,
+                              D_800D3840[idx].off * 32 + (u32)&D_B0F6C440);
+                D_800A17D0[arg1][D_800A17F0 % 4] = idx;
+                for (i = 0; i < 4; i++) {
+                    if (i != arg1) {
+                        for (j = 0; j < 4; j++) {
+                            if (D_800A17D0[arg1][(D_800A17F0 + j) % 4] == D_800A17D0[i][(D_800A17F0 + j) % 4]) {
+                                D_800A17D0[arg1][(D_800A17F0 + j) % 4] = -1;
+                            }
+                        }
+                    }
+                }
+                D_800A17F0++;
+                if (D_800A17D0[arg1][D_800A17F0 % 4] != -1) {
+                    if (D_800D3840[D_800A17D0[arg1][D_800A17F0 % 4]].ptr != NULL) {
+                        RR_heapFree(0, D_800D3840[D_800A17D0[arg1][D_800A17F0 % 4]].ptr);
+                        D_800D3840[D_800A17D0[arg1][D_800A17F0 % 4]].ptr = NULL;
+                    }
+                    D_800A17D0[arg1][D_800A17F0 % 4] = -1;
+                }
+            }
+            n->unk10 = D_800D3840[idx].ptr;
+        }
+    }
+    inst->model = inst->lods[0];
+    inst->unk40 = arg1;
+    RR_instListAppend(&D_800A1454, inst);
+}
 
 void func_800474CC(Prop *o) {
     s32 r;
