@@ -110,7 +110,9 @@ segments:
       - [0x1C1F8, textbin]    # 8 bytes, "os\0\0" and a word: end of a file, not code
       - [0x1C200, c, inst]
       - [0x1C8F0, c, heap]
-      - [0x1CDC0, asm]
+      - [0x1CDC0, c, sched]
+      - [0x1D444, textbin]    # 12 bytes, "ake\x04.eos" and a zero word: end of a file, not code
+      - [0x1D450, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 
