@@ -237,6 +237,14 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **reorder.py from Git Bash:** run it as `MSYS_NO_PATHCONV=1 python -I tools/reorder.py ...`
   (otherwise `"// START"` markers become `"/ START"` and every try fails, score 1000000),
   (a FILE.c in a subfolder works since the path fix).
+- **A `const` global right after an INCLUDE_ASM lands in .text:** egcs thinks it is still in
+  .rodata and emits no section switch (the ROM came out 0x10 long). Put the constants of
+  consecutive parked functions together, before the first INCLUDE_ASM (`body.c`).
+- **reorder.py ignores data dependencies:** it can "improve" the count with wrong code. Use it
+  only on independent statements.
+- **Long float blocks where the ROM holds more values in registers** (one more saved float
+  register, frame 8 bytes bigger): reading every field into locals in the ROM's load order
+  helps (62 → 53 in `RR_bodyPredictLinear`) but doesn't close the gap. Park.
 - **A parked function that owns all of a file's rodata** (and the C functions have none): no
   `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
   later moves the constants into C.

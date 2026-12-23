@@ -33,6 +33,7 @@ Windows host; WSL Ubuntu runs the toolchain. main segment vram = rom + 0x7FFFF40
 - An INCLUDE_ASM function's rodata: define its constants as `const` globals in the C file just before the INCLUDE_ASM (rodata migration is off). `cvt.d.w` + add 2^32 when negative = unsigned to float (`strlen(s) + 2`).
 - reorder.py: run as `MSYS_NO_PATHCONV=1 python -I tools/reorder.py ...` (delete its .try.c/.best.c after).
 - If a parked function owns all of its file's rodata, leave it as a plain `rodata` piece (no `const` definitions needed).
+- `const` globals for parked functions go together before the FIRST INCLUDE_ASM (one right after an INCLUDE_ASM lands in .text). reorder.py ignores data dependencies: only on independent statements. Long float blocks where the ROM holds more in registers: park after a couple of tries.
 - Time-box: a function still off after a handful of tries -> park it, move on.
 
 ## Rules
