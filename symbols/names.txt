@@ -341,3 +341,22 @@ g_prim_r = 0x8009DCDA;             // s16: last prim colour set
 g_prim_g = 0x8009DCDC;
 g_prim_b = 0x8009DCDE;
 g_prim_a = 0x8009DCE0;
+
+// ---- Saved games on the Controller Pak (src/save.c) -------------------------
+save_checksum = 0x8001F960;        // (SaveSlot*): sum of its 0xF8/4 words
+pak_set_error = 0x8001F990;        // (err): func_8000B8BC, then g_pak_error = err
+pak_state_reset = 0x8001F9BC;      // clears the "pak scanned" flag and menu state
+save_slot_info = 0x8002073C;       // (slot, name buf, *a, *b): slot's name and two words if saved; returns its state
+pak_scan = 0x800207DC;             // reads our files into g_save_slots, deletes bad ones, marks free slots
+save_write = 0x80020BE8;           // (slot, SaveSlot*): checksums and writes file "ROAD RASH 64".'A'+slot
+save_read = 0x80020ECC;            // (slot, SaveSlot*): pak_scan, then copies the slot out
+pak_reinit = 0x80020F74;           // func_8000C6A8(0) (pak init?), clears the error and state
+g_save_state = 0x8009DE08;         // s32[6]: 0 no room, 1 can be saved to, 2 saved game on the pak
+g_pak_error = 0x800C0450;          // s32: last pak error, 0 if none
+g_pak_max_files = 0x800C0464;      // s32
+g_pak_buffer = 0x800C0470;         // u8[0x100]: file read/write buffer
+g_pak_errs = 0x800C0570;           // s32[16]: per-file error from the file-state read
+g_pak_free = 0x800C05B4;           // s32: free bytes, then free 256-byte pages after pak_scan
+g_pak_our_files = 0x800C05B8;      // s32: files with our game/company code
+g_pak_states = 0x800C05C0;         // OSPfsState[16]
+g_save_slots = 0x800C07C8;         // SaveSlot[6], 0xF8 each
