@@ -93,23 +93,12 @@ f32 func_80037AC0(Rider *r) {
     return ret;
 }
 
-// Not matching yet (two float registers swapped), attempts for these three in nonmatching/rider.c.
-// Their constants:
+// Engine torque. Matches only with an older egcs, see nonmatching/rider.c. Its constants:
 const f32 D_80004474 = 1.0f;
 const f32 D_80004478 = 1000.0f;
 const f32 D_8000447C = 1.0f;
 const f32 D_80004480 = -0.28f;
 const f32 D_80004484 = 1.15f;
-// func_80037C90's:
-const f32 D_80004488 = 0.5f;
-const f32 D_8000448C = -0.5f;
-const f32 D_80004490 = -0.5f;
-const f32 D_80004494 = 2.0f;
-const f32 D_80004498 = 1.0f;
-const f32 D_8000449C = 1.0f;
-// func_800383A0's:
-const f32 D_800044A0 = 0.5f;
-const f32 D_800044A4 = 0.5f;
 INCLUDE_ASM("asm/nonmatchings/rider", func_80037B24);
 
 void func_80037C54(Rider *r, RiderPoint *p) {
@@ -117,9 +106,138 @@ void func_80037C54(Rider *r, RiderPoint *p) {
     RR_vec3Normalize(&p->unkA4);
 }
 
-// Rebuilds the rider's frame and contact points from the body. Not matching yet (scheduling of one
-// move), attempt in nonmatching/rider.c.
-INCLUDE_ASM("asm/nonmatchings/rider", func_80037C90);
+// Rebuilds the rider's frame and contact points from the body.
+void func_80037C90(Rider *r) {
+    Body *b = &r->body;
+    f32 cy, sy, cx, sx, cz, sz;
+    f32 cb, sb;
+    f32 x1, z1, x2, z2, x3, z3, x4, z4, x5, z5, x6;
+    f32 k;
+    f32 w;
+    f32 len;
+    f32 dz;
+    Vec3f dir;
+    Vec3f v;
+
+    cy = __cosf(r->unk4AC);
+    sy = __sinf(r->unk4AC);
+    cx = __cosf(b->euler_next.x);
+    sx = __sinf(b->euler_next.x);
+    cz = __cosf(b->euler_next.y);
+    sz = __sinf(b->euler_next.y);
+    cb = __cosf(b->euler_next.z);
+    sb = __sinf(b->euler_next.z);
+    r->unkB8.x = cb * cy;
+    r->unkB8.y = sb * cy;
+    r->unkB8.z = -sy;
+    r->unkDC.x = -(sb * cy);
+    r->unkDC.y = cb * cy;
+    r->unkDC.z = 0.0f;
+    RR_vec3Normalize(&r->unkDC);
+    RR_vec3Add(&r->point[0].unk98, &r->point[1].unk98, &dir);
+    RR_vec3Normalize(&dir);
+    dz = dir.z;
+    r->unk4B8 = -RR_angleWrap(RR_atan2Fast(RR_vec3Dot(&dir, &r->unkDC), dz));
+    r->unk4C0 = __cosf(r->unk4B8);
+    r->unk4BC = __sinf(r->unk4B8);
+    r->unkC4.x = cb * sy * r->unk4C0 + r->unk4BC * sb;
+    r->unkC4.y = sb * sy * r->unk4C0 - r->unk4BC * cb;
+    r->unkC4.z = cy * r->unk4C0;
+    RR_vec3Cross(&r->unkC4, &r->unkB8, &r->unkD0);
+    RR_vec3Copy(&r->unkC4, &r->point[0].unk98);
+    RR_vec3Copy(&r->unkC4, &r->point[1].unk98);
+    func_80037C54(r, &r->point[0]);
+    func_80037C54(r, &r->point[1]);
+
+    x1 = r->unk3C * 0.5f;
+    z1 = r->unk28;
+    r->point[0].unk58.x = x1 * b->axis_x.x - z1 * b->axis_z.x;
+    r->point[0].unk58.y = x1 * b->axis_x.y - z1 * b->axis_z.y;
+    r->point[0].unk58.z = x1 * b->axis_x.z - z1 * b->axis_z.z;
+    r->point[0].unk64.x = x1 * b->axis_x_next.x - z1 * b->axis_z_next.x;
+    r->point[0].unk64.y = x1 * b->axis_x_next.y - z1 * b->axis_z_next.y;
+    r->point[0].unk64.z = x1 * b->axis_x_next.z - z1 * b->axis_z_next.z;
+    RR_vec3Add(&b->pos, &r->point[0].unk58, &r->point[0].unk40);
+    RR_vec3Add(&b->pos_next, &r->point[0].unk64, &r->point[0].unk4C);
+
+    x2 = r->unk3C * 0.5f;
+    z2 = r->unk2C;
+    r->unk50C.x = x2 * b->axis_x_next.x + z2 * b->axis_z_next.x;
+    r->unk50C.y = x2 * b->axis_x_next.y + z2 * b->axis_z_next.y;
+    r->unk50C.z = x2 * b->axis_x_next.z + z2 * b->axis_z_next.z;
+    RR_vec3Add(&b->pos_next, &r->unk50C, &r->unk524);
+
+    x3 = r->unk3C * -0.5f;
+    z3 = r->unk30;
+    r->unk518.x = x3 * b->axis_x_next.x + z3 * b->axis_z_next.x;
+    r->unk518.y = x3 * b->axis_x_next.y + z3 * b->axis_z_next.y;
+    r->unk518.z = x3 * b->axis_x_next.z + z3 * b->axis_z_next.z;
+    RR_vec3Add(&b->pos_next, &r->unk518, &r->unk530);
+
+    RR_vec3Cross(&b->ang_vel, &r->point[0].unk58, &r->point[0].unk70);
+    RR_vec3Add(&r->point[0].unk70, &b->vel, &r->point[0].unk70);
+    RR_vec3Cross(&b->ang_vel_next, &r->point[0].unk64, &r->point[0].unk7C);
+    RR_vec3Add(&r->point[0].unk7C, &b->vel_next, &r->point[0].unk7C);
+    r->point[0].unk88 = RR_vec3Length(&r->point[0].unk7C);
+
+    x4 = r->unk3C * -0.5f;
+    z4 = r->unk28;
+    r->point[1].unk58.x = x4 * b->axis_x.x - z4 * b->axis_z.x;
+    r->point[1].unk58.y = x4 * b->axis_x.y - z4 * b->axis_z.y;
+    r->point[1].unk58.z = x4 * b->axis_x.z - z4 * b->axis_z.z;
+    RR_vec3Add(&b->pos, &r->point[1].unk58, &r->unk53C);
+    r->unk53C.z -= r->point[1].unk8;
+    if (r->unk100 == 9) {
+        r->unk548 = r->unk28 * __sinf(RR_angleDiff(r->unk4AC, b->euler.y));
+        r->unk54C = r->unk28 * __cosf(RR_angleDiff(r->unk4AC, b->euler.y));
+    } else {
+        r->unk548 = 0.0f;
+        r->unk54C = r->unk28;
+    }
+
+    x5 = r->unk3C * -0.5f - r->unk548;
+    z5 = r->unk54C;
+    r->point[1].unk58.x = x5 * b->axis_x.x - z5 * b->axis_z.x;
+    r->point[1].unk58.y = x5 * b->axis_x.y - z5 * b->axis_z.y;
+    r->point[1].unk58.z = x5 * b->axis_x.z - z5 * b->axis_z.z;
+    r->point[1].unk64.x = x5 * b->axis_x_next.x - z5 * b->axis_z_next.x;
+    r->point[1].unk64.y = x5 * b->axis_x_next.y - z5 * b->axis_z_next.y;
+    r->point[1].unk64.z = x5 * b->axis_x_next.z - z5 * b->axis_z_next.z;
+    RR_vec3Add(&b->pos, &r->point[1].unk58, &r->point[1].unk40);
+    RR_vec3Add(&b->pos_next, &r->point[1].unk64, &r->point[1].unk4C);
+    RR_vec3Cross(&b->ang_vel, &r->point[1].unk58, &r->point[1].unk70);
+    RR_vec3Add(&r->point[1].unk70, &b->vel, &r->point[1].unk70);
+    RR_vec3Cross(&b->ang_vel_next, &r->point[1].unk64, &r->point[1].unk7C);
+    RR_vec3Add(&r->point[1].unk7C, &b->vel_next, &r->point[1].unk7C);
+    r->point[1].unk88 = RR_vec3Length(&r->point[1].unk7C);
+
+    if (2.0f < b->speed_next) {
+        w = RR_vec3Dot(&r->body.ang_vel_next, &b->axis_x);
+        RR_vec3Copy(&b->vel_next, &v);
+        k = w * r->unk28;
+        v.x += k * b->axis_y.x;
+        v.y += k * b->axis_y.y;
+        k *= b->axis_y.z;
+        v.z += k;
+        x6 = RR_vec3Dot(&v, &r->unkD0);
+        k = RR_vec3Dot(&v, &r->unkB8);
+        len = sqrtf(k * k + x6 * x6);
+        if (len != 0.0f) {
+            r->unk4B0 = x6 / len;
+            r->unk4B4 = k / len;
+        } else {
+            r->unk4B0 = 0.0f;
+            r->unk4B4 = 1.0f;
+        }
+    } else {
+        r->unk4B0 = 0.0f;
+        r->unk4B4 = 1.0f;
+    }
+}
+
+// func_800383A0's:
+const f32 D_800044A0 = 0.5f;
+const f32 D_800044A4 = 0.5f;
 
 // Moves *p into [lo, hi] by at most the two step sizes. Not matching yet (float register choice),
 // attempt in nonmatching/rider.c.
@@ -962,19 +1080,46 @@ const f32 D_800047A0 = 1.0f;
 const f32 D_800047A4 = 1.0f;
 const f32 D_800047A8 = 1.0f;
 const f32 D_800047AC = 10.0f;
-const f32 D_800047B0 = 0.28f;
-const f32 D_800047B4 = 0.1f;
-const f32 D_800047B8 = 0.784f;
-const f32 D_800047BC = 0.31f;
-const f32 D_800047C0 = 0.1f;
-const f32 D_800047C4 = 1.1532f;
-const f32 D_800047C8 = 1.0f;
-const f32 D_800047CC = 45.0f;
-const f32 D_800047D0 = 0.017453292f;
-const f32 D_800047D4 = 2400.0f;
-const f32 D_800047D8 = 1200.0f;
 INCLUDE_ASM("asm/nonmatchings/rider", func_8003E0A4);
-INCLUDE_ASM("asm/nonmatchings/rider", RR_riderPointReset);
+// Resets contact point p (front != 0: the front wheel).
+void RR_riderPointReset(RiderPoint *p, u16 front) {
+    p->unk20 = 2;
+    p->unk24 = 2;
+    p->unk0 = front;
+    if (front) {
+        p->unk4 = 0.28f;
+        p->unk8 = 0.1f;
+        p->unkC = 0.784f;
+    } else {
+        p->unk4 = 0.31f;
+        p->unk8 = 0.1f;
+        p->unkC = 1.1532f;
+    }
+    p->unk28 = 0.0f;
+    p->unk2C = 0.0f;
+    p->unk30 = 0.0f;
+    RR_vec3Zero(&p->unk40);
+    RR_vec3Zero(&p->unk4C);
+    RR_vec3Zero(&p->unk58);
+    RR_vec3Zero(&p->unk64);
+    RR_vec3Zero(&p->unk70);
+    RR_vec3Zero(&p->unk7C);
+    p->unk88 = 0.0f;
+    RR_vec3Zero(&p->unk8C);
+    p->unk98.x = 0.0f;
+    p->unk98.y = 0.0f;
+    p->unk98.z = 1.0f;
+    p->unk10 = __sinf((D_8009F580[D_800A6418] + 45.0f) * 0.017453292f);
+    p->unk14 = D_8009F5A0[D_800A6418];
+    p->unk18 = D_8009F260[3][p->unk14];
+    p->unk1C = D_8009F260[1][p->unk14];
+    p->unkB0 = 0.0f;
+    p->unkB4 = 0.0f;
+    p->unkB8 = 1200.0f;
+    p->unkBC = 2400.0f;
+    p->unkC0 = 0.0f;
+    p->unkC4 = 0;
+}
 
 typedef struct BodyInit {
     s32 w[24];
@@ -1109,9 +1254,47 @@ const f32 D_800048F8 = 4.0f;
 const f32 D_800048FC = 0.75f;
 const f32 D_80004900 = 100.0f;
 const f32 D_80004904 = 2147483648.0f;
-const f32 D_80004908 = 1000.0f;
 INCLUDE_ASM("asm/nonmatchings/rider", func_8003FE48);
-INCLUDE_ASM("asm/nonmatchings/rider", RR_riderAutoShift);
+// Automatic gear changes.
+void RR_riderAutoShift(Rider *r) {
+    f32 rpm;
+    f32 k1;
+    f32 k2;
+    f32 up;
+
+    if (r->unk100 == 8 || r->point[1].unk20 == 3) {
+        return;
+    }
+    if (r->unk100 == 1) {
+        if (r->unk50 < r->unk48C) {
+            rpm = r->unk490 * r->unk58[r->unk48C - 1] / r->unk58[r->unk48C];
+            if (rpm <= r->unk10) {
+                r->unk490 = rpm;
+                r->unk48C--;
+            }
+        }
+        return;
+    }
+    if (r->unk48C < r->unk54) {
+        k2 = (r->unk14 - r->unk18) / (r->unk10 - 1000.0f);
+        k1 = (r->unk1C - r->unk14) / (r->unkC - r->unk10);
+        rpm = r->unk490 * r->unk58[r->unk48C + 1] / r->unk58[r->unk48C];
+        up = (r->unk14 - r->unk18 - k1 * r->unk10 + k2 * 1000.0f + k1 * r->unk490) / k2;
+        if (up <= rpm || r->unkC <= r->unk490) {
+            r->unk490 = rpm;
+            r->unk48C++;
+            r->unk498 += D_800A1410;
+        }
+    }
+    if (r->unk50 < r->unk48C) {
+        rpm = r->unk490 * r->unk58[r->unk48C - 1] / r->unk58[r->unk48C];
+        if (rpm <= r->unk10) {
+            r->unk498 += D_800A1410;
+            r->unk490 = rpm;
+            r->unk48C--;
+        }
+    }
+}
 
 // Controls of a racer that does nothing.
 void RR_racerNoControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer) {
@@ -1122,7 +1305,18 @@ void RR_racerNoControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *b
     RR_vec3Zero(steer);
 }
 
-INCLUDE_ASM("asm/nonmatchings/rider", func_800404BC);
+void func_800404BC(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer) {
+    Bike *b = p->bike;
+
+    b->unk570 = 0;
+    b->unk572 = 1;
+    b->unk576 = 0;
+    b->unk558 = 0.0f;
+    *pressed = 0;
+    *held = 0;
+    *brake = 0.0f;
+    RR_vec3Zero(steer);
+}
 
 void func_80040500(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer) {
     *pressed &= D_800A54D8[1] | 0xF;

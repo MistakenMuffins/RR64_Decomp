@@ -77,16 +77,57 @@ s32 func_80048A1C(Rider *r) {
     return 0;
 }
 
-// Constants of the asm functions RR_sphereSweepTime - RR_bodyPairImpulse (rodata migration is off).
-const f32 D_80004B90 = -99.0f;
-const f32 D_80004B94 = -99.0f;
+f32 RR_sphereSweepTime(Vec3f *a, Vec3f *b, f32 ra, Vec3f *c, Vec3f *d, f32 rc) {
+    f32 t0, t1;
+    f32 vx, vy, vz, px, py, pz;
+    s32 n;
+    s32 k;
+
+    px = a->x - c->x;
+    vx = (b->x + c->x) - (a->x + d->x);
+    py = a->y - c->y;
+    vy = (b->y + c->y) - (a->y + d->y);
+    pz = a->z - c->z;
+    vz = (b->z + c->z) - (a->z + d->z);
+    k = RR_solveQuadratic(vx * vx + vy * vy + vz * vz, (px * vx + py * vy + pz * vz) * 2.0f,
+                          px * px + py * py + pz * pz - (ra + rc) * (ra + rc), &t0, &t1);
+    n = k;
+    if (k == 0) {
+        return -99.0f;
+    }
+    if (n == 2 && t1 < t0) {
+        t0 = t1;
+    }
+    return t0;
+}
+
+// The 2D version.
+f32 RR_circleSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, Vec2f *d, f32 rc) {
+    f32 t0, t1;
+    f32 vx, vy, px, py;
+    s32 n;
+    s32 k;
+
+    px = a->x - c->x;
+    vx = (b->x + c->x) - (a->x + d->x);
+    py = a->y - c->y;
+    vy = (b->y + c->y) - (a->y + d->y);
+    k = RR_solveQuadratic(vx * vx + vy * vy, (px * vx + py * vy) * 2.0f,
+                          px * px + py * py + -(ra + rc) * (ra + rc), &t0, &t1);
+    n = k;
+    if (k == 0) {
+        return -99.0f;
+    }
+    if (n == 2 && t1 < t0) {
+        t0 = t1;
+    }
+    return t0;
+}
+
+// RR_bodyPairImpulse's:
 const f32 D_80004B98 = 0.5f;
 const f32 D_80004B9C = 0.899999976f;
 const f32 D_80004BA0 = 1.0f;
-
-INCLUDE_ASM("asm/nonmatchings/collide", RR_sphereSweepTime);
-
-INCLUDE_ASM("asm/nonmatchings/collide", RR_circleSweepTime);
 
 INCLUDE_ASM("asm/nonmatchings/collide", RR_bodyPairImpulse);
 
@@ -174,14 +215,6 @@ const f32 D_80004BD0 = 1.0f;
 const f32 D_80004BD4 = -77.0f;
 const f32 D_80004BD8 = 2.0f;
 const f32 D_80004BDC = 0.5f;
-const f32 D_80004BE0 = -99.0f;
-const f32 D_80004BE4 = -77.0f;
-const f32 D_80004BE8 = 1.0f;
-const f32 D_80004BEC = 0.0199999996f;
-const f32 D_80004BF0 = 1.0f;
-const f32 D_80004BF4 = -77.0f;
-const f32 D_80004BF8 = 0.5f;
-const f32 D_80004BFC = 0.0199999996f;
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004940C);
 
@@ -191,7 +224,37 @@ INCLUDE_ASM("asm/nonmatchings/collide", func_800499E0);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_80049D80);
 
-INCLUDE_ASM("asm/nonmatchings/collide", RR_circlePointSweepTime);
+// A moving circle against a fixed one.
+f32 RR_circlePointSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, f32 rc) {
+    f32 t0, t1;
+    f32 vx, vy, px, py;
+    s32 n;
+    s32 k;
+
+    vx = b->x - a->x;
+    vy = b->y - a->y;
+    px = a->x - c->x;
+    py = a->y - c->y;
+    k = RR_solveQuadratic(vx * vx + vy * vy, (px * vx + py * vy) * 2.0f,
+                          px * px + py * py - (ra + rc) * (ra + rc), &t0, &t1);
+    n = k;
+    if (k == 0) {
+        return -99.0f;
+    }
+    if (n == 2 && t1 < t0) {
+        t0 = t1;
+    }
+    return t0;
+}
+
+// func_8004A378's and func_8004A6E8's:
+const f32 D_80004BE4 = -77.0f;
+const f32 D_80004BE8 = 1.0f;
+const f32 D_80004BEC = 0.0199999996f;
+const f32 D_80004BF0 = 1.0f;
+const f32 D_80004BF4 = -77.0f;
+const f32 D_80004BF8 = 0.5f;
+const f32 D_80004BFC = 0.0199999996f;
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004A378);
 

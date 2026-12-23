@@ -1,51 +1,5 @@
 // Attempts for collide.c's unmatched functions (types and prototypes: see src/collide.c).
 
-// RR_sphereSweepTime: 7 of 82 in sncmp, one real difference. The ROM tests the root count in
-// $v0 (`bnez $v0` with the copy to $v1 in the delay slot); egcs copies first and tests $v1.
-// Tried a switch, nested ifs, if/else chains, a u16 count (7-22). Same in the 2D versions.
-f32 RR_sphereSweepTime(Vec3f *a, Vec3f *b, f32 ra, Vec3f *c, Vec3f *d, f32 rc) {
-    f32 t0, t1;
-    f32 vx, vy, vz, px, py, pz;
-    s32 n;
-
-    px = a->x - c->x;
-    vx = (b->x + c->x) - (a->x + d->x);
-    py = a->y - c->y;
-    vy = (b->y + c->y) - (a->y + d->y);
-    pz = a->z - c->z;
-    vz = (b->z + c->z) - (a->z + d->z);
-    n = RR_solveQuadratic(vx * vx + vy * vy + vz * vz, (px * vx + py * vy + pz * vz) * 2.0f,
-                          px * px + py * py + pz * pz - (ra + rc) * (ra + rc), &t0, &t1);
-    if (n == 0) {
-        return -99.0f;
-    }
-    if (n == 2 && t1 < t0) {
-        t0 = t1;
-    }
-    return t0;
-}
-
-// RR_circleSweepTime: the 2D version, same single difference (7 of 60).
-f32 RR_circleSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, Vec2f *d, f32 rc) {
-    f32 t0, t1;
-    f32 vx, vy, px, py;
-    s32 n;
-
-    px = a->x - c->x;
-    vx = (b->x + c->x) - (a->x + d->x);
-    py = a->y - c->y;
-    vy = (b->y + c->y) - (a->y + d->y);
-    n = RR_solveQuadratic(vx * vx + vy * vy, (px * vx + py * vy) * 2.0f,
-                          px * px + py * py + -(ra + rc) * (ra + rc), &t0, &t1);
-    if (n == 0) {
-        return -99.0f;
-    }
-    if (n == 2 && t1 < t0) {
-        t0 = t1;
-    }
-    return t0;
-}
-
 // RR_bodyPairImpulse: 20 of 194 differ, float register choice only (the ROM keeps j in $f24 and
 // loads 0.9f into $f20). Tried splitting the dot products into variables.
 f32 RR_bodyPairImpulse(Body *a, Body *b, Hit *h) {
@@ -256,28 +210,6 @@ f32 func_800499E0(CBody *a, Prop *p) {
         } while (++i < *n);
     }
     return max;
-}
-
-// RR_circlePointSweepTime: same root-count test as RR_sphereSweepTime (7 of 52).
-f32 RR_circlePointSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, f32 rc) {
-    f32 t0, t1;
-    f32 vx, vy, px, py;
-    s32 n;
-
-    vx = b->x - a->x;
-    vy = b->y - a->y;
-    px = a->x - c->x;
-    py = a->y - c->y;
-    n = RR_solveQuadratic(vx * vx + vy * vy, (px * vx + py * vy) * 2.0f,
-                          px * px + py * py - (ra + rc) * (ra + rc), &t0, &t1);
-    if (n == 0) {
-        return -99.0f;
-    } else if (n == 2) {
-        if (t1 < t0) {
-            t0 = t1;
-        }
-    }
-    return t0;
 }
 
 // func_8004A378: 2 of 220 differ, the same preheader swap as func_800499E0.
