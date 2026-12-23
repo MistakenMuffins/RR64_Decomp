@@ -101,7 +101,7 @@ segments:
       - [0x2238, .rodata, frontend_b]
       - [0x23F4, rodata]    # "LTIG" (used only from .data); own piece so the next one is 8-aligned
       - [0x23F8, rodata]
-      - [0x3318, .rodata, frontend_c]    # starts with RR_optionsMenuRender's last float (defined in frontend_c.c)
+      - [0x2F88, .rodata, frontend_c]    # starts with the credits' title line (defined in frontend_c.c), so it is 8-aligned
       - [0x34F8, rodata]
       - [0x40B0, .rodata, frontend_d]
       - [0x4220, rodata]
@@ -187,8 +187,7 @@ segments:
       - [0x220F4, textbin]    # 12 bytes, a zero word and "\0\x08.115fa": end of a file, not code
       - [0x22100, c, frontend]
       - [0x2270C, c, frontend_b]    # rest of frontend.c, split off so the rodata lines up
-      - [0x23890, asm]
-      - [0x253C4, c, frontend_c]    # more of the same original file, after two big asm screens
+      - [0x23890, c, frontend_c]    # more of the same original file: code reward, options and bike screens
       - [0x262C0, asm]    # five big screens, RR_raceSetupRender .. RR_nameEntryRender: same file
       - [0x2CD3C, c, frontend_d]    # more of the same original file: end-of-race screens
       - [0x2D960, asm]    # RR_bikeShopRender, RR_gangShopRender, RR_screenAdjustRender: same file

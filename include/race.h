@@ -93,7 +93,9 @@ typedef struct RaceSetup {
 
 // The player's progress.
 typedef struct PlayerInfo {
-    u8 pad0[0x38];
+    u8 pad0[0x20];
+    s32 unk20;              // picks the cheat code shown by RR_codeRewardRender
+    u8 pad24[0x14];
     s32 money;
     s32 level;
 } PlayerInfo;

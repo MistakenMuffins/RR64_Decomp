@@ -1,6 +1,7 @@
 // Intro and menu screens (0x80021B0C - 0x80022C90), the second half of frontend.c: the boot
 // intro, the menu backdrop, the "Welcome to Level" screen and the per-state backdrops. The
-// original file goes on past 0x80022C90 (bigger menu screens, still asm).
+// original file goes on in frontend_c.c, split off because the credits' text, used only from .data
+// (still asm), sits between the two halves' rodata.
 #include "common.h"
 #include "sprite.h"
 #include "race.h"

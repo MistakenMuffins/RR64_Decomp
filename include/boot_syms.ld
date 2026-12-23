@@ -24,6 +24,12 @@ D_B1E08690_end = 0xB1E0A7B0;
 
 /* " CONTINUE" in src/frontend_b.c's rodata: the later screens (still asm) use the same string. */
 D_800016FC = 0x800016FC;
+/* RR_optionsMenuRender's strings in src/frontend_c.c's rodata, also used by the later screens (still asm):
+   "High Res", "%d", " BACK" and " DONE". */
+D_80002620 = 0x80002620;
+D_8000262C = 0x8000262C;
+D_80002630 = 0x80002630;
+D_80002644 = 0x80002644;
 /* func_80009808 (invalidates the instruction cache) ends at 0x80000000 + 16 KB - 0x20; splat takes that
    constant for an address inside hud.c's rodata. */
 D_80003FE0 = 0x80003FE0;
