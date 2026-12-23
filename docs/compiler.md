@@ -147,6 +147,9 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **sncmp counts look worse than they are when our function is shorter or longer:** it picks the
   best-aligned start, so everything after the size change shows as different.
 
+- **A variable the ROM keeps in `$s0` across a call:** declare and initialise it before the call
+  (`s32 flag = 1;` ahead of the call in `atan2_fast`); the scheduler still puts the `li` after the `jal`.
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`obj_find_cell`): the ROM loads a global as
