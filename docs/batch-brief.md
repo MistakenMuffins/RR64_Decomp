@@ -42,6 +42,7 @@ Windows host; WSL Ubuntu runs the toolchain. main segment vram = rom + 0x7FFFF40
 - Free-list pop/push: count into a local before the stores. Early `return NULL` laid out inline: `if (p != NULL) { ...; return p; } return NULL;`.
 - `ori` in an index = `tbl[r * 4 | 1]`. Several return blocks: early `return n;`. Cartridge addresses (D_B0...): keep extern symbols. sncmp inflates counts when sizes differ: use an objdump `diff -y`.
 - Check every 4-byte "function" splat makes: it is often the stray file-end word.
+- ROM keeps `&b->count` in a register: `s32 *n = &b->unk2C;` and loop on `*n`. Local struct reached through a saved register: `T *hp = &h;`. Float compare load order: `a->z >= p.z` loads a->z first.
 - Time-box: a function still off after a handful of tries -> park it, move on.
 
 ## Rules

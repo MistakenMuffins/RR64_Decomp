@@ -318,6 +318,13 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   constant (`n = G; if (n == 0) { ...; n = 10; G = n; } else G = n - 1;`).
 - **Cartridge addresses like `D_B0F6C440`:** keep them extern symbols; an integer constant gives
   `lui`+`ori` instead of `lui`+`addiu`.
+- **The ROM keeps `&b->count` in a register or stack slot:** `s32 *n = &b->unk2C;` and loop on
+  `i < *n`.
+- **A local struct reached through a saved register:** `Hit *hp = &h;` and use `hp->` (109 → 33).
+- **A float zero copied after the loop test:** `i = 0; if (i < *n) { zero = 0.0f; do { ... }
+  while (++i < *n); }` (a plain `for` puts the copy first).
+- **Load order in a float compare:** `a->z >= p.z` loads `a->z` first; `p.z <= a->z` doesn't.
+- **The same constant in several statements** gets a rodata entry each, in egcs as in the ROM.
 - **A parked function that owns all of a file's rodata** (and the C functions have none): no
   `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
   later moves the constants into C.
