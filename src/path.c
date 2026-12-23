@@ -1,23 +1,34 @@
 // Track path as a chain of 2D quadratic Bezier segments (0x8004F650 - 0x80051148). The segments
 // (0x50 bytes each, D_800A21C8) are built from the track nodes (D_800A6544) by RR_pathBuild;
 // the rest find where a line from a point crosses the path, and nudge the control points.
-// func_8004FF40 doesn't match yet (notes in nonmatching/path.c).
 #include "common.h"
-#include "include_asm.h"
 #include "bike.h"
 #include "race.h"
 #include "path.h"
 
 extern s32 D_800A21C0;      // start segment
+extern f32 D_800A21CC;      // t where the joins start
 extern f32 D_800A21D0;      // curvature limit
 extern f32 D_800A21D4;      // how far to move the control points
 
 void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
+f32 RR_bezier2ExtremeT(Vec2f *a, Vec2f *b, Vec2f *c);
+f32 RR_bezier2Radius(Vec2f *a, Vec2f *b, Vec2f *c, f32 t);
+void RR_bezier2Tangent(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 s32 func_80017888(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *dist);
 f32 RR_clampF(f32 x, f32 min, f32 max);
 f32 RR_approxHypot(f32 x, f32 y);
 void RR_vec2Copy(Vec2f *src, Vec2f *dst);
+void RR_vec2Add(Vec2f *a, Vec2f *b, Vec2f *out);
+void RR_vec2Sub(Vec2f *a, Vec2f *b, Vec2f *out);
+f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
+f32 RR_vec2Normalize(Vec2f *v);
+f32 RR_sqrtfSafe(f32 x);
+void RR_objInit(Obj *o);
+void func_8007AB74(s32 arg0);
+void func_8007C0F8(s32 a, f32 x, f32 y, u16 b, s32 c);
+void osSyncPrintf(const char *fmt, ...);
 void RR_heapFree(s32 heap, void *p);
 void *RR_heapAlloc(s32 heap, u32 size);
 s32 func_80066D70(s32 node);
@@ -220,19 +231,136 @@ void func_8004F9C0(void) {
     }
 }
 
-const char D_80004D68[] = "(%f, %f) -- ";
-const char D_80004D78[] = "(%f, %f)\n";
-const f32 D_80004D84 = 1.0f;
-const f32 D_80004D88 = 4.0f;
-const f32 D_80004D8C = -1000.0f;
-const f32 D_80004D90 = 0.99f;
-const f32 D_80004D94 = 1.0f;
-const f32 D_80004D98 = 10.0f;
-const f32 D_80004D9C = 200.0f;
-const f32 D_80004DA0 = 0.5f;
-const f32 D_80004DA4 = 20000.0f;
+// Smooths the joins between segments. Every odd segment is rebuilt to start and end on its neighbours,
+// D_800A21CC of the way in (less on the longer side), with the shared corner as control point; the
+// neighbours' t ranges stop where it takes over. Then the turning point and radius of each segment are
+// found and, in the final pass, the slope of the ground there. The last segment runs straight on.
+void func_8004FF40(s32 pass) {
+    Vec2f p0;
+    Vec2f p1;
+    Vec3f dir;
+    Vec3f side;
+    Obj obj;
+    PathSeg *seg[3];
+    s32 debug = 0;
+    s32 i;
+    s32 j;
+    u32 n;
+    f32 t0;
+    f32 t1;
+    f32 d0;
+    f32 d1;
+    f32 d;
 
-INCLUDE_ASM("asm/nonmatchings/path", func_8004FF40);
+    D_800A21C8[0].unk1C = 0.0f;
+    for (i = 2; i < D_800A21C4; i += 2) {
+        seg[0] = &D_800A21C8[i - 2];
+        seg[1] = &D_800A21C8[i - 1];
+        seg[2] = &D_800A21C8[i];
+        t0 = 1.0f - D_800A21CC;
+        RR_bezier2Point(&seg[0]->a, &seg[0]->b, &seg[0]->c, &p0, t0);
+        RR_vec2Copy(&p0, &seg[1]->a);
+        t1 = D_800A21CC;
+        RR_bezier2Point(&seg[2]->a, &seg[2]->b, &seg[2]->c, &p1, t1);
+        RR_vec2Copy(&p1, &seg[1]->b);
+        RR_vec2Copy(&seg[0]->b, &seg[1]->c);
+        d0 = RR_vec2Distance(&p0, &seg[1]->c);
+        d1 = RR_vec2Distance(&p1, &seg[1]->c);
+        if (d1 < d0) {
+            t0 = 1.0f - D_800A21CC * d1 / d0;
+            RR_bezier2Point(&seg[0]->a, &seg[0]->b, &seg[0]->c, &p0, t0);
+            RR_vec2Copy(&p0, &seg[1]->a);
+        } else {
+            t1 = D_800A21CC * d0 / d1;
+            RR_bezier2Point(&seg[2]->a, &seg[2]->b, &seg[2]->c, &p1, t1);
+            RR_vec2Copy(&p1, &seg[1]->b);
+        }
+        if (debug) {
+            osSyncPrintf("(%f, %f) -- ", seg[1]->a.x, seg[1]->a.y);
+            osSyncPrintf("(%f, %f) -- ", seg[1]->c.x, seg[1]->c.y);
+            osSyncPrintf("(%f, %f)\n", seg[1]->b.x, seg[1]->b.y);
+        }
+        seg[0]->unk20 = t0;
+        seg[2]->unk1C = t1;
+        seg[1]->unk1C = 0.0f;
+        seg[1]->unk20 = 1.0f;
+        for (j = 0; j < 2; j++) {
+            seg[j]->unk24 = RR_bezier2ExtremeT(&seg[j]->a, &seg[j]->b, &seg[j]->c);
+            seg[j]->unk24 = RR_clampF(seg[j]->unk24, seg[j]->unk1C, seg[j]->unk20);
+            seg[j]->unk28 = RR_bezier2Radius(&seg[j]->a, &seg[j]->b, &seg[j]->c, seg[j]->unk24);
+            n = 0;
+            RR_bezier2Point(&seg[j]->a, &seg[j]->b, &seg[j]->c, &seg[j]->mid, seg[j]->unk24);
+            if (pass) {
+                RR_objInit(&obj);
+                obj.x = seg[j]->mid.x * 4.0f;
+                obj.y = seg[j]->mid.y * 4.0f;
+                obj.z = -1000.0f;
+                while (!RR_objUpdateGround(&obj) && n < 3) {
+                    n++;
+                    func_8007AB74(0);
+                    func_8007C0F8(0, seg[j]->mid.x, seg[j]->mid.y, 0, 0);
+                }
+                if (n >= 4) {
+                    obj.normal.x = 0.0f;
+                    obj.normal.y = 0.0f;
+                    obj.normal.z = 1.0f;
+                }
+                RR_vec3Copy(&obj.normal, &seg[j]->normal);
+                RR_bezier2Tangent(&seg[j]->a, &seg[j]->b, &seg[j]->c, (Vec2f *)&dir, seg[j]->unk24);
+                dir.z = 0.0f;
+                side.y = dir.x;
+                side.x = -dir.y;
+                side.z = 0.0f;
+                d = RR_vec3Dot(&dir, &seg[j]->normal);
+                seg[j]->unk40 = RR_sqrtfSafe(1.0f - d * d);
+                seg[j]->unk44 = RR_vec3Dot(&side, &seg[j]->normal);
+                seg[j]->unk48 = RR_sqrtfSafe(1.0f - seg[j]->unk44 * seg[j]->unk44);
+                seg[j]->unk44 = -seg[j]->unk44;
+            }
+        }
+    }
+    if (pass) {
+        func_8007AB74(0);
+    }
+    seg[0] = &D_800A21C8[i - 2];
+    seg[0]->unk20 = 0.99f;
+    seg[0]->unk24 = RR_bezier2ExtremeT(&seg[0]->a, &seg[0]->b, &seg[0]->c);
+    seg[0]->unk24 = RR_clampF(seg[0]->unk24, seg[0]->unk1C, seg[0]->unk20);
+    seg[0]->unk28 = RR_bezier2Radius(&seg[0]->a, &seg[0]->b, &seg[0]->c, seg[0]->unk24);
+    RR_bezier2Point(&seg[0]->a, &seg[0]->b, &seg[0]->c, &seg[0]->mid, seg[0]->unk24);
+    seg[0]->normal.x = 0.0f;
+    seg[0]->normal.y = 0.0f;
+    seg[0]->normal.z = 1.0f;
+    seg[0]->unk40 = 1.0f;
+    seg[0]->unk44 = 0.0f;
+    seg[0]->unk48 = 1.0f;
+    // one more segment, straight on from the end
+    seg[1] = seg[0] + 1;
+    RR_vec2Copy(&seg[0]->b, &seg[1]->a);
+    RR_vec2Sub(&seg[0]->b, &seg[0]->c, &p0);
+    RR_vec2Normalize(&p0);
+    p1.x = p0.x * 10.0f;
+    p1.y = p0.y * 10.0f;
+    RR_vec2Sub(&seg[1]->a, &p1, &seg[1]->a);
+    p1.x = p0.x * 200.0f;
+    p1.y = p0.y * 200.0f;
+    RR_vec2Add(&seg[1]->a, &p1, &seg[1]->c);
+    RR_vec2Add(&seg[1]->c, &p1, &seg[1]->b);
+    seg[1]->unk1C = 0.0f;
+    seg[1]->unk20 = 1.0f;
+    seg[1]->unk24 = 0.5f;
+    RR_bezier2Point(&seg[1]->a, &seg[1]->b, &seg[1]->c, &seg[1]->mid, seg[1]->unk24);
+    seg[1]->unk28 = 20000.0f;
+    seg[1]->normal.x = 0.0f;
+    seg[1]->normal.y = 0.0f;
+    seg[1]->normal.z = 1.0f;
+    seg[1]->unk40 = 1.0f;
+    seg[1]->unk44 = 0.0f;
+    seg[1]->unk48 = 1.0f;
+    if (pass) {
+        func_8007AB74(0);
+    }
+}
 
 // Builds the path segments from the track nodes: two segments per node pair.
 void RR_pathBuild(void) {
