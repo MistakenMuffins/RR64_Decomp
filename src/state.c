@@ -6,24 +6,15 @@
 #include "common.h"
 #include "state.h"
 
-// Where each state goes next (RR_stateAdvance and friends).
-typedef struct {
-    s32 back;
-    s32 next;
-    s32 alt;
-} StateLinks;
-
 #define STATE_TRANSITION 57
 
 extern s32 g_state_next;
-extern f32 D_800A1818;
 extern f32 D_800A181C;
 extern f32 g_last_input_time;
 extern u16 D_800A1838;
 extern u16 g_state_back_request;
 extern u16 g_state_fade[58];
 extern u16 g_state_fade_keep[58];
-extern StateLinks g_state_links[58];
 extern s32 g_state_after_transition;
 extern s32 D_800A2150;
 extern u16 D_800A2154;

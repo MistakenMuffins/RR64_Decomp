@@ -14,12 +14,23 @@ typedef struct {
     void (*post)(void);
 } StateDef;
 
+// Where each state goes next (RR_stateAdvance and friends).
+typedef struct {
+    s32 back;
+    s32 next;
+    s32 alt;
+} StateLinks;
+
 extern s32 g_state;
 extern StateDef g_state_table[58];
+extern StateLinks g_state_links[58];
 extern f32 g_clock;
+extern f32 D_800A1818;
 extern f32 D_800A1824;     // seconds since the state changed
 extern f32 D_800A1828;     // average frames per second since then (20 at the change)
 extern u32 g_state_frames;
 extern u32 g_frame_count;
+
+void RR_stateSetNext(s32 state);
 
 #endif

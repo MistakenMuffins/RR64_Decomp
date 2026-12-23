@@ -1,13 +1,16 @@
 // Computer riders (0x80051150 - 0x800526D8): setting up a racer's driving state, its tables
 // (D_800A3460 / D_800A3D80 / D_800A24F0 / D_800A4310 entries by id), the control hook that
 // reads no pad (RR_cpuReadControls) and following the track path (RR_cpuFollowPath).
-// func_800516B8 and func_80052038 don't match yet (notes in nonmatching/cpu.c).
+// func_800516B8 doesn't match yet (notes in nonmatching/cpu.c).
 #include "common.h"
 #include "include_asm.h"
 #include "bike.h"
+#include "event.h"
+#include "path.h"
 #include "race.h"
 #include "racer.h"
 #include "road.h"
+#include "state.h"
 
 extern RacerF4 D_800A3460[];
 extern RacerF8 D_800A3D80[];
@@ -18,8 +21,6 @@ extern Racer D_800D8570[];
 extern u32 D_800A656C;      // racer count
 extern u16 D_800A54E2;
 extern u16 D_800A24C6;
-extern f32 g_clock;
-extern u32 g_state_frames;
 extern f32 D_800A6458[];
 extern s32 D_800A6418;
 
@@ -31,7 +32,13 @@ f32 RR_randF(f32 max);
 f32 RR_minF(f32 a, f32 b);
 f32 RR_clampF(f32 x, f32 min, f32 max);
 void RR_vec3Zero(Vec3f *v);
+void RR_vec2Copy(Vec2f *src, Vec2f *dst);
 void func_80012A30(Vec2f *src, Vec2f *dst);
+void func_80040558(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
+s32 func_800507B0(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
+void func_80063B50(u16 *counts, s32 event, char *name, s32 kind);
+f32 func_800674C4(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
+f32 func_80068D0C(RacerInfo *info);
 void func_8004F478(Racer *r);
 void func_8004F494(Racer *r);
 void func_8004F55C(Racer *r);
@@ -205,17 +212,6 @@ const f32 D_80004E8C = 0.01f;
 const f32 D_80004E90 = 1.0f;
 const f32 D_80004E94 = 0.25f;
 const f32 D_80004E98 = 0.75f;
-const f32 D_80004E9C = 0.15f;
-const f32 D_80004EA0 = 0.3f;
-const f32 D_80004EA4 = 8.0f;
-const f32 D_80004EA8 = -16.0f;
-const f32 D_80004EAC = 16.0f;
-const f32 D_80004EB0 = -1.0f;
-const f32 D_80004EB4 = -1.0f;
-const f32 D_80004EB8 = 0.01f;
-const f32 D_80004EBC = 0.025f;
-const f32 D_80004EC0 = 0.05f;
-const f32 D_80004EC4 = 6.0f;
 
 INCLUDE_ASM("asm/nonmatchings/cpu", func_800516B8);
 
@@ -289,7 +285,94 @@ void func_80051F00(Racer *r, s32 type) {
     r->unk104 = &D_800D4A00[r->unk0];
 }
 
-INCLUDE_ASM("asm/nonmatchings/cpu", func_80052038);
+// Keeps the racer's place along the track (RacerEC, info) up to date. For a racer far off the road,
+// or finding the path again, track distance gained beyond what it rode counts as skipped. Passing
+// 1%, 2.5% and 5% of the race distance reports events 0x29, 0x2A and 0x2B; in state 23 the last one
+// also takes the controls over (func_80040558) and leaves for the state's alt 6 seconds later.
+// Returns 0 if the racer can't be placed on the track.
+s32 func_80052038(Racer *r) {
+    Vec2f out;
+    Vec2f dir;
+    f32 dist;
+    f32 t;
+    RacerEC *e = r->unkEC;
+    s32 back = 0;
+    f32 skipped = 0.0f;
+    f32 moved;
+    f32 left;
+    f32 right;
+    f32 past_left;
+    f32 past_right;
+    f32 rode;
+    Event *ev;
+
+    RR_vec2Copy(&r->unkF0->dir, &dir);
+    if (r->info->unk48 == 0 && r->info->unk4A == 0) {
+        return 1;
+    }
+    if (0.0f <= r->unkF0->unk0) {
+        back = 1;
+    }
+    if (!func_800507B0((Vec2f *)&r->bike->body.pos, &e->unk0, &dist, &t, &out, &dir)) {
+        return 0;
+    }
+    e->unk4 = dist;
+    moved = func_800674C4(D_800A6544, r->info, e->unk0, t);
+    right = D_800A6544[e->unk0].unk5 * 0.15f + (D_800A6544[e->unk0].unk7 & 0x1F) * 0.3f + (D_800A6544[e->unk0].unk7 >> 5);
+    left = D_800A6544[e->unk0].unk4 * 0.15f + (D_800A6544[e->unk0].unk6 & 0x1F) * 0.3f + (D_800A6544[e->unk0].unk6 >> 5);
+    past_left = -e->unk4 - left;
+    past_right = e->unk4 - right;
+    if ((past_left > 8.0f && e->unk4 < -16.0f) || (past_right > 8.0f && e->unk4 > 16.0f)) {
+        if (r->info->unk24 == 0) {
+            r->info->unk1C = r->rider->unk7EC;
+            r->info->unk14 = 0.0f;
+        }
+        r->info->unk24 = 1;
+        r->info->unk14 += moved;
+    } else if (back) {
+        r->info->unk24 = 0;
+        rode = r->rider->unk7EC - r->unkF0->unk4;
+        if (rode < moved) {
+            skipped += moved - rode;
+        }
+        r->info->unk14 = 0.0f;
+        r->info->unk1C = -1.0f;
+    } else {
+        if (r->info->unk24 == 1) {
+            rode = r->rider->unk7EC - r->info->unk1C;
+            if (rode < r->info->unk14) {
+                skipped += r->info->unk14 - rode;
+            }
+        }
+        r->info->unk24 = 0;
+        r->info->unk1C = -1.0f;
+        r->info->unk14 = 0.0f;
+    }
+    r->info->unk18 += skipped;
+    if (r->info->unk18 - skipped < D_800D7620.unk14 * 0.01f && D_800D7620.unk60 != 0
+        && r->info->unk18 > D_800D7620.unk14 * 0.01f) {
+        func_80063B50(r->unk2C, 0x29, r->name, 0);
+    }
+    if (r->info->unk18 - skipped < D_800D7620.unk14 * 0.025f && D_800D7620.unk60 != 0
+        && r->info->unk18 > D_800D7620.unk14 * 0.025f) {
+        func_80063B50(r->unk2C, 0x2A, r->name, 0);
+    }
+    if (r->info->unk18 - skipped < D_800D7620.unk14 * 0.05f && D_800D7620.unk60 != 0
+        && r->info->unk18 > D_800D7620.unk14 * 0.05f) {
+        func_80063B50(r->unk2C, 0x2B, r->name, 0);
+        if (g_state == 23) {
+            r->unk10C = func_80040558;
+            ev = func_80079190();
+            ev->time = D_800A1818 + 6.0f;
+            ev->kind = 4;
+            ev->target = RR_stateSetNext;
+            ev->arg = g_state_links[g_state].alt;
+            D_800A658C = func_800791B0(ev, D_800A658C);
+        }
+    }
+    D_800D77A0[r->info->unk40].dist = func_80068D0C(r->info);
+    return 1;
+}
 
 // Follows the track path: every 28 frames a racer off the path (unkF0->unk0 >= 0) tries to get
 // back on; one on it tracks its segment, or drops off when that fails.

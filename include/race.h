@@ -9,9 +9,13 @@
 typedef struct RacerInfo {
     s32 unk0;
     s32 lap;
-    u8 pad8[0x18];
+    u8 pad8[0xC];
+    f32 unk14;              // distance covered along the track while off it
+    f32 unk18;              // distance skipped by leaving the track (shortcuts)
+    f32 unk1C;              // Rider.unk7EC when it left the track (-1: on it)
     f32 unk20;
-    u8 pad24[4];
+    u16 unk24;              // off the track
+    u8 pad26[2];
     Racer *nearest;         // the closer of unk2C and unk30 (NULL: none)
     Racer *unk2C;
     Racer *unk30;
@@ -57,6 +61,7 @@ typedef struct RaceState {
     u16 unk5A;
     u16 unk5C;              // tag mode
     u16 unk5E;
+    u16 unk60;
 } RaceState;
 
 typedef struct {
