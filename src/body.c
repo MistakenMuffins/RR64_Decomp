@@ -15,9 +15,9 @@ void RR_bodyClearImpulses(Body *b) {
     RR_vec3Zero(&b->ang_impulse);
 }
 
-// One linear step into pos_next/vel_next. Returns 0 if the speed or position was clamped.
 #define BODY_MAX_SPEED 350.0f
 
+// One linear step into pos_next/vel_next. Returns 0 if the speed or position was clamped.
 s32 RR_bodyPredictLinear(Body *b) {
     s32 ok;
 
@@ -63,19 +63,68 @@ s32 RR_bodyPredictLinear(Body *b) {
 
 // RR_bodyIntegrateLinear's (defined here: after an INCLUDE_ASM egcs thinks it is still in
 // .rodata and leaves them in .text).
-const f32 D_80004268 = 1.0f;
-const f32 D_8000426C = 0.5f;
-const f32 D_80004270 = 0.5f;
-const f32 D_80004274 = 0.375f;
-const f32 D_80004278 = 350.0f;
-const f32 D_8000427C = 8700.0f;
-const f32 D_80004280 = 4350.0f;
-const f32 D_80004284 = -8700.0f;
-const f32 D_80004288 = -4350.0f;
 
 // The linear step: applies force and impulse to pos/vel, puts the body out of rest when it
 // moves. Returns 0 if clamped. Not matching yet, attempt in nonmatching/body.c.
-INCLUDE_ASM("asm/nonmatchings/body", RR_bodyIntegrateLinear);
+
+s32 RR_bodyIntegrateLinear(Body *b) {
+    Vec3f accel;
+    f32 inv_mass;
+    s32 ok;
+
+    inv_mass = 1.0f / b->mass;
+    RR_vec3Scale(&b->impulse, &b->impulse, inv_mass * g_frame_rate);
+    RR_vec3Scale(&b->force, &accel, inv_mass);
+    ok = 1;
+    if (b->flags & 1) {
+        b->pos.x += b->impulse.x * 0.5f * g_frame_dt_sq;
+        b->pos.y += b->impulse.y * 0.5f * g_frame_dt_sq;
+        b->pos.z += b->impulse.z * 0.5f * g_frame_dt_sq;
+        RR_vec3Scale(&b->impulse, &b->vel, g_frame_dt);
+    } else {
+        b->pos.x = b->pos.x + b->vel.x * g_frame_dt + (accel.x * 0.5f + b->impulse.x) * g_frame_dt_sq;
+        b->pos.y = b->pos.y + b->vel.y * g_frame_dt + (accel.y * 0.5f + b->impulse.y) * g_frame_dt_sq;
+        b->pos.z = b->pos.z + b->vel.z * g_frame_dt + (accel.z * 0.5f + b->impulse.z) * g_frame_dt_sq;
+        b->vel.x += (accel.x + b->impulse.x) * g_frame_dt;
+        b->vel.y += (accel.y + b->impulse.y) * g_frame_dt;
+        b->vel.z += (accel.z + b->impulse.z) * g_frame_dt;
+    }
+    b->speed = RR_vec3Length(&b->vel);
+    if (b->speed > 0.375f) {
+        b->flags &= ~1;
+    }
+    if (b->speed > BODY_MAX_SPEED) {
+        RR_vec3Scale(&b->vel, &b->vel, BODY_MAX_SPEED / b->speed);
+        ok = 0;
+        b->speed = BODY_MAX_SPEED;
+    }
+    if (b->pos.x > 8700.0f) {
+        b->pos.x = 8700.0f;
+        ok = 0;
+    }
+    if (b->pos.y > 8700.0f) {
+        b->pos.y = 8700.0f;
+        ok = 0;
+    }
+    if (b->pos.z > 4350.0f) {
+        b->pos.z = 4350.0f;
+        ok = 0;
+    }
+    if (b->pos.x < -8700.0f) {
+        b->pos.x = -8700.0f;
+        ok = 0;
+    }
+    if (b->pos.y < -8700.0f) {
+        b->pos.y = -8700.0f;
+        ok = 0;
+    }
+    if (b->pos.z < -4350.0f) {
+        b->pos.z = -4350.0f;
+        ok = 0;
+    }
+    RR_vec3Copy(&accel, &b->accel);
+    return ok;
+}
 
 // The angular step: torque and angular impulse into the angular momentum, then the
 // orientation. Puts the body to rest when it has almost stopped.
