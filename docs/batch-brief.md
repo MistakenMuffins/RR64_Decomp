@@ -41,6 +41,7 @@ Windows host; WSL Ubuntu runs the toolchain. main segment vram = rom + 0x7FFFF40
 - Stack slot inside a vector-sized gap = a Vec3f local's field used as a scalar. Spilled float slots follow f32 declaration order. Swapped float registers: reuse an earlier dead variable, or put a product into a fresh variable. Try inlining calls into one expression instead of temporaries.
 - Free-list pop/push: count into a local before the stores. Early `return NULL` laid out inline: `if (p != NULL) { ...; return p; } return NULL;`.
 - `ori` in an index = `tbl[r * 4 | 1]`. Several return blocks: early `return n;`. Cartridge addresses (D_B0...): keep extern symbols. sncmp inflates counts when sizes differ: use an objdump `diff -y`.
+- Check every 4-byte "function" splat makes: it is often the stray file-end word.
 - Time-box: a function still off after a handful of tries -> park it, move on.
 
 ## Rules
