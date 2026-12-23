@@ -2,7 +2,6 @@
 // bodies' collision spheres (up to 4 per body, local offsets and radii in
 // Body.spheres), against track triangles and against points, plus the impulse responses.
 #include "common.h"
-#include "include_asm.h"
 #include "bike.h"
 #include "road.h"
 
@@ -389,13 +388,95 @@ f32 func_800499E0(Body *a, Prop *p) {
     return max;
 }
 
-const f32 D_80004BCC = 0.5f;
-const f32 D_80004BD0 = 1.0f;
-const f32 D_80004BD4 = -77.0f;
-const f32 D_80004BD8 = 2.0f;
-const f32 D_80004BDC = 0.5f;
+f32 func_80049D80(Rider *rd, Prop *p) {
+    Body *a = &rd->body;
+    Body *pb = &p->body;
+    s32 *n = &a->params.spheres.count;
+    SphereSet *prev = &a->prev;
+    SphereSet *cur = &a->cur;
+    Hit h;
+    Hit *hp = &h;
+    Vec3f qa, qb, p0, p1, iv, nn;
+    Vec2f pq, pa;
+    f32 max = 0.0f;
+    s32 i;
+    f32 hgt, r, d, t, imp;
 
-INCLUDE_ASM("asm/nonmatchings/collide", func_80049D80);
+    if (a->unk188 == 0) {
+        RR_bodySpheresUpdate(a);
+    }
+    RR_vec3Copy(&pb->pos, &p0);
+    p0.z -= p->unk324 * 0.5f;
+    RR_vec3Copy(&pb->pos_next, &p1);
+    p1.z -= p->unk324 * 0.5f;
+    func_80012A30(&pb->pos, &pq);
+    func_80012A30(&a->pos, &pa);
+    r = pb->params.unk4;
+    hgt = p->unk324;
+    for (i = 0; i < *n; i++) {
+        if (rd->unk818 != 0) {
+            continue;
+        }
+        func_80012A30(&a->prev.p[i], &pa);
+        d = RR_vec2Distance(&pa, &pq);
+        if (a->prev.p[i].z >= p0.z && a->prev.p[i].z <= p0.z + hgt && d < bodyRadii(a)[i] + r) {
+            hp->depth = bodyRadii(a)[i] + r - d;
+            t = 0.0f;
+            RR_vec3Copy(&a->prev.p[i], &qa);
+            RR_vec3Copy(&p0, &qb);
+        } else {
+            t = RR_circleSweepTime((Vec2f *)&a->prev.p[i], (Vec2f *)&a->cur.p[i], bodyRadii(a)[i], (Vec2f *)&p0, (Vec2f *)&p1, r);
+            qa.z = a->prev.p[i].z + t * (cur->p[i].z - a->prev.p[i].z);
+            qb.z = p0.z + t * (p1.z - p0.z);
+            if (qb.z <= qa.z && qa.z <= qb.z + hgt) {
+                qa.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+                qa.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+                qb.x = p0.x + t * (p1.x - p0.x);
+                qb.y = p0.y + t * (p1.y - p0.y);
+            } else {
+                t = -77.0f;
+            }
+            hp->depth = 0.0f;
+        }
+        if (0.0f <= t && t < 1.0f) {
+            hp->t = t;
+            hp->i = i;
+            hp->normal.x = qa.x - qb.x;
+            hp->normal.y = qa.y - qb.y;
+            hp->normal.z = 0.0f;
+            RR_vec3Normalize(&hp->normal);
+            hp->pos.x = qb.x + hp->normal.x * r;
+            hp->pos.y = qb.y + hp->normal.y * r;
+            hp->pos.z = qa.z;
+            if (func_80048A1C(rd)) {
+                imp = RR_vec3Dot(&pb->vel_next, &hp->normal) - RR_vec3Dot(&a->vel_next, &hp->normal);
+                imp /= 1.0f / a->params.mass + 1.0f / pb->params.mass;
+                imp += 2.0f;
+                imp *= 2.0f * D_800A216C;
+                RR_vec3Copy(&hp->normal, &nn);
+                nn.z = D_800A2168;
+                RR_vec3Normalize(&nn);
+                RR_vec3Scale(&nn, &iv, imp);
+                RR_vec3AddMaxLength(&a->impulse, &iv, &a->impulse);
+                RR_vec3Scale(&hp->normal, &iv, -imp);
+                RR_vec3AddMaxLength(&pb->impulse, &iv, &pb->impulse);
+                rd->unk818 = 1;
+                rd->unk57A = 1;
+                if (p->unkC == 1 || p->unkC == 3) {
+                    rd->unk588 = p->body.pos.z + p->unk324 * 0.5f;
+                } else {
+                    rd->unk588 = p->body.pos.z + p->body.params.spheres.r[0];
+                }
+            } else {
+                imp = RR_bodyPairImpulse(a, pb, hp);
+            }
+            if (max < imp) {
+                max = imp;
+            }
+        }
+    }
+    return max;
+}
 
 // A moving circle against a fixed one.
 f32 RR_circlePointSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, f32 rc) {
