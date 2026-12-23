@@ -108,3 +108,21 @@ Pipeline (`tools/try_match.sh`):
 3. **Library code:** the library (`libgultra`) was built by Nintendo with
    its own compiler, so it may need different settings. Compare it with the
    known releases (2.0I, 2.0J, 2.0K, 2.0L).
+
+## Matching tips (egcs 1.1.2)
+
+What has moved registers or instructions so far, when the logic was already right:
+
+- **Declaration order.** Variables are numbered in the order they're declared, and that breaks ties
+  in register choice. Declaring without initialisers and assigning separately lets you change the
+  two orders independently.
+- **Assignment order.** Even for independent statements (`dx` before `det` in `vec2_in_triangle_uv`).
+- **Reusing a variable** (`det = 1.0f / det;` rather than a new `inv`).
+- **Result variables.** `ret = 1; ... ret = 0;` puts the result in `$v0` when there are no calls;
+  with calls it takes a saved register, so use plain `return`s there.
+- **Pointer temporaries** (`u8 *pc = p->cn;`) make egcs step the base pointer.
+- **Truncated literals.** 1/127 is `0.007874015f`, not `1.0f / 127.0f`.
+
+Not matched yet: the plane dead-zone functions at 0x80014254-0x8001447C. The closest version
+(21 instructions off) is `if (d < 1.0f) { r = 0.0f; if (!(d > -1.0f)) r = d; } else r = d;`,
+where the ROM keeps `r` in `$f0` but egcs picks `$f2`.

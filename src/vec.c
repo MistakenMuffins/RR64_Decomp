@@ -1,4 +1,4 @@
-// 2D and 3D vector helpers (0x80012870 - 0x80014178).
+// 2D and 3D vector helpers (0x80012870 - 0x80014254).
 // The original file may start earlier or run further; these are the
 // functions matched so far.
 
@@ -581,3 +581,32 @@ s32 vtx_triangle_sample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *c
     }
     return 0;
 }
+
+// 1 if pt is inside triangle p-o-q.
+s32 vec2_in_triangle_uv(Vec2f *p, Vec2f *o, Vec2f *q, Vec2f *pt) {
+    f32 px;
+    f32 py;
+    f32 qx;
+    f32 qy;
+    f32 det;
+    f32 dx;
+    f32 dy;
+    f32 u;
+    f32 v;
+
+    px = p->x - o->x;
+    qx = q->x - o->x;
+    py = p->y - o->y;
+    qy = q->y - o->y;
+    dx = o->x - pt->x;
+    det = qy * px - py * qx;
+    dy = o->y - pt->y;
+
+    if (det != 0.0f) {
+        u = (dy * qx - dx * qy) / det;
+        v = (py * dx - px * dy) / det;
+        return u >= 0.0f && v >= 0.0f && u + v <= 1.0f;
+    }
+    return 0;
+}
+
