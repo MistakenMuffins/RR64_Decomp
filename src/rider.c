@@ -990,17 +990,104 @@ const f32 D_80004704 = 0.9f;
 const f32 D_80004708 = 0.01f;
 const f32 D_8000470C = 0.99f;
 const f32 D_80004710 = 1.0f;
-const f32 D_80004714 = 1.0f;
-const f32 D_80004718 = 0.017453292f;
-const f32 D_8000471C = 0.05f;
-const f32 D_80004720 = 1.55f;
-const f32 D_80004724 = 1.5f;
-const f32 D_80004728 = 0.55f;
-const f32 D_8000472C = 0.99f;
-const f32 D_80004730 = 0.9f;
-const f32 D_80004734 = 1.0f;
 INCLUDE_ASM("asm/nonmatchings/rider", func_8003D4F8);
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003D710);
+
+// A contact point that is gripping or rolling (states 1 and 2): rolling resistance, braking
+// and the sideways grip limit.
+void func_8003D710(Rider *r, RiderPoint *p) {
+    SurfaceInfo *tbl = D_8009F2B0;
+    Body *b = &r->body;
+    Vec3f d;
+    Vec3f t;
+    f32 roll;
+    f32 slide;
+    f32 f;
+    f32 max;
+    f32 grip;
+    f32 ax;
+    f32 az;
+    f32 hi;
+    f32 x;
+    f32 lim;
+    f32 s;
+    f32 ks;
+    f32 km;
+
+    roll = p->unk0 ? tbl[r->unk624].unk0[2] : tbl[r->unk690].unk0[2];
+    slide = p->unk0 ? p->unk18 * tbl[r->unk624].unk0[1] : p->unk18 * tbl[r->unk690].unk0[1];
+    grip = p->unk0 ? p->unk1C * tbl[r->unk624].unk0[0] : p->unk1C * tbl[r->unk690].unk0[0];
+    RR_vec3Copy(&b->vel_next, &d);
+    RR_vec3Normalize(&d);
+    if (1.0f < b->speed && fabsf(r->unk504) < 0.017453292f) {
+        if (p->unk10 < fabsf(r->unk4B0)) {
+            func_80039FE8(p);
+            b->force.x -= p->unkB8 * r->unk4B0 * r->unkD0.x;
+            b->force.y -= p->unkB8 * r->unk4B0 * r->unkD0.y;
+            b->force.z -= p->unkB8 * r->unk4B0 * r->unkD0.z;
+        } else {
+            if (0.0f < p->unkB0) {
+                b->force.x -= d.x * 0.05f * p->unkB0 * p->unk8C.z * slide;
+                b->force.y -= d.y * 0.05f * p->unkB0 * p->unk8C.z * slide;
+                b->force.z -= d.z * 0.05f * p->unkB0 * p->unk8C.z * slide;
+            } else {
+                b->force.x -= p->unkBC * r->unk4B0 * r->unkD0.x;
+                b->force.y -= p->unkBC * r->unk4B0 * r->unkD0.y;
+                b->force.z -= p->unkBC * r->unk4B0 * r->unkD0.z;
+            }
+            b->force.x -= roll * d.x * p->unk8C.z;
+            b->force.y -= roll * d.y * p->unk8C.z;
+            b->force.z -= roll * d.z * p->unk8C.z;
+        }
+    }
+    if (r->unk100 == 2 || r->unk100 == 9) {
+        return;
+    }
+    max = grip * p->unk8C.z;
+    if (max < b->mass) {
+        max = b->mass;
+    }
+    f = sqrtf(p->unk8C.y * p->unk8C.y + p->unk8C.x * p->unk8C.x);
+    if (max < f) {
+        ax = fabsf(p->unk8C.y);
+        az = fabsf(p->unk8C.x);
+        hi = max * 1.55f;
+        if (p->unkB4 > r->unk94 && (hi < ax || hi < az || hi * 1.5f - ax < az)) {
+            func_80039FE8(p);
+        } else if (0.0f < max) {
+            lim = max * 0.55f;
+            x = (f - max) / lim;
+            p->unkB0 = x;
+            lim = 0.99f;
+            if (p->unk0) {
+                lim = 0.9f;
+            }
+            if (lim < x) {
+                p->unkB0 = lim;
+            }
+            p->unkB4 += p->unkB0 * g_frame_dt;
+            if (r->unk94 < p->unkB4) {
+                p->unkB4 = r->unk94;
+            }
+        }
+        s = slide * p->unk8C.z;
+        s += (1.0f - p->unkB0) * (max - s);
+        ks = s / f;
+        km = max / f;
+        if (ks < km) {
+            RR_vec3Scale(&r->unkD0, &t, RR_signI(p->unk8C.y) * (km - ks));
+            RR_vec3Add(&r->unkE8, &t, &r->unkE8);
+        }
+        p->unk8C.y *= ks;
+        p->unk8C.x *= ks;
+        p->unk8C.z *= ks;
+        return;
+    }
+    p->unkB4 -= g_frame_dt;
+    if (p->unkB4 < 0.0f) {
+        p->unkB4 = 0.0f;
+    }
+    p->unkB0 = 0.0f;
+}
 
 // A contact point that is sliding (state 3): back to gripping (2) or rolling (1) when it slows.
 void func_8003DC4C(Rider *r, RiderPoint *p) {
