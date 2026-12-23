@@ -63,7 +63,13 @@ void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
 extern f32 D_800A1410;
 extern Racer D_800D8570[];
 extern s32 D_800A6418;
-extern s32 D_800D8524;
+typedef struct {
+    s32 unk0;
+    s32 bike;
+    u8 pad8[0xC];
+    s32 unk14;
+} Unk800D8510;
+extern Unk800D8510 D_800D8510;
 extern f32 D_8009F500[];
 extern f32 D_8009F560[];
 void func_8003EBC0(Rider *r);
@@ -1180,13 +1186,45 @@ const f32 D_800047E8 = 1.8f;
 const f32 D_800047EC = 1.0f;
 const f32 D_800047F0 = 1.0f;
 const f32 D_800047F4 = 0.25f;
-const f32 D_800047F8 = 20.0f;
-const f32 D_800047FC = 1.0f;
-const f32 D_80004800 = 0.9f;
-const f32 D_80004804 = 1.1f;
-const f32 D_80004808 = 1.0f;
 INCLUDE_ASM("asm/nonmatchings/rider", func_8003EBC0);
-INCLUDE_ASM("asm/nonmatchings/rider", RR_riderInit);
+
+// Sets up rider r for racer slot idx (kind: bit 0 adds 20 to unk4FC, bits 0-1 pick unkA0).
+void RR_riderInit(Rider *r, s32 idx, s32 kind) {
+    s32 i;
+
+    r->unk0 = kind;
+    r->racer = &D_800D8570[idx];
+    func_8003EBC0(r);
+    r->unk7F4 = 1;
+    r->unk4FC = D_8009F500[D_800A6418];
+    if (kind & 1) {
+        r->unk4FC = r->unk4FC + 20.0f;
+    }
+    r->unk94 *= D_8009F560[D_800A6418];
+    if (D_800D8510.unk14 == 8 && r->racer->info->unk4A) {
+        r->unk4F8 = r->unk4FC = 1.0f;
+    } else {
+        r->unk4F8 = r->unk4FC;
+    }
+    r->unk7EC = 0;
+    r->link[0].unk0 = 1;
+    r->link[0].owner = r;
+    r->link[0].unk8 = 0;
+    r->link[1].unk0 = 1;
+    r->link[1].owner = r;
+    r->link[1].unk8 = 0;
+    for (i = 0; i < 15; i++) {
+        r->unk838[i] = 0;
+    }
+    i = kind & 3;
+    if (i == 0) {
+        r->unkA0 = 0.9f;
+    } else if (i == 3) {
+        r->unkA0 = 1.1f;
+    } else {
+        r->unkA0 = 1.0f;
+    }
+}
 
 void func_8003F0E8(Rider *r) {
     r->unk7F6 = 1;

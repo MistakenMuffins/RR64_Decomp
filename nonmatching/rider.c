@@ -443,48 +443,6 @@ f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind) {
     return b->inertia.x * dx + b->inertia.y * dy + b->inertia.z * dz;
 }
 
-// 2 of 92 differ: the loop setup, `move $3, $0` comes before `addiu $4, r, 0x838` in the ROM. Needs
-// D_800D8524 to be a struct member (a plain global's load moves above the unk94 store: 8 off).
-// Tried 260 shapes: for/while/do-while, index vs pointer, the link setup before or after or as a loop, i set
-// before p (right order, $3/$4 swapped).
-// Sets up rider r for racer slot idx (kind: bit 0 adds 20 to unk4FC, bits 0-1 pick unkA0).
-void RR_riderInit(Rider *r, s32 idx, s32 kind) {
-    s16 *p;
-    s32 i;
-
-    r->unk0 = kind;
-    r->racer = &D_800D8570[idx];
-    func_8003EBC0(r);
-    r->unk7F4 = 1;
-    r->unk4FC = D_8009F500[D_800A6418];
-    if (kind & 1) {
-        r->unk4FC = r->unk4FC + 20.0f;
-    }
-    r->unk94 *= D_8009F560[D_800A6418];
-    if (D_800D8524.v == 8 && r->racer->info->unk4A) {
-        r->unk4F8 = r->unk4FC = 1.0f;
-    } else {
-        r->unk4F8 = r->unk4FC;
-    }
-    r->unk7EC = 0;
-    r->link[0].unk0 = 1;
-    r->link[0].owner = r;
-    r->link[0].unk8 = 0;
-    r->link[1].unk0 = 1;
-    r->link[1].owner = r;
-    r->link[1].unk8 = 0;
-    for (p = r->unk838, i = 0; i < 15; i++, p++) {
-        *p = 0;
-    }
-    if ((kind & 3) == 0) {
-        r->unkA0 = 0.9f;
-    } else if ((kind & 3) == 3) {
-        r->unkA0 = 1.1f;
-    } else {
-        r->unkA0 = 1.0f;
-    }
-}
-
 // 11 of 73 differ: float temporary registers in the denominator (order is right). The ROM puts
 // c * c in $f8 and reuses c's $f0 for unk28; egcs computes c * c in place. The ROM's multiply
 // order is (mass * unk28 * unk28) * (1 - c * c) (12 that way here). Declaration order (all 24),
