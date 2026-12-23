@@ -1,7 +1,6 @@
 // Node pool and the node list built from a model's object tree (0x8001A610 - 0x8001B278).
 #include "common.h"
 #include "model.h"
-#include "include_asm.h"
 
 // Relative link to a child object; resolved to a pointer while walking.
 typedef struct ObjRef {

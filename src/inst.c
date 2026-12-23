@@ -2,7 +2,6 @@
 // (0x8001B600 - 0x8001BCF0).
 #include "common.h"
 #include "model.h"
-#include "include_asm.h"
 
 extern Inst *g_inst_pool;       // D_8009DC54
 extern u32 g_inst_count;        // D_800BC9B4

@@ -2,7 +2,6 @@
 // the linear and angular steps (and their "predict" versions, which write the *_next fields
 // without touching the current state) and a vector helper.
 #include "common.h"
-#include "include_asm.h"
 #include "body.h"
 
 void RR_bodyClearForces(Body *b) {

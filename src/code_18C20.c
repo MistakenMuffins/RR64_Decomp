@@ -1,6 +1,5 @@
 // 0x80018020 - ; first functions of a new file.
 #include "common.h"
-#include "include_asm.h"
 
 typedef struct Unk74B0Obj {
     u8 pad0[0x10];
