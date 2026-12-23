@@ -6,8 +6,9 @@
 #include "body.h"
 #include "obj.h"
 
+struct Inst;
+struct Node;
 struct Rider;
-
 struct Bike;
 struct RacerInfo;
 struct RacerEC;
@@ -59,7 +60,7 @@ typedef struct Racer {
 typedef struct Bike {
     s32 unk0;
     Racer *racer;
-    s32 unk8;
+    struct Inst *inst;
     s32 kind;
     u8 unk10[0x10];
     s32 unk20;
@@ -112,8 +113,8 @@ typedef struct Bike {
     u16 unk5B4;
     u16 unk5B6;
     s32 unk5B8;
-    s32 unk5BC;
-    u8 pad5C0[4];
+    struct Node *unk5BC;
+    struct Bike *next;      // in the free list (pool.c)
     s32 unk5C4;
     s32 unk5C8;
     s32 unk5CC;
@@ -121,7 +122,8 @@ typedef struct Bike {
     s32 unk5D4;
     f32 unk5D8;
     Vec3f unk5DC;
-} Bike;
+    u8 pad5E8[8];
+} Bike; // 0x5F0
 
 // One of the rider's two contact points (0xC8 bytes).
 typedef struct RiderPoint {
@@ -169,7 +171,7 @@ typedef struct RiderLink {
 typedef struct Rider {
     s32 unk0;
     Racer *racer;
-    s32 unk8;
+    struct Inst *inst;
     f32 unkC;
     f32 unk10;
     f32 unk14;
@@ -280,7 +282,9 @@ typedef struct Rider {
     s16 unk838[16];
     u8 pad858[4];
     f32 unk85C;
-} Rider;
+    struct Rider *next;     // in the free list (pool.c)
+    s32 unk864;
+} Rider; // 0x868
 
 // Compile-time offset checks.
 #define BIKE_ASSERT_OFFSET(T, f, o) typedef char T##_##f##_check[((u32)&((T *)0)->f == (o)) ? 1 : -1]
@@ -312,6 +316,11 @@ BIKE_ASSERT_OFFSET(Rider, unk804, 0x804);
 BIKE_ASSERT_OFFSET(Racer, rider, 0xE0);
 BIKE_ASSERT_OFFSET(Racer, unk10C, 0x10C);
 BIKE_ASSERT_OFFSET(Racer, unk104, 0x104);
+BIKE_ASSERT_OFFSET(Bike, next, 0x5C0);
+BIKE_ASSERT_OFFSET(Bike, unk5C4, 0x5C4);
+BIKE_ASSERT_OFFSET(Rider, next, 0x860);
+typedef char Bike_size_check[(sizeof(Bike) == 0x5F0) ? 1 : -1];
+typedef char Rider_size_check[(sizeof(Rider) == 0x868) ? 1 : -1];
 typedef char Racer_size_check[(sizeof(Racer) == 0x118) ? 1 : -1];
 
 #endif

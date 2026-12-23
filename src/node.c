@@ -1,19 +1,7 @@
 // Node pool and the node list built from a model's object tree (0x8001A610 - 0x8001B278).
 #include "common.h"
+#include "model.h"
 #include "include_asm.h"
-
-// One entry of the node pool (0x18 bytes). Links are s16 offsets in 8-byte units.
-typedef struct Node {
-    s16 unk0;       // depth while building, then link to the next node of that depth
-    s16 unk2;       // link to the next type-0x12 node
-    u16 type;
-    s16 prev;
-    s16 next;
-    u16 flags;
-    void *unkC;
-    s32 unk10;
-    void *data;     // the ModelObj this node came from
-} Node;
 
 // Relative link to a child object; resolved to a pointer while walking.
 typedef struct ObjRef {
@@ -59,12 +47,6 @@ typedef struct Obj13 {
     u8 pad34[0xC];
     ObjRef children[1];     // 0x40
 } Obj13;
-
-typedef struct Xform {
-    Vec3f pos;
-    Vec4f rot;
-    s32 count;
-} Xform;
 
 void RR_heapFree(s32, void *);
 void *RR_heapAlloc(s32, s32);
@@ -123,8 +105,8 @@ void RR_nodePoolInit(void) {
     for (i = 0; i < D_800BC9BC - 1; i++) {
         D_8009DC40[i].type = 0;
         D_8009DC40[i].flags = 0;
-        D_8009DC40[i].unk10 = 0;
-        D_8009DC40[i].unkC = 0;
+        D_8009DC40[i].unk10 = NULL;
+        D_8009DC40[i].xform = NULL;
         D_8009DC40[i].unk0 = 0;
         D_8009DC40[i].unk2 = 0;
         D_8009DC40[i].data = 0;
@@ -137,8 +119,8 @@ void RR_nodePoolInit(void) {
     D_8009DC40[D_800BC9BC - 1].unk0 = 0;
     D_8009DC40[D_800BC9BC - 1].unk2 = 0;
     D_8009DC40[D_800BC9BC - 1].flags = 0;
-    D_8009DC40[D_800BC9BC - 1].unk10 = 0;
-    D_8009DC40[D_800BC9BC - 1].unkC = 0;
+    D_8009DC40[D_800BC9BC - 1].unk10 = NULL;
+    D_8009DC40[D_800BC9BC - 1].xform = NULL;
 }
 
 void RR_nodeFree(Node *n) {
@@ -149,7 +131,7 @@ void RR_nodeFree(Node *n) {
         return;
     }
     if (n->type == 0x13) {
-        RR_heapFree(0, n->unkC);
+        RR_heapFree(0, n->xform);
     }
     head = D_800BACD0;
     n->type = 0;
@@ -157,8 +139,8 @@ void RR_nodeFree(Node *n) {
     n->prev = 0;
     n->next = RR_nodeLink(n, head);
     n->flags = 0;
-    n->unk10 = 0;
-    n->unkC = 0;
+    n->unk10 = NULL;
+    n->xform = NULL;
     n->unk0 = 0;
     n->unk2 = 0;
     D_800BACD0 = n;
@@ -431,7 +413,7 @@ void RR_nodeAssignXforms(Node *n, Xform *buf) {
         p = buf;
         do {
             if (n->type == 0x12 || n->type == 0x13) {
-                n->unkC = p;
+                n->xform = p;
                 p++;
             }
             n = RR_nodeFollow(n, n->next);

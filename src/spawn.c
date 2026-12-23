@@ -5,47 +5,9 @@
 #include "common.h"
 #include "include_asm.h"
 #include "bike.h"
-
-typedef struct Node {
-    s16 unk0;
-    s16 unk2;
-    u16 type;
-    s16 prev;
-    s16 next;
-    u16 flags;
-    void *unkC;
-    void *unk10;
-    void *data;
-} Node;
-
-typedef struct Owner {
-    s32 unk0;
-    s32 unk4;
-    struct Inst *inst;      // 0x08
-    s32 unkC;
-    u8 pad10[8];
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    u8 pad24[8];
-    f32 unk2C;
-    f32 unk30;
-    f32 unk34;
-    f32 unk38;
-    u8 pad3C[0x5BC - 0x3C];
-    Node *unk5BC;
-} Owner;
-
-typedef struct Inst {
-    s32 type;
-    Owner *owner;
-    u8 pad8[0x20];
-    Node *model;            // 0x28
-    Node *lods[3];          // 0x2C
-    struct Inst *prev;      // 0x38
-    struct Inst *next;      // 0x3C
-    s32 unk40;
-} Inst;
+#include "link.h"
+#include "model.h"
+#include "road.h"
 
 typedef struct ModelHdr {
     u8 pad0[0xE];
@@ -99,6 +61,17 @@ typedef struct TexHdr {
     TexHdrEnt e[1];
 } TexHdr;
 
+// Where something is placed on the track.
+typedef struct SpawnPoint {
+    Vec3f pos;
+    f32 kind;
+} SpawnPoint;
+
+typedef struct SpawnList {
+    s32 count;
+    SpawnPoint points[1];
+} SpawnList;
+
 typedef struct SkinRef {
     u16 unk0;
     s32 unk4;
@@ -134,13 +107,8 @@ void func_80048254(void);
 
 extern u8 D_B0F6C440;       // cartridge address of the texture file (scalar u8: see -G1 in tools/egcs_cc.sh)
 extern u16 g_controller_buttons[4];
-extern s32 g_frame_count;
+extern u32 g_frame_count;
 
-extern Inst *D_800A1450;
-extern Inst *D_800A1454;
-extern Inst *D_800A1458;
-extern Inst *D_800A145C;
-extern Inst *D_800A1460;
 extern u32 D_800A1464[];
 extern u32 D_800A148C[];
 extern u32 D_800A14B4[];
@@ -159,12 +127,12 @@ extern s32 D_800A17F0;
 extern s32 D_800A17F4;
 extern s32 D_800A17F8;
 extern s32 D_800A17FC;
-extern s32 *D_800A1800;
+extern SpawnPoint *D_800A1800;
 extern s32 D_800A1804;
 extern u32 D_800A6574;
 extern s32 D_800A7570;
 extern void *D_800B0AD0;
-extern s32 *D_800B1308;
+extern SpawnList *D_800B1308;
 extern void *D_800B14D8;
 extern void *D_800B14DC;
 extern TexHdr *D_800B1574;
@@ -196,7 +164,7 @@ void RR_mathInit(void) {
     RR_atanTableInit();
 }
 
-void func_8004674C(Owner *o, s32 arg1, u32 kind) {
+void func_8004674C(Rider *o, s32 arg1, u32 kind) {
     Inst *inst = NULL;
     s32 m = D_800A174C[kind];
     s32 i;
@@ -208,7 +176,7 @@ void func_8004674C(Owner *o, s32 arg1, u32 kind) {
         }
         inst = RR_instAlloc();
         inst->type = 1;
-        inst->owner = o;
+        inst->owner.rider = o;
         for (i = 0; i < 3; i++) {
             inst->lods[i] = RR_nodeListBuildB(D_800D40C0[m].p[i]);
         }
@@ -222,7 +190,7 @@ void func_8004674C(Owner *o, s32 arg1, u32 kind) {
         }
         inst = RR_instAlloc();
         inst->type = 1;
-        inst->owner = o;
+        inst->owner.rider = o;
         for (i = 0; i < 3; i++) {
             inst->lods[i] = RR_nodeListBuildB(D_800D4340[m].p[i]);
         }
@@ -236,7 +204,7 @@ void func_8004674C(Owner *o, s32 arg1, u32 kind) {
         }
         inst = RR_instAlloc();
         inst->type = 1;
-        inst->owner = o;
+        inst->owner.rider = o;
         for (i = 0; i < 3; i++) {
             inst->lods[i] = RR_nodeListBuildB(D_800D4228[m].p[i]);
         }
@@ -250,7 +218,7 @@ void func_8004674C(Owner *o, s32 arg1, u32 kind) {
         }
         inst = RR_instAlloc();
         inst->type = 1;
-        inst->owner = o;
+        inst->owner.rider = o;
         for (i = 0; i < 3; i++) {
             inst->lods[i] = RR_nodeListBuildB(D_800D4870[m].p[i]);
         }
@@ -297,7 +265,7 @@ u32 func_80046B28(u32 n, s32 slot) {
     return n;
 }
 
-void func_80046C24(Owner *o, s32 arg1, s32 a2, u32 kind) {
+void func_80046C24(Bike *o, s32 arg1, s32 a2, u32 kind) {
     Inst *inst;
     s32 i;
     s32 idx;
@@ -306,53 +274,53 @@ void func_80046C24(Owner *o, s32 arg1, s32 a2, u32 kind) {
 
     inst = RR_instAlloc();
     inst->type = 2;
-    inst->owner = o;
+    inst->owner.bike = o;
     skin = func_80046B28(a2, arg1);
     for (i = 0; i < 3; i++) {
         if (kind < 12) {
-            o->unkC = 0;
+            o->kind = 0;
             if (D_800A1574[skin].unk0 == 0) {
                 inst->lods[i] = RR_nodeListBuild(D_800D41A8[3 + i]);
             } else {
                 inst->lods[i] = RR_nodeListBuild(D_800D41A8[i]);
             }
         } else if (kind < 24) {
-            o->unkC = 1;
+            o->kind = 1;
             if (D_800A1574[skin].unk0 == 0) {
                 inst->lods[i] = RR_nodeListBuild(D_800D41A8[9 + i]);
             } else {
                 inst->lods[i] = RR_nodeListBuild(D_800D41A8[6 + i]);
             }
         } else if (kind < 27) {
-            o->unkC = 0;
+            o->kind = 0;
             if (D_800A1574[skin].unk0 == 0) {
                 inst->lods[i] = RR_nodeListBuild(D_800D41A8[3 + i]);
             } else {
                 inst->lods[i] = RR_nodeListBuild(D_800D41A8[i]);
             }
         } else if (kind < 28) {
-            o->unkC = 1;
+            o->kind = 1;
             if (D_800A1574[skin].unk0 == 0) {
                 inst->lods[i] = RR_nodeListBuild(D_800D41A8[9 + i]);
             } else {
                 inst->lods[i] = RR_nodeListBuild(D_800D41A8[6 + i]);
             }
         } else if (kind < 30) {
-            o->unkC = 0;
+            o->kind = 0;
             if (D_800A1574[skin].unk0 == 0) {
                 inst->lods[i] = RR_nodeListBuild(D_800D41A8[3 + i]);
             } else {
                 inst->lods[i] = RR_nodeListBuild(D_800D41A8[i]);
             }
         } else if (kind < 31) {
-            o->unkC = 1;
+            o->kind = 1;
             if (D_800A1574[skin].unk0 == 0) {
                 inst->lods[i] = RR_nodeListBuild(D_800D41A8[9 + i]);
             } else {
                 inst->lods[i] = RR_nodeListBuild(D_800D41A8[6 + i]);
             }
         } else {
-            o->unkC = 0;
+            o->kind = 0;
             if (D_800A1574[skin].unk0 == 0) {
                 inst->lods[i] = RR_nodeListBuild(D_800D41A8[3 + i]);
             } else {
@@ -389,7 +357,7 @@ void func_80046C24(Owner *o, s32 arg1, s32 a2, u32 kind) {
     func_80011988(inst, D_800A1454);
 }
 
-s32 func_80046F68(Owner *o, s32 arg1, u32 kind) {
+s32 func_80046F68(Rider *o, s32 arg1, u32 kind) {
     s32 i;
     s32 v;
     s32 idx;
@@ -423,7 +391,7 @@ s32 func_80046F68(Owner *o, s32 arg1, u32 kind) {
     D_800DACD8[idx].time = g_frame_count + 4;
     inst = RR_instAlloc();
     inst->type = 1;
-    inst->owner = o;
+    inst->owner.rider = o;
     inst->model = inst->lods[0] =
         RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
     inst->unk40 = kind;
@@ -433,7 +401,7 @@ s32 func_80046F68(Owner *o, s32 arg1, u32 kind) {
 
 INCLUDE_ASM("asm/nonmatchings/spawn", func_800470F0);
 
-void func_800474CC(Owner *o) {
+void func_800474CC(Prop *o) {
     s32 r;
     Inst *inst;
     Node *n;
@@ -442,7 +410,7 @@ void func_800474CC(Owner *o) {
     r = RR_randI(D_800A17F4 - 47) + 47;
     inst = RR_instAlloc();
     inst->type = 3;
-    inst->owner = o;
+    inst->owner.prop = o;
     inst->lods[0] = RR_nodeListBuild(D_800D41A8[12]);
     inst->lods[1] = RR_nodeListBuild(D_800D41A8[14]);
     for (n = inst->lods[0]; n != NULL; n = RR_nodeFollow(n, n->next)) {
@@ -467,7 +435,7 @@ void func_800474CC(Owner *o) {
     func_80011988(inst, D_800A1458);
 }
 
-void func_80047668(Owner *o, s32 arg1) {
+void func_80047668(Traffic *o, s32 arg1) {
     u32 id;
     Inst *inst;
     DfEnt *d;
@@ -517,7 +485,7 @@ void func_80047668(Owner *o, s32 arg1) {
     }
     inst = RR_instAlloc();
     inst->type = 4;
-    inst->owner = o;
+    inst->owner.traffic = o;
     d = D_800DF210[id];
     s = &d->sub;
     k = 0.01f;
@@ -538,7 +506,7 @@ void func_80047668(Owner *o, s32 arg1) {
     func_80011988(inst, D_800A145C);
 }
 
-void func_800478A4(Owner *o, s32 arg1) {
+void func_800478A4(Link *o, s32 arg1) {
     Inst *inst;
     s32 id;
     DfEnt *d;
@@ -546,7 +514,7 @@ void func_800478A4(Owner *o, s32 arg1) {
 
     inst = RR_instAlloc();
     inst->type = 5;
-    inst->owner = o;
+    inst->owner.link = o;
     if (arg1 == 1) {
         id = 0xBB;
     } else if (arg1 == 2) {
@@ -566,21 +534,21 @@ void func_800478A4(Owner *o, s32 arg1) {
     RR_instListAppend(&D_800A1460, inst);
 }
 
-void func_800479B4(Owner *o, f32 *p) {
+void func_800479B4(Link *o, SpawnPoint *p) {
     Inst *inst;
     Node *n;
 
     inst = RR_instAlloc();
     inst->type = 7;
-    inst->owner = o;
-    inst->unk40 = (u32)p[3];
-    inst->owner->unk18 = p[0];
-    inst->owner->unk1C = p[1];
-    inst->owner->unk20 = p[2];
+    inst->owner.link = o;
+    inst->unk40 = (u32)p->kind;
+    inst->owner.link->unk18 = p->pos.x;
+    inst->owner.link->unk1C = p->pos.y;
+    inst->owner.link->unk20 = p->pos.z;
     n = RR_nodeAlloc();
     inst->lods[0] = n;
     n->type = 0x13;
-    inst->lods[0]->unkC = RR_heapAlloc(0, 0x20);
+    inst->lods[0]->xform = RR_heapAlloc(0, sizeof(Xform));
     inst->model = inst->lods[0];
     RR_instListAppend(&D_800A1460, inst);
 }
@@ -602,7 +570,7 @@ void func_80047A9C(void) {
         }
         inst = RR_instAlloc();
         inst->type = 5;
-        inst->owner = NULL;
+        inst->owner.link = NULL;
         idx = func_8007B220(5, 0x4F);
         if (D_800DACD8[idx].ptr == NULL) {
             func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
@@ -620,7 +588,7 @@ void func_80047BC0(void) {
 
     inst = RR_instAlloc();
     inst->type = 5;
-    inst->owner = NULL;
+    inst->owner.link = NULL;
     idx = func_8007B220(5, 0x50);
     if (D_800DACD8[idx].ptr == NULL) {
         func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
@@ -637,7 +605,7 @@ void func_80047C94(void) {
 
     inst = RR_instAlloc();
     inst->type = 5;
-    inst->owner = NULL;
+    inst->owner.link = NULL;
     idx = func_8007B220(5, 0x51);
     if (D_800DACD8[idx].ptr == NULL) {
         func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
@@ -684,11 +652,11 @@ void func_80047E08(void) {
 }
 
 void func_80047E94(void) {
-    s32 *p = D_800B1308;
-    s32 v = *p;
+    SpawnList *p = D_800B1308;
+    s32 *count = &p->count;
 
-    D_800A1800 = p + 1;
-    D_800A1804 = v;
+    D_800A1804 = *count;
+    D_800A1800 = p->points;
 }
 
 void func_80047EB8(void) {
@@ -727,9 +695,9 @@ void func_80048034(void) {
     RR_hudReset();
     if (D_800A1454 != NULL) {
         for (p = D_800A1454; p != NULL; p = p->next) {
-            if (p->owner->unk5BC != NULL) {
-                RR_nodeRemoveList(p->owner->unk5BC);
-                p->owner->unk5BC = NULL;
+            if (p->owner.bike->unk5BC != NULL) {
+                RR_nodeRemoveList(p->owner.bike->unk5BC);
+                p->owner.bike->unk5BC = NULL;
             }
         }
         RR_instListFree(D_800A1454);

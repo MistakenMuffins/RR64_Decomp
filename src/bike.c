@@ -32,7 +32,7 @@ void RR_bikeReset(Bike *k);
 void func_80036218(Bike *k);
 void func_80036B78(Bike *k);
 f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *d, f32 e, s32 a4);
-s32 func_800784B4(s32 id);
+s32 func_800784B4(struct Inst *inst);
 void func_800786A8(Vec3f *p, Vec3f *v, Vec3f *n, u16 surface, u16 a4);
 void func_800565BC(Bike *k, f32 hit);
 
@@ -179,7 +179,7 @@ void RR_bikeInit(Bike *k, s32 model, s32 a2) {
     k->racer = &D_800D8570[model];
     k->unk5D4 = 0;
     k->unk5D8 = 0.0f;
-    k->unk5BC = 0;
+    k->unk5BC = NULL;
     k->unk538 = NULL;
     k->unk30C = 1100.0f;
     RR_bikeReset(k);

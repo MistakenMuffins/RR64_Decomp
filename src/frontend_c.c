@@ -3,6 +3,7 @@
 // Split off from frontend_b.c because RR_codeRewardRender and RR_optionsMenuRender (asm) and their
 // rodata sit in between. The original file goes on past 0x800256C0 (asm).
 #include "common.h"
+#include "model.h"
 #include "sprite.h"
 #include "include_asm.h"
 
@@ -10,24 +11,6 @@
 // file's rodata starts 8-aligned and its double lands where the ROM has it.
 const f32 D_80002718 = 98.0f;
 
-typedef struct {
-    Vec3f pos;
-    f32 rot[4];
-} Xform;
-
-typedef struct {
-    u8 pad[0xC];
-    Xform *xform;
-} Model;
-
-typedef struct Actor {
-    u8 pad[0x28];
-    Model *model;
-    u8 pad2[0x10];
-    struct Actor *next;
-} Actor;
-
-extern Actor *D_800A1460;
 extern f32 D_800A1818;
 
 void func_80047BC0(void);
@@ -42,9 +25,9 @@ void RR_viewSetAspect(f32 aspect);
 void RR_viewCameraSet(Vec3f *eye, Vec3f *at, Vec3f *up, s32 i);
 void RR_viewBasisFromCamera(s32 i);
 void RR_viewBuildMatrices(void);
-void RR_eulerToQuat(Vec3f *e, f32 *q);
+void RR_eulerToQuat(Vec3f *e, Vec4f *q);
 void RR_vec3Copy(Vec3f *src, Vec3f *dst);
-void func_8000F9E8(Model *m, s32 b);
+void func_8000F9E8(Node *m, s32 b);
 extern s32 g_screen_width;
 extern s32 g_screen_height;
 extern SpriteBank *g_ui_sprites;
@@ -63,7 +46,7 @@ void func_80047A9C(void);
 void func_800599B0(void);
 void RR_vec3Zero(Vec3f *v);
 f32 RR_angleDiff(f32 a, f32 b);
-void func_80059DEC(Vec3f *v, f32 *q);
+void func_80059DEC(Vec3f *v, Vec4f *q);
 
 // The bike preview: with D_8009E224 == 0 the bike's picture (sprite D_8009EB36) on two
 // shadow bars; otherwise the 3D model on the menu background, turning towards
@@ -77,7 +60,7 @@ void RR_bikePreviewDraw(void) {
     f32 y;
     f32 bw;
     f32 bh;
-    Actor *a;
+    Inst *a;
     Xform *xf;
     Vec3f pos[4]; // only pos[0] is used; the ROM's frame has room for four
     Vec3f rot;
@@ -148,11 +131,11 @@ void RR_bikePreviewDraw(void) {
     rot.z = D_800A4EFC + RR_angleDiff(D_800A4EF8, D_800A4EFC) * 0.05f;
     xf = a->model->xform;
     D_800A4EFC = rot.z;
-    RR_eulerToQuat(&rot, xf->rot);
+    RR_eulerToQuat(&rot, &xf->rot);
     RR_vec3Zero(&pos[0]);
     RR_vec3Copy(&pos[0], &a->model->xform->pos);
     func_8000F9E8(a->model, 0);
-    func_80059DEC(&pos[0], a->model->xform->rot);
+    func_80059DEC(&pos[0], &a->model->xform->rot);
 }
 
 // Four models on a turning circle (not matched: the ROM's "if (a == NULL)" after the

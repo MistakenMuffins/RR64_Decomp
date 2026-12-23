@@ -2,23 +2,8 @@
 // entry to the next), an alloc (pop the head) and a free (push back). Four are heap-allocated
 // by RR_poolsAlloc with sizes from link.c's RR_memLayoutInit, three are static arrays.
 #include "common.h"
+#include "bike.h"
 #include "road.h"
-
-typedef struct PoolA {          // 0x868 bytes
-    u8 pad0[0x100];
-    s32 unk100;
-    u8 pad104[0x860 - 0x104];
-    struct PoolA *next;
-    s32 unk864;
-} PoolA;
-
-typedef struct PoolB {          // 0x5F0 bytes
-    u8 pad0[0x20];
-    s32 unk20;
-    u8 pad24[0x5C0 - 0x24];
-    struct PoolB *next;
-    u8 pad5C4[0x5F0 - 0x5C4];
-} PoolB;
 
 typedef struct PoolF {          // 0x80 bytes
     s32 unk0;
@@ -37,18 +22,18 @@ extern void *RR_heapAlloc(s32 heap, s32 size);
 extern void _bzero(void *dst, s32 n);
 
 extern u32 D_800BC9B8;          // Prop count
-extern u32 D_800BC9C0;          // PoolA and PoolB count
+extern u32 D_800BC9C0;          // Rider and Bike count
 extern u32 D_800BC9C8;          // Traffic count
 
-extern PoolA *D_800D37E8;       // PoolA array
-extern PoolB *D_800D37F4;       // PoolB array
+extern Rider *D_800D37E8;       // Rider array
+extern Bike *D_800D37F4;        // Bike array
 extern Prop *D_800D31D8;       // Prop array
 extern Traffic *D_800D37EC;       // Traffic array
-extern PoolA *D_800D1300;
-extern PoolB *D_800D13C8;
+extern Rider *D_800D1300;
+extern Bike *D_800D13C8;
 
-extern PoolA *D_800A142C;       // free lists
-extern PoolB *D_800A1430;
+extern Rider *D_800A142C;       // free lists
+extern Bike *D_800A1430;
 extern Prop *D_800A1434;
 extern Traffic *D_800A1438;
 extern Obstacle *D_800D37E4;
@@ -68,10 +53,10 @@ extern PoolF D_800D14D0[10];
 extern PoolG D_800D31E0[35];
 
 void RR_poolsAlloc(void) {
-    D_800D37E8 = RR_heapAlloc(0, D_800BC9C0 * sizeof(PoolA));
-    _bzero(D_800D37E8, D_800BC9C0 * sizeof(PoolA));
-    D_800D37F4 = RR_heapAlloc(0, D_800BC9C0 * sizeof(PoolB));
-    _bzero(D_800D37F4, D_800BC9C0 * sizeof(PoolB));
+    D_800D37E8 = RR_heapAlloc(0, D_800BC9C0 * sizeof(Rider));
+    _bzero(D_800D37E8, D_800BC9C0 * sizeof(Rider));
+    D_800D37F4 = RR_heapAlloc(0, D_800BC9C0 * sizeof(Bike));
+    _bzero(D_800D37F4, D_800BC9C0 * sizeof(Bike));
     D_800D31D8 = RR_heapAlloc(0, D_800BC9B8 * sizeof(Prop));
     _bzero(D_800D31D8, D_800BC9B8 * sizeof(Prop));
     D_800D37EC = RR_heapAlloc(0, D_800BC9C8 * sizeof(Traffic));
@@ -96,8 +81,8 @@ void func_800461B0(void) {
     D_800A142C = D_800D37E8;
 }
 
-PoolA *func_8004621C(void) {
-    PoolA *p = D_800A142C;
+Rider *func_8004621C(void) {
+    Rider *p = D_800A142C;
 
     if (p != NULL) {
         D_800A142C = p->next;
@@ -106,8 +91,8 @@ PoolA *func_8004621C(void) {
     return p;
 }
 
-void func_80046248(PoolA *p) {
-    PoolA *old = D_800A142C;
+void func_80046248(Rider *p) {
+    Rider *old = D_800A142C;
     s32 n = D_800A143C;
 
     D_800A142C = p;
@@ -132,8 +117,8 @@ void func_80046270(void) {
     D_800A1430 = D_800D37F4;
 }
 
-PoolB *func_800462DC(void) {
-    PoolB *p = D_800A1430;
+Bike *func_800462DC(void) {
+    Bike *p = D_800A1430;
 
     if (p != NULL) {
         D_800A1430 = p->next;
@@ -142,8 +127,8 @@ PoolB *func_800462DC(void) {
     return p;
 }
 
-void func_80046308(PoolB *p) {
-    PoolB *old = D_800A1430;
+void func_80046308(Bike *p) {
+    Bike *old = D_800A1430;
     s32 n = D_800A1440;
 
     D_800A1430 = p;

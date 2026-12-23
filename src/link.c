@@ -2,23 +2,8 @@
 // plus RR_memLayoutInit, which sets the pool sizes and allocates the framebuffers and work
 // buffers for low (320x240) or high (640x240) resolution.
 #include "common.h"
+#include "link.h"
 #include "gfx.h"
-
-typedef struct Link {
-    void *unk0;
-    void *unk4;
-    f32 unk8;
-    f32 unkC;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    s16 unk24;
-    s16 unk26;
-    struct Link *prev;
-    struct Link *next;
-} Link;
 
 typedef struct LinkList {
     Link *head;

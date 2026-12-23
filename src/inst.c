@@ -1,36 +1,8 @@
 // Instance pool: 0x148-byte entries on a free list, linked lists of them and LOD selection
 // (0x8001B600 - 0x8001BCF0).
 #include "common.h"
+#include "model.h"
 #include "include_asm.h"
-
-typedef struct Model {
-    u8 pad0[0xA];
-    u16 flags;      // bit 0: no LOD switching
-} Model;
-
-typedef struct InstBuf {
-    void *a;
-    void *b;
-} InstBuf;
-
-typedef struct Inst {
-    s32 type;
-    s32 unk4;
-    f32 lod_dist[4];        // 0x08, per view
-    Vec4f unk18;
-    Model *model;           // 0x28, lods[lod]
-    void *lods[3];          // 0x2C, node lists
-    struct Inst *prev;      // 0x38
-    struct Inst *next;      // 0x3C
-    u8 pad40[4];
-    u16 lod;                // 0x44
-    u16 prev_lod;           // 0x46
-    u16 shared;             // 0x48, set: unk50 isn't ours to free
-    u16 unk4A[3];
-    void *unk50[3];
-    InstBuf unk5C[4];
-    u8 pad7C[0x148 - 0x7C];
-} Inst;
 
 extern Inst *g_inst_pool;       // D_8009DC54
 extern u32 g_inst_count;        // D_800BC9B4
@@ -46,7 +18,7 @@ extern s32 g_view_rows[];
 
 void *RR_heapAlloc(s32 heap, u32 size);
 void RR_heapFree(s32 heap, void *ptr);
-void RR_nodeRemoveList(void *n);
+void RR_nodeRemoveList(Node *n);
 void RR_vec4Zero(Vec4f *q);
 void RR_vec4Copy(Vec4f *src, Vec4f *dst);
 void RR_vec4Add(Vec4f *a, Vec4f *b, Vec4f *out);
@@ -64,7 +36,7 @@ void RR_instPoolInit(void) {
     g_inst_free = g_inst_pool;
     for (i = 0; i < g_inst_count - 1; i++) {
         g_inst_pool[i].type = 0;
-        g_inst_pool[i].unk4 = 0;
+        g_inst_pool[i].owner.link = NULL;
         RR_vec4Zero(&g_inst_pool[i].unk18);
         g_inst_pool[i].model = NULL;
         g_inst_pool[i].lod = 0;
@@ -85,7 +57,7 @@ void RR_instPoolInit(void) {
         g_inst_pool[i].next = &g_inst_pool[i + 1];
     }
     g_inst_pool[g_inst_count - 1].type = 0;
-    g_inst_pool[g_inst_count - 1].unk4 = 0;
+    g_inst_pool[g_inst_count - 1].owner.link = NULL;
     RR_vec4Zero(&g_inst_pool[i].unk18);
     g_inst_pool[g_inst_count - 1].model = NULL;
     g_inst_pool[g_inst_count - 1].lod = 0;
@@ -116,7 +88,7 @@ void RR_instFree(Inst *p) {
         return;
     }
     p->type = 0;
-    p->unk4 = 0;
+    p->owner.link = NULL;
     RR_vec4Zero(&p->unk18);
     p->model = NULL;
     p->lod = 0;
@@ -227,7 +199,7 @@ void RR_instUpdateLod(Inst *p) {
     s32 lod = 0;
     f32 dist;
     u16 old;
-    Model *m;
+    Node *m;
 
     if (p->model->flags & 1) {
         return;

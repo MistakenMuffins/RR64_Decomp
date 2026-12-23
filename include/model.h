@@ -1,0 +1,70 @@
+#ifndef MODEL_H
+#define MODEL_H
+
+// Models: their node lists and the instances that show them.
+#include "common.h"
+
+// A model's or node's position and rotation.
+typedef struct Xform {
+    Vec3f pos;
+    Vec4f rot;
+    s32 count;              // entries in the buffer this one belongs to
+} Xform; // 0x20
+
+// One entry of the node pool (node.c). Links are s16 offsets in 8-byte units.
+typedef struct Node {
+    s16 unk0;       // depth while building, then link to the next node of that depth
+    s16 unk2;       // link to the next type-0x12 node
+    u16 type;
+    s16 prev;
+    s16 next;
+    u16 flags;      // bit 0 of a model's first node: no LOD switching
+    Xform *xform;
+    void *unk10;    // texture
+    void *data;     // the ModelObj this node came from
+} Node; // 0x18
+
+typedef struct InstBuf {
+    void *a;
+    void *b;
+} InstBuf;
+
+// What an instance shows: by type, 1 rider, 2 bike, 3 prop, 4 vehicle, 5 and 7 link.
+typedef union InstOwner {
+    struct Rider *rider;
+    struct Bike *bike;
+    struct Prop *prop;
+    struct Traffic *traffic;
+    struct Link *link;
+} InstOwner;
+
+// A model instance (inst.c).
+typedef struct Inst {
+    s32 type;
+    InstOwner owner;
+    f32 lod_dist[4];        // 0x08, per view
+    Vec4f unk18;
+    Node *model;            // 0x28, lods[lod]
+    Node *lods[3];          // 0x2C
+    struct Inst *prev;      // 0x38
+    struct Inst *next;      // 0x3C
+    s32 unk40;
+    u16 lod;                // 0x44
+    u16 prev_lod;           // 0x46
+    u16 shared;             // 0x48, set: unk50 isn't ours to free
+    u16 unk4A[3];
+    void *unk50[3];
+    InstBuf unk5C[4];
+    u8 pad7C[0x148 - 0x7C];
+} Inst; // 0x148
+
+typedef char Node_size_check[(sizeof(Node) == 0x18) ? 1 : -1];
+typedef char Inst_size_check[(sizeof(Inst) == 0x148) ? 1 : -1];
+
+extern Inst *D_800A1450;        // riders
+extern Inst *D_800A1454;        // bikes
+extern Inst *D_800A1458;        // props
+extern Inst *D_800A145C;        // vehicles
+extern Inst *D_800A1460;        // the rest
+
+#endif
