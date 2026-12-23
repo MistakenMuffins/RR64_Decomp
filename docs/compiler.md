@@ -290,6 +290,19 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   pointers; plain stack parameters sink to their use, even when copied into a local first.
   `volatile` on a parameter pins its load where the source puts it (good for checking the
   intended order, though it can change registers).
+- **A stack slot inside a vector-sized gap** (0x58 between vectors at 0x40 and 0x60) is a
+  `Vec3f` local's field used as a scalar (`m.z = b->mass / ...`). Fixed frame and registers in
+  5 functions (`contact.c`).
+- **ROM reloads a field right after an if that stores it:** store in both branches
+  (`if (d != 0.0f) p->z = v / d; else p->z = v;`).
+- **Spilled float slots follow the f32 locals' declaration order:** declare them in the ROM's
+  slot order. (Declaration order doesn't change register-kept variables.)
+- **Two float variables with swapped registers:** let the later one reuse an earlier dead
+  variable; a shell loop over candidate names finds the right one fast.
+- **Product with swapped operands:** `q = -m.y * dc * dd;` into a fresh variable rather than
+  `dd *= ...` (86 → 0). `n *= dot; p->y += n;` when the ROM writes the product into n's register.
+- **Inline calls instead of temporaries** when the ROM puts the first call's result straight
+  into the sum's register (`rhs = -dot(..) - x * dot(..) + dot(..)`; 75 → 25).
 - **A parked function that owns all of a file's rodata** (and the C functions have none): no
   `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
   later moves the constants into C.

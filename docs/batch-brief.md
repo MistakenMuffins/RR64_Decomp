@@ -38,6 +38,7 @@ Windows host; WSL Ubuntu runs the toolchain. main segment vram = rom + 0x7FFFF40
 - Global read inside float math that stores through pointers: copy it into a local right before the stores (fixed ~190 diffs once; try before parking). Stores via a `Body *b = &r->body` local make egcs treat them as aliasing. Offset checks: `typedef char x[((u32)&((T *)0)->f == o) ? 1 : -1];`. For a readable diff, objdump our object (after lnk2elf.py) and the baserom range and `diff -y` them.
 - Parked function with a jump table in a C file's rodata: `extern char L...[] asm("$L...");` per target, then `void *const jtbl_...[] = {...};` in place. A call shared between if/else branches: temp in the branches, arithmetic after the join. `lhu`+`lh` of one field: use the field directly, not a local. Store in a delay slot before a limit choice: do the store before the `if`. Dead float code in the ROM: park.
 - Every called function needs a prototype: without one egcs assumes an int return and keeps $v0 busy (shifts registers after the call). `T *const p` on a stack parameter lets its load move above pointer stores.
+- Stack slot inside a vector-sized gap = a Vec3f local's field used as a scalar. Spilled float slots follow f32 declaration order. Swapped float registers: reuse an earlier dead variable, or put a product into a fresh variable. Try inlining calls into one expression instead of temporaries.
 - Time-box: a function still off after a handful of tries -> park it, move on.
 
 ## Rules
