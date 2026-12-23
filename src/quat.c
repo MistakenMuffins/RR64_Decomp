@@ -1,4 +1,4 @@
-// Quaternion helpers (0x80015040 - 0x80015834). Vec4f holds x, y, z (the vector
+// Quaternion helpers (0x80015040 - 0x80015C10). Vec4f holds x, y, z (the vector
 // part) and w (the scalar). The file starts after the stray words at 0x80015034.
 #include "common.h"
 
@@ -167,4 +167,88 @@ void quat_slerp_packed(f32 t, Vec4c *a, Vec4c *b, Vec4f *out) {
     vec4c_to_vec4f(a, &fa);
     vec4c_to_vec4f(b, &fb);
     quat_slerp(t, &fa, &fb, out);
+}
+
+// Quaternion for the Euler angles e (radians), normalised.
+void euler_to_quat(Vec3f *e, Vec4f *q) {
+    f32 cx = __cosf(e->x * 0.5f);
+    f32 cy = __cosf(e->y * 0.5f);
+    f32 cz = __cosf(e->z * 0.5f);
+    f32 sx = __sinf(e->x * 0.5f);
+    f32 sy = __sinf(e->y * 0.5f);
+    f32 sz = __sinf(e->z * 0.5f);
+
+    q->w = cx * (cy * cz) + sx * (sy * sz);
+    q->x = sx * (cy * cz) - cx * (sy * sz);
+    q->y = cx * sy * cz + sx * cy * sz;
+    q->z = cx * cy * sz - sx * sy * cz;
+    quat_normalize(q, q);
+}
+
+// Rotation about Z that turns +X towards the direction (x, y).
+void quat_from_dir2(f32 x, f32 y, Vec4f *q) {
+    f32 sign = 1.0f;
+    f32 len = sqrtf(x * x + y * y);
+    f32 c;
+
+    if (len == 0.0f) {
+        q->w = sign;
+        q->z = 0.0f;
+        q->y = 0.0f;
+        q->x = 0.0f;
+        return;
+    }
+    if (y < 0.0f) {
+        sign = -1.0f;
+    }
+    c = x * 0.5f / len;
+    q->w = sqrtf(c + 0.5f);
+    q->z = sign * func_8001B5B8(0.5f - c);
+    q->y = 0.0f;
+    q->x = 0.0f;
+}
+
+// 4x4 matrix (row vectors) for rotation q followed by translation pos,
+// filled column by column.
+void quat_to_matrix(Vec4f *q, Vec3f *pos, f32 m[4][4]) {
+    f32 x2 = q->x + q->x;
+    f32 xx = q->x * x2;
+    f32 y2 = q->y + q->y;
+    f32 xy = q->x * y2;
+    f32 z2 = q->z + q->z;
+    f32 xz = q->x * z2;
+    f32 yy = q->y * y2;
+    f32 yz = q->y * z2;
+    f32 zz = q->z * z2;
+    f32 wx = q->w * x2;
+    f32 wy = q->w * y2;
+    f32 wz = q->w * z2;
+
+    m[0][0] = 1.0f - (yy + zz);
+    m[1][0] = xy - wz;
+    m[2][0] = xz + wy;
+    m[3][0] = pos->x;
+    m[0][1] = xy + wz;
+    m[1][1] = 1.0f - (xx + zz);
+    m[2][1] = yz - wx;
+    m[3][1] = pos->y;
+    m[0][2] = xz - wy;
+    m[1][2] = yz + wx;
+    m[2][2] = 1.0f - (xx + yy);
+    m[3][2] = pos->z;
+    m[0][3] = 0.0f;
+    m[1][3] = 0.0f;
+    m[2][3] = 0.0f;
+    m[3][3] = 1.0f;
+}
+
+// Rotation by angle (radians) about the unit axis.
+void quat_from_axis_angle(Vec3f *axis, f32 angle, Vec4f *q) {
+    f32 h = angle * 0.5f;
+    f32 s = __sinf(h);
+
+    q->w = __cosf(h);
+    q->x = axis->x * s;
+    q->y = axis->y * s;
+    q->z = axis->z * s;
 }

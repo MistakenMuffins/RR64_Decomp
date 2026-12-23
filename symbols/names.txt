@@ -171,3 +171,7 @@ quat_to_axes = 0x8001539C;         // (q, x, y, z) rows of the rotation matrix
 axes_to_euler = 0x80015534;        // (x, y, z, out) Euler angles of three axes
 quat_slerp = 0x80015634;           // (t, a, b, out)
 quat_slerp_packed = 0x800157C4;    // quat_slerp on Vec4c quaternions
+euler_to_quat = 0x80015834;        // (e, q)
+quat_from_dir2 = 0x8001598C;       // (x, y, q) rotation about Z towards (x, y)
+quat_to_matrix = 0x80015A90;       // (q, pos, m[4][4])
+quat_from_axis_angle = 0x80015B88; // (axis, angle, q)

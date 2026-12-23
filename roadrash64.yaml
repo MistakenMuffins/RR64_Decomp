@@ -73,7 +73,7 @@ segments:
       - [0x1984, rodata]    # one float; keeps the next piece 8-aligned
       - [0x1988, rodata]
       - [0x19B0, .rodata, quat]
-      - [0x19D0, rodata]
+      - [0x19E8, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -81,7 +81,7 @@ segments:
       - [0x159E4, c, code_159E4]
       - [0x15C34, textbin]    # 12 bytes, "\x10gang_knocke": end of a file, not code
       - [0x15C40, c, quat]
-      - [0x16434, asm]
+      - [0x16810, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

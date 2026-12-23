@@ -130,6 +130,13 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   `a = b = c = 0.0f;` loads 0 into a float register and uses `swc1`.
 - **Integer copies.** Fields copied with `lw`/`sw` (not `lwc1`/`swc1`) are integers, even if they
   are zeroed like vectors.
+- **Return values.** If every float register looks one pair too low and the ROM never touches
+  `$f0` after a call, the function returns that call's result (`quat_normalize` returns the length).
+- **Branch order.** egcs keeps the `if` body first; if the ROM's blocks are swapped, invert the
+  condition (`axes_to_euler`).
+- **Reusing a parameter.** A result sharing a dead argument's register suggests the source
+  reused the argument (`t = t * sign;` in `quat_slerp`).
+- **Store order follows source order.** `quat_to_matrix` fills its matrix column by column.
 
 ## -msplit-addresses
 
