@@ -645,3 +645,10 @@ g_load_stack = 0x800B0AD8;         // u64[0x100]: the ROM loader thread's stack
 g_fog_col_red = 0x8009CC9C;        // s32: colour the screen is cleared to, and of the fog
 g_fog_col_green = 0x8009CCA0;
 g_fog_col_blue = 0x8009CCA4;
+
+// Racer events and attacks (race_event.c, attack.c)
+RR_eventMessageClear = 0x800635B0;  // (message)
+RR_eventMessageSet = 0x800636B0;    // (events, event, name, n): writes the message for an event
+RR_attackSetDamage = 0x80064470;    // (bike): damage and push of the current move
+RR_attackFirstMove = 0x80064588;    // (weapon): the move an attack with it starts with
+RR_weaponBodySetup = 0x800657E8;    // (bike, weapon, move): the weapon's body for its collisions

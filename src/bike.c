@@ -2,6 +2,7 @@
 // gravity and drag, the wheel/ground forces, the rider getting on and off, and bike events.
 #include "common.h"
 #include "bike.h"
+#include "particle.h"
 
 extern Racer D_800D8570[];
 // Struct fields, not plain globals: RR_bikeEvent reads them after storing through k.
@@ -23,7 +24,7 @@ s32 RR_bodyPredictLinear(Body *b);
 void RR_bodyPredictAngular(Body *b);
 void RR_bodyStepDelta(Body *b);
 s32 RR_randI(s32 n);
-void func_80065240(void *p);
+void func_80065240(PoolF *p);
 void RR_objInit(Obj *o);
 void func_80063654(HitInfo *p);
 void func_80063668(HitInfo *p);

@@ -122,7 +122,7 @@ typedef struct PlayerInfo {
     s32 wins[5];            // per level, 4 bits a race
     s16 unk54[15];          // steps, up to 4
     u16 unk72[21];
-    u16 events[45];         // event counts (Racer.unk2C)
+    u16 events[45];         // event counts (RacerEvents.count)
     u8 padF6[2];
 } PlayerInfo;
 

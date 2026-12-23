@@ -41,7 +41,7 @@ void RR_vec2Copy(Vec2f *src, Vec2f *dst);
 void func_80012A30(Vec3f *src, Vec2f *dst);
 void func_80040558(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
 s32 func_800507B0(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-void func_80063B50(u16 *counts, s32 event, char *name, s32 kind);
+void func_80063B50(RacerEvents *e, s32 event, char *name, s32 kind);
 f32 func_800674C4(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
 f32 func_80068D0C(RacerInfo *info);
 void func_8004F478(Racer *r);
@@ -502,15 +502,15 @@ s32 func_80052038(Racer *r) {
     r->info->unk18 += skipped;
     if (r->info->unk18 - skipped < D_800D7620.unk14 * 0.01f && D_800D7620.unk60 != 0
         && r->info->unk18 > D_800D7620.unk14 * 0.01f) {
-        func_80063B50(r->unk2C, 0x29, r->name, 0);
+        func_80063B50(&r->events, 0x29, r->name, 0);
     }
     if (r->info->unk18 - skipped < D_800D7620.unk14 * 0.025f && D_800D7620.unk60 != 0
         && r->info->unk18 > D_800D7620.unk14 * 0.025f) {
-        func_80063B50(r->unk2C, 0x2A, r->name, 0);
+        func_80063B50(&r->events, 0x2A, r->name, 0);
     }
     if (r->info->unk18 - skipped < D_800D7620.unk14 * 0.05f && D_800D7620.unk60 != 0
         && r->info->unk18 > D_800D7620.unk14 * 0.05f) {
-        func_80063B50(r->unk2C, 0x2B, r->name, 0);
+        func_80063B50(&r->events, 0x2B, r->name, 0);
         if (g_state == 23) {
             r->unk10C = func_80040558;
             ev = func_80079190();

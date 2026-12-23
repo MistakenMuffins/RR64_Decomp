@@ -366,14 +366,14 @@ void RR_raceHudRender(s32 parts) {
     if (parts & 8) {
         if (D_800A4F24 == 0) {
             if (flags[0]) {
-                func_80063E88(&racers[0].unk88);
+                func_80063E88(&racers[0].events.msg);
             }
         } else if (D_800A4F24 == 1) {
             if (flags[0]) {
-                func_80063E88(&racers[0].unk88);
+                func_80063E88(&racers[0].events.msg);
             }
             if (flags[1]) {
-                func_80063E88(&racers[1].unk88);
+                func_80063E88(&racers[1].events.msg);
             }
         }
     }

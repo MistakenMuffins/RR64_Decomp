@@ -152,7 +152,12 @@ segments:
       - [0x6BD4, rodata]    # three stray words (0x174, 0x2C000000, 0x96660000): end of the camera file's rodata
       - [0x6BE0, rodata]
       - [0x6D60, .rodata, collide_game]
-      - [0x6E60, rodata]
+      - [0x6E60, rodata]    # strings only ("Cracked" .. "WT_NULL"): D_800A5490's, in the race event file's .data
+      - [0x6ED8, .rodata, race_event]
+      - [0x71B0, rodata]    # strings only ("Cruiser", "Sport"): names in the attack file's .data (D_800A54E4)
+      - [0x71C0, .rodata, attack]
+      - [0x73E4, rodata]    # three stray words (0x96, 0x0D00F600, 0x24000000): end of the attack file's rodata
+      - [0x73F0, rodata]
       - [0x9230, asm]    # SN Systems' debug stub: C from another compiler, then hand-written exception code
       - [0xAB60, c, main]
       - [0xAC58, textbin]    # 8 bytes, "bject\x05N6": end of the main file, not code
@@ -245,7 +250,11 @@ segments:
       - [0x60014, textbin]    # 12 bytes, "ace_object\x04.": end of the camera file, not code
       - [0x60020, c, player]
       - [0x60170, c, collide_game]
-      - [0x641B0, asm]
+      - [0x641B0, c, race_event]
+      - [0x6506C, textbin]    # 4 bytes (0x00000100): end of the race event file, not code
+      - [0x65070, c, attack]
+      - [0x66C38, textbin]    # 8 bytes, "player\x0en": end of the attack file, not code
+      - [0x66C40, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

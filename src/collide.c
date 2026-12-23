@@ -32,7 +32,7 @@ void func_80012A30(Vec3f *src, Vec2f *dst);
 f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
 f32 RR_vec2Length(Vec2f *v);
 s32 RR_bikeEvent(Bike *k, s32 event);
-void func_80063B50(u16 *counts, s32 event, char *name, s32 kind);
+void func_80063B50(RacerEvents *e, s32 event, char *name, s32 kind);
 
 f32 RR_circlePointSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, f32 rc);
 f32 RR_vec3SegmentDistance(Vec3f *a, Vec3f *b, Vec3f *p);
@@ -1672,7 +1672,7 @@ f32 func_8004DBCC(Rider *rd, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
                     RR_vec3Scale(&nn, &iv, imp);
                     RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
                     rd->unk818 = 1;
-                    func_80063B50(rd->racer->unk2C, 0x1D, rd->racer->name, v->unk0);
+                    func_80063B50(&rd->racer->events, 0x1D, rd->racer->name, v->unk0);
                 } else if (i == 0) {
                     if (func_800784B4(rd->inst)) {
                         func_80078588(&hp->pos, &b->vel, &hp->normal, rd->racer->unk26);

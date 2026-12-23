@@ -80,7 +80,7 @@ void func_80078B34(Vec3f *p, Vec3f *v, Vec3f *n, u16 a3);
 void func_80078C5C(Vec3f *p, Vec3f *v, Vec3f *n, u16 surface, u16 a4);
 void RR_riderUpdate(Rider *r);
 void func_8003E0A4(Rider *r);
-void func_80063B50(u16 *counts, s32 event, char *name, s32 kind);
+void func_80063B50(RacerEvents *e, s32 event, char *name, s32 kind);
 void func_80063B7C(Racer *r);
 f32 func_80066AC8(Racer *p);
 void RR_stateRequest(s32 state);
@@ -2685,13 +2685,13 @@ void func_8003F4D4(Rider *r) {
             r->unk4DC = 0.0f;
             if (!r->unk7F6) {
                 if (r->unk4E8.z > 3.926991f || r->unk4E8.z < -3.926991f) {
-                    func_80063B50(r->racer->unk2C, 0x10, r->racer->name, fabsf(r->unk4E8.z) * 57.29578f);
+                    func_80063B50(&r->racer->events, 0x10, r->racer->name, fabsf(r->unk4E8.z) * 57.29578f);
                 } else if (r->unk4E8.y > 3.926991f || r->unk4E8.y < -3.926991f) {
-                    func_80063B50(r->racer->unk2C, 0x12, r->racer->name, fabsf(r->unk4E8.y) * 57.29578f);
+                    func_80063B50(&r->racer->events, 0x12, r->racer->name, fabsf(r->unk4E8.y) * 57.29578f);
                 } else if (r->unk4E8.x > 3.6128316f || r->unk4E8.x < -3.6128316f) {
-                    func_80063B50(r->racer->unk2C, 0x14, r->racer->name, fabsf(r->unk4E8.x) * 57.29578f);
+                    func_80063B50(&r->racer->events, 0x14, r->racer->name, fabsf(r->unk4E8.x) * 57.29578f);
                 } else {
-                    func_80063B50(r->racer->unk2C, 0xF, r->racer->name, 0);
+                    func_80063B50(&r->racer->events, 0xF, r->racer->name, 0);
                 }
             }
         } else {
@@ -2700,7 +2700,7 @@ void func_8003F4D4(Rider *r) {
     } else if (!r->unk7F6 && r->unk4B4 <= 0.5566f && r->body.speed > 4.0f) {
         r->unk4DC = g_frame_dt;
         r->unk4E0 = g_state_frames & 1;
-        func_80063B50(r->racer->unk2C, 0xE, r->racer->name, 0);
+        func_80063B50(&r->racer->events, 0xE, r->racer->name, 0);
     }
     if (r->unk4D8 > 0.0f && r->unk4DC == 0.0f) {
         RR_vec3Zero(&r->unk4E8);
@@ -3010,7 +3010,7 @@ void func_8004090C(Racer *p, u16 pressed, u16 held, f32 throttle, f32 brake, Vec
         }
     } else if ((held & 0x8000) && b->speed > 6.0f && r->unk100 == 2) {
         r->unk4C8 = g_frame_dt;
-        func_80063B50(r->racer->unk2C, 0x26, r->racer->name, 0);
+        func_80063B50(&r->racer->events, 0x26, r->racer->name, 0);
         r->point[0].unk24 = 4;
         r->unk104 = 9;
     }

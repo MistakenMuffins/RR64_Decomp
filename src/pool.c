@@ -4,19 +4,7 @@
 #include "common.h"
 #include "bike.h"
 #include "road.h"
-
-typedef struct PoolF {          // 0x80 bytes
-    s32 unk0;
-    s32 unk4;
-    u8 pad8[0x7C - 0x8];
-    struct PoolF *next;
-} PoolF;
-
-typedef struct PoolG {          // 0x2C bytes
-    s32 unk0;
-    u8 pad4[0x28 - 0x4];
-    struct PoolG *next;
-} PoolG;
+#include "particle.h"
 
 extern void *RR_heapAlloc(s32 heap, u32 size);
 extern void _bzero(void *dst, s32 n);

@@ -204,8 +204,8 @@ void RR_weaponsAnimate(void) {
             continue;
         }
         if (k->unk558 != 0.0f) {
-            if (k->unk528 < 0) {
-                k->unk5B8 = k->unk528;
+            if (k->attack.model < 0) {
+                k->unk5B8 = k->attack.model;
                 if (k->unk5BC != NULL) {
                     RR_nodeRemoveList(k->unk5BC);
                     k->unk5BC = NULL;

@@ -11,6 +11,7 @@ struct Node;
 struct Rider;
 struct Traffic;
 struct Bike;
+struct PoolF;
 struct RacerInfo;
 struct RacerEC;
 struct Racer104;
@@ -39,11 +40,18 @@ typedef struct RacerUnk88 {
     s16 unk4;
     s16 unk6;
     s16 unk8;
-    u8 unkA[0x42];
+    char unkA[0x20];
+    char unk2A[0x20];
     f32 unk4C;
     f32 unk50;
     u8 pad54[4];
 } RacerUnk88;
+
+// What has happened to a racer (0xB4 bytes): how often, by event number, and the message about the last one.
+typedef struct RacerEvents {
+    u16 count[45];
+    RacerUnk88 msg;
+} RacerEvents;
 
 // One attack move (0x4C bytes, D_800A5584[bike kind][move]).
 typedef struct AttackMove {
@@ -90,8 +98,7 @@ typedef struct Racer {
     u16 unk24;              // set for a slot in use
     u16 unk26;
     s32 unk28;
-    u16 unk2C[46];          // event counts, by event number (func_80063B50)
-    RacerUnk88 unk88;
+    RacerEvents events;
     struct Rider *rider;
     struct Bike *bike;
     struct RacerInfo *info;
@@ -117,6 +124,17 @@ typedef struct HitInfo {
     s32 unkC;
 } HitInfo;
 
+// The attack a bike's rider is making (0x210 bytes).
+typedef struct BikeAttack {
+    u32 move;               // in D_800A5584[bike kind]
+    Body weapon;            // the weapon held, for its collisions
+    Vec3f prev_pos;         // the weapon's pos of the last step
+    s16 model;              // < 0: no weapon model shown
+    u8 pad206[2];
+    f32 damage;             // damage of a blow
+    f32 push;               // the most it can push a body with
+} BikeAttack;
+
 typedef struct Bike {
     s32 unk0;
     Racer *racer;
@@ -137,14 +155,10 @@ typedef struct Bike {
     f32 unk318;             // and how far
     Racer *unk31C;          // the next nearest
     f32 unk320;
-    u32 unk324;
-    Body weapon;            // the weapon held, for its collisions
-    u8 pad51C[0xC];
-    s16 unk528;             // < 0: no weapon model shown
-    u8 pad52A[2];
-    f32 unk52C;             // damage of a blow
-    u8 pad530[8];
-    void *unk538;
+    BikeAttack attack;
+    u16 unk534;
+    u8 pad536[2];
+    struct PoolF *unk538;   // the particles of the weapon's effect (NULL: none)
     Vec3f unk53C;
     f32 unk548;
     f32 unk54C;
@@ -152,7 +166,8 @@ typedef struct Bike {
     f32 unk554;
     f32 unk558;
     f32 unk55C;
-    u8 pad560[4];
+    u16 unk560;
+    u8 pad562[2];
     s32 unk564;             // weapon held
     AttackMove *unk568;     // current move
     f32 unk56C;
@@ -391,16 +406,17 @@ BIKE_ASSERT_OFFSET(Rider, unk858, 0x858);
 BIKE_ASSERT_OFFSET(RiderPoint, unk18, 0x18);
 BIKE_ASSERT_OFFSET(Rider, unk500, 0x500);
 BIKE_ASSERT_OFFSET(Rider, unk804, 0x804);
-BIKE_ASSERT_OFFSET(Racer, unk2C, 0x2C);
-BIKE_ASSERT_OFFSET(Racer, unk88, 0x88);
+BIKE_ASSERT_OFFSET(Racer, events, 0x2C);
+BIKE_ASSERT_OFFSET(RacerEvents, msg, 0x5C);
+BIKE_ASSERT_OFFSET(Bike, attack, 0x324);
+BIKE_ASSERT_OFFSET(BikeAttack, damage, 0x208);
+BIKE_ASSERT_OFFSET(Bike, unk534, 0x534);
 BIKE_ASSERT_OFFSET(Racer, rider, 0xE0);
 BIKE_ASSERT_OFFSET(Racer, unk10C, 0x10C);
 BIKE_ASSERT_OFFSET(Racer, unk104, 0x104);
 extern AttackMove D_800A5584[][24];
 
 BIKE_ASSERT_OFFSET(Bike, unk568, 0x568);
-BIKE_ASSERT_OFFSET(Bike, weapon, 0x328);
-BIKE_ASSERT_OFFSET(Bike, unk52C, 0x52C);
 BIKE_ASSERT_OFFSET(Bike, link, 0x598);
 BIKE_ASSERT_OFFSET(Bike, next, 0x5C0);
 BIKE_ASSERT_OFFSET(Bike, unk5C4, 0x5C4);
