@@ -422,3 +422,6 @@ RR_boxQueueFlush = 0x8002FB00;      // draws the queued boxes (last first) with 
 RR_buttonGlyphsDraw = 0x8002FFD4;   // (str, x, y): button codes (A B Z L R S ^ < > v u l d r, & = "and", | = "or") as sprites
 g_box_queue_top = 0x8009F254;       // BoxCmd*: next free entry of g_box_queue
 g_box_queue = 0x800D1120;           // BoxCmd[] (0x20 bytes: x, y, w, h, f32 rgba[4])
+RR_hudReset = 0x80030200;           // zeroes g_hud_smooth (called when a race starts)
+RR_raceHudRender = 0x80030220;      // (alpha): the in-race HUD: lap/place/score text, timers, messages ("Wrecked", "Catch up!"), sprites
+g_hud_smooth = 0x800D13D0;          // f32[4]: per-player smoothed HUD value (eased toward a racer field each frame in RR_raceHudRender)

@@ -105,7 +105,8 @@ segments:
       - [0x4220, rodata]
       - [0x4638, .rodata, frontend_e]    # starts with RR_screenAdjustRender's last float (defined in frontend_e.c)
       - [0x4A0C, rodata]    # one stray word, "lMas": end of the front-end file's rodata; own piece so the next one is 8-aligned
-      - [0x4A10, rodata]
+      - [0x4A10, rodata]    # the race HUD file's (hud.c, all RR_raceHudRender's, still asm)
+      - [0x4E50, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -147,7 +148,9 @@ segments:
       - [0x2D960, asm]    # RR_bikeShopRender, RR_gangShopRender, RR_screenAdjustRender: same file
       - [0x2FC50, c, frontend_e]    # RR_noControllerRender and the state dispatcher
       - [0x30DFC, textbin]    # 4 bytes, "\x07.63": end of the front-end file, not code
-      - [0x30E00, asm]
+      - [0x30E00, c, hud]
+      - [0x34F0C, textbin]    # 4 bytes, "\x08\0\x0c\0": end of the race HUD file, not code
+      - [0x34F10, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 
