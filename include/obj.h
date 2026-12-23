@@ -1,0 +1,97 @@
+#ifndef OBJ_H
+#define OBJ_H
+
+// Objects that find the track triangle under them through the world grid.
+
+#include "common.h"
+
+// One entry in a grid block's sorted list.
+// One entry in a grid block's sorted list, followed by its triangle groups.
+typedef struct GridItem {
+    u16 key;
+    u8 unk2;
+    u8 count;
+} GridItem;
+
+// Triangles sharing a surface type. Each u16 packs three 5-bit vertex indices.
+typedef struct TriGroup {
+    u16 vtx_offset;
+    u8 surface;
+    u8 count;
+    u16 tris[1];
+} TriGroup;
+
+typedef struct SurfaceInfo {
+    f32 unk0[3];
+    f32 height;
+    f32 unk10;
+} SurfaceInfo;
+
+// List of items in one cell, sorted by key; offsets are from the block start.
+typedef struct GridBlock {
+    u8 pad0[0xE];
+    u16 count;
+    u16 offsets[1];
+} GridBlock;
+
+typedef struct GridCellData {
+    u8 pad0[0x10];
+    s32 block_offset;
+    u8 pad14[8];
+    f32 origin_x;
+    f32 origin_y;
+} GridCellData;
+
+typedef struct GridCell {
+    GridCellData *data;
+    u8 pad4[8];
+    u8 type;
+    u8 padD[3];
+} GridCell;
+
+typedef struct Obj {
+    f32 x;
+    f32 y;
+    f32 z;
+    f32 unkC;
+    u8 cell_x;
+    u8 cell_y;
+    u8 sub_x;
+    u8 sub_y;
+    u16 key;
+    u16 prev_key;
+    u16 unk18;
+    u16 unk1A;
+    GridBlock *block;
+    GridBlock *prev_block;
+    GridItem *item;
+    GridItem *prev_item;
+    GridCellData *cell;
+    GridCellData *prev_cell;
+    Vtx *tri[3];
+    Vtx *prev_tri[3];
+    Vec3f normal;
+    Vec3f prev_normal;
+    u16 surface;
+    u16 prev_surface;
+    u8 color[3];
+} Obj;
+
+extern SurfaceInfo D_8009F2B0[];   // per surface type
+extern s32 D_800DACD0;          // cell size
+extern GridCell *D_800DDEA4;    // cell table, D_800DEA8C x D_800DEA8C
+extern s32 D_800DEA88;          // sub-cell shift
+extern s32 D_800DEA8C;          // grid width in cells
+extern s32 D_800DF080;          // world width
+
+u16 bits_interleave(u8 a, u8 b);
+s32 vtx_triangle_sample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *color);
+void vec3_cross(Vec3f *a, Vec3f *b, Vec3f *out);
+void vec3_normalize(Vec3f *v);
+void vec3_zero(Vec3f *v);
+void vec3_copy(Vec3f *src, Vec3f *dst);
+s32 obj_find_cell(Obj *o);
+s32 obj_find_item(Obj *o);
+u16 obj_find_ground(Obj *o);
+
+#endif

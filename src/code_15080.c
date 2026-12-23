@@ -1,67 +1,5 @@
 // Bit interleaving, object setup and grid lookup (0x80014480 - 0x80014A10).
-#include "common.h"
-
-// One entry in a grid block's sorted list.
-typedef struct GridItem {
-    u16 key;
-} GridItem;
-
-// List of items in one cell, sorted by key; offsets are from the block start.
-typedef struct GridBlock {
-    u8 pad0[0xE];
-    u16 count;
-    u16 offsets[1];
-} GridBlock;
-
-typedef struct GridCellData {
-    u8 pad0[0x10];
-    s32 block_offset;
-} GridCellData;
-
-typedef struct GridCell {
-    GridCellData *data;
-    u8 pad4[8];
-    u8 type;
-    u8 padD[3];
-} GridCell;
-
-typedef struct Obj {
-    f32 x;
-    f32 y;
-    u8 pad8[8];
-    u8 cell_x;
-    u8 cell_y;
-    u8 sub_x;
-    u8 sub_y;
-    u16 key;
-    u16 prev_key;
-    u16 unk18;
-    u16 unk1A;
-    GridBlock *block;
-    GridBlock *prev_block;
-    GridItem *item;
-    GridItem *prev_item;
-    GridCellData *cell;
-    GridCellData *prev_cell;
-    s32 unk34[3];
-    s32 unk40[3];
-    Vec3f unk4C;
-    Vec3f unk58;
-    u16 unk64;
-    u16 unk66;
-    u8 unk68[3];
-} Obj;
-
-extern s32 D_800DACD0;          // cell size
-extern GridCell *D_800DDEA4;    // cell table, D_800DEA8C x D_800DEA8C
-extern s32 D_800DEA88;          // sub-cell shift
-extern s32 D_800DEA8C;          // grid width in cells
-extern s32 D_800DF080;          // world width
-
-u16 bits_interleave(u8 a, u8 b);
-
-void vec3_zero(Vec3f *v);
-void vec3_copy(Vec3f *src, Vec3f *dst);
+#include "obj.h"
 
 // Gathers the even bits of x (0, 2, 4 ... 14) into one byte.
 u8 bits_even(u16 x) {
@@ -112,11 +50,11 @@ void obj_reset(Obj *o) {
     o->prev_item = NULL;
     o->prev_block = NULL;
     o->prev_cell = NULL;
-    o->unk40[2] = 0;
-    o->unk40[1] = 0;
-    o->unk40[0] = 0;
-    o->unk66 = 5;
-    vec3_zero(&o->unk58);
+    o->prev_tri[2] = NULL;
+    o->prev_tri[1] = NULL;
+    o->prev_tri[0] = NULL;
+    o->prev_surface = 5;
+    vec3_zero(&o->prev_normal);
 }
 
 void obj_init(Obj *o) {
@@ -124,29 +62,29 @@ void obj_init(Obj *o) {
     o->item = NULL;
     o->block = NULL;
     o->cell = NULL;
-    o->unk4C.x = 0.0f;
-    o->unk4C.y = 0.0f;
-    o->unk4C.z = 1.0f;
-    o->unk34[2] = 0;
-    o->unk34[1] = 0;
-    o->unk34[0] = 0;
-    o->unk64 = 5;
-    o->unk68[2] = 0x80;
-    o->unk68[1] = 0x80;
-    o->unk68[0] = 0x80;
+    o->normal.x = 0.0f;
+    o->normal.y = 0.0f;
+    o->normal.z = 1.0f;
+    o->tri[2] = NULL;
+    o->tri[1] = NULL;
+    o->tri[0] = NULL;
+    o->surface = 5;
+    o->color[2] = 0x80;
+    o->color[1] = 0x80;
+    o->color[0] = 0x80;
     obj_reset(o);
 }
 
 void obj_copy(Obj *src, Obj *dst) {
-    dst->unk40[0] = src->unk34[0];
-    dst->unk40[1] = src->unk34[1];
-    dst->unk40[2] = src->unk34[2];
+    dst->prev_tri[0] = src->tri[0];
+    dst->prev_tri[1] = src->tri[1];
+    dst->prev_tri[2] = src->tri[2];
     dst->prev_key = src->key;
     dst->prev_item = src->item;
     dst->prev_block = src->block;
     dst->prev_cell = src->cell;
-    dst->unk66 = src->unk64;
-    vec3_copy(&src->unk4C, &dst->unk58);
+    dst->prev_surface = src->surface;
+    vec3_copy(&src->normal, &dst->prev_normal);
 }
 
 // Finds the grid cell under the object. Returns 0 if it is outside the grid
