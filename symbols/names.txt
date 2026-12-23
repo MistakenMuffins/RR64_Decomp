@@ -454,3 +454,13 @@ RR_bikeEvent = 0x80037960;          // (bike, event): 1-16; most count a per-rid
 RR_riderIntegrateAngular = 0x80038640;  // (rider): RR_bodyIntegrateAngular for the rider's body; some states never rest
 RR_riderPointAddForce = 0x8003980C;     // (rider, point): the point's force (in its axes) into the rider's accumulators
 RR_riderPointAddTorque = 0x80039960;    // (rider, point): the torque of the point's force about the body
+RR_riderUpdate = 0x8003AD84;        // (rider): the rider's main physics step (not matched yet)
+RR_bodyInertiaAbout = 0x8003DEC4;   // (body, axis, next): moment of inertia about an axis
+RR_bodyContactImpulse = 0x8003DFB4; // (body, n, r, k, next): impulse along n at offset r that stops the point, >= 0
+RR_riderPointReset = 0x8003E924;    // (point, front): resets a contact point
+RR_bodyLoadParams = 0x8003EAAC;     // (body, kind): copies D_800A1404[kind] (0x60 bytes) and scales the inertia
+RR_riderInit = 0x8003EF78;          // (rider, slot, kind): sets up a rider for racer slot D_800D8570[slot]
+RR_angleQuadrant = 0x8003F12C;      // (angle): (angle + PI) / (PI/2) as s16
+RR_riderAutoShift = 0x800402B8;     // (rider): automatic gear changes
+RR_racerNoControls = 0x80040488;    // (racer, ...): controls of a racer that does nothing
+RR_racerPlayerControls = 0x80040664;// (racer, pressed, held, throttle, brake, steer): a player's controls

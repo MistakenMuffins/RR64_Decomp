@@ -105,14 +105,14 @@ void RR_bikeRiderGetOff(Rider *r, Bike *k) {
     k->unk24 = 3;
     k->body.flags = 2;
     k->unk310 = 0.0f;
-    if (k->model->unk8 >= 0) {
+    if (k->racer->unk8 >= 0) {
         n = RR_randI(350) / 100;
         if (n == 0) {
-            D_800A4FA0[k->model->unk8] = 8;
+            D_800A4FA0[k->racer->unk8] = 8;
         } else if (n == 1) {
-            D_800A4FA0[k->model->unk8] = 6;
+            D_800A4FA0[k->racer->unk8] = 6;
         } else {
-            D_800A4FA0[k->model->unk8] = 7;
+            D_800A4FA0[k->racer->unk8] = 7;
         }
     }
 }
@@ -169,7 +169,7 @@ void RR_bikeWheelContacts(Bike *k) {
     if (h0 > 0.15f) {
         RR_vec3Sub(&p, &b->pos, &d);
         RR_vec3Copy(&k->wheel[0].normal, &n);
-        t = func_8003DFB4(b, &n, &d, 0.85f, 0);
+        t = RR_bodyContactImpulse(b, &n, &d, 0.85f, 0);
         hit = (hit < t) ? t : hit;
         RR_vec3Scale(&n, &s, t);
         RR_vec3AddMaxLength(&b->impulse, &s, &b->impulse);
@@ -183,7 +183,7 @@ void RR_bikeWheelContacts(Bike *k) {
     if (h1 > 0.15f) {
         RR_vec3Sub(&q, &b->pos, &d);
         RR_vec3Copy(&k->wheel[1].normal, &n);
-        t = func_8003DFB4(b, &n, &d, 0.85f, 0);
+        t = RR_bodyContactImpulse(b, &n, &d, 0.85f, 0);
         hit = (hit < t) ? t : hit;
         RR_vec3Scale(&n, &s, t);
         RR_vec3AddMaxLength(&b->impulse, &s, &b->impulse);

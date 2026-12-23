@@ -8,7 +8,7 @@ typedef struct BikeData {
     u8 pad0[0x720];
 } BikeData;
 
-extern BikeModel D_800D8570[];
+extern Racer D_800D8570[];
 extern BikeData D_800A55D0[];
 extern f32 D_8009F260[4];
 extern f32 D_8009F4B8;
@@ -22,12 +22,12 @@ void RR_bodyClearImpulses(Body *b);
 s32 RR_randI(s32 n);
 void func_80065240(void *p);
 void func_80063654(void *p);
-void func_8003EAAC(Body *b, s32 kind);
+void RR_bodyLoadParams(Body *b, s32 kind);
 void func_80056144(s32 a, Bike *k);
 void RR_bikeReset(Bike *k);
 void func_80036218(Bike *k);
 void func_80036B78(Bike *k);
-f32 func_8003DFB4(Body *b, Vec3f *n, Vec3f *d, f32 e, s32 a4);
+f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *d, f32 e, s32 a4);
 s32 func_800784B4(s32 id);
 void func_800786A8(Vec3f *p, Vec3f *v, Vec3f *n, u16 surface, u16 a4);
 void func_800565BC(Bike *k, f32 hit);
@@ -125,7 +125,7 @@ INCLUDE_ASM("asm/nonmatchings/bike", RR_bikeReset);
 
 void RR_bikeInit(Bike *k, s32 model, s32 a2) {
     k->unk0 = a2;
-    k->model = &D_800D8570[model];
+    k->racer = &D_800D8570[model];
     k->unk5D4 = 0;
     k->unk5D8 = 0.0f;
     k->unk5BC = 0;
@@ -310,7 +310,7 @@ void func_800373F0(Rider *r, Bike *k) {
     RR_vec3Scale(&k->body.torque, &k->body.torque, s);
     RR_vec3Scale(&k->body.ang_impulse, &k->body.ang_impulse, s);
     s = 1.0f / r->body.mass;
-    func_8003EAAC(&r->body, r->unk0);
+    RR_bodyLoadParams(&r->body, r->unk0);
     s *= r->body.mass;
     RR_vec3Scale(&r->body.force, &r->body.force, s);
     RR_vec3Scale(&r->body.impulse, &r->body.impulse, s);

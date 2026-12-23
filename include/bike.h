@@ -8,18 +8,28 @@
 
 struct Rider;
 
-typedef struct BikeModel {
+struct Bike;
+struct RacerInfo;
+
+// A racer (0x118 bytes, D_800D8570[]): the rider, the bike and the controls (who drives it).
+typedef struct Racer {
     s32 unk0;
-    u8 pad4[4];
+    s32 port;               // controller
     s32 unk8;
     u8 padC[0x1A];
     u16 unk26;
-    u8 pad28[0xF0];
-} BikeModel;   // 0x118 bytes
+    u8 pad28[0xB8];
+    struct Rider *rider;
+    struct Bike *bike;
+    struct RacerInfo *info;
+    u8 padEC[0x20];
+    s32 unk10C;
+    u8 pad110[8];
+} Racer;
 
 typedef struct Bike {
     s32 unk0;
-    BikeModel *model;
+    Racer *racer;
     s32 unk8;
     s32 kind;
     u8 unk10[0x10];
@@ -91,13 +101,14 @@ typedef struct RiderPoint {
     f32 unk4;
     f32 unk8;
     f32 unkC;
-    u8 pad10[8];
+    f32 unk10;
+    s32 unk14;
     f32 unk18;
     f32 unk1C;
     u32 unk20;
     u32 unk24;
     f32 unk28;
-    u8 pad2C[4];
+    f32 unk2C;
     f32 unk30;
     u8 pad34[0xC];
     Vec3f unk40;
@@ -112,15 +123,23 @@ typedef struct RiderPoint {
     Vec3f unkA4;
     f32 unkB0;
     f32 unkB4;
-    u8 padB8[8];
+    f32 unkB8;
+    f32 unkBC;
     f32 unkC0;
     u16 unkC4;
     u8 padC6[2];
 } RiderPoint;
 
+// Links a rider into one of two lists (0xC bytes).
+typedef struct RiderLink {
+    s32 unk0;
+    struct Rider *owner;
+    s32 unk8;
+} RiderLink;
+
 typedef struct Rider {
     s32 unk0;
-    BikeModel *model;
+    Racer *racer;
     u8 pad8[4];
     f32 unkC;
     f32 unk10;
@@ -148,7 +167,8 @@ typedef struct Rider {
     f32 unk94;
     f32 unk98;
     f32 unk9C;
-    u8 padA0[0x18];
+    f32 unkA0;
+    u8 padA4[0x14];
     Vec3f unkB8;
     Vec3f unkC4;
     Vec3f unkD0;
@@ -181,7 +201,8 @@ typedef struct Rider {
     f32 unk4F8;
     f32 unk4FC;
     f32 unk500;
-    u8 pad504[8];
+    f32 unk504;
+    u8 pad508[4];
     Vec3f unk50C;
     Vec3f unk518;
     Vec3f unk524;
@@ -196,9 +217,10 @@ typedef struct Rider {
     u16 unk624;
     u8 pad626[0x6A];
     u16 unk690;
-    u8 pad692[0x15E];
+    u8 pad692[0x15A];
+    s32 unk7EC;
     f32 unk7F0;
-    u8 pad7F4[2];
+    u16 unk7F4;
     u16 unk7F6;
     u16 unk7F8;
     u8 pad7FA[2];
@@ -210,23 +232,12 @@ typedef struct Rider {
     u16 unk818;
     u16 unk81A;
     u16 unk81C;
-    u8 pad81E[0x1A];
+    u8 pad81E[2];
+    RiderLink link[2];
     s16 unk838[16];
     u8 pad858[4];
     f32 unk85C;
 } Rider;
-
-// A racer: the rider, the bike and the controls (who drives it).
-typedef struct Racer {
-    u8 pad0[4];
-    s32 port;               // controller
-    u8 pad8[0xD8];
-    Rider *rider;
-    Bike *bike;
-    struct RacerInfo *info;
-    u8 padEC[0x20];
-    s32 unk10C;
-} Racer;
 
 // Compile-time offset checks.
 #define BIKE_ASSERT_OFFSET(T, f, o) typedef char T##_##f##_check[((u32)&((T *)0)->f == (o)) ? 1 : -1]
@@ -244,11 +255,15 @@ BIKE_ASSERT_OFFSET(Rider, bike, 0x800);
 BIKE_ASSERT_OFFSET(Rider, unk85C, 0x85C);
 BIKE_ASSERT_OFFSET(Rider, unk838, 0x838);
 BIKE_ASSERT_OFFSET(Rider, unk4A4, 0x4A4);
+BIKE_ASSERT_OFFSET(Rider, unk7EC, 0x7EC);
+BIKE_ASSERT_OFFSET(Rider, link, 0x820);
+BIKE_ASSERT_OFFSET(Rider, unkA0, 0xA0);
 BIKE_ASSERT_OFFSET(Rider, unk624, 0x624);
 BIKE_ASSERT_OFFSET(RiderPoint, unk18, 0x18);
 BIKE_ASSERT_OFFSET(Rider, unk500, 0x500);
 BIKE_ASSERT_OFFSET(Rider, unk804, 0x804);
 BIKE_ASSERT_OFFSET(Racer, rider, 0xE0);
 BIKE_ASSERT_OFFSET(Racer, unk10C, 0x10C);
+typedef char Racer_size_check[(sizeof(Racer) == 0x118) ? 1 : -1];
 
 #endif

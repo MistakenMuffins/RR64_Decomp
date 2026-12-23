@@ -420,3 +420,367 @@ void func_8003A000(Rider *r) {
         }
     }
 }
+
+// ---- The rest of the file (0x8003AD84 - 0x800415D4) ----
+
+// RR_riderUpdate (0x2738 bytes, not attempted): the rider's main physics step. Frame 0x1A0, all
+// saved registers. Uses r->body (s4 = r + 0x108) and the two RiderPoints, the ground objects
+// at 0x5C0.. (RR_objReset/RR_objUpdateGround/RR_objCopy), collision impulses
+// (RR_bodyContactImpulse, func_8003AC7C, RR_vec3AddMaxLength), state changes on r->unk100 (10 reads)
+// and sounds (func_800784B4 and neighbours). Its 76 constants are D_800045CC - D_800046F8.
+// Also not attempted yet: func_8003E0A4, func_8003EBC0 (the rider reset: copies 0x8C bytes
+// from D_800A0800[r->unk0] to r + 0xC and clears most fields), func_8003F158, func_8003F4D4
+// (jump table), func_8003FE48, func_8004090C (jump table), func_80041090.
+
+// 98 of 134 differ. The ROM keeps dead code after `if (max < f)`: fabsf(unk8C.y), fabsf(unk8C.x)
+// and max * 1.55f are computed and never used (func_8003D710 has the same test with a use).
+// Our egcs deletes it. The ROM also computes &D_8009F2B0 once for both table reads.
+// The contact point's grip: how far the sideways force is over the limit (p->unkB0) and the
+// friction to use. *force gets the force, *limit the limit.
+f32 func_8003D4F8(Rider *r, RiderPoint *p, f32 *force, f32 *limit) {
+    f32 slide;
+    f32 grip;
+    f32 max;
+    f32 f;
+    f32 t;
+    f32 ax;
+    f32 az;
+    f32 hi;
+
+    slide = p->unk18 * D_8009F2B0[p->unk0 ? r->unk624 : r->unk690].unk0[1];
+    grip = p->unk1C * D_8009F2B0[p->unk0 ? r->unk624 : r->unk690].unk0[0];
+    max = grip * p->unk8C.z;
+    if (max < r->body.mass) {
+        max = r->body.mass;
+    }
+    *limit = max;
+    f = sqrtf(p->unk8C.y * p->unk8C.y + p->unk8C.x * p->unk8C.x);
+    *force = f;
+    if (max < f) {
+        ax = fabsf(p->unk8C.y);
+        az = fabsf(p->unk8C.x);
+        hi = max * 1.55f;
+        if (ax > hi || az > hi) {
+        }
+        t = (f - max) / (max * 0.55f);
+        p->unkB0 = t;
+        if (p->unk0) {
+            if (0.9f < t) {
+                p->unkB0 = 0.9f;
+            }
+        } else {
+            t += 0.01f;
+            p->unkB0 = t;
+            if (0.99f < t) {
+                p->unkB0 = 0.99f;
+            }
+        }
+        p->unkB4 += p->unkB0 * g_frame_dt;
+        if (r->unk94 < p->unkB4) {
+            p->unkB4 = r->unk94;
+        }
+        return p->unkB0 * slide + (1.0f - p->unkB0) * grip;
+    }
+    p->unkB4 -= g_frame_dt;
+    if (p->unkB4 < 0.0f) {
+        p->unkB4 = 0.0f;
+    }
+    p->unkB0 = 0.0f;
+    return grip;
+}
+
+// 29 of 335 differ: the ROM keeps four saved float registers (roll's register is reused for the
+// final factor). Writing the factor into `roll` gives the right count but permutes them (44); the
+// declaration order doesn't change it. Also base+index addu operands swapped at the top.
+// A contact point that is gripping or rolling (states 1 and 2): rolling resistance, braking
+// and the sideways grip limit.
+void func_8003D710(Rider *r, RiderPoint *p) {
+    SurfaceInfo *tbl = D_8009F2B0;
+    Body *b = &r->body;
+    Vec3f d;
+    Vec3f t;
+    f32 roll;
+    f32 slide;
+    f32 f;
+    f32 max;
+    f32 grip;
+    f32 ax;
+    f32 az;
+    f32 hi;
+    f32 x;
+    f32 lim;
+    f32 s;
+
+    roll = tbl[p->unk0 ? r->unk624 : r->unk690].unk0[2];
+    slide = p->unk18 * tbl[p->unk0 ? r->unk624 : r->unk690].unk0[1];
+    grip = p->unk1C * tbl[p->unk0 ? r->unk624 : r->unk690].unk0[0];
+    RR_vec3Copy(&b->vel_next, &d);
+    RR_vec3Normalize(&d);
+    if (1.0f < b->speed && fabsf(r->unk504) < 0.017453292f) {
+        if (p->unk10 < fabsf(r->unk4B0)) {
+            func_80039FE8(p);
+            b->force.x -= p->unkB8 * r->unk4B0 * r->unkD0.x;
+            b->force.y -= p->unkB8 * r->unk4B0 * r->unkD0.y;
+            b->force.z -= p->unkB8 * r->unk4B0 * r->unkD0.z;
+        } else {
+            if (0.0f < p->unkB0) {
+                b->force.x -= d.x * 0.05f * p->unkB0 * p->unk8C.z * slide;
+                b->force.y -= d.y * 0.05f * p->unkB0 * p->unk8C.z * slide;
+                b->force.z -= d.z * 0.05f * p->unkB0 * p->unk8C.z * slide;
+            } else {
+                b->force.x -= p->unkBC * r->unk4B0 * r->unkD0.x;
+                b->force.y -= p->unkBC * r->unk4B0 * r->unkD0.y;
+                b->force.z -= p->unkBC * r->unk4B0 * r->unkD0.z;
+            }
+            b->force.x -= roll * d.x * p->unk8C.z;
+            b->force.y -= roll * d.y * p->unk8C.z;
+            b->force.z -= roll * d.z * p->unk8C.z;
+        }
+    }
+    if (r->unk100 == 2 || r->unk100 == 9) {
+        return;
+    }
+    max = grip * p->unk8C.z;
+    if (max < b->mass) {
+        max = b->mass;
+    }
+    f = sqrtf(p->unk8C.y * p->unk8C.y + p->unk8C.x * p->unk8C.x);
+    if (max < f) {
+        ax = fabsf(p->unk8C.y);
+        az = fabsf(p->unk8C.x);
+        hi = max * 1.55f;
+        if (p->unkB4 > r->unk94 && (hi < ax || hi < az || hi * 1.5f - ax < az)) {
+            func_80039FE8(p);
+        } else if (0.0f < max) {
+            x = (f - max) / (max * 0.55f);
+            lim = 0.99f;
+            p->unkB0 = x;
+            if (p->unk0) {
+                lim = 0.9f;
+            }
+            if (lim < x) {
+                p->unkB0 = lim;
+            }
+            p->unkB4 += p->unkB0 * g_frame_dt;
+            if (r->unk94 < p->unkB4) {
+                p->unkB4 = r->unk94;
+            }
+        }
+        s = slide * p->unk8C.z;
+        s += (1.0f - p->unkB0) * (max - s);
+        max /= f;
+        s /= f;
+        if (s < max) {
+            RR_vec3Scale(&r->unkD0, &t, RR_signI(p->unk8C.y) * (max - s));
+            RR_vec3Add(&r->unkE8, &t, &r->unkE8);
+        }
+        p->unk8C.y *= s;
+        p->unk8C.x *= s;
+        p->unk8C.z *= s;
+        return;
+    }
+    p->unkB4 -= g_frame_dt;
+    if (p->unkB4 < 0.0f) {
+        p->unkB4 = 0.0f;
+    }
+    p->unkB0 = 0.0f;
+}
+
+// 20 of 60 differ. The ROM shares the third RR_vec3Dot call between both branches and keeps
+// the second result in $f0 across the join (moved into the third call's delay slot), then does
+// the fabsf()s at the end in place. Without fabsf in the branches the calls aren't merged (34).
+// The body's moment of inertia about axis n (kind != 0: the next step's axes).
+f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind) {
+    Vec3f d;
+    f32 dx;
+    f32 dy;
+    f32 dz;
+
+    RR_vec3Copy(n, &d);
+    if (RR_vec3Normalize(&d) < 0.0001f) {
+        return b->inertia.z;
+    }
+    if (kind == 0) {
+        dx = fabsf(RR_vec3Dot(&b->axis_x, &d));
+        dy = fabsf(RR_vec3Dot(&b->axis_y, &d));
+        dz = fabsf(RR_vec3Dot(&b->axis_z, &d));
+    } else {
+        dx = fabsf(RR_vec3Dot(&b->axis_x_next, &d));
+        dy = fabsf(RR_vec3Dot(&b->axis_y_next, &d));
+        dz = fabsf(RR_vec3Dot(&b->axis_z_next, &d));
+    }
+    return b->inertia.x * dx + b->inertia.y * dy + b->inertia.z * dz;
+}
+
+// 5 of 98 differ: the ROM loads D_800A6418 before the 1.0f constant (lui order); copying the
+// global into a local first (as below) gets it from 17 to 5.
+// Resets contact point p (front != 0: the front wheel).
+void RR_riderPointReset(RiderPoint *p, u16 front) {
+    s32 n;
+    f32 a;
+
+    p->unk20 = 2;
+    p->unk24 = 2;
+    p->unk0 = front;
+    if (front) {
+        p->unk4 = 0.28f;
+        p->unk8 = 0.1f;
+        p->unkC = 0.784f;
+    } else {
+        p->unk4 = 0.31f;
+        p->unk8 = 0.1f;
+        p->unkC = 1.1532f;
+    }
+    p->unk28 = 0.0f;
+    p->unk2C = 0.0f;
+    p->unk30 = 0.0f;
+    RR_vec3Zero(&p->unk40);
+    RR_vec3Zero(&p->unk4C);
+    RR_vec3Zero(&p->unk58);
+    RR_vec3Zero(&p->unk64);
+    RR_vec3Zero(&p->unk70);
+    RR_vec3Zero(&p->unk7C);
+    p->unk88 = 0.0f;
+    RR_vec3Zero(&p->unk8C);
+    n = D_800A6418;
+    p->unk98.x = 0.0f;
+    p->unk98.y = 0.0f;
+    p->unk98.z = 1.0f;
+    a = __sinf((D_8009F580[n] + 45.0f) * 0.017453292f);
+    n = D_800A6418;
+    p->unk10 = a;
+    p->unk14 = D_8009F5A0[n];
+    p->unk18 = D_8009F260[3][p->unk14];
+    p->unk1C = D_8009F260[1][p->unk14];
+    p->unkB0 = 0.0f;
+    p->unkB4 = 0.0f;
+    p->unkB8 = 1200.0f;
+    p->unkBC = 2400.0f;
+    p->unkC0 = 0.0f;
+    p->unkC4 = 0;
+}
+
+// 2 of 92 differ: the loop setup, `move $3, $0` comes before `addiu $4, r, 0x838` in the ROM.
+// Tried for/while/do-while, index vs pointer, reorder.py on the statements around it.
+// Sets up rider r for racer slot idx (kind: bit 0 adds 20 to unk4FC, bits 0-1 pick unkA0).
+void RR_riderInit(Rider *r, s32 idx, s32 kind) {
+    s16 *p;
+    s32 i;
+
+    r->unk0 = kind;
+    r->racer = &D_800D8570[idx];
+    func_8003EBC0(r);
+    r->unk7F4 = 1;
+    r->unk4FC = D_8009F500[D_800A6418];
+    if (kind & 1) {
+        r->unk4FC = r->unk4FC + 20.0f;
+    }
+    r->unk94 *= D_8009F560[D_800A6418];
+    if (D_800D8524 == 8 && r->racer->info->unk4A) {
+        r->unk4F8 = r->unk4FC = 1.0f;
+    } else {
+        r->unk4F8 = r->unk4FC;
+    }
+    p = r->unk838;
+    i = 0;
+    r->unk7EC = 0;
+    r->link[0].unk0 = 1;
+    r->link[0].owner = r;
+    r->link[0].unk8 = 0;
+    r->link[1].unk0 = 1;
+    r->link[1].owner = r;
+    r->link[1].unk8 = 0;
+    for (; i < 15; i++) {
+        *p++ = 0;
+    }
+    if ((kind & 3) == 0) {
+        r->unkA0 = 0.9f;
+    } else if ((kind & 3) == 3) {
+        r->unkA0 = 1.1f;
+    } else {
+        r->unkA0 = 1.0f;
+    }
+}
+
+// 11 of 73 differ: float temporary registers in the denominator (order is right).
+void func_8003F3B0(Rider *r) {
+    Body *b = &r->body;
+    Vec3f imp;
+    Vec3f ang;
+    f32 m;
+    f32 v;
+    f32 c;
+    f32 k;
+
+    if (r->unk100 == 2) {
+        v = RR_vec3Dot(&b->impulse, &r->unkD0);
+        c = RR_vec3Dot(&b->axis_z, &r->unkD0);
+        k = -v * 0.5f / ((1.0f - c * c) * (r->body.mass * r->unk28 * r->unk28) * b->inv_inertia.x + 1.0f);
+        RR_vec3Scale(&r->unkD0, &imp, k);
+        RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
+        RR_vec3Cross(&imp, &b->axis_z, &ang);
+        RR_vec3Scale(&ang, &ang, r->unk28);
+        RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
+    }
+    RR_vec3Zero(&r->unkF4);
+}
+
+// 3 of 116 differ: delay slots in the upshift test; the ROM fills the first bc1t's slot with
+// `gear + 1` from the shift block and uses bc1fl for the second test.
+// Automatic gear changes.
+void RR_riderAutoShift(Rider *r) {
+    f32 rpm;
+    f32 k1;
+    f32 k2;
+    f32 up;
+
+    if (r->unk100 == 8 || r->point[1].unk20 == 3) {
+        return;
+    }
+    if (r->unk100 == 1) {
+        if (r->unk50 < r->unk48C) {
+            rpm = r->unk490 * r->unk58[r->unk48C - 1] / r->unk58[r->unk48C];
+            if (rpm <= r->unk10) {
+                r->unk490 = rpm;
+                r->unk48C--;
+            }
+        }
+        return;
+    }
+    if (r->unk48C < r->unk54) {
+        k2 = (r->unk14 - r->unk18) / (r->unk10 - 1000.0f);
+        k1 = (r->unk1C - r->unk14) / (r->unkC - r->unk10);
+        rpm = r->unk490 * r->unk58[r->unk48C + 1] / r->unk58[r->unk48C];
+        up = (r->unk14 - r->unk18 - k1 * r->unk10 + k2 * 1000.0f + k1 * r->unk490) / k2;
+        if (up <= rpm || r->unkC <= r->unk490) {
+            r->unk498 += D_800A1410;
+            r->unk490 = rpm;
+            r->unk48C++;
+        }
+    }
+    if (r->unk50 < r->unk48C) {
+        rpm = r->unk490 * r->unk58[r->unk48C - 1] / r->unk58[r->unk48C];
+        if (rpm <= r->unk10) {
+            r->unk498 += D_800A1410;
+            r->unk490 = rpm;
+            r->unk48C--;
+        }
+    }
+}
+
+// 8 of 17 differ: the ROM loads the two stack arguments before the stores through the bike
+// pointer (the alias difference in docs/compiler.md).
+void func_800404BC(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer) {
+    Bike *b = p->bike;
+    f32 *br = brake;
+    Vec3f *st = steer;
+
+    b->unk570 = 0;
+    b->unk572 = 1;
+    b->unk576 = 0;
+    b->unk558 = 0.0f;
+    *pressed = 0;
+    *held = 0;
+    *br = 0.0f;
+    RR_vec3Zero(st);
+}

@@ -1,6 +1,8 @@
-// Rider physics (0x80037AC0 - 0x8003AD80, the first part of the original file that runs to
-// 0x800415D4): engine torque, the rider's frame and contact points, the angular steps, the
-// wheel spin states, the drive train and the rider's pitch/lean.
+// Rider physics (0x80037AC0 - 0x800415D4, one original file): engine torque, the rider's frame
+// and contact points, the angular steps, the wheel spin states, the drive train, the rider's
+// pitch/lean, the contact points' grip states, rigid-body helpers, the rider's setup, gear
+// changes and the racers' control handlers. The still-asm functions' constants and jump tables
+// are defined in C just before their INCLUDE_ASM (jump-table targets through asm labels).
 #include "common.h"
 #include "include_asm.h"
 #include "bike.h"
@@ -12,7 +14,7 @@ f32 RR_minF(f32 a, f32 b);
 f32 RR_clampF(f32 x, f32 min, f32 max);
 s32 RR_randI(s32 n);
 void RR_eulerToQuat(Vec3f *e, Vec4f *q);
-f32 func_8003DEC4(Body *b, Vec3f *n, u16 kind);
+f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind);
 f32 func_80037B24(Rider *r);
 void func_80037C54(Rider *r, RiderPoint *p);
 void func_800383A0(f32 *p, f32 lo, f32 lo_step, f32 hi, f32 hi_step);
@@ -22,14 +24,16 @@ void func_8003A6E8(Rider *r, f32 k);
 void RR_bodyClearForces(Body *b);
 void RR_bodyClearImpulses(Body *b);
 void func_8003A000(Rider *r);
-f32 func_8003DFB4(Body *b, Vec3f *r, Vec3f *n, f32 k, u16 kind);
-void func_8003EAAC(Body *b, s32 kind);
+f32 RR_bodyContactImpulse(Body *b, Vec3f *r, Vec3f *n, f32 k, u16 kind);
+void RR_bodyLoadParams(Body *b, s32 kind);
 
 typedef struct RacerInfo {
     u8 pad0[0x20];
     f32 unk20;
     u8 pad24[0x1C];
     s32 unk40;
+    u8 pad44[6];
+    u16 unk4A;
 } RacerInfo;
 
 typedef struct TrackPos {
@@ -57,6 +61,19 @@ extern RaceState D_800D7620;
 s32 func_80068E20(Racer *p, f32 dist, f32 range, s32 k);
 void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
 extern f32 D_800A1410;
+extern Racer D_800D8570[];
+extern s32 D_800A6418;
+extern s32 D_800D8524;
+extern f32 D_8009F500[];
+extern f32 D_8009F560[];
+void func_8003EBC0(Rider *r);
+extern f32 D_8009F260[][4];
+extern f32 D_8009F580[];
+extern s32 D_8009F5A0[];
+f32 __sinf(f32 x);
+f32 func_8009C760(f32 x);
+s32 RR_signI(f32 x);
+void func_80039FE8(RiderPoint *p);
 
 f32 func_80037AC0(Rider *r) {
     f32 ret = 0.0f;
@@ -726,14 +743,14 @@ void func_8003AC7C(Body *b, Vec3f *v, Vec3f *n, u16 kind) {
     f32 lv = RR_vec3Length(v);
     f32 ln = RR_vec3Length(n);
     f32 ke = b->mass * 0.5f * b->speed * b->speed;
-    f32 e = lv * 0.5f * ln * lv * ln / func_8003DEC4(b, n, kind);
+    f32 e = lv * 0.5f * ln * lv * ln / RR_bodyInertiaAbout(b, n, kind);
 
     if (ke < e) {
         RR_vec3Scale(v, v, sqrtf(ke / e));
     }
 }
 
-// Not matched yet; its constants:
+// Not matched yet (notes in nonmatching/rider.c); its constants:
 const f32 D_800045CC = -1.0f;
 const f32 D_800045D0 = 0.5f;
 const f32 D_800045D4 = -0.5f;
@@ -810,7 +827,7 @@ const f32 D_800046EC = 1.25f;
 const f32 D_800046F0 = 150.0f;
 const f32 D_800046F4 = -0.5f;
 const f32 D_800046F8 = -0.5f;
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003AD84);
+INCLUDE_ASM("asm/nonmatchings/rider", RR_riderUpdate);
 
 void func_8003D4BC(RiderPoint *p) {
     if (p->unk20 != 4 && p->unk8C.z < 0.0f) {
@@ -818,7 +835,7 @@ void func_8003D4BC(RiderPoint *p) {
     }
 }
 
-// Not matched yet; the constants of the next 3 function(s):
+// Not matched yet (notes in nonmatching/rider.c); the next 2 functions' constants:
 const f32 D_800046FC = 1.55f;
 const f32 D_80004700 = 0.55f;
 const f32 D_80004704 = 0.9f;
@@ -834,15 +851,52 @@ const f32 D_80004728 = 0.55f;
 const f32 D_8000472C = 0.99f;
 const f32 D_80004730 = 0.9f;
 const f32 D_80004734 = 1.0f;
-const f32 D_80004738 = -0.375f;
-const f32 D_8000473C = 1.0f;
-const f32 D_80004740 = 0.7f;
-const f32 D_80004744 = 2.0f;
-const f32 D_80004748 = 3.0f;
-const f32 D_8000474C = 1.0f;
 INCLUDE_ASM("asm/nonmatchings/rider", func_8003D4F8);
 INCLUDE_ASM("asm/nonmatchings/rider", func_8003D710);
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003DC4C);
+
+// A contact point that is sliding (state 3): back to gripping (2) or rolling (1) when it slows.
+void func_8003DC4C(Rider *r, RiderPoint *p) {
+    Body *b = &r->body;
+    f32 v;
+    f32 k;
+    f32 ratio;
+    f32 lean;
+    f32 t;
+
+    v = RR_vec3Dot(&r->body.vel, &r->unkB8);
+    k = p->unk4 * r->unk98;
+    ratio = v / k;
+    if (v <= -0.375f) {
+        return;
+    }
+    if (fabsf(p->unk28 - ratio) * k < 1.0f) {
+        lean = b->euler.x;
+        if (fabsf(lean) < r->unk4A8 + r->unk4A4) {
+            if (1.0f < fabsf(ratio) * k) {
+                t = -func_8009C760(lean) * D_8009F260[0][0] * r->unk9C / v;
+                if (fabsf(r->unk4B0) < p->unk10 && fabsf(b->ang_vel.z - t) < r->unk3C * 0.7f &&
+                    p->unkC4 == 0) {
+                    p->unk24 = 2;
+                    p->unk28 = ratio;
+                    p->unkB0 = 0.0f;
+                    return;
+                }
+            } else if (p->unk88 < 2.0f && b->speed_next < 1.0f) {
+                if (p->unkC4 && 3.0f < p->unkC0) {
+                    p->unkC4 = 0;
+                    p->unkC0 = 0.0f;
+                }
+                if (0.0f < r->unk4F4) {
+                    p->unk24 = 1;
+                    p->unk28 = 0.0f;
+                    p->unkB0 = 0.0f;
+                }
+                return;
+            }
+        }
+    }
+    p->unkB0 = 1.0f;
+}
 
 f32 func_8003DE40(Rider *r) {
     return r->unk4C * r->unk58[r->unk48C] * func_80037B24(r) / r->point[1].unk4;
@@ -854,12 +908,12 @@ void func_8003DE8C(Rider *r) {
     RR_vec3Zero(&r->point[1].unk8C);
 }
 
-// Not matched yet; its constants:
+// Not matched yet (notes in nonmatching/rider.c); its constants:
 const f32 D_80004750 = 0.0001f;
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003DEC4);
+INCLUDE_ASM("asm/nonmatchings/rider", RR_bodyInertiaAbout);
 
 // The impulse along n at offset r from the centre that stops the contact point (never negative).
-f32 func_8003DFB4(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind) {
+f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind) {
     Vec3f c;
     Vec3f *w;
     f32 inertia;
@@ -867,7 +921,7 @@ f32 func_8003DFB4(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind) {
     f32 v;
 
     RR_vec3Cross(r, n, &c);
-    inertia = func_8003DEC4(b, &c, kind);
+    inertia = RR_bodyInertiaAbout(b, &c, kind);
     if (kind) {
         v = RR_vec3Dot(&b->vel_next, n);
         w = &b->ang_vel_next;
@@ -885,7 +939,7 @@ f32 func_8003DFB4(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind) {
     return j;
 }
 
-// Not matched yet; the constants of the next 2 function(s):
+// Not matched yet (notes in nonmatching/rider.c); the next 2 functions' constants:
 const f32 D_80004758 = 4.0f;
 const f32 D_8000475C = 0.25f;
 const f32 D_80004760 = 1.0f;
@@ -920,14 +974,14 @@ const f32 D_800047D0 = 0.017453292f;
 const f32 D_800047D4 = 2400.0f;
 const f32 D_800047D8 = 1200.0f;
 INCLUDE_ASM("asm/nonmatchings/rider", func_8003E0A4);
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003E924);
+INCLUDE_ASM("asm/nonmatchings/rider", RR_riderPointReset);
 
 typedef struct BodyInit {
     s32 w[24];
 } BodyInit;
 extern BodyInit *D_800A1404;
 
-void func_8003EAAC(Body *b, s32 kind) {
+void RR_bodyLoadParams(Body *b, s32 kind) {
     *(BodyInit *)b = D_800A1404[kind];
     b->inertia.x *= 1.4f;
     b->inertia.y *= 1.4f;
@@ -938,7 +992,7 @@ void func_8003EAAC(Body *b, s32 kind) {
 }
 
 void func_8003EB54(Body *b, s32 kind) {
-    func_8003EAAC(b, kind);
+    RR_bodyLoadParams(b, kind);
     RR_vec3Zero(&b->accel);
     RR_vec3Zero(&b->ang_vel_next);
     RR_vec3Zero(&b->euler);
@@ -951,7 +1005,7 @@ void func_8003EB54(Body *b, s32 kind) {
     b->flags = 0;
 }
 
-// Not matched yet; the constants of the next 2 function(s):
+// Not matched yet (notes in nonmatching/rider.c); the next 2 functions' constants:
 const f32 D_800047E8 = 1.8f;
 const f32 D_800047EC = 1.0f;
 const f32 D_800047F0 = 1.0f;
@@ -962,7 +1016,7 @@ const f32 D_80004800 = 0.9f;
 const f32 D_80004804 = 1.1f;
 const f32 D_80004808 = 1.0f;
 INCLUDE_ASM("asm/nonmatchings/rider", func_8003EBC0);
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003EF78);
+INCLUDE_ASM("asm/nonmatchings/rider", RR_riderInit);
 
 void func_8003F0E8(Rider *r) {
     r->unk7F6 = 1;
@@ -972,11 +1026,11 @@ void func_8003F0E8(Rider *r) {
     }
 }
 
-s16 func_8003F12C(f32 a) {
+s16 RR_angleQuadrant(f32 a) {
     return (a + 3.1415927f) / 1.5707964f;
 }
 
-// Not matched yet; the constants of the next 3 function(s):
+// Not matched yet (notes in nonmatching/rider.c); the next 3 functions' constants:
 const f32 D_80004814 = 1.0f;
 const f32 D_80004818 = 1.4660766f;
 const f32 D_8000481C = 1.4660766f;
@@ -1045,7 +1099,7 @@ void func_8003FD60(Racer *p) {
     }
 }
 
-// Not matched yet; the constants of the next 2 function(s):
+// Not matched yet (notes in nonmatching/rider.c); the next 2 functions' constants:
 const f32 D_800048E4 = 0.4f;
 const f32 D_800048E8 = 1.0f;
 const f32 D_800048EC = 5.0f;
@@ -1057,10 +1111,10 @@ const f32 D_80004900 = 100.0f;
 const f32 D_80004904 = 2147483648.0f;
 const f32 D_80004908 = 1000.0f;
 INCLUDE_ASM("asm/nonmatchings/rider", func_8003FE48);
-INCLUDE_ASM("asm/nonmatchings/rider", func_800402B8);
+INCLUDE_ASM("asm/nonmatchings/rider", RR_riderAutoShift);
 
 // Controls of a racer that does nothing.
-void func_80040488(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer) {
+void RR_racerNoControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer) {
     *pressed = 0;
     *held = 0x10;
     *throttle = 0.0f;
@@ -1099,7 +1153,7 @@ void func_800405E4(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake,
 }
 
 // A player's controls: buttons, the stick (with a dead zone of 5) and the steering targets.
-void func_80040664(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer) {
+void RR_racerPlayerControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer) {
     Rider *r = p->rider;
     f32 x;
     f32 y;
@@ -1151,7 +1205,7 @@ void func_80040664(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake,
     steer->z = -x * 0.02f * 0.6632251f;
 }
 
-// Not matched yet; its constants:
+// Not matched yet (notes in nonmatching/rider.c); its constants:
 const f32 D_80004948 = 0.25f;
 const f32 D_8000494C = 0.75f;
 const f32 D_80004950 = 1.25f;
@@ -1197,7 +1251,7 @@ void func_80040FC0(Rider *r, RiderPoint *p) {
     }
 }
 
-// Not matched yet; its constants:
+// Not matched yet (notes in nonmatching/rider.c); its constants:
 const f32 D_800049C0 = 0.5f;
 const f32 D_800049C4 = 4.0f;
 const f32 D_800049C8 = -1000.0f;
