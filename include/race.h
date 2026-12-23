@@ -68,7 +68,7 @@ typedef struct {
     s32 unk0;
     s32 bike;
     u8 pad8[0xC];
-    s32 unk14;
+    u32 unk14;
 } Unk800D8510;
 
 // The player's progress.

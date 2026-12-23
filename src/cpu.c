@@ -199,7 +199,7 @@ void RR_cpuReadControls(Racer *r, u16 *a, u16 *b, f32 *c, f32 *d, Vec3f *v) {
             }
         }
         if (-1000.0f < m) {
-            *c = RR_clampF(m, 1000.0f, r->rider->unkC);
+            *c = RR_clampF(m, 1000.0f, r->rider->params.unk0);
         }
     }
     *d = 0.0f;

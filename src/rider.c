@@ -53,21 +53,23 @@ void RR_swapF(f32 *a, f32 *b);
 f32 RR_maxF(f32 a, f32 b);
 f32 func_8009C830(f32 x);
 void func_80039FE8(RiderPoint *p);
+void RR_objInit(Obj *o);
+void func_80063654(HitInfo *p);
 
 f32 func_80037AC0(Rider *r) {
     f32 ret = 0.0f;
     f32 v = r->unk4F4;
 
     if (ret < v) {
-        f32 max = r->unk24;
+        f32 max = r->params.unk18;
         if (max < v) {
             r->unk4F4 = max;
             v = max;
         }
-        return r->unk20 * v / max;
+        return r->params.unk14 * v / max;
     }
     if (r->point[0].unkC4) {
-        ret = r->unk20 * 12.0f;
+        ret = r->params.unk14 * 12.0f;
     }
     return ret;
 }
@@ -84,19 +86,19 @@ f32 func_80037B24(Rider *r) {
         return 0.0f;
     }
     rpm = r->unk490 < 1000.0f ? 1000.0f : r->unk490;
-    if (rpm <= r->unk10) {
-        base = r->unk18 + (rpm - 1000.0f) * (r->unk14 - r->unk18) / (r->unk10 - 1000.0f);
+    if (rpm <= r->params.unk4) {
+        base = r->params.unkC + (rpm - 1000.0f) * (r->params.unk8 - r->params.unkC) / (r->params.unk4 - 1000.0f);
     } else {
-        base = r->unk14 + (rpm - r->unk10) * (r->unk1C - r->unk14) / (r->unkC - r->unk10);
+        base = r->params.unk8 + (rpm - r->params.unk4) * (r->params.unk10 - r->params.unk8) / (r->params.unk0 - r->params.unk4);
     }
     v = r->unk494;
     if (r->unk490 <= v) {
         s = 1.0f;
-        if (!(r->unkC < v)) {
-            s = v / r->unkC;
+        if (!(r->params.unk0 < v)) {
+            s = v / r->params.unk0;
         }
     } else if (v < r->unk490) {
-        s = r->unk490 * -0.28f / r->unkC;
+        s = r->unk490 * -0.28f / r->params.unk0;
     }
     if (0.0f < r->unk4C8) {
         s *= 1.15f;
@@ -153,8 +155,8 @@ void func_80037C90(Rider *r) {
     func_80037C54(r, &r->point[0]);
     func_80037C54(r, &r->point[1]);
 
-    x1 = r->unk3C * 0.5f;
-    z1 = r->unk28;
+    x1 = r->params.unk30 * 0.5f;
+    z1 = r->params.unk1C;
     r->point[0].unk58.x = x1 * b->axis_x.x - z1 * b->axis_z.x;
     r->point[0].unk58.y = x1 * b->axis_x.y - z1 * b->axis_z.y;
     r->point[0].unk58.z = x1 * b->axis_x.z - z1 * b->axis_z.z;
@@ -164,15 +166,15 @@ void func_80037C90(Rider *r) {
     RR_vec3Add(&b->pos, &r->point[0].unk58, &r->point[0].unk40);
     RR_vec3Add(&b->pos_next, &r->point[0].unk64, &r->point[0].unk4C);
 
-    x2 = r->unk3C * 0.5f;
-    z2 = r->unk2C;
+    x2 = r->params.unk30 * 0.5f;
+    z2 = r->params.unk20;
     r->unk50C.x = x2 * b->axis_x_next.x + z2 * b->axis_z_next.x;
     r->unk50C.y = x2 * b->axis_x_next.y + z2 * b->axis_z_next.y;
     r->unk50C.z = x2 * b->axis_x_next.z + z2 * b->axis_z_next.z;
     RR_vec3Add(&b->pos_next, &r->unk50C, &r->unk524);
 
-    x3 = r->unk3C * -0.5f;
-    z3 = r->unk30;
+    x3 = r->params.unk30 * -0.5f;
+    z3 = r->params.unk24;
     r->unk518.x = x3 * b->axis_x_next.x + z3 * b->axis_z_next.x;
     r->unk518.y = x3 * b->axis_x_next.y + z3 * b->axis_z_next.y;
     r->unk518.z = x3 * b->axis_x_next.z + z3 * b->axis_z_next.z;
@@ -184,22 +186,22 @@ void func_80037C90(Rider *r) {
     RR_vec3Add(&r->point[0].unk7C, &b->vel_next, &r->point[0].unk7C);
     r->point[0].unk88 = RR_vec3Length(&r->point[0].unk7C);
 
-    x4 = r->unk3C * -0.5f;
-    z4 = r->unk28;
+    x4 = r->params.unk30 * -0.5f;
+    z4 = r->params.unk1C;
     r->point[1].unk58.x = x4 * b->axis_x.x - z4 * b->axis_z.x;
     r->point[1].unk58.y = x4 * b->axis_x.y - z4 * b->axis_z.y;
     r->point[1].unk58.z = x4 * b->axis_x.z - z4 * b->axis_z.z;
     RR_vec3Add(&b->pos, &r->point[1].unk58, &r->unk53C);
     r->unk53C.z -= r->point[1].unk8;
     if (r->unk100 == 9) {
-        r->unk548 = r->unk28 * __sinf(RR_angleDiff(r->unk4AC, b->euler.y));
-        r->unk54C = r->unk28 * __cosf(RR_angleDiff(r->unk4AC, b->euler.y));
+        r->unk548 = r->params.unk1C * __sinf(RR_angleDiff(r->unk4AC, b->euler.y));
+        r->unk54C = r->params.unk1C * __cosf(RR_angleDiff(r->unk4AC, b->euler.y));
     } else {
         r->unk548 = 0.0f;
-        r->unk54C = r->unk28;
+        r->unk54C = r->params.unk1C;
     }
 
-    x5 = r->unk3C * -0.5f - r->unk548;
+    x5 = r->params.unk30 * -0.5f - r->unk548;
     z5 = r->unk54C;
     r->point[1].unk58.x = x5 * b->axis_x.x - z5 * b->axis_z.x;
     r->point[1].unk58.y = x5 * b->axis_x.y - z5 * b->axis_z.y;
@@ -218,7 +220,7 @@ void func_80037C90(Rider *r) {
     if (2.0f < b->speed_next) {
         w = RR_vec3Dot(&r->body.ang_vel_next, &b->axis_x);
         RR_vec3Copy(&b->vel_next, &v);
-        k = w * r->unk28;
+        k = w * r->params.unk1C;
         v.x += k * b->axis_y.x;
         v.y += k * b->axis_y.y;
         k *= b->axis_y.z;
@@ -685,7 +687,7 @@ void func_80039AAC(Rider *r, RiderPoint *p) {
         target = 0.0f;
     } else {
         t = func_80037B24(r);
-        ratio = r->unk4C * r->unk58[r->unk48C];
+        ratio = r->params.unk40 * r->params.unk4C[r->unk48C];
         target = r->unk494 * 0.10471976f / ratio;
         rate = ratio * fabsf(t);
         if (r->unk7F6) {
@@ -720,7 +722,7 @@ void func_80039C24(Rider *r, RiderPoint *p) {
         target = 0.0f;
     } else {
         t = func_80037B24(r);
-        ratio = r->unk4C * r->unk58[r->unk48C];
+        ratio = r->params.unk40 * r->params.unk4C[r->unk48C];
         target = r->unk494 * 0.10471976f / ratio;
         rate = ratio * fabsf(t);
         if (r->unk7F6) {
@@ -820,7 +822,7 @@ void func_8003A000(Rider *r) {
             r->unk490 = 0.0f;
         }
     } else {
-        r->unk490 = r->unk4C * r->unk58[r->unk48C] * r->point[1].unk28 * 9.549296f;
+        r->unk490 = r->params.unk40 * r->params.unk4C[r->unk48C] * r->point[1].unk28 * 9.549296f;
     }
     if (r->unk490 < 0.0f) {
         r->unk490 = 0.0f;
@@ -848,7 +850,7 @@ void func_8003A000(Rider *r) {
     if (r->unk100 == 8) {
         r->unk7F0 = 1.0f;
     } else {
-        r->unk7F0 = 1.0f - D_8009F2B0[r->unk690].unk0[2];
+        r->unk7F0 = 1.0f - D_8009F2B0[r->obj[1].surface].unk0[2];
         r->unk7F0 *= __sinf(r->unk4AC) * 0.2f + 1.0f;
     }
     r->unk498 += D_800A1408 * RR_clampF(r->unk7F0 * r->unk490 - r->unk498, -D_800A140C, D_800A140C);
@@ -973,7 +975,7 @@ void func_8003A5F8(Rider *r) {
     f32 h = r->unk4AC;
     f32 k = 0.5f;
     f32 t = 1.0f;
-    f32 y = h * k - r->unk78;
+    f32 y = h * k - r->params.unk6C;
 
     if (1.25f < r->unk4C8) {
         if (!(2.25f < r->unk4C8)) {
@@ -1030,7 +1032,7 @@ void func_8003A758(Rider *r, f32 a, f32 b, f32 c) {
     }
     RR_vec3Scale(&r->unkC4, &va, a / r->unkC4.z);
     RR_vec3Scale(&r->unkC4, &vb, b / r->unkC4.z);
-    RR_vec3Scale(&bd->axis_z, &vc, r->unk28);
+    RR_vec3Scale(&bd->axis_z, &vc, r->params.unk1C);
     RR_vec3Add(&r->point[0].unk40, &va, &r->point[0].unk40);
     RR_vec3Add(&r->point[1].unk40, &vb, &r->point[1].unk40);
     RR_vec3Add(&r->unk53C, &vb, &r->unk53C);
@@ -1045,7 +1047,7 @@ void func_8003A758(Rider *r, f32 a, f32 b, f32 c) {
         r->unk55C = 0.15f;
         r->unk560 = 0.15f;
     }
-    if (0.0f < r->unk4C8 || (r->unk100 == 9 && r->body.euler.y < -r->unk78)) {
+    if (0.0f < r->unk4C8 || (r->unk100 == 9 && r->body.euler.y < -r->params.unk6C)) {
         func_8003A5F8(r);
         return;
     }
@@ -1058,7 +1060,7 @@ void func_8003A758(Rider *r, f32 a, f32 b, f32 c) {
               (r->point[0].unk40.y - r->point[1].unk40.y) * (r->point[0].unk40.y - r->point[1].unk40.y));
     bd->euler.y = -RR_angleWrap(RR_atan2Fast(r->point[0].unk40.z - r->point[1].unk40.z, d));
     if (r->unk100 == 2) {
-        if (!r->unk81A && r->point[1].unkB4 < r->unk94 && r->point[0].unkB4 < r->unk94 &&
+        if (!r->unk81A && r->point[1].unkB4 < r->params.unk88 && r->point[0].unkB4 < r->params.unk88 &&
             r->point[1].unkB0 == 0.0f && r->point[0].unkB0 == 0.0f) {
             func_8003A6E8(r, 1.0f);
         }
@@ -1193,8 +1195,8 @@ f32 func_8003D4F8(Rider *r, RiderPoint *p, f32 *force, f32 *limit) {
     f32 mu;
     s32 slip;
 
-    slide = p->unk0 ? p->unk18 * tbl[r->unk624].unk0[1] : p->unk18 * tbl[r->unk690].unk0[1];
-    grip = p->unk0 ? p->unk1C * tbl[r->unk624].unk0[0] : p->unk1C * tbl[r->unk690].unk0[0];
+    slide = p->unk0 ? p->unk18 * tbl[r->obj[0].surface].unk0[1] : p->unk18 * tbl[r->obj[1].surface].unk0[1];
+    grip = p->unk0 ? p->unk1C * tbl[r->obj[0].surface].unk0[0] : p->unk1C * tbl[r->obj[1].surface].unk0[0];
     max = grip * p->unk8C.z;
     if (max < r->body.mass) {
         max = r->body.mass;
@@ -1207,7 +1209,7 @@ f32 func_8003D4F8(Rider *r, RiderPoint *p, f32 *force, f32 *limit) {
         az = fabsf(p->unk8C.x);
         hi = max * 1.55f;
         // The same test as func_8003D710, but its result is never used.
-        if (p->unkB4 > r->unk94 && (hi < ax || hi < az || hi * 1.5f - ax < az)) {
+        if (p->unkB4 > r->params.unk88 && (hi < ax || hi < az || hi * 1.5f - ax < az)) {
             slip = 1;
         }
         t = (f - max) / (max * 0.55f);
@@ -1223,8 +1225,8 @@ f32 func_8003D4F8(Rider *r, RiderPoint *p, f32 *force, f32 *limit) {
             }
         }
         p->unkB4 += p->unkB0 * g_frame_dt;
-        if (r->unk94 < p->unkB4) {
-            p->unkB4 = r->unk94;
+        if (r->params.unk88 < p->unkB4) {
+            p->unkB4 = r->params.unk88;
         }
         mu = p->unkB0 * slide + (1.0f - p->unkB0) * grip;
     } else {
@@ -1259,9 +1261,9 @@ void func_8003D710(Rider *r, RiderPoint *p) {
     f32 ks;
     f32 km;
 
-    roll = p->unk0 ? tbl[r->unk624].unk0[2] : tbl[r->unk690].unk0[2];
-    slide = p->unk0 ? p->unk18 * tbl[r->unk624].unk0[1] : p->unk18 * tbl[r->unk690].unk0[1];
-    grip = p->unk0 ? p->unk1C * tbl[r->unk624].unk0[0] : p->unk1C * tbl[r->unk690].unk0[0];
+    roll = p->unk0 ? tbl[r->obj[0].surface].unk0[2] : tbl[r->obj[1].surface].unk0[2];
+    slide = p->unk0 ? p->unk18 * tbl[r->obj[0].surface].unk0[1] : p->unk18 * tbl[r->obj[1].surface].unk0[1];
+    grip = p->unk0 ? p->unk1C * tbl[r->obj[0].surface].unk0[0] : p->unk1C * tbl[r->obj[1].surface].unk0[0];
     RR_vec3Copy(&b->vel_next, &d);
     RR_vec3Normalize(&d);
     if (1.0f < b->speed && fabsf(r->unk504) < 0.017453292f) {
@@ -1297,7 +1299,7 @@ void func_8003D710(Rider *r, RiderPoint *p) {
         ax = fabsf(p->unk8C.y);
         az = fabsf(p->unk8C.x);
         hi = max * 1.55f;
-        if (p->unkB4 > r->unk94 && (hi < ax || hi < az || hi * 1.5f - ax < az)) {
+        if (p->unkB4 > r->params.unk88 && (hi < ax || hi < az || hi * 1.5f - ax < az)) {
             func_80039FE8(p);
         } else if (0.0f < max) {
             lim = max * 0.55f;
@@ -1311,8 +1313,8 @@ void func_8003D710(Rider *r, RiderPoint *p) {
                 p->unkB0 = lim;
             }
             p->unkB4 += p->unkB0 * g_frame_dt;
-            if (r->unk94 < p->unkB4) {
-                p->unkB4 = r->unk94;
+            if (r->params.unk88 < p->unkB4) {
+                p->unkB4 = r->params.unk88;
             }
         }
         s = slide * p->unk8C.z;
@@ -1355,7 +1357,7 @@ void func_8003DC4C(Rider *r, RiderPoint *p) {
         if (fabsf(lean) < r->unk4A8 + r->unk4A4) {
             if (1.0f < fabsf(ratio) * k) {
                 t = -func_8009C760(lean) * D_8009F260.unk0[0] * r->unk9C / v;
-                if (fabsf(r->unk4B0) < p->unk10 && fabsf(b->ang_vel.z - t) < r->unk3C * 0.7f &&
+                if (fabsf(r->unk4B0) < p->unk10 && fabsf(b->ang_vel.z - t) < r->params.unk30 * 0.7f &&
                     p->unkC4 == 0) {
                     p->unk24 = 2;
                     p->unk28 = ratio;
@@ -1380,7 +1382,7 @@ void func_8003DC4C(Rider *r, RiderPoint *p) {
 }
 
 f32 func_8003DE40(Rider *r) {
-    return r->unk4C * r->unk58[r->unk48C] * func_80037B24(r) / r->point[1].unk4;
+    return r->params.unk40 * r->params.unk4C[r->unk48C] * func_80037B24(r) / r->point[1].unk4;
 }
 
 void func_8003DE8C(Rider *r) {
@@ -1530,12 +1532,124 @@ void func_8003EB54(Body *b, s32 kind) {
     b->flags = 0;
 }
 
-// Not matched yet (notes in nonmatching/rider.c); the next 2 functions' constants:
-const f32 D_800047E8 = 1.8f;
-const f32 D_800047EC = 1.0f;
-const f32 D_800047F0 = 1.0f;
-const f32 D_800047F4 = 0.25f;
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003EBC0);
+// Resets rider r: its kind's parameters, the frame, the body, the contact points and the state.
+void func_8003EBC0(Rider *r) {
+    r->params = D_800A0800[r->unk0];
+    r->params.unk8 *= 1.8f;
+    r->params.unkC *= 1.8f;
+    r->params.unk10 *= 1.8f;
+    r->params.unk14 *= 1.8f;
+    r->params.unk68 *= 1.8f;
+    r->params.unk70 *= 1.8f;
+    r->unk98 = 1.0f;
+    r->unk9C = 1.0f;
+    r->unkB8.x = 1.0f;
+    r->unkB8.y = 0.0f;
+    r->unkB8.z = 0.0f;
+    r->unkC4.x = 0.0f;
+    r->unkC4.y = 0.0f;
+    r->unkC4.z = 1.0f;
+    r->unkD0.x = 0.0f;
+    r->unkD0.y = 1.0f;
+    r->unkD0.z = 0.0f;
+    r->unkDC.x = 0.0f;
+    r->unkDC.y = 1.0f;
+    r->unkDC.z = 0.0f;
+    RR_vec3Zero(&r->unkE8);
+    RR_vec3Zero(&r->unkF4);
+    r->unk100 = 2;
+    r->unk104 = 2;
+    func_8003EB54(&r->body, r->unk0);
+    switch (D_800D8510.unk14) {
+    case 5:
+    case 6:
+    case 7:
+        r->unk4F8 = r->unk4FC;
+        break;
+    }
+    RR_riderPointReset(&r->point[0], 1);
+    RR_riderPointReset(&r->point[1], 0);
+    r->unkA4 = r->point[0].unk1C < r->point[1].unk1C ? r->point[0].unk1C : r->point[1].unk1C;
+    r->unk48C = 1;
+    r->unk490 = 0.0f;
+    r->unk494 = 0.0f;
+    r->unk49C = r->unk498 = 0.0f;
+    r->unk4A0 = 0.0f;
+    r->unk4A4 = 0.0f;
+    r->unk4A8 = 0.0f;
+    r->unk4AC = 0.0f;
+    r->unk4B0 = 0.0f;
+    r->unk4B4 = 1.0f;
+    r->unk4B8 = 0.0f;
+    r->unk4BC = 0.0f;
+    r->unk4C0 = 1.0f;
+    r->unk4C4 = 0;
+    r->unk4C8 = 0.0f;
+    r->unk4CC = 0.0f;
+    r->unk4D0 = 0.0f;
+    r->unk4D4 = 0.0f;
+    r->unk4D8 = 0.0f;
+    r->unk4DC = 0.0f;
+    r->unk4E0 = 0;
+    r->unk4E4 = 1.0f;
+    RR_vec3Zero(&r->unk4E8);
+    r->unk4F4 = 0.0f;
+    r->unk500 = 0.0f;
+    r->unk504 = 0.0f;
+    r->unk508 = 1.0f;
+    RR_vec3Zero(&r->unk50C);
+    RR_vec3Zero(&r->unk518);
+    RR_vec3Zero(&r->unk524);
+    RR_vec3Zero(&r->unk530);
+    RR_vec3Zero(&r->unk53C);
+    r->unk550 = 0.0f;
+    r->unk548 = 0.0f;
+    r->unk54C = r->params.unk1C;
+    r->unk554 = sqrtf(r->params.unk30 * 0.25f * r->params.unk30 + r->params.unk20 * r->params.unk20);
+    r->unk558 = sqrtf(r->params.unk30 * 0.25f * r->params.unk30 + r->params.unk24 * r->params.unk24);
+    r->unk55C = 0.0f;
+    r->unk560 = 0.0f;
+    r->unk564 = NULL;
+    r->unk568 = NULL;
+    r->unk56C = NULL;
+    r->unk570 = NULL;
+    r->unk574 = NULL;
+    r->unk578 = 0;
+    r->unk57A = 0;
+    r->unk57C = 0;
+    r->unk57E = 0;
+    r->unk580 = 0;
+    r->unk598[0] = 0.0f;
+    r->unk598[1] = 0.0f;
+    r->unk5A0 = 0.0f;
+    r->unk5A4 = 0.0f;
+    r->unk5A8 = 0.0f;
+    r->unk5AC = 0.0f;
+    r->unk5B0 = 0.0f;
+    r->unk5B4 = 0.0f;
+    r->unk5B8 = 0.0f;
+    r->unk5BC = 0.0f;
+    RR_objInit(&r->obj[0]);
+    RR_objInit(&r->obj[1]);
+    RR_objInit(&r->obj[2]);
+    RR_objInit(&r->obj[3]);
+    RR_objInit(&r->obj[4]);
+    RR_vec3Zero(&r->unk7DC);
+    r->unk7E8 = 0.0f;
+    r->unk7F0 = 1.0f;
+    r->unk7F6 = 0;
+    r->unk7F8 = 0;
+    r->unk7FA = 0;
+    r->unk7FC = 0;
+    r->bike = NULL;
+    r->unk804 = 0.0f;
+    r->unk818 = 0;
+    r->unk81A = 0;
+    r->unk81C = 0;
+    r->unk858 = 0.0f;
+    r->unk85C = 0.0f;
+    func_80063654(&r->unkA8);
+}
 
 // Sets up rider r for racer slot idx (kind: bit 0 adds 20 to unk4FC, bits 0-1 pick unkA0).
 void RR_riderInit(Rider *r, s32 idx, s32 kind) {
@@ -1549,7 +1663,7 @@ void RR_riderInit(Rider *r, s32 idx, s32 kind) {
     if (kind & 1) {
         r->unk4FC = r->unk4FC + 20.0f;
     }
-    r->unk94 *= D_8009F560[D_800A6418];
+    r->params.unk88 *= D_8009F560[D_800A6418];
     if (D_800D8510.unk14 == 8 && r->racer->info->unk4A) {
         r->unk4F8 = r->unk4FC = 1.0f;
     } else {
@@ -1643,12 +1757,12 @@ void func_8003F3B0(Rider *r) {
         c = RR_vec3Dot(&b->axis_z, &r->unkD0);
         t = c * c;
         t = 1.0f - t;
-        t = r->body.mass * r->unk28 * r->unk28 * t * b->inv_inertia.x + 1.0f;
+        t = r->body.mass * r->params.unk1C * r->params.unk1C * t * b->inv_inertia.x + 1.0f;
         k = -v * 0.5f / t;
         RR_vec3Scale(&r->unkD0, &imp, k);
         RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
         RR_vec3Cross(&imp, &b->axis_z, &ang);
-        RR_vec3Scale(&ang, &ang, r->unk28);
+        RR_vec3Scale(&ang, &ang, r->params.unk1C);
         RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
     }
     RR_vec3Zero(&r->unkF4);
@@ -1730,29 +1844,29 @@ void RR_riderAutoShift(Rider *r) {
         return;
     }
     if (r->unk100 == 1) {
-        if (r->unk50 < r->unk48C) {
-            rpm = r->unk490 * r->unk58[r->unk48C - 1] / r->unk58[r->unk48C];
-            if (rpm <= r->unk10) {
+        if (r->params.unk44 < r->unk48C) {
+            rpm = r->unk490 * r->params.unk4C[r->unk48C - 1] / r->params.unk4C[r->unk48C];
+            if (rpm <= r->params.unk4) {
                 r->unk490 = rpm;
                 r->unk48C--;
             }
         }
         return;
     }
-    if (r->unk48C < r->unk54) {
-        k2 = (r->unk14 - r->unk18) / (r->unk10 - 1000.0f);
-        k1 = (r->unk1C - r->unk14) / (r->unkC - r->unk10);
-        rpm = r->unk490 * r->unk58[r->unk48C + 1] / r->unk58[r->unk48C];
-        up = (r->unk14 - r->unk18 - k1 * r->unk10 + k2 * 1000.0f + k1 * r->unk490) / k2;
-        if (up <= rpm || r->unkC <= r->unk490) {
+    if (r->unk48C < r->params.unk48) {
+        k2 = (r->params.unk8 - r->params.unkC) / (r->params.unk4 - 1000.0f);
+        k1 = (r->params.unk10 - r->params.unk8) / (r->params.unk0 - r->params.unk4);
+        rpm = r->unk490 * r->params.unk4C[r->unk48C + 1] / r->params.unk4C[r->unk48C];
+        up = (r->params.unk8 - r->params.unkC - k1 * r->params.unk4 + k2 * 1000.0f + k1 * r->unk490) / k2;
+        if (up <= rpm || r->params.unk0 <= r->unk490) {
             r->unk490 = rpm;
             r->unk48C++;
             r->unk498 += D_800A1410;
         }
     }
-    if (r->unk50 < r->unk48C) {
-        rpm = r->unk490 * r->unk58[r->unk48C - 1] / r->unk58[r->unk48C];
-        if (rpm <= r->unk10) {
+    if (r->params.unk44 < r->unk48C) {
+        rpm = r->unk490 * r->params.unk4C[r->unk48C - 1] / r->params.unk4C[r->unk48C];
+        if (rpm <= r->params.unk4) {
             r->unk498 += D_800A1410;
             r->unk490 = rpm;
             r->unk48C--;
@@ -1847,7 +1961,7 @@ void RR_racerPlayerControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f3
     y = RR_clampF(y, -50.0f, 50.0f);
     r->unk804 = (y + 50.0f) * 0.01f;
     if (*held & 0x2000) {
-        *throttle = r->unkC;
+        *throttle = r->params.unk0;
     } else {
         *throttle = 0.0f;
     }

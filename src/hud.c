@@ -210,7 +210,7 @@ void RR_raceHudRender(s32 parts) {
             SMOOTH_SPEED(0);
             if (flags[0]) {
                 func_80012668(sx * 260.0f, sy * 190.0f, 1.5f,
-                              VIEWED(0).rider->unk498 / VIEWED(0).rider->unkC,
+                              VIEWED(0).rider->unk498 / VIEWED(0).rider->params.unk0,
                               g_hud_smooth[0] * 2.237f, VIEWED(0).rider->unk48C);
             }
         } else if (D_800A4F24 == 1) {

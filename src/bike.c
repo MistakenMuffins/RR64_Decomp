@@ -694,12 +694,12 @@ void func_80036B78(Bike *k) {
         RR_vec3Copy(&r->body.vel_next, &b->vel_next);
         RR_vec3Copy(&r->body.ang_vel, &b->ang_vel);
         RR_vec3Copy(&r->body.ang_vel_next, &b->ang_vel_next);
-        b->pos.x = r->body.pos.x + half * (r->unk48 * r->body.axis_z.x) + r->unk40 * r->body.axis_x.x;
-        b->pos.y = r->body.pos.y + half * (r->unk48 * r->body.axis_z.y) + r->unk40 * r->body.axis_x.y;
-        b->pos.z = r->body.pos.z + half * (r->unk48 * r->body.axis_z.z) + r->unk40 * r->body.axis_x.z;
-        b->pos_next.x = r->body.pos_next.x + half * (r->unk48 * r->body.axis_z_next.x) + r->unk40 * r->body.axis_x_next.x;
-        b->pos_next.y = r->body.pos_next.y + half * (r->unk48 * r->body.axis_z_next.y) + r->unk40 * r->body.axis_x_next.y;
-        b->pos_next.z = r->body.pos_next.z + half * (r->unk48 * r->body.axis_z_next.z) + r->unk40 * r->body.axis_x_next.z;
+        b->pos.x = r->body.pos.x + half * (r->params.unk3C * r->body.axis_z.x) + r->params.unk34 * r->body.axis_x.x;
+        b->pos.y = r->body.pos.y + half * (r->params.unk3C * r->body.axis_z.y) + r->params.unk34 * r->body.axis_x.y;
+        b->pos.z = r->body.pos.z + half * (r->params.unk3C * r->body.axis_z.z) + r->params.unk34 * r->body.axis_x.z;
+        b->pos_next.x = r->body.pos_next.x + half * (r->params.unk3C * r->body.axis_z_next.x) + r->params.unk34 * r->body.axis_x_next.x;
+        b->pos_next.y = r->body.pos_next.y + half * (r->params.unk3C * r->body.axis_z_next.y) + r->params.unk34 * r->body.axis_x_next.y;
+        b->pos_next.z = r->body.pos_next.z + half * (r->params.unk3C * r->body.axis_z_next.z) + r->params.unk34 * r->body.axis_x_next.z;
     } else {
         RR_bodyIntegrateLinear(b);
         RR_bodyIntegrateAngular(b);
@@ -857,8 +857,8 @@ void RR_bikeRiderGetOff(Rider *r, Bike *k) {
     func_800373F0(r, k);
     k->rider->unk4F8 -= 19.0f;
     half = 0.5f;
-    h = r->unk48 * half;
-    a = r->unk40;
+    h = r->params.unk3C * half;
+    a = r->params.unk34;
     off.x = h * r->body.axis_z.x + a * r->body.axis_x.x;
     off.y = h * r->body.axis_z.y + a * r->body.axis_x.y;
     off.z = h * r->body.axis_z.z + a * r->body.axis_x.z;

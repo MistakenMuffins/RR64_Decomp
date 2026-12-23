@@ -202,10 +202,11 @@ typedef struct RiderLink {
     s32 unk8;
 } RiderLink;
 
-typedef struct Rider {
-    s32 unk0;
-    Racer *racer;
-    struct Inst *inst;
+// What a rider starts from, one entry per kind (D_800A0800[Rider.unk0]).
+typedef struct RiderParams {
+    f32 unk0;
+    f32 unk4;
+    f32 unk8;
     f32 unkC;
     f32 unk10;
     f32 unk14;
@@ -217,22 +218,26 @@ typedef struct Rider {
     f32 unk2C;
     f32 unk30;
     f32 unk34;
-    f32 unk38;
+    u8 pad38[4];
     f32 unk3C;
     f32 unk40;
-    u8 pad44[4];
-    f32 unk48;
-    f32 unk4C;
-    s32 unk50;
-    s32 unk54;
-    f32 unk58[6];
-    u8 pad70[4];
+    s32 unk44;
+    s32 unk48;
+    f32 unk4C[6];
+    u8 pad64[4];
+    f32 unk68;
+    f32 unk6C;
+    f32 unk70;
     f32 unk74;
-    f32 unk78;
-    f32 unk7C;
-    f32 unk80;
-    u8 pad84[0x10];
-    f32 unk94;
+    u8 pad78[0x10];
+    f32 unk88;
+} RiderParams; // 0x8C
+
+typedef struct Rider {
+    s32 unk0;
+    Racer *racer;
+    struct Inst *inst;
+    RiderParams params;
     f32 unk98;
     f32 unk9C;
     f32 unkA0;
@@ -253,7 +258,8 @@ typedef struct Rider {
     f32 unk490;
     f32 unk494;
     f32 unk498;
-    u8 pad49C[8];
+    f32 unk49C;
+    f32 unk4A0;
     f32 unk4A4;
     f32 unk4A8;
     f32 unk4AC;
@@ -262,13 +268,17 @@ typedef struct Rider {
     f32 unk4B8;
     f32 unk4BC;
     f32 unk4C0;
-    u8 pad4C4[4];
+    u16 unk4C4;
+    u8 pad4C6[2];
     f32 unk4C8;
-    u8 pad4CC[8];
+    f32 unk4CC;
+    f32 unk4D0;
     f32 unk4D4;
-    u8 pad4D8[4];
+    f32 unk4D8;
     f32 unk4DC;
-    u8 pad4E0[0x14];
+    s32 unk4E0;
+    f32 unk4E4;
+    Vec3f unk4E8;
     f32 unk4F4;
     f32 unk4F8;
     f32 unk4FC;
@@ -282,7 +292,9 @@ typedef struct Rider {
     Vec3f unk53C;
     f32 unk548;
     f32 unk54C;
-    u8 pad550[0xC];
+    f32 unk550;
+    f32 unk554;
+    f32 unk558;
     f32 unk55C;
     f32 unk560;
     // The vehicle whose box each body sphere is inside of (func_8004DBCC): sphere 1, 2, 0, 1, 2.
@@ -303,24 +315,23 @@ typedef struct Rider {
     f32 unk590;
     f32 unk594;
     f32 unk598[2];
-    u8 pad5A0[0xC];
+    f32 unk5A0;
+    f32 unk5A4;
+    f32 unk5A8;
     f32 unk5AC;
     f32 unk5B0;
     f32 unk5B4;
     f32 unk5B8;
     f32 unk5BC;
-    u8 pad5C0[0x64];
-    u16 unk624;
-    u8 pad626[0x6A];
-    u16 unk690;
-    u8 pad692[0x156];
+    Obj obj[5];
+    Vec3f unk7DC;
     f32 unk7E8;
     f32 unk7EC;
     f32 unk7F0;
     u16 unk7F4;
     u16 unk7F6;
     u16 unk7F8;
-    u8 pad7FA[2];
+    u16 unk7FA;
     u16 unk7FC;
     u8 pad7FE[2];
     Bike *bike;
@@ -351,7 +362,7 @@ BIKE_ASSERT_OFFSET(Rider, point, 0x2FC);
 BIKE_ASSERT_OFFSET(Rider, unk48C, 0x48C);
 BIKE_ASSERT_OFFSET(Rider, unk4F8, 0x4F8);
 BIKE_ASSERT_OFFSET(Rider, unk54C, 0x54C);
-BIKE_ASSERT_OFFSET(Rider, unk690, 0x690);
+BIKE_ASSERT_OFFSET(Rider, obj, 0x5C0);
 BIKE_ASSERT_OFFSET(Rider, unk7F0, 0x7F0);
 BIKE_ASSERT_OFFSET(Rider, unk7FC, 0x7FC);
 BIKE_ASSERT_OFFSET(Rider, bike, 0x800);
@@ -364,13 +375,13 @@ BIKE_ASSERT_OFFSET(Rider, unk564, 0x564);
 BIKE_ASSERT_OFFSET(Rider, unk578, 0x578);
 BIKE_ASSERT_OFFSET(Rider, unk584, 0x584);
 BIKE_ASSERT_OFFSET(Rider, unk598, 0x598);
-BIKE_ASSERT_OFFSET(Rider, unk80, 0x80);
+BIKE_ASSERT_OFFSET(Rider, params, 0xC);
 BIKE_ASSERT_OFFSET(Rider, unk838, 0x838);
 BIKE_ASSERT_OFFSET(Rider, unk4A4, 0x4A4);
 BIKE_ASSERT_OFFSET(Rider, unk7EC, 0x7EC);
 BIKE_ASSERT_OFFSET(Rider, link, 0x820);
 BIKE_ASSERT_OFFSET(Rider, unkA0, 0xA0);
-BIKE_ASSERT_OFFSET(Rider, unk624, 0x624);
+BIKE_ASSERT_OFFSET(Rider, unk858, 0x858);
 BIKE_ASSERT_OFFSET(RiderPoint, unk18, 0x18);
 BIKE_ASSERT_OFFSET(Rider, unk500, 0x500);
 BIKE_ASSERT_OFFSET(Rider, unk804, 0x804);
@@ -383,7 +394,10 @@ BIKE_ASSERT_OFFSET(Bike, next, 0x5C0);
 BIKE_ASSERT_OFFSET(Bike, unk5C4, 0x5C4);
 BIKE_ASSERT_OFFSET(Rider, next, 0x860);
 typedef char Bike_size_check[(sizeof(Bike) == 0x5F0) ? 1 : -1];
+typedef char RiderParams_size_check[(sizeof(RiderParams) == 0x8C) ? 1 : -1];
 typedef char Rider_size_check[(sizeof(Rider) == 0x868) ? 1 : -1];
 typedef char Racer_size_check[(sizeof(Racer) == 0x118) ? 1 : -1];
+
+extern RiderParams *D_800A0800;   // by Rider.unk0
 
 #endif
