@@ -522,17 +522,95 @@ void func_80044E5C(Rider *r) {
     }
 }
 
-// Not matching yet (not attempted: a 3x3 solve like func_80043220's); constants:
-const f32 D_80004AD8 = -0.3f;
-const f32 D_80004ADC = -0.3f;
-const f32 D_80004AE0 = 0.5f;
-const f32 D_80004AE4 = 1.5f;
-const f32 D_80004AE8 = 1.0f;
-const f32 D_80004AEC = 1.0f;
-const f32 D_80004AF0 = 100000.0f;
-const f32 D_80004AF4 = 1.5f;
-const f32 D_80004AF8 = 0.5f;
-INCLUDE_ASM("asm/nonmatchings/contact", func_80045188);
+// Contact forces with both points on the ground. Solves for the two normal forces and the first
+// point's forward and sideways forces, then adds friction. If unk4F4 is 0 the first point gets no
+// forward force.
+void func_80045188(Rider *r) {
+    Body *b = &r->body;
+    Vec3f tc, a, d, c, q1, h, u1, u0, t0, t1, s, f0, f1;
+    f32 k0, k1, pull;
+
+    pull = b->mass * D_8009F260.unk0[0];
+    pull *= __sinf(b->euler.x);
+    RR_vec3Scale(&r->unkD0, &s, pull);
+    RR_vec3Add(&b->force, &s, &b->force);
+    RR_vec3Cross(&r->point[0].unk64, &r->unkC4, &a);
+    RR_vec3Cross(&r->point[0].unk64, &r->unkB8, &d);
+    RR_vec3Cross(&r->point[1].unk64, &r->unkC4, &c);
+    if (-0.3f < r->unk598[0]) {
+        k0 = r->unk9C * func_800458F0(r->unk598[0], &r->point[0].unk98, r->body.mass);
+    } else {
+        k0 = 0.0f;
+    }
+    if (-0.3f < r->unk598[1]) {
+        k1 = r->unk9C * func_800458F0(r->unk598[1], &r->point[1].unk98, b->mass);
+    } else {
+        k1 = 0.0f;
+    }
+    RR_vec3Scale(&a, &f0, k0);
+    RR_vec3Scale(&c, &f1, k1);
+    u0.x = r->point[0].unk7C.x;
+    u0.y = r->point[0].unk7C.y;
+    u0.z = r->point[0].unk7C.z;
+    RR_vec3Reject(&u0, &r->unkC4, &u0);
+    RR_vec3Normalize(&u0);
+    RR_vec3Scale(&u0, &t0, -D_8009F2B0[r->unk624].unk0[1] * r->point[0].unk18);
+    u1.x = r->point[1].unk7C.x - r->point[1].unk28 * r->point[1].unk4 * r->unk98 * r->unkB8.x;
+    u1.y = r->point[1].unk7C.y - r->point[1].unk28 * r->point[1].unk4 * r->unk98 * r->unkB8.y;
+    u1.z = r->point[1].unk7C.z - r->point[1].unk28 * r->point[1].unk4 * r->unk98 * r->unkB8.z;
+    RR_vec3Reject(&u1, &r->unkC4, &u1);
+    RR_vec3Normalize(&u1);
+    RR_vec3Scale(&u1, &t1, -D_8009F2B0[r->unk690].unk0[1] * r->point[1].unk18);
+    RR_vec3Cross(&r->point[1].unk64, &t1, &q1);
+    {
+        f32 a1, b1, tx, e, c1, rhs1, rhs3;
+        f32 w, im, dd, db, g, q, rhs2, rhs4, det, inv;
+
+        rhs1 = -RR_vec3Dot(&b->force, &r->unkC4) + k1 + k0;
+        a1 = RR_vec3Dot(&a, &r->unkD0);
+        b1 = RR_vec3Dot(&c, &r->unkD0) + RR_vec3Dot(&q1, &r->unkD0);
+        c1 = RR_vec3Dot(&d, &r->unkD0);
+        rhs2 = -RR_vec3Dot(&b->torque, &r->unkD0) + RR_vec3Dot(&f1, &r->unkD0) + RR_vec3Dot(&f0, &r->unkD0);
+        w = RR_vec3Dot(&b->ang_vel, &r->unkC4);
+        w *= w;
+        tx = RR_vec3Dot(&t1, &r->unkB8);
+        rhs3 = -RR_vec3Dot(&b->force, &r->unkB8) + b->mass * 0.5f * r->unk3C * w + RR_vec3Dot(&f1, &r->unkB8) + RR_vec3Dot(&f0, &r->unkB8);
+        RR_vec3Cross(&q1, &r->point[0].unk64, &h);
+        im = b->mass * b->inv_inertia.z;
+        dd = RR_vec3Dot(&r->point[0].unk64, &r->unkD0);
+        db = RR_vec3Dot(&r->point[0].unk64, &r->unkB8);
+        RR_vec3Cross(&b->torque, &r->point[0].unk64, &tc);
+        g = RR_vec3Dot(&t1, &r->unkD0) * 1.5f + im * RR_vec3Dot(&h, &r->unkD0);
+        e = im * (RR_vec3Dot(&r->point[0].unk64, &r->point[0].unk64) - dd * dd) + 1.0f;
+        q = im * dd * db;
+        rhs4 = -RR_vec3Dot(&b->force, &r->unkD0) - im * RR_vec3Dot(&tc, &r->unkD0);
+        det = c1 * tx + a1 - b1;
+        if (det != 0.0f) {
+            inv = 1.0f / det;
+            r->point[0].unk8C.z = (rhs1 * c1 * tx - c1 * rhs3 + rhs2 - rhs1 * b1) * inv;
+            r->point[1].unk8C.z = (a1 * rhs1 - rhs2 + c1 * rhs3) * inv;
+            // The two c1 * rhs3 * g terms cancel; the ROM computes both.
+            r->point[0].unk8C.y = (a1 * rhs1 * tx * q - a1 * rhs1 * g - rhs2 * tx * q + rhs2 * g + c1 * rhs3 * g - c1 * rhs3 * g - rhs3 * a1 * q - rhs4 * b1 + rhs4 * c1 * tx + rhs4 * a1) / e * inv;
+            r->point[0].unk8C.x = (rhs2 * tx - rhs3 * b1 + rhs3 * a1 - a1 * rhs1 * tx) * inv;
+            r->point[0].unk8C.x += r->point[0].unk8C.z * RR_vec3Dot(&t0, &r->unkB8);
+            r->point[0].unk8C.y += r->point[0].unk8C.z * RR_vec3Dot(&t0, &r->unkD0);
+            if (r->unk4F4 == 0.0f) {
+                r->point[0].unk8C.x = 0.0f;
+                r->point[0].unk24 = 2;
+            }
+            if (100000.0f < fabsf(r->point[0].unk8C.z)) {
+                r->point[0].unk8C.z = 100000.0f;
+            }
+            if (100000.0f < fabsf(r->point[1].unk8C.z)) {
+                r->point[1].unk8C.z = 100000.0f;
+            }
+            r->point[1].unk8C.x += r->point[1].unk8C.z * RR_vec3Dot(&t1, &r->unkB8);
+            r->point[1].unk8C.y += r->point[1].unk8C.z * 1.5f * RR_vec3Dot(&t1, &r->unkD0);
+        } else {
+            r->point[1].unk8C.z = r->point[0].unk8C.z = rhs1 * 0.5f;
+        }
+    }
+}
 
 f32 func_800458F0(f32 x, Vec3f *v, f32 mass) {
     f32 k = D_8009F260.unk0[0] * 0.06667f;

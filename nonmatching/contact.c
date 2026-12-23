@@ -1,5 +1,5 @@
 // Attempts for the parked functions of src/contact.c (Rider and RiderPoint in include/bike.h).
-// func_800415E0, func_80041F9C and func_80045188 (the largest solvers) were not attempted.
+// func_800415E0 and func_80041F9C (the largest solvers) were not attempted.
 
 // 7 off (342 instructions, the ROM has 341): a 3x3 Cramer's-rule solve, one coefficient a 0.0f
 // variable that has to be set before x1. Every register and stack slot agrees; what is left is
