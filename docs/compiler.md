@@ -189,6 +189,16 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   `lui` and `sll`. Same when splat splits a global into base+8 symbols: index the array again
   in each statement.
 
+- **Only store order or register choice off?** Run `tools/reorder.py` (hill-climbs line order
+  between two markers, about 0.5 s a try; writes FILE.best.c). `RR_audioInit` went from 10 to 0
+  in 41 tries, `RR_audioRunTask` from 18 to 0 in 250. The order it finds can look odd.
+- **A ROM segment's end and the next one's start at the same address:** if the ROM reloads the
+  address, the source used two symbols. Add separate names as aliases in `include/boot_syms.ld`.
+- **Parameters copied to saved registers in another order:** copy them into locals first.
+- **Stack frame 8 bytes too small:** the struct has another field (libmus's `musConfig` has 17).
+- **A textbin after a C file starts right after the last `jr ra`'s delay slot**, including a
+  zero padding word, or the whole ROM shifts.
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`RR_objFindCell`): the ROM loads a global as
