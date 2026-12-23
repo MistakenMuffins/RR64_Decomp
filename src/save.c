@@ -100,7 +100,25 @@ INCLUDE_ASM("asm/nonmatchings/save", RR_pakScan);
 
 INCLUDE_ASM("asm/nonmatchings/save", RR_saveWrite);
 
-INCLUDE_ASM("asm/nonmatchings/save", RR_saveRead);
+s32 RR_saveRead(s32 slot, SaveSlot *data) {
+    s32 err;
+    s32 ret;
+
+    if (g_save_state[slot] == 0) {
+        return -1;
+    }
+    ret = g_pak_error;
+    if (ret != 0) {
+        return ret;
+    }
+    err = RR_pakScan();
+    if (err != 0) {
+        RR_pakSetError(err);
+        return err;
+    }
+    _bcopy(&g_save_slots[slot], data, 0xF8);
+    return 1;
+}
 
 void RR_pakReinit(void) {
     s32 err = func_8000C6A8(0);

@@ -352,7 +352,33 @@ void func_80047668(Owner *o, s32 arg1) {
     func_80011988(inst, D_800A145C);
 }
 
-INCLUDE_ASM("asm/nonmatchings/spawn", func_800478A4);
+void func_800478A4(Owner *o, s32 arg1) {
+    Inst *inst;
+    s32 id;
+    DfEnt *d;
+    s32 idx;
+
+    inst = RR_instAlloc();
+    inst->type = 5;
+    inst->owner = o;
+    if (arg1 == 1) {
+        id = 0xBB;
+    } else if (arg1 == 2) {
+        id = 0xC3;
+    } else {
+        id = 0xC2;
+    }
+    d = D_800DF210[id];
+    inst->unk40 = id;
+    idx = func_8007B220(d->unk4, d->unk3);
+    if (D_800DACD8[idx].ptr == NULL) {
+        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+    }
+    D_800DACD8[idx].time = g_frame_count + 400000000;
+    inst->model = inst->lods[0] =
+        RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
+    RR_instListAppend(&D_800A1460, inst);
+}
 
 void func_800479B4(Owner *o, f32 *p) {
     Inst *inst;

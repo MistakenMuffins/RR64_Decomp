@@ -1,5 +1,4 @@
 // Node pool and the node list built from a model's object tree (0x8001A610 - 0x8001B278).
-// The INCLUDE_ASM ones don't match yet; attempts and notes in nonmatching/node.c.
 #include "common.h"
 #include "include_asm.h"
 
@@ -197,9 +196,89 @@ void RR_nodeRemoveList(Node *n) {
     RR_nodeRemove(n);
 }
 
-INCLUDE_ASM("asm/nonmatchings/node", RR_nodeListBuild);
+Node *RR_nodeListBuild(ModelObj *obj) {
+    Node *n;
+    Node *m;
+    s32 count;
+    Xform *buf;
 
-INCLUDE_ASM("asm/nonmatchings/node", RR_nodeListBuildB);
+    D_800BACD4 = NULL;
+    D_800BACD8 = NULL;
+    RR_nodeAddObj(obj, 0);
+    for (n = D_800BACD8; n != NULL; n = RR_nodeFollow(n, n->next)) {
+        for (m = RR_nodeFollow(n, n->next); m != NULL; m = RR_nodeFollow(m, m->next)) {
+            if (n->unk0 == m->unk0) {
+                break;
+            }
+        }
+        if (m == NULL) {
+            n->unk0 = 0;
+        } else {
+            n->unk0 = RR_nodeLink(n, m);
+        }
+        n->unk2 = 0;
+    }
+    for (n = D_800BACD8; n != NULL; n = m) {
+        for (m = RR_nodeFollow(n, n->next); m != NULL; m = RR_nodeFollow(m, m->next)) {
+            if (m->type == 0x12) {
+                break;
+            }
+        }
+        if (m == NULL) {
+            n->unk2 = 0;
+        } else {
+            n->unk2 = RR_nodeLink(n, m);
+        }
+    }
+    count = RR_nodeCountXforms(D_800BACD8);
+    buf = RR_heapAlloc(0, count * sizeof(Xform));
+    RR_xformBufInit(buf, count);
+    RR_xformBufFill(obj, 0, buf);
+    RR_nodeAssignXforms(D_800BACD8, buf);
+    return D_800BACD8;
+}
+
+Node *RR_nodeListBuildB(ModelObj *obj) {
+    Node *n;
+    Node *m;
+    s32 count;
+    Xform *buf;
+
+    D_800BACD4 = NULL;
+    D_800BACD8 = NULL;
+    RR_nodeAddObj(obj, 0);
+    for (n = D_800BACD8; n != NULL; n = RR_nodeFollow(n, n->next)) {
+        for (m = RR_nodeFollow(n, n->next); m != NULL; m = RR_nodeFollow(m, m->next)) {
+            if (n->unk0 == m->unk0) {
+                break;
+            }
+        }
+        if (m == NULL) {
+            n->unk0 = 0;
+        } else {
+            n->unk0 = RR_nodeLink(n, m);
+        }
+        n->unk2 = 0;
+    }
+    for (n = D_800BACD8; n != NULL; n = m) {
+        for (m = RR_nodeFollow(n, n->next); m != NULL; m = RR_nodeFollow(m, m->next)) {
+            if (m->type == 0x12 && ((Obj12 *)m->data)->unk16 == 1) {
+                break;
+            }
+        }
+        if (m == NULL) {
+            n->unk2 = 0;
+        } else {
+            n->unk2 = RR_nodeLink(n, m);
+        }
+    }
+    count = RR_nodeCountXforms(D_800BACD8);
+    buf = RR_heapAlloc(0, count * sizeof(Xform));
+    RR_xformBufInit(buf, count);
+    RR_xformBufFill(obj, 0, buf);
+    RR_nodeAssignXforms(D_800BACD8, buf);
+    return D_800BACD8;
+}
 
 void RR_nodeSetObj(ModelObj *obj, Node *n) {
     u32 type = obj->type;

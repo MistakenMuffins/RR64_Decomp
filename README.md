@@ -14,7 +14,7 @@ with `python -I tools/progress.py`.
 
 ## Status
 
-- **Compiler found:** egcs 1.1.2 + SN Systems' `asn64` (see
+- **Compiler found:** egcs 1.1.0 + SN Systems' `asn64` (see
   [docs/compiler.md](docs/compiler.md)).
 - **All-assembly build matches:** splat splits the ROM, and `make` rebuilds
   a ROM identical to the retail game.
@@ -53,12 +53,12 @@ C needs the original toolchain in `tools/vendor/` (git ignores it; see
 
 | Folder | What |
 |---|---|
-| `tools/vendor/egcs/` | egcs 1.1.2, Linux build (decompals `mips-gcc-egcs-2.91.66`) |
+| `tools/vendor/egcs-1.1.0/` | egcs 1.1.0: run `bash tools/build_egcs.sh` in WSL (needs `gcc-multilib` and `bison`) |
 | `tools/vendor/sn272_0006/` | SN Systems `asn64.exe` (decomp.me `n64_sn272_0006`) |
 
 How a C file is built (all from `make`):
 
-1. `tools/egcs_cc.sh` compiles it with egcs (`-O2 -mips2 -mcpu=r4300 -G0 -msplit-addresses -fstructure-noalias`).
+1. `tools/egcs_cc.sh` compiles it with egcs (`-O2 -mips2 -mcpu=r4300 -G0 -msplit-addresses`).
 2. `tools/sn_fixup.py` rewrites the few directives SN's assembler rejects.
 3. `asn64.exe` (a Windows program, run directly from WSL) assembles it into
    an SN "LNK" object.

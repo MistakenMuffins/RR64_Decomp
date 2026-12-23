@@ -7,9 +7,7 @@
 //   (two of them spilled), recomputes game_code/ext_name from i << 5, rematerialises every
 //   global address and leaves the jal delay slots after func_8000B8BC/RR_pakScan empty; ours
 //   keeps only the errs pointer and uses branch-likelies. A PfsState *ps local didn't help.
-// RR_saveWrite (0x2E4): same shape and the same kind of differences as RR_pakScan.
-// RR_saveRead (0xA8): 2 of 42 differ (`beqz` over a delay slot; ours `bne` + `j`). Exact with an older
-//   egcs, see "older egcs" in nonmatching/util.c. RR_saveWrite gets closer with it too (90 off, 35 with it).
+// RR_saveWrite (0x2E4): 35 of 185 differ; same shape and the same kind of differences as RR_pakScan.
 
 s32 RR_pakScan(void) {
     u8 letter;
@@ -165,24 +163,4 @@ s32 RR_saveWrite(s32 slot, SaveSlot *data) {
 fail:
     RR_pakSetError(err);
     return err;
-}
-
-s32 RR_saveRead(s32 slot, SaveSlot *data) {
-    s32 err;
-    s32 ret;
-
-    if (g_save_state[slot] == 0) {
-        return -1;
-    }
-    ret = g_pak_error;
-    if (ret != 0) {
-        return ret;
-    }
-    err = RR_pakScan();
-    if (err != 0) {
-        RR_pakSetError(err);
-        return err;
-    }
-    _bcopy(&g_save_slots[slot], data, 0xF8);
-    return 1;
 }

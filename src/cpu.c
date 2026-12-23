@@ -1,7 +1,7 @@
 // Computer riders (0x80051150 - 0x800526D8): setting up a racer's driving state, its tables
 // (D_800A3460 / D_800A3D80 / D_800A24F0 / D_800A4310 entries by id), the control hook that
 // reads no pad (RR_cpuReadControls) and following the track path (RR_cpuFollowPath).
-// func_800516B8, func_80051E24, func_80051F00, func_80052038 and func_80052668
+// func_800516B8, func_80051E24, func_80051F00 and func_80052038
 // don't match yet (notes in nonmatching/cpu.c).
 #include "common.h"
 #include "include_asm.h"
@@ -355,7 +355,16 @@ void func_8005264C(Racer *r) {
     func_8005980C(r->rider);
 }
 
-const f32 D_80004ECC = 0.95f;
-const f32 D_80004ED0 = 0.05f;
 
-INCLUDE_ASM("asm/nonmatchings/cpu", func_80052668);
+f32 func_80052668(Racer *r) {
+    Rider *rd = r->rider;
+    f32 k = rd->unk9C * 0.95f + 0.05f;
+    f32 m;
+    f32 v;
+    f32 b = rd->point[1].unk1C;
+    f32 a = rd->point[0].unk1C;
+
+    m = (a <= b) ? a : b;
+    v = D_800A6458[D_800A6418];
+    return v * v / (m * k * D_8009F260[0]);
+}

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compile one C file to assembly with egcs 1.1.2, the way Road Rash 64 was built.
+# Compile one C file to assembly with egcs 1.1.0, the way Road Rash 64 was built.
 #
 #   tools/egcs_cc.sh src/file.c out.s
 #
@@ -10,12 +10,12 @@ set -e
 root="$(cd "$(dirname "$0")/.." && pwd)"
 src="$(realpath "$1")"; out="$(realpath -m "$2")"
 # RR64_CC_DIR picks another compiler build and RR64_CFLAGS adds flags (for tests).
-egcs="${RR64_CC_DIR:-$root/tools/vendor/egcs}"
+egcs="${RR64_CC_DIR:-$root/tools/vendor/egcs-1.1.0}"
 work="$(mktemp -d /tmp/rr64cc.XXXXXX)"
 trap 'rm -rf "$work"' EXIT
 cp -r "$root/include" "$work/include"
 cp "$src" "$work/in.c"
 cd "$work"
-"$egcs/gcc" -B"$egcs/" -S -O2 -mips2 -mcpu=r4300 -mno-abicalls -fno-PIC -G0 -msplit-addresses -fstructure-noalias $RR64_CFLAGS \
+"$egcs/gcc" -B"$egcs/" -S -O2 -mips2 -mcpu=r4300 -mno-abicalls -fno-PIC -G0 -msplit-addresses $RR64_CFLAGS \
     -I include -D_LANGUAGE_C -D__n64__ -o out.s in.c
 cp out.s "$out"

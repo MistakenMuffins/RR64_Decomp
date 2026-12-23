@@ -1,7 +1,9 @@
 # Which compiler built Road Rash 64
 
-**Answer: egcs 1.1.2 (gcc 2.91.66) for the compiler and SN Systems' `asn64`
-for the assembler.** Compiler flags: `-O2 -mips2 -mcpu=r4300 -G0 -msplit-addresses -fstructure-noalias`, no PIC.
+**Answer: egcs 1.1.0 (gcc 2.91.57) for the compiler and SN Systems' `asn64` for the assembler.**
+Compiler flags: `-O2 -mips2 -mcpu=r4300 -G0 -msplit-addresses`, no PIC. `tools/build_egcs.sh` builds the
+compiler from the official source. Until 2026-12-23 this project used egcs 1.1.2, so older notes below
+say 1.1.2; see "Which egcs?" for how the two differ.
 Assembler flags: `-q -G0`. This rebuilds the test function `func_80012890`
 exactly (see the bottom of this file). Run it with `tools/try_match.sh`.
 
@@ -353,7 +355,9 @@ flag egcs emits `lw $a3, x` and the assembler expands it with one register, whic
 choice everywhere. With `-msplit-addresses` egcs splits the address itself. Everything matched
 before still matches with it.
 
-## -fstructure-noalias: the missing flag (2026-12-23)
+## -fstructure-noalias: the first clue (2026-12-23)
+
+**No longer used:** egcs 1.1.0 always applies this rule and doesn't have the flag. The tips still hold.
 
 **The load-ordering difference was a flag, not another compiler.** egcs 1.1.2's `alias.c` has a rule that
 a scalar global can't overlap a store through a struct pointer, but 1.1.2 turned it off by default
@@ -381,7 +385,11 @@ odd one out, `RR_bikeEvent`, matches once `D_8009F4B8` / `D_8009F4BC` are struct
 "2.8.1 SN32 BUILD 4.0.0010", from github.com/marijnvdwerf/sn64. It has the load rule, but matches only
 95 of the 377 functions, so the compiler really is egcs-based.
 
-## Which egcs? Probably plain 1.1.0 (2026-12-23)
+## Which egcs? 1.1.0 (2026-12-23)
+
+**Confirmed by test: with egcs 1.1.0, all 410 matched functions still match, 17 parked ones became exact,
+and the full ROM matches.** No flag and no patched compiler is needed. 1.0.x also fits the table but
+wasn't built or tested.
 
 Three behaviours of the ROM, checked against the released sources:
 
@@ -391,13 +399,12 @@ Three behaviours of the ROM, checked against the released sources:
 | **1.1.0 (2.91.57)** | **on** | **yes** | **yes** |
 | 1.1.1 (2.91.60) | on | no | yes |
 | 1.1.2 (2.91.66) | off without `-fstructure-noalias` | no | yes |
-| KMC 1.1.2 (what we build with) | off without the flag | no | **no** |
+| KMC 1.1.2 (what we used before) | off without the flag | no | **no** |
 
-1.1.0 and 1.0.x both fit the table. 1.1.0 is far closer to the 1.1.2 code that already matches
-(`mips.c`, `mips.md`, `haifa-sched.c` and `reload1.c` are identical), so try it first. Not tested yet:
-there's no ready-made build, it has to be compiled from source.
+1.1.0 is far closer than 1.0.x to the 1.1.2 code that already matched (`mips.c`, `mips.md`,
+`haifa-sched.c` and `reload1.c` are identical).
 
-Tested with what we have, function by function:
+Earlier tests that led here, function by function:
 - **Plain 2.91.66** (`tools/vendor/oldgcc-2.91.66`, `-meb`): 406 of 410 matched functions still match, and
   8 parked ones become exact: clampF, clampI, wrapF, wrapI, func_80052668, func_800478A4, RR_saveRead,
   func_80037B24. The 4 that break are `gSPMatrix` users in `view.c`: `+ 0x80000000` comes out as `subu`,

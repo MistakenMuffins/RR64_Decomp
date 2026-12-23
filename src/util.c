@@ -1,7 +1,5 @@
 // Small maths, string and random-number helpers (0x8001A1E4 - 0x8001A604).
-// The INCLUDE_ASM ones match only with an older egcs; see nonmatching/util.c.
 #include "common.h"
-#include "include_asm.h"
 
 extern u32 D_8009DC30;
 
@@ -27,13 +25,45 @@ f32 RR_fmodF(f32 a, f32 b) {
     return a - (s32)(a / b) * b;
 }
 
-INCLUDE_ASM("asm/nonmatchings/util", RR_clampF);
+f32 RR_clampF(f32 x, f32 lo, f32 hi) {
+    if (x < lo) {
+        return lo;
+    }
+    if (hi < x) {
+        return hi;
+    }
+    return x;
+}
 
-INCLUDE_ASM("asm/nonmatchings/util", RR_clampI);
+s32 RR_clampI(s32 x, s32 lo, s32 hi) {
+    if (x < lo) {
+        return lo;
+    }
+    if (hi < x) {
+        return hi;
+    }
+    return x;
+}
 
-INCLUDE_ASM("asm/nonmatchings/util", RR_wrapF);
+f32 RR_wrapF(f32 x, f32 lo, f32 hi) {
+    if (x < lo) {
+        return hi;
+    }
+    if (hi < x) {
+        return lo;
+    }
+    return x;
+}
 
-INCLUDE_ASM("asm/nonmatchings/util", RR_wrapI);
+s32 RR_wrapI(s32 x, s32 lo, s32 hi) {
+    if (x < lo) {
+        return hi;
+    }
+    if (hi < x) {
+        return lo;
+    }
+    return x;
+}
 
 // Quick length of (a, b): the larger plus 3/8 of the smaller.
 f32 RR_approxHypot(f32 a, f32 b) {
@@ -68,13 +98,30 @@ void RR_swapF(f32 *a, f32 *b) {
     *b = u;
 }
 
-INCLUDE_ASM("asm/nonmatchings/util", RR_minI);
+s32 RR_minI(s32 a, s32 b) {
+    if (a <= b) {
+        return a;
+    }
+    return b;
+}
 
-INCLUDE_ASM("asm/nonmatchings/util", RR_maxI);
+s32 RR_maxI(s32 a, s32 b) {
+    return b <= a ? a : b;
+}
 
-INCLUDE_ASM("asm/nonmatchings/util", RR_minF);
+f32 RR_minF(f32 a, f32 b) {
+    if (a <= b) {
+        return a;
+    }
+    return b;
+}
 
-INCLUDE_ASM("asm/nonmatchings/util", RR_maxF);
+f32 RR_maxF(f32 a, f32 b) {
+    if (b <= a) {
+        return a;
+    }
+    return b;
+}
 
 // Copies src to dst; returns the length.
 s32 RR_strCopy(char *dst, char *src) {

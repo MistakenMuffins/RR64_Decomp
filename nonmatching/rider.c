@@ -1,41 +1,6 @@
 // Attempts for the parked functions of src/rider.c (Rider and RiderPoint in include/bike.h).
 // The logic below is believed right; only register choice / scheduling differs.
 
-// 16 of 76 differ, the max(speed, 1000.0f). Exact with an older egcs, see "older egcs" in nonmatching/util.c.
-// Closest with ours (1 off): lo = 1000.0f and speed in locals, rpm = lo; if (!(speed < lo)) rpm = speed;
-// and r->unk490 read again in the `<= v` test.
-f32 func_80037B24(Rider *r) {
-    f32 s;
-    f32 rpm;
-    f32 v;
-    f32 base;
-
-    s = 1.0f;
-    if (r->unk81C != 0) {
-        return 0.0f;
-    }
-    rpm = r->unk490 < 1000.0f ? 1000.0f : r->unk490;
-    if (rpm <= r->unk10) {
-        base = r->unk18 + (rpm - 1000.0f) * (r->unk14 - r->unk18) / (r->unk10 - 1000.0f);
-    } else {
-        base = r->unk14 + (rpm - r->unk10) * (r->unk1C - r->unk14) / (r->unkC - r->unk10);
-    }
-    v = r->unk494;
-    if (r->unk490 <= v) {
-        s = 1.0f;
-        if (!(r->unkC < v)) {
-            s = v / r->unkC;
-        }
-    } else if (v < r->unk490) {
-        s = r->unk490 * -0.28f / r->unkC;
-    }
-    if (0.0f < r->unk4C8) {
-        s *= 1.15f;
-    }
-    s *= r->unk9C;
-    return base * s;
-}
-
 // 112 of 168 differ, all float register numbers: the ROM keeps lo/hi in $f12/$f14 (the
 // incoming argument registers) and *p in $f6; egcs picks $f2/$f12 and $f8. Same blocks.
 void func_800383A0(f32 *p, f32 lo, f32 lo_step, f32 hi, f32 hi_step) {

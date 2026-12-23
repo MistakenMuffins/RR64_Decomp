@@ -93,13 +93,38 @@ f32 func_80037AC0(Rider *r) {
     return ret;
 }
 
-// Engine torque. Matches only with an older egcs, see nonmatching/rider.c. Its constants:
-const f32 D_80004474 = 1.0f;
-const f32 D_80004478 = 1000.0f;
-const f32 D_8000447C = 1.0f;
-const f32 D_80004480 = -0.28f;
-const f32 D_80004484 = 1.15f;
-INCLUDE_ASM("asm/nonmatchings/rider", func_80037B24);
+// Engine torque.
+f32 func_80037B24(Rider *r) {
+    f32 s;
+    f32 rpm;
+    f32 v;
+    f32 base;
+
+    s = 1.0f;
+    if (r->unk81C != 0) {
+        return 0.0f;
+    }
+    rpm = r->unk490 < 1000.0f ? 1000.0f : r->unk490;
+    if (rpm <= r->unk10) {
+        base = r->unk18 + (rpm - 1000.0f) * (r->unk14 - r->unk18) / (r->unk10 - 1000.0f);
+    } else {
+        base = r->unk14 + (rpm - r->unk10) * (r->unk1C - r->unk14) / (r->unkC - r->unk10);
+    }
+    v = r->unk494;
+    if (r->unk490 <= v) {
+        s = 1.0f;
+        if (!(r->unkC < v)) {
+            s = v / r->unkC;
+        }
+    } else if (v < r->unk490) {
+        s = r->unk490 * -0.28f / r->unkC;
+    }
+    if (0.0f < r->unk4C8) {
+        s *= 1.15f;
+    }
+    s *= r->unk9C;
+    return base * s;
+}
 
 void func_80037C54(Rider *r, RiderPoint *p) {
     RR_vec3Cross(&p->unk98, &r->unkB8, &p->unkA4);

@@ -97,18 +97,3 @@ loop_100:
 }
 
 // func_80052038 (0x494, constants D_80004E9C - D_80004EC4): parked for its size.
-
-// func_80052668 (0x74): 4 of 29 differ, the min (bc1f with a move in its delay slot). Exact with an older
-// egcs, see "older egcs" in nonmatching/util.c.
-f32 func_80052668(Racer *r) {
-    Rider *rd = r->rider;
-    f32 k = rd->unk9C * 0.95f + 0.05f;
-    f32 m;
-    f32 v;
-    f32 b = rd->point[1].unk1C;
-    f32 a = rd->point[0].unk1C;
-
-    m = (a <= b) ? a : b;
-    v = D_800A6458[D_800A6418];
-    return v * v / (m * k * D_8009F260[0]);
-}

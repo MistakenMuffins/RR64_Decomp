@@ -72,6 +72,13 @@ void guMtxF2L(f32 (*mf)[4], Mtx *m);
 void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 (*mf)[4]);
 
 #define gSPPerspNormalize(pkt, s) { Gfx *_g = (Gfx *)(pkt); _g->w0 = 0xDB0E0000; _g->w1 = (s); }
+extern u32 g_frame_count;
+extern f32 D_8009DBD8[];
+extern u16 D_800B6DD8;
+extern u16 D_800B6DDA;
+void guPerspective(Mtx *m, u16 *norm, f32 fov, f32 aspect, f32 near, f32 far, f32 scale);
+void guLookAt(Mtx *m, f32, f32, f32, f32, f32, f32, f32, f32, f32);
+
 #define gSPMatrix(pkt, m, p) { Gfx *_g = (Gfx *)(pkt); _g->w0 = 0xDA380000 | (p); _g->w1 = (u32)(m) + 0x80000000; }
 
 void RR_viewSetLayout(s32 layout) {
@@ -192,10 +199,37 @@ f32 RR_viewGetAspect(void) {
 }
 
 // Not matched yet: see nonmatching/view.c.
-const f32 D_80000E08 = 32767.0f;
-const f32 D_80000E0C = 1.0f;
 
-INCLUDE_ASM("asm/nonmatchings/view", RR_viewBuildMatrices);
+void RR_viewBuildMatrices(void) {
+    s32 buf;
+    s32 i;
+    f32 far;
+    f32 near;
+
+    buf = g_frame_count & 1;
+    for (i = 0; i < 3; i++) {
+        if (g_view_bases[g_view_current][i].enabled) {
+            near = g_view_near * g_view_far_scales[i];
+            far = g_view_far * g_view_far_scales[i];
+            if (far > 32767.0f) {
+                far = 32767.0f;
+            }
+            D_800B6DDA = 1;
+            guPerspective(&D_800B6568[g_view_current][i][buf], &D_800B73E8[g_view_current][i][buf],
+                          g_view_fov * D_8009DBD8[i], g_view_aspect, near, far, 1.0f);
+            D_800B6DDA = 0;
+            D_800B6DD8 = 1;
+            guLookAt(&D_800B6DE8[g_view_current][i][buf],
+                     g_view_bases[g_view_current][i].v[0].x, g_view_bases[g_view_current][i].v[0].y,
+                     g_view_bases[g_view_current][i].v[0].z, g_view_bases[g_view_current][i].v[1].x,
+                     g_view_bases[g_view_current][i].v[1].y, g_view_bases[g_view_current][i].v[1].z,
+                     g_view_bases[g_view_current][i].v[2].x, g_view_bases[g_view_current][i].v[2].y,
+                     g_view_bases[g_view_current][i].v[2].z);
+            D_800B6DD8 = 0;
+        }
+    }
+    D_8009DBD4 = buf;
+}
 
 // Loads basis i's matrices (this frame's buffer) into the display list.
 void RR_viewLoadMatrices(s32 i) {

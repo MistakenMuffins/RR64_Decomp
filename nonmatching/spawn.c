@@ -162,36 +162,6 @@ void func_800474CC(Owner *o) {
     func_80011988(inst, D_800A1458);
 }
 
-// func_800478A4: 2 of 68 differ (`beq` over a delay slot; ours `bne` + `j`). Exact with an older egcs, see
-// "older egcs" in nonmatching/util.c.
-void func_800478A4(Owner *o, s32 arg1) {
-    Inst *inst;
-    s32 id;
-    DfEnt *d;
-    s32 idx;
-
-    inst = RR_instAlloc();
-    inst->type = 5;
-    inst->owner = o;
-    if (arg1 == 1) {
-        id = 0xBB;
-    } else if (arg1 == 2) {
-        id = 0xC3;
-    } else {
-        id = 0xC2;
-    }
-    d = D_800DF210[id];
-    inst->unk40 = id;
-    idx = func_8007B220(d->unk4, d->unk3);
-    if (D_800DACD8[idx].ptr == NULL) {
-        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
-    }
-    D_800DACD8[idx].time = g_frame_count + 400000000;
-    inst->model = inst->lods[0] =
-        RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
-    RR_instListAppend(&D_800A1460, inst);
-}
-
 // func_80048254: 7 of 104 differ: the ROM keeps the header pointer in $v0 and copies it into $a1 for RR_heapFree
 // (ours loads it straight into $a1), and the D_B0F6C440 load described at func_800474CC.
 void func_80048254(void) {
