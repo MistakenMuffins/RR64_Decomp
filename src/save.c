@@ -96,7 +96,104 @@ s32 RR_saveSlotInfo(s32 slot, char *name, s32 *a, s32 *b) {
     return g_save_state[slot];
 }
 
-INCLUDE_ASM("asm/nonmatchings/save", RR_pakScan);
+s32 RR_pakScan(void) {
+    u8 letter[0x20];
+    s32 others = 0;
+    s32 err;
+    s32 i;
+
+    if (D_800B0AA0 == 0) {
+        func_8000B8BC();
+        if (D_800B0AA0 == 0) {
+            return g_pak_error;
+        }
+    }
+    if (g_pak_error != 0) {
+        return g_pak_error;
+    }
+    if (D_800C07C0 != 0) {
+        return 0;
+    }
+    g_save_state[0] = g_save_state[1] = g_save_state[2] = g_save_state[3] = g_save_state[4] =
+        g_save_state[5] = 0;
+    err = func_8000C124(0, &g_pak_max_files, D_800C05B0);
+    if (err != 0) {
+        RR_pakSetError(err);
+    } else {
+        err = func_8000C224(0, &g_pak_free);
+        if (err == 7 || g_pak_free == 0) {
+            D_800C0448 = 1;
+            err = 0;
+        } else {
+            D_800C0448 = 0;
+        }
+        if (err == 0) {
+            err = func_8000C5D0(0, g_pak_states, g_pak_errs, g_pak_max_files);
+        }
+        if (err != 0) {
+            RR_pakSetError(err);
+        } else {
+            D_800C07C0 = 1;
+            others = 0;
+            g_pak_our_files = 0;
+            for (i = 0; i < g_pak_max_files; i++) {
+                if (g_pak_errs[i] == 0 && g_pak_states[i].company_code == 0x3738 &&
+                    g_pak_states[i].game_code == 0x4E524F45) {
+                    s32 slot;
+
+                    g_pak_our_files++;
+                    func_8000C050(g_pak_states[i].ext_name, letter, 1);
+                    slot = letter[0] - 'A';
+                    g_save_state[slot] = 2;
+                    err = func_8000C2AC(0, g_pak_states[i].game_name, g_pak_states[i].ext_name, 0x100,
+                                        g_pak_buffer);
+                    if (err != 0) {
+                        RR_pakSetError(err);
+                    } else {
+                        s32 sum = g_save_slots[slot].checksum;
+                        s32 calc;
+
+                        g_save_slots[slot].checksum = 0;
+                        calc = RR_saveChecksum(&g_save_slots[slot]);
+                        _bcopy(g_pak_buffer, &g_save_slots[slot], 0xF8);
+                        if (g_save_slots[slot].version != 4) {
+                            err = func_8000C518(0, g_pak_states[i].company_code, g_pak_states[i].game_code,
+                                                g_pak_states[i].game_name, g_pak_states[i].ext_name);
+                            g_save_state[slot] = 1;
+                            if (err != 0) {
+                                RR_pakSetError(err);
+                                return err;
+                            }
+                        } else if (sum != calc) {
+                            err = func_8000C518(0, g_pak_states[i].company_code, g_pak_states[i].game_code,
+                                                g_pak_states[i].game_name, g_pak_states[i].ext_name);
+                            g_save_state[slot] = 1;
+                            if (err != 0) {
+                                RR_pakSetError(err);
+                                return err;
+                            }
+                        }
+                    }
+                } else if (g_pak_errs[i] != 0) {
+                    others++;
+                }
+            }
+        }
+    }
+    g_pak_free >>= 8;
+    for (i = 0; i < 6; i++) {
+        if (g_save_state[i] != 2) {
+            if (others != 0 && g_pak_free != 0) {
+                others--;
+                g_save_state[i] = 1;
+                g_pak_free--;
+            } else {
+                g_save_state[i] = 0;
+            }
+        }
+    }
+    return 0;
+}
 
 s32 RR_saveWrite(s32 slot, SaveSlot *data) {
     u8 game_name[0x20];
