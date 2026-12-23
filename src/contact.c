@@ -29,7 +29,7 @@ void func_80040FC0(Rider *r, RiderPoint *p);
 void func_80039D48(Rider *r, RiderPoint *p);
 void RR_riderPointAddForce(Rider *r, RiderPoint *p);
 void RR_riderPointAddTorque(Rider *r, RiderPoint *p);
-void func_800489C0(Vec3f *a, Vec3f *b, Vec3f *out);
+void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out);
 f32 RR_angleDiff(f32 a, f32 b);
 f32 sqrtf(f32 x);
 f32 RR_rand01(void);
@@ -181,13 +181,13 @@ void func_8004377C(Rider *r) {
     u0.x = r->point[0].unk7C.x - r->point[0].unk28 * r->unk98 * r->point[0].unk4 * r->unkB8.x;
     u0.y = r->point[0].unk7C.y - r->point[0].unk28 * r->unk98 * r->point[0].unk4 * r->unkB8.y;
     u0.z = r->point[0].unk7C.z - r->point[0].unk28 * r->unk98 * r->point[0].unk4 * r->unkB8.z;
-    func_800489C0(&u0, &r->unkC4, &u0);
+    RR_vec3Reject(&u0, &r->unkC4, &u0);
     RR_vec3Normalize(&u0);
     RR_vec3Cross(&r->point[0].unk64, &u0, &q0);
     u1.x = r->point[1].unk7C.x - r->point[1].unk28 * r->unk98 * r->point[1].unk4 * r->unkB8.x;
     u1.y = r->point[1].unk7C.y - r->point[1].unk28 * r->unk98 * r->point[1].unk4 * r->unkB8.y;
     u1.z = r->point[1].unk7C.z - r->point[1].unk28 * r->unk98 * r->point[1].unk4 * r->unkB8.z;
-    func_800489C0(&u1, &r->unkC4, &u1);
+    RR_vec3Reject(&u1, &r->unkC4, &u1);
     RR_vec3Normalize(&u1);
     RR_vec3Cross(&r->point[1].unk64, &u1, &q1);
     rhs = -RR_vec3Dot(&b->force, &r->unkC4) + k1 + k0;
@@ -274,7 +274,7 @@ void func_80043D70(Rider *r) {
     u1.x = r->point[1].unk7C.x - r->point[1].unk28 * r->point[1].unk4 * r->unk98 * r->unkB8.x;
     u1.y = r->point[1].unk7C.y - r->point[1].unk28 * r->point[1].unk4 * r->unk98 * r->unkB8.y;
     u1.z = r->point[1].unk7C.z - r->point[1].unk28 * r->point[1].unk4 * r->unk98 * r->unkB8.z;
-    func_800489C0(&u1, &r->unkC4, &u1);
+    RR_vec3Reject(&u1, &r->unkC4, &u1);
     RR_vec3Normalize(&u1);
     RR_vec3Cross(&r->point[1].unk64, &u1, &q1);
     rhs1 = -RR_vec3Dot(&b->force, &r->unkC4) + k1 + k0;
@@ -343,7 +343,7 @@ void func_80044358(Rider *r) {
     u0.x = r->point[0].unk7C.x - r->point[0].unk28 * r->unk98 * r->point[0].unk4 * r->unkB8.x;
     u0.y = r->point[0].unk7C.y - r->point[0].unk28 * r->unk98 * r->point[0].unk4 * r->unkB8.y;
     u0.z = r->point[0].unk7C.z - r->point[0].unk28 * r->unk98 * r->point[0].unk4 * r->unkB8.z;
-    func_800489C0(&u0, &r->unkC4, &u0);
+    RR_vec3Reject(&u0, &r->unkC4, &u0);
     RR_vec3Normalize(&u0);
     RR_vec3Cross(&r->point[0].unk64, &u0, &q0);
     rhs1 = -RR_vec3Dot(&b->force, &r->unkC4) + k1 + k0;
@@ -670,7 +670,7 @@ void func_80045960(Rider *r) {
     RR_riderPointAddTorque(r, &r->point[0]);
     RR_riderPointAddTorque(r, &r->point[1]);
     if (r->unk100 == 2) {
-        func_800489C0(&b->torque, &r->unkB8, &b->torque);
+        RR_vec3Reject(&b->torque, &r->unkB8, &b->torque);
         RR_vec3Scale(&r->unkB8, &s, w);
         RR_vec3Add(&b->torque, &s, &b->torque);
     }

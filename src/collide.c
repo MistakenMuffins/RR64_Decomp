@@ -32,28 +32,38 @@ typedef struct Hit {
 typedef struct Prop {
     u8 pad0[0x18];
     Body body;
+    u8 pad1A4[0x324 - 0x1A4];
+    f32 unk324;             // height
 } Prop;
 
 extern f32 D_800A2160;
 extern f32 D_800A2164;
+extern f32 D_800A2168;
+extern f32 D_800A216C;
+extern f32 D_800A2170;
+extern f32 D_800A2174;
 
 f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind);
 void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out);
 void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
 f32 RR_vec3DistanceSq(Vec3f *a, Vec3f *b);
 void RR_vec3Lerp(Vec3f *a, Vec3f *b, Vec3f *out, f32 t);
-void func_8004E754(CBody *c);
-f32 func_80048C9C(Body *a, Body *b, struct Hit *h);
+void RR_bodySpheresUpdate(CBody *c);
+f32 RR_bodyPairImpulse(Body *a, Body *b, struct Hit *h);
 void func_80012A30(Vec2f *src, Vec2f *dst);
 f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
 f32 RR_vec2Length(Vec2f *v);
 s32 RR_bikeEvent(Bike *k, s32 event);
-f32 func_8004A2A8(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, f32 rc);
+
+f32 RR_circlePointSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, f32 rc);
 f32 RR_vec3SegmentDistance(Vec3f *a, Vec3f *b, Vec3f *p);
+f32 RR_circleSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, Vec2f *d, f32 rc);
+s32 func_800784B4(s32 id);
+void func_80078588(Vec3f *pos, Vec3f *vel, Vec3f *n, s32 kind);
 s32 RR_solveQuadratic(f32 a, f32 b, f32 c, f32 *r1, f32 *r2);
 void RR_vec3Transform(Vec3f *v, Vec3f *a, Vec3f *b, Vec3f *c, Vec3f *out);
 
-void func_800489C0(Vec3f *a, Vec3f *b, Vec3f *out) {
+void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out) {
     Vec3f t;
 
     RR_vec3Scale(b, &t, RR_vec3Dot(a, b));
@@ -67,20 +77,20 @@ s32 func_80048A1C(Rider *r) {
     return 0;
 }
 
-// Constants of the asm functions func_80048A64 - func_80048C9C (rodata migration is off).
+// Constants of the asm functions RR_sphereSweepTime - RR_bodyPairImpulse (rodata migration is off).
 const f32 D_80004B90 = -99.0f;
 const f32 D_80004B94 = -99.0f;
 const f32 D_80004B98 = 0.5f;
 const f32 D_80004B9C = 0.899999976f;
 const f32 D_80004BA0 = 1.0f;
 
-INCLUDE_ASM("asm/nonmatchings/collide", func_80048A64);
+INCLUDE_ASM("asm/nonmatchings/collide", RR_sphereSweepTime);
 
-INCLUDE_ASM("asm/nonmatchings/collide", func_80048BAC);
+INCLUDE_ASM("asm/nonmatchings/collide", RR_circleSweepTime);
 
-INCLUDE_ASM("asm/nonmatchings/collide", func_80048C9C);
+INCLUDE_ASM("asm/nonmatchings/collide", RR_bodyPairImpulse);
 
-f32 func_80048FA4(Body *a, Hit *h, f32 s) {
+f32 RR_bodyImpulse(Body *a, Hit *h, f32 s) {
     Vec3f r, c, imp;
     f32 ia, j, e, lim;
 
@@ -181,7 +191,7 @@ INCLUDE_ASM("asm/nonmatchings/collide", func_800499E0);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_80049D80);
 
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004A2A8);
+INCLUDE_ASM("asm/nonmatchings/collide", RR_circlePointSweepTime);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004A378);
 
@@ -205,7 +215,7 @@ s32 func_8004AB98(Bike *k, Vec3f *p, f32 r, f32 h, s32 event) {
     }
     p->z -= 4.0f;
     if (c->body.unk188 == 0) {
-        func_8004E754(c);
+        RR_bodySpheresUpdate(c);
     }
     for (i = 0; i < *n; i++) {
         func_80012A30((Vec2f *)&c->prev.p[i], &pk);
@@ -213,7 +223,7 @@ s32 func_8004AB98(Bike *k, Vec3f *p, f32 r, f32 h, s32 event) {
         if (p->z <= c->prev.p[i].z && c->prev.p[i].z <= p->z + h && d < CB_RADIUS(c)[i] + r) {
             t = 0.0f;
         } else {
-            t = func_8004A2A8((Vec2f *)&c->prev.p[i], (Vec2f *)&c->cur.p[i], CB_RADIUS(c)[i], (Vec2f *)p, r);
+            t = RR_circlePointSweepTime((Vec2f *)&c->prev.p[i], (Vec2f *)&c->cur.p[i], CB_RADIUS(c)[i], (Vec2f *)p, r);
             q.z = c->prev.p[i].z + t * (cur->p[i].z - c->prev.p[i].z);
             if (!(p->z <= q.z && q.z <= p->z + h)) {
                 t = -77.0f;
@@ -228,7 +238,7 @@ s32 func_8004AB98(Bike *k, Vec3f *p, f32 r, f32 h, s32 event) {
     return 0;
 }
 
-f32 func_8004AE40(Vec3f *p, Vec3f *a, f32 r, Vec3f *b, Vec3f *c, f32 *out) {
+f32 RR_sphereWallSweepTime(Vec3f *p, Vec3f *a, f32 r, Vec3f *b, Vec3f *c, f32 *out) {
     Vec3f n, e, up, w, d;
     f32 s, dist, vd, t;
 
@@ -259,7 +269,7 @@ f32 func_8004AE40(Vec3f *p, Vec3f *a, f32 r, Vec3f *b, Vec3f *c, f32 *out) {
     return t;
 }
 
-// Constants of the asm functions func_8004AFB0 - func_8004E2D8 (rodata migration is off).
+// Constants of the asm functions RR_sphereTriSweepTime - func_8004E2D8 (rodata migration is off).
 const f32 D_80004C20 = 1.0f;
 const f32 D_80004C24 = -1.0f;
 const f32 D_80004C28 = -99.0f;
@@ -309,7 +319,7 @@ const f32 D_80004CD4 = 1.0f;
 const f32 D_80004CD8 = 1.0f;
 const f32 D_80004CDC = 0.125f;
 
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004AFB0);
+INCLUDE_ASM("asm/nonmatchings/collide", RR_sphereTriSweepTime);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004B2E4);
 
@@ -331,7 +341,7 @@ INCLUDE_ASM("asm/nonmatchings/collide", func_8004DBCC);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004E2D8);
 
-void func_8004E754(CBody *c) {
+void RR_bodySpheresUpdate(CBody *c) {
     s32 i;
     s32 *n = &c->body.unk2C;
 

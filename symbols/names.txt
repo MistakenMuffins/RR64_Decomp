@@ -477,3 +477,12 @@ g_state_links = 0x800A1924;        // StateLinks[58]: back, next, alt state of e
 g_state_fade = 0x800A183C;         // u16[58]: entering this state goes through state 57 (pools reset)
 g_state_fade_keep = 0x800A18B0;    // u16[58]: same, but state 57 keeps the pools (D_800A2154 = 1)
 g_state_back_request = 0x800A183A; // u16: set to go to g_state_links[g_state].back next tick
+RR_vec3Reject = 0x800489C0;      // (a, b, out): a minus its component along unit b
+RR_sphereSweepTime = 0x80048A64; // (p0, p1, r, q0, q1, rq): first contact time of two moving spheres, -99 if none
+RR_circleSweepTime = 0x80048BAC; // 2D RR_sphereSweepTime
+RR_bodyPairImpulse = 0x80048C9C; // (a, b, hit): contact impulse between two bodies, returns its size
+RR_bodyImpulse = 0x80048FA4;     // (b, hit, restitution): contact impulse against a fixed surface
+RR_circlePointSweepTime = 0x8004A2A8; // (c0, c1, r, p, rp): 2D moving circle vs a fixed circle
+RR_sphereWallSweepTime = 0x8004AE40; // (p0, p1, r, a, b, &depth): moving sphere vs the vertical plane through a, b
+RR_sphereTriSweepTime = 0x8004AFB0; // (p0, p1, r, v0, v1, v2, &depth): moving sphere vs a triangle
+RR_bodySpheresUpdate = 0x8004E754; // world positions of a body's collision spheres (now and next step)

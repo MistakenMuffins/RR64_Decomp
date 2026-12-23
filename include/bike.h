@@ -142,7 +142,7 @@ typedef struct RiderLink {
 typedef struct Rider {
     s32 unk0;
     Racer *racer;
-    u8 pad8[4];
+    s32 unk8;
     f32 unkC;
     f32 unk10;
     f32 unk14;
