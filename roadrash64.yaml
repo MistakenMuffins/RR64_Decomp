@@ -90,7 +90,9 @@ segments:
       - [0x1B00, .rodata, node]
       - [0x1B04, rodata]    # three unreferenced words; keeps the next piece 8-aligned
       - [0x1B10, .rodata, atan]
-      - [0x1B48, rodata]
+      - [0x1B48, rodata]    # "8fake..e", then RR_linkPoolInit's two 1.0f (asm)
+      - [0x1B58, .rodata, link]    # RR_linkFree's 1.0f
+      - [0x1B5C, rodata]    # one zero word: end of the link file's rodata
       - [0x1B60, .rodata, sprite]
       - [0x1B64, rodata]    # one float (sprite_render's); keeps the next piece 8-aligned
       - [0x1B68, rodata]    # rest of sprite_render's and sprite_render_queue's (asm), then the next files'

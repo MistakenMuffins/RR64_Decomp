@@ -1,3 +1,5 @@
+// UPDATE 2026-12-23: tools/egcs_cc.sh now uses -fstructure-noalias, which fixes the load-ordering
+// limitation described below. RR_spriteBankLoad matches and is in src/; counts for the rest are out of date.
 // Attempts for sprite.c's unmatched functions (0x8001CE80 - 0x8001F6F4).
 // RR_spriteBankLoad (0x110): the streamed path matches up to RR_heapAlloc. After it the ROM stores
 //   bank->slots and reads bank->slot_count without rereading the stack copy of bank, and in the

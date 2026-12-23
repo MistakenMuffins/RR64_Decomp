@@ -265,7 +265,30 @@ void RR_spriteLoadsReset(void) {
 
 // Loads a sprite bank's header from ROM [start, end); its pixels and palettes [data, data_end)
 // too, unless streamed, then they load per sprite on first use.
-INCLUDE_ASM("asm/nonmatchings/sprite", RR_spriteBankLoad);
+SpriteBank *RR_spriteBankLoad(u32 start, u32 end, u32 data, u32 data_end, u16 streamed) {
+    SpriteBank *bank;
+    SpriteBank *b;
+    u16 i;
+
+    func_8000CD34(&bank, 0, end - start, start);
+    if (streamed) {
+        b = bank;
+        b->rom = data;
+        b->streamed = 1;
+        bank->slots = RR_heapAlloc(0, b->slot_count * sizeof(SpriteSlot));
+        for (i = 0; i < bank->slot_count; i++) {
+            bank->slots[i].flags = 0;
+        }
+    } else {
+        func_8000CD34(&bank->data, 0, data_end - data, data);
+        bank->rom = data;
+        bank->streamed = 0;
+        bank->slots = NULL;
+    }
+    g_sprite_counts[0] = 0;
+    g_sprite_counts[1] = 0;
+    return bank;
+}
 
 // ROM address of sprite id's pixels.
 u32 RR_spritePixelsRom(SpriteBank *bank, u16 id) {

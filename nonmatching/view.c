@@ -1,3 +1,5 @@
+// UPDATE 2026-12-23: tools/egcs_cc.sh now uses -fstructure-noalias, which fixes the load-ordering
+// limitation described below. RR_mtxLoad, RR_mtxLoadQuat and RR_mtxMul match and are in src/; counts for the rest are out of date.
 // view.c functions that don't match yet; the build uses their assembly.
 // They share one problem: the ROM moves loads of globals above stores into
 // the display list (and reorders the stores) in ways these versions don't.

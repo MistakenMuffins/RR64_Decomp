@@ -1,7 +1,7 @@
 // Link pool (0x8001C850 - 0x8001CE78): a free list of 0x30-byte links like node.c's pool,
 // plus RR_memLayoutInit, which sets the pool sizes and allocates the framebuffers and work
-// buffers for low (320x240) or high (640x240) resolution. RR_linkPoolInit and RR_linkFree don't
-// match yet; attempts in nonmatching/link.c.
+// buffers for low (320x240) or high (640x240) resolution. RR_linkPoolInit doesn't match
+// yet; attempt in nonmatching/link.c.
 #include "common.h"
 #include "include_asm.h"
 
@@ -58,7 +58,32 @@ extern void *D_800B6550[2];
 INCLUDE_ASM("asm/nonmatchings/link", RR_linkPoolInit);
 
 // Clears a link and puts it back on the free list.
-INCLUDE_ASM("asm/nonmatchings/link", RR_linkFree);
+void RR_linkFree(Link *p) {
+    Link *next;
+    f32 zero;
+    f32 one;
+
+    D_8009DCA4--;
+    if (p != NULL && p->unk0 != NULL) {
+        zero = 0.0f;
+        one = 1.0f;
+        next = D_800BC990;
+        p->unk0 = NULL;
+        p->unk4 = NULL;
+        p->unk24 = -1;
+        p->unk26 = 0;
+        p->prev = NULL;
+        D_800BC990 = p;
+        p->unk20 = zero;
+        p->unk1C = zero;
+        p->unk18 = zero;
+        p->unk10 = zero;
+        p->unkC = zero;
+        p->unk8 = zero;
+        p->unk14 = one;
+        p->next = next;
+    }
+}
 
 // Takes a link off the free list.
 Link *RR_linkAlloc(void) {

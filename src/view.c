@@ -47,6 +47,26 @@ extern f32 g_view_aspect;     // aspect ratio
 extern ViewCamera g_view_cameras[];
 extern ViewBasis g_view_bases[][3];
 
+typedef struct Gfx {
+    u32 w0, w1;
+} Gfx;
+
+typedef struct Mtx {
+    s32 m[16];
+} Mtx;
+
+extern Gfx *g_gfx_head;
+extern s32 g_gfx_buffer;
+extern Mtx *D_800B6550[2];  // matrix pool per frame buffer
+extern u32 D_800B0810;      // matrices used this frame
+extern u32 D_8009DBE8;      // most matrices used in any frame
+
+void _bcopy(void *src, void *dst, s32 size);
+void guMtxF2L(f32 (*mf)[4], Mtx *m);
+void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 (*mf)[4]);
+
+#define gSPMatrix(pkt, m, p) { Gfx *_g = (Gfx *)(pkt); _g->w0 = 0xDA380000 | (p); _g->w1 = (u32)(m) + 0x80000000; }
+
 void RR_viewSetLayout(s32 layout) {
     s32 w;
     s32 h;
@@ -164,17 +184,48 @@ f32 RR_viewGetAspect(void) {
     return g_view_aspect;
 }
 
-// Not matched yet: these build and load matrices into the display list. The
-// attempts are in nonmatching/view.c.
+// Not matched yet: these two build and load the view matrices. The attempts are
+// in nonmatching/view.c.
 INCLUDE_ASM("asm/nonmatchings/view", RR_viewBuildMatrices);
 
 INCLUDE_ASM("asm/nonmatchings/view", RR_viewLoadMatrices);
 
-INCLUDE_ASM("asm/nonmatchings/view", RR_mtxLoad);
+void RR_mtxLoad(Mtx *m) {
+    Gfx *gfx = g_gfx_head;
 
-INCLUDE_ASM("asm/nonmatchings/view", RR_mtxLoadQuat);
+    _bcopy(m, D_800B6550[g_gfx_buffer] + D_800B0810, sizeof(Mtx));
+    gSPMatrix(gfx++, D_800B6550[g_gfx_buffer] + D_800B0810++, 3);
+    g_gfx_head = gfx;
+    if (D_8009DBE8 < D_800B0810) {
+        D_8009DBE8 = D_800B0810;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/view", RR_mtxMul);
+void RR_mtxLoadQuat(Vec4f *q, Vec3f *pos) {
+    Gfx *gfx = g_gfx_head;
+    f32 mf[4][4];
+    Mtx *m = D_800B6550[g_gfx_buffer] + D_800B0810;
+
+    RR_quatToMatrix(q, pos, mf);
+    guMtxF2L(mf, m);
+    gSPMatrix(gfx++, m, 3);
+    g_gfx_head = gfx;
+    D_800B0810++;
+    if (D_8009DBE8 < D_800B0810) {
+        D_8009DBE8 = D_800B0810;
+    }
+}
+
+void RR_mtxMul(Mtx *m) {
+    Gfx *gfx = g_gfx_head;
+
+    _bcopy(m, D_800B6550[g_gfx_buffer] + D_800B0810, sizeof(Mtx));
+    gSPMatrix(gfx++, D_800B6550[g_gfx_buffer] + D_800B0810++, 0);
+    g_gfx_head = gfx;
+    if (D_8009DBE8 < D_800B0810) {
+        D_8009DBE8 = D_800B0810;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/view", func_80016DE8);
 

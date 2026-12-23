@@ -26,10 +26,20 @@ void func_80018020(s32 x) {
     D_8009DC2C = x;
 }
 
-// Clears four fields of every object in the current set. Doesn't match: the ROM reads
-// D_8009DBF8 and D_8009DC2C once, outside the loops, which our compiler won't do
-// (see docs/compiler.md). Best attempt in nonmatching/code_18C20.c.
-INCLUDE_ASM("asm/nonmatchings/code_18C20", func_8001802C);
+// Clears four fields of every object in the current set.
+void func_8001802C(void) {
+    s32 i;
+    s32 j;
+
+    for (i = 0; i < D_8009DBF8; i++) {
+        for (j = 0; j < 11; j++) {
+            D_800B74B0[D_8009DC2C][i][j].obj->unk10 = 0;
+            D_800B74B0[D_8009DC2C][i][j].obj->unk18 = 0;
+            D_800B74B0[D_8009DC2C][i][j].obj->unk14 = 0;
+            D_800B74B0[D_8009DC2C][i][j].obj->unk1C = 0;
+        }
+    }
+}
 
 void func_800180C4(f32 x) {
     if (x < 166.66666667) {

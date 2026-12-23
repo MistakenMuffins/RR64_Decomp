@@ -1,3 +1,5 @@
+// UPDATE 2026-12-23: tools/egcs_cc.sh now uses -fstructure-noalias, which fixes the load-ordering
+// limitation described below. RR_linkFree matches and is in src/; counts for the rest are out of date.
 // Attempts for link.c's unmatched functions (0x8001C850 - 0x8001CA90).
 // RR_linkPoolInit (0x1C8): code and order match; the ROM hoists the load of D_800BC9A4 out of
 //   the loop (the known global-hoisting limitation) and so has different saved registers.

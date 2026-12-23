@@ -16,6 +16,6 @@ trap 'rm -rf "$work"' EXIT
 cp -r "$root/include" "$work/include"
 cp "$src" "$work/in.c"
 cd "$work"
-"$egcs/gcc" -B"$egcs/" -S -O2 -mips2 -mcpu=r4300 -mno-abicalls -fno-PIC -G0 -msplit-addresses $RR64_CFLAGS \
+"$egcs/gcc" -B"$egcs/" -S -O2 -mips2 -mcpu=r4300 -mno-abicalls -fno-PIC -G0 -msplit-addresses -fstructure-noalias $RR64_CFLAGS \
     -I include -D_LANGUAGE_C -D__n64__ -o out.s in.c
 cp out.s "$out"

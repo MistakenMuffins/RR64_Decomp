@@ -11,8 +11,12 @@ typedef struct BikeData {
 extern Racer D_800D8570[];
 extern BikeData D_800A55D0[];
 extern f32 D_8009F260[4];
-extern f32 D_8009F4B8;
-extern f32 D_8009F4BC;
+// Struct fields, not plain globals: RR_bikeEvent reads them after storing through k.
+typedef struct BikeTune {
+    f32 v;
+} BikeTune;
+extern BikeTune D_8009F4B8;
+extern BikeTune D_8009F4BC;
 extern s32 D_800A4FA0[];
 
 void RR_vec4Copy(Vec4f *src, Vec4f *dst);
@@ -417,11 +421,11 @@ s32 RR_bikeEvent(Bike *k, s32 event) {
     switch (event) {
         case 1:
             k->unk5D4 = 1;
-            k->unk5D8 = D_8009F4B8;
+            k->unk5D8 = D_8009F4B8.v;
             break;
         case 2:
             k->unk5D4 = 2;
-            k->unk5D8 = D_8009F4BC;
+            k->unk5D8 = D_8009F4BC.v;
             break;
         case 3:
             k->rider->unk4F8 += 38.0f;

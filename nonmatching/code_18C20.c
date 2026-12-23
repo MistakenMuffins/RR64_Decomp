@@ -1,3 +1,5 @@
+// UPDATE 2026-12-23: tools/egcs_cc.sh now uses -fstructure-noalias, which fixes the load-ordering
+// limitation described below. func_8001802C matches and is in src/; counts for the rest are out of date.
 // func_8001802C: best attempt, 19 of 38 instructions differ. The ROM also hoists the
 // loop-bound read (a register copy, $t1) and loads D_8009DC2C after the n <= 0 test.
 

@@ -1,3 +1,5 @@
+// UPDATE 2026-12-23: tools/egcs_cc.sh now uses -fstructure-noalias, which fixes the load-ordering
+// limitation described below. All five match and are in src/; counts for the rest are out of date.
 // Attempts for pool.c's unmatched functions (types and globals: see src/pool.c).
 
 // func_800461B0: 3 of 27 differ: the ROM loads D_800D37E8 after the blez (hoisted out of the loop, the known limitation); a local copy loads it in the delay slot.

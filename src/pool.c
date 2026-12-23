@@ -1,7 +1,6 @@
 // Object pools (0x80046030 - 0x80046724): seven free lists, each with an init (link every
 // entry to the next), an alloc (pop the head) and a free (push back). Four are heap-allocated
 // by RR_poolsAlloc with sizes from link.c's RR_memLayoutInit, three are static arrays.
-// The parked ones are near misses; attempts and notes in nonmatching/pool.c.
 #include "common.h"
 #include "include_asm.h"
 
@@ -110,7 +109,21 @@ void RR_poolsAlloc(void) {
     D_800D13C8 = D_800D37F4;
 }
 
-INCLUDE_ASM("asm/nonmatchings/pool", func_800461B0);
+void func_800461B0(void) {
+    s32 i;
+    s32 n = D_800BC9C0;
+
+    for (i = 0; i < n; i++) {
+        D_800D37E8[i].unk100 = 0;
+        if (i != n - 1) {
+            D_800D37E8[i].next = &D_800D37E8[i + 1];
+        } else {
+            D_800D37E8[i].next = NULL;
+        }
+    }
+    D_800A143C = 0;
+    D_800A142C = D_800D37E8;
+}
 
 PoolA *func_8004621C(void) {
     PoolA *p = D_800A142C;
@@ -132,7 +145,21 @@ void func_80046248(PoolA *p) {
     D_800A143C = n - 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/pool", func_80046270);
+void func_80046270(void) {
+    s32 i;
+    s32 n = D_800BC9C0;
+
+    for (i = 0; i < n; i++) {
+        D_800D37F4[i].unk20 = 0;
+        if (i != n - 1) {
+            D_800D37F4[i].next = &D_800D37F4[i + 1];
+        } else {
+            D_800D37F4[i].next = NULL;
+        }
+    }
+    D_800A1440 = 0;
+    D_800A1430 = D_800D37F4;
+}
 
 PoolB *func_800462DC(void) {
     PoolB *p = D_800A1430;
@@ -154,7 +181,22 @@ void func_80046308(PoolB *p) {
     D_800A1440 = n - 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/pool", func_80046330);
+void func_80046330(void) {
+    s32 i;
+    s32 n = D_800BC9B8;
+
+    for (i = 0; i < n; i++) {
+        D_800D31D8[i].unkC = 0;
+        D_800D31D8[i].unk4 = -1;
+        if (i != n - 1) {
+            D_800D31D8[i].next = &D_800D31D8[i + 1];
+        } else {
+            D_800D31D8[i].next = NULL;
+        }
+    }
+    D_800A1444 = 0;
+    D_800A1434 = D_800D31D8;
+}
 
 PoolC *func_800463AC(void) {
     PoolC *p = D_800A1434;
@@ -176,7 +218,23 @@ void func_800463D8(PoolC *p) {
     D_800A1444 = n - 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/pool", func_80046400);
+void func_80046400(void) {
+    s32 i;
+    s32 n = D_800BC9C8;
+
+    for (i = 0; i < n; i++) {
+        D_800D37EC[i].unk3C = 0;
+        D_800D37EC[i].unk334 = 0;
+        D_800D37EC[i].unk4 = -1;
+        if (i != n - 1) {
+            D_800D37EC[i].next = &D_800D37EC[i + 1];
+        } else {
+            D_800D37EC[i].next = NULL;
+        }
+    }
+    D_800A1448 = 0;
+    D_800A1438 = D_800D37EC;
+}
 
 PoolD *func_80046488(void) {
     PoolD *p = D_800A1438;
@@ -192,7 +250,15 @@ PoolD *func_80046488(void) {
     return p;
 }
 
-INCLUDE_ASM("asm/nonmatchings/pool", func_800464B8);
+void func_800464B8(PoolD *p) {
+    PoolD *old = D_800A1438;
+    s32 n = D_800A1448;
+    D_800A1438 = p;
+    p->unk3C = 0;
+    p->unk28 = -1;
+    p->next = old;
+    D_800A1448 = n - 1;
+}
 
 void func_800464E8(void) {
     s32 i;

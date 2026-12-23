@@ -1,7 +1,7 @@
 # Which compiler built Road Rash 64
 
 **Answer: egcs 1.1.2 (gcc 2.91.66) for the compiler and SN Systems' `asn64`
-for the assembler.** Compiler flags: `-O2 -mips2 -mcpu=r4300 -G0 -msplit-addresses`, no PIC.
+for the assembler.** Compiler flags: `-O2 -mips2 -mcpu=r4300 -G0 -msplit-addresses -fstructure-noalias`, no PIC.
 Assembler flags: `-q -G0`. This rebuilds the test function `func_80012890`
 exactly (see the bottom of this file). Run it with `tools/try_match.sh`.
 
@@ -353,6 +353,29 @@ flag egcs emits `lw $a3, x` and the assembler expands it with one register, whic
 choice everywhere. With `-msplit-addresses` egcs splits the address itself. Everything matched
 before still matches with it.
 
+## -fstructure-noalias: the missing flag (2026-12-23)
+
+**The load-ordering difference was a flag, not another compiler.** egcs 1.1.2's `alias.c` has a rule that
+a scalar global can't overlap a store through a struct pointer, but 1.1.2 turned it off by default
+("Disabled by default for egcs 1.1.x") behind `-fstructure-noalias`. In 1.1.1 it is always on. The
+original was either 1.1.2 with this flag or a build with the rule on, like 1.1.1; we haven't
+told those apart.
+
+With the flag, 376 of the 377 functions matched before still matched, and 11 parked ones match. The
+odd one out, `RR_bikeEvent`, matches once `D_8009F4B8` / `D_8009F4BC` are struct fields.
+
+- **Read globals directly, inside the loop.** egcs now hoists them as the ROM does (`func_8001802C`).
+  Local copies made to dodge the old behaviour can now be what breaks the match. A loop bound may
+  still need a local (`s32 n = D_800BC9C0;`, `pool.c`).
+- **If a global's load now moves above a store and the ROM's doesn't,** the global is a struct field or
+  array element, so declare it that way.
+- **Attempts parked before this date were judged without the flag:** retry them.
+
+### SN Systems GCC 2.8.1 (`tools/vendor/sn281`): not the compiler
+
+"2.8.1 SN32 BUILD 4.0.0010", from github.com/marijnvdwerf/sn64. It has the load rule, but matches only
+95 of the 377 functions, so the compiler really is egcs-based.
+
 ## INCLUDE_ASM (unmatched functions inside a C file)
 
 `INCLUDE_ASM("asm/nonmatchings/<file>", name);` (from `include/include_asm.h`)
@@ -369,6 +392,8 @@ Two instructions need more than renaming, because asn64 reads them differently:
 - `break n` gets its code in different bits, so it is written as a `.word`.
 
 ## Display-list writers: a compiler difference (2026-12-23)
+
+**Solved: see "-fstructure-noalias" above.** Kept as a record of the tests.
 
 Seven functions in `view.c` that write Gfx commands don't match, and the cause is
 in the compiler, not the source:
