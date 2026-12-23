@@ -10,6 +10,7 @@ typedef struct BikeData {
 
 extern Racer D_800D8570[];
 extern BikeData D_800A55D0[];
+extern SurfaceInfo D_8009F2B0[];
 // Struct fields, not plain globals: RR_bikeEvent reads them after storing through k.
 typedef struct BikeTune {
     f32 v;
@@ -31,6 +32,8 @@ void func_80056144(s32 a, Bike *k);
 void RR_bikeReset(Bike *k);
 void func_80036218(Bike *k);
 void func_80036B78(Bike *k);
+void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out);
+f32 func_800458F0(f32 x, Vec3f *v, f32 mass);
 f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind);
 s32 func_800784B4(struct Inst *inst);
 void func_800786A8(Vec3f *p, Vec3f *v, Vec3f *n, u16 surface, u16 a4);
@@ -338,20 +341,129 @@ void RR_bikeWheelHeights(Bike *k) {
     }
 }
 
-const f32 D_80004380 = 0.25f;
-const f32 D_80004384 = 0.25f;
-const f32 D_80004388 = -0.3f;
-const f32 D_8000438C = 0.25f;
-const f32 D_80004390 = -0.3f;
-const f32 D_80004394 = 0.25f;
+// Wheel/ground forces: ground reaction and friction at the deeper contact (cancelling the downward
+// force), then a spring force and its friction for each wheel within 0.3 of the ground.
+void func_80035AF0(Bike *k) {
+    Body *b;
+    Vec3f n;
+    Vec3f r;
+    Vec3f v;
+    Vec3f w;
+    Vec3f c;
+    Vec3f push;
+    Vec3f drag;
+    Vec3f push_torque;
+    Vec3f drag_torque;
+    f32 mu;
+    f32 im;
+    f32 rr;
+    f32 nr;
+    f32 vr;
+    f32 den;
+    f32 f;
+    f32 fric;
+
+    b = &k->body;
+    if (k->unk228 > k->unk22C) {
+        RR_vec3Copy(&k->wheel[0].normal, &n);
+        r.x = k->wheel[0].x * 0.25f - k->body.pos_next.x;
+        r.y = k->wheel[0].y * 0.25f - k->body.pos_next.y;
+        r.z = k->wheel[0].z * 0.25f - k->body.pos_next.z;
+        mu = D_8009F2B0[k->wheel[0].surface].unk0[1] * D_8009F260.unk30[b->unk24];
+        RR_vec3Copy(&k->body.vel_next, &v);
+    } else {
+        RR_vec3Copy(&k->wheel[1].normal, &n);
+        r.x = k->wheel[1].x * 0.25f - k->body.pos_next.x;
+        r.y = k->wheel[1].y * 0.25f - k->body.pos_next.y;
+        r.z = k->wheel[1].z * 0.25f - k->body.pos_next.z;
+        mu = D_8009F2B0[k->wheel[1].surface].unk0[1] * D_8009F260.unk30[b->unk24];
+        RR_vec3Copy(&k->body.vel_next, &v);
+    }
+    RR_vec3Cross(&b->ang_vel_next, &r, &c);
+    RR_vec3Add(&v, &c, &v);
+    RR_vec3Cross(&b->torque, &r, &w);
+    RR_vec3Reject(&v, &n, &v);
+    RR_vec3Normalize(&v);
+    im = b->mass * b->inv_inertia.y;
+    rr = im * RR_vec3Dot(&r, &r);
+    nr = RR_vec3Dot(&n, &r);
+    vr = RR_vec3Dot(&v, &r);
+    den = n.z - mu * v.z + rr * n.z - im * nr * r.z - rr * mu * v.z + im * mu * vr * r.z;
+    f = -b->force.z - im * w.z;
+    if (den != 0.0f) {
+        f /= den;
+    }
+    if (f < 0.0f) {
+        f = 0.0f;
+    }
+    push.x = f * n.x;
+    push.y = f * n.y;
+    push.z = f * n.z;
+    fric = D_8009F260.unk30[b->unk24] * f;
+    RR_vec3Add(&b->force, &push, &b->force);
+    RR_vec3Cross(&r, &push, &push_torque);
+    RR_vec3Add(&b->torque, &push_torque, &b->torque);
+    drag.x = -fric * v.x;
+    drag.y = -fric * v.y;
+    drag.z = -fric * v.z;
+    RR_vec3Add(&b->force, &drag, &b->force);
+    RR_vec3Cross(&r, &drag, &drag_torque);
+    RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+    if (k->unk228 > -0.3f) {
+        r.x = k->wheel[0].x * 0.25f - k->body.pos_next.x;
+        r.y = k->wheel[0].y * 0.25f - k->body.pos_next.y;
+        r.z = k->wheel[0].z * 0.25f - k->body.pos_next.z;
+        f = func_800458F0(k->unk228, &k->wheel[0].normal, b->mass);
+        RR_vec3Scale(&k->wheel[0].normal, &push, f);
+        RR_vec3Cross(&r, &push, &push_torque);
+        RR_vec3Add(&b->force, &push, &b->force);
+        RR_vec3Add(&b->torque, &push_torque, &b->torque);
+        if (f > 0.0f) {
+            RR_vec3Copy(&b->vel_next, &v);
+            RR_vec3Copy(&k->wheel[0].normal, &n);
+            RR_vec3Cross(&b->ang_vel_next, &r, &c);
+            RR_vec3Add(&v, &c, &v);
+            RR_vec3Reject(&v, &n, &v);
+            RR_vec3Normalize(&v);
+            fric = D_8009F2B0[k->wheel[0].surface].unk0[1] * D_8009F260.unk30[b->unk24] * f;
+            RR_vec3Scale(&v, &drag, -fric);
+            RR_vec3Add(&b->force, &drag, &b->force);
+            RR_vec3Cross(&r, &drag, &drag_torque);
+            RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+        }
+    }
+    if (k->unk22C > -0.3f) {
+        r.x = k->wheel[1].x * 0.25f - k->body.pos_next.x;
+        r.y = k->wheel[1].y * 0.25f - k->body.pos_next.y;
+        r.z = k->wheel[1].z * 0.25f - k->body.pos_next.z;
+        f = func_800458F0(k->unk22C, &k->wheel[1].normal, b->mass);
+        RR_vec3Scale(&k->wheel[1].normal, &push, f);
+        RR_vec3Cross(&r, &push, &push_torque);
+        RR_vec3Add(&b->force, &push, &b->force);
+        RR_vec3Add(&b->torque, &push_torque, &b->torque);
+        if (f > 0.0f) {
+            RR_vec3Copy(&r, &r);
+            RR_vec3Copy(&b->vel_next, &v);
+            RR_vec3Copy(&k->wheel[1].normal, &n);
+            RR_vec3Cross(&b->ang_vel_next, &r, &c);
+            RR_vec3Add(&v, &c, &v);
+            RR_vec3Reject(&v, &n, &v);
+            RR_vec3Normalize(&v);
+            fric = D_8009F2B0[k->wheel[1].surface].unk0[1] * D_8009F260.unk30[b->unk24] * f;
+            RR_vec3Scale(&v, &drag, -fric);
+            RR_vec3Add(&b->force, &drag, &b->force);
+            RR_vec3Cross(&r, &drag, &drag_torque);
+            RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+        }
+    }
+}
+
 const f32 D_80004398 = -0.15f;
 const f32 D_8000439C = 0.25f;
 const f32 D_800043A0 = 1.0f;
 const f32 D_800043A4 = 0.5f;
 const f32 D_800043A8 = 0.25f;
 const f32 D_800043AC = -0.3f;
-INCLUDE_ASM("asm/nonmatchings/bike", func_80035AF0);
-
 INCLUDE_ASM("asm/nonmatchings/bike", func_80036218);
 
 void RR_bikeGravityDrag(Bike *k) {
