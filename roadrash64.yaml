@@ -104,7 +104,8 @@ segments:
       - [0x23F4, rodata]    # "LTIG" (used only from .data); own piece so the next one is 8-aligned
       - [0x23F8, rodata]
       - [0x3318, .rodata, frontend_c]    # starts with RR_optionsMenuRender's last float (defined in frontend_c.c)
-      - [0x3370, rodata]
+      - [0x33A4, rodata]    # one float (func_80024EB8's); own piece so the next one is 8-aligned
+      - [0x33A8, rodata]
       - [0x40B0, .rodata, frontend_d]
       - [0x4220, rodata]
       - [0x4638, .rodata, frontend_e]    # starts with RR_screenAdjustRender's last float (defined in frontend_e.c)

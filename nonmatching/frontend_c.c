@@ -1,10 +1,5 @@
 // Best attempts for the asm functions in src/frontend_c.c.
 //
-// func_80024B9C (0x80024B9C): 2 of 199 instructions differ. Only the first branch: after
-// the load, the ROM's "bnez a" goes to the second "beqz a" (delay slot nop); ours jumps
-// past it and fills the slot from the target. Tried: early return, goto-free variants,
-// testing the global, (u32) casts, nesting the second test; all the same.
-//
 // func_80024EB8 (0x80024EB8): the ROM starts with "mtc1 $a2, $fs0" (a copy of the third,
 // float, argument) although the argument is never used and fs0 is then set to 100.0f in
 // the loop's preheader; ours drops the copy, so everything after is one instruction off
@@ -113,93 +108,6 @@ extern f32 D_8009E18C[4];
 extern s8 D_8009DE30[][3];
 
 void RR_textDraw(char *str, f32 x, f32 y, u8 *rgba, s32 mode, f32 scale);
-
-void func_80024B9C(void) {
-    Actor *a = D_800A1460;
-    Actor *b;
-    Actor *c;
-    Actor *d;
-    Vec3f pos;
-    Vec3f euler;
-    Vec3f at;
-    Vec3f eye;
-    Vec3f up;
-    f32 ang;
-    f32 zero;
-    f32 r0;
-    f32 a1;
-    f32 a2;
-
-    if (a == NULL) {
-        func_80047BC0();
-        func_80047C94();
-        func_80047C94();
-        func_80047C94();
-        a = D_800A1460;
-    }
-    if (a != NULL) {
-        b = a->next;
-        zero = 0.0f;
-        ang = D_800A1818 * 0.9f;
-        c = b->next;
-        d = c->next;
-        pos.z = zero;
-        pos.y = zero;
-        pos.x = zero;
-        up.x = zero;
-        up.y = zero;
-        up.z = 1.0f;
-        at.x = zero;
-        at.y = zero;
-        at.z = zero;
-        eye.y = zero;
-        eye.z = 2.0f;
-        RR_envColorWhite();
-        RR_viewSetLayout(0);
-        eye.x = 5.0f;
-        func_80015CFC(0, 0, 0);
-        func_80016374(0);
-        RR_viewSetFov(40.0f);
-        RR_viewSetFar(300.0f);
-        RR_viewSetAspect(1.333f);
-        RR_viewCameraSet(&eye, &at, &up, 0);
-        RR_viewBasisFromCamera(0);
-        RR_viewBuildMatrices();
-        euler.x = zero;
-        euler.y = zero;
-        euler.z = -ang;
-        RR_eulerToQuat(&euler, a->model->xform->rot);
-        euler.z = ang + 1.5707964f;
-        RR_eulerToQuat(&euler, b->model->xform->rot);
-        euler.z = ang + 1.5707964f + 2.0941856f;
-        RR_eulerToQuat(&euler, c->model->xform->rot);
-        euler.z = ang + 1.5707964f + 4.18878f;
-        RR_eulerToQuat(&euler, d->model->xform->rot);
-        pos.x = zero;
-        pos.y = zero;
-        pos.z = -70.0f;
-        RR_vec3Copy(&pos, &a->model->xform->pos);
-        r0 = 90.0f;
-        pos.x = __cosf(ang) * r0;
-        pos.y = __sinf(ang) * r0;
-        pos.z = -80.0f;
-        RR_vec3Copy(&pos, &b->model->xform->pos);
-        a1 = ang + 2.0941856f;
-        pos.x = __cosf(a1) * r0;
-        pos.y = __sinf(a1) * r0;
-        pos.z = -80.0f;
-        RR_vec3Copy(&pos, &c->model->xform->pos);
-        a2 = ang + 4.18878f;
-        pos.x = __cosf(a2) * r0;
-        pos.y = __sinf(a2) * r0;
-        pos.z = -80.0f;
-        RR_vec3Copy(&pos, &d->model->xform->pos);
-        func_8000F9E8(a->model, 0);
-        func_8000F9E8(b->model, 0);
-        func_8000F9E8(c->model, 0);
-        func_8000F9E8(d->model, 0);
-    }
-}
 
 void func_80024EB8(s32 n, s32 unused, f32 dist) {
     Vec3f offs[4];

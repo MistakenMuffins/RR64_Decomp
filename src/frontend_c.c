@@ -138,9 +138,94 @@ void RR_bikePreviewDraw(void) {
     func_80059DEC(&pos[0], &a->model->xform->rot);
 }
 
-// Four models on a turning circle (not matched: the ROM's "if (a == NULL)" after the
-// load doesn't get threaded the way ours does; see nonmatching/frontend_c.c).
-INCLUDE_ASM("asm/nonmatchings/frontend_c", func_80024B9C);
+// The four models of the D_800A1460 list, loaded first if it is still empty: the first in the
+// middle, the other three on a circle around it, all turning with D_800A1818.
+void func_80024B9C(void) {
+    Inst *a;
+    Inst *b;
+    Inst *c;
+    Inst *d;
+    Vec3f pos;
+    Vec3f euler;
+    Vec3f at;
+    Vec3f eye;
+    Vec3f up;
+    f32 ang;
+    f32 zero;
+    f32 r0;
+    f32 a1;
+    f32 a2;
+
+    if (D_800A1460 == NULL) {
+        func_80047BC0();
+        func_80047C94();
+        func_80047C94();
+        func_80047C94();
+    }
+    a = D_800A1460;
+    if (a != NULL) {
+        b = a->next;
+        zero = 0.0f;
+        ang = D_800A1818 * 0.9f;
+        c = b->next;
+        d = c->next;
+        pos.z = zero;
+        pos.y = zero;
+        pos.x = zero;
+        up.x = zero;
+        up.y = zero;
+        up.z = 1.0f;
+        at.x = zero;
+        at.y = zero;
+        at.z = zero;
+        eye.y = zero;
+        eye.z = 2.0f;
+        RR_envColorWhite();
+        RR_viewSetLayout(0);
+        eye.x = 5.0f;
+        func_80015CFC(0, 0, 0);
+        func_80016374(0);
+        RR_viewSetFov(40.0f);
+        RR_viewSetFar(300.0f);
+        RR_viewSetAspect(1.333f);
+        RR_viewCameraSet(&eye, &at, &up, 0);
+        RR_viewBasisFromCamera(0);
+        RR_viewBuildMatrices();
+        euler.x = zero;
+        euler.y = zero;
+        euler.z = -ang;
+        RR_eulerToQuat(&euler, &a->model->xform->rot);
+        euler.z = ang + 1.5707964f;
+        RR_eulerToQuat(&euler, &b->model->xform->rot);
+        euler.z = ang + 1.5707964f + 2.0941856f;
+        RR_eulerToQuat(&euler, &c->model->xform->rot);
+        euler.z = ang + 1.5707964f + 4.18878f;
+        RR_eulerToQuat(&euler, &d->model->xform->rot);
+        pos.x = zero;
+        pos.y = zero;
+        pos.z = -70.0f;
+        RR_vec3Copy(&pos, &a->model->xform->pos);
+        r0 = 90.0f;
+        pos.x = __cosf(ang) * r0;
+        pos.y = __sinf(ang) * r0;
+        pos.z = -80.0f;
+        RR_vec3Copy(&pos, &b->model->xform->pos);
+        a1 = ang + 2.0941856f;
+        pos.x = __cosf(a1) * r0;
+        pos.y = __sinf(a1) * r0;
+        pos.z = -80.0f;
+        RR_vec3Copy(&pos, &c->model->xform->pos);
+        a2 = ang + 4.18878f;
+        pos.x = __cosf(a2) * r0;
+        pos.y = __sinf(a2) * r0;
+        pos.z = -80.0f;
+        RR_vec3Copy(&pos, &d->model->xform->pos);
+        func_8000F9E8(a->model, 0);
+        func_8000F9E8(b->model, 0);
+        func_8000F9E8(c->model, 0);
+        func_8000F9E8(d->model, 0);
+    }
+}
 
 // Split-screen line-up of n bikes, each with a second model beside it (n = -1: one 2:1 view).
 // Not matched: the ROM keeps the third (float) argument in $f20 for no visible use; see
