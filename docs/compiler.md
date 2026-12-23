@@ -282,6 +282,14 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **A `swc1` in a beqz delay slot before a limit choice:** do the store before the `if`
   (`lim = 0.99f; p->unkB0 = x; if (p->unk0) lim = 0.9f;`).
 - **Dead float code in the ROM** (computed, never used): our egcs deletes it. Park.
+- **Every callee needs a prototype.** Without one egcs assumes an int return and keeps `$v0`
+  busy after the call, which shifts the next registers (`RR_bikeReset`: FLT_MAX's `%hi` went to
+  `$v1`; adding `void RR_objInit(Obj *o);` fixed it). Grep for the prototype: `-Wall` through
+  tools/egcs_cc.sh prints nothing.
+- **`const` on a stack parameter** (`T *const p`) lets egcs move its load above stores through
+  pointers; plain stack parameters sink to their use, even when copied into a local first.
+  `volatile` on a parameter pins its load where the source puts it (good for checking the
+  intended order, though it can change registers).
 - **A parked function that owns all of a file's rodata** (and the C functions have none): no
   `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
   later moves the constants into C.

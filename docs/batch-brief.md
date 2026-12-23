@@ -37,6 +37,7 @@ Windows host; WSL Ubuntu runs the toolchain. main segment vram = rom + 0x7FFFF40
 - Test functions inside the full file (same-file prototypes change registers). Don't chase rodata order: egcs doesn't emit it in first-use order. Take `&k->body`-style member pointers into a local early. Swapped `addu` operands on base+index: load the base into a local. `make split` writes a stub src/<name>.c for a new c piece: delete or read it first.
 - Global read inside float math that stores through pointers: copy it into a local right before the stores (fixed ~190 diffs once; try before parking). Stores via a `Body *b = &r->body` local make egcs treat them as aliasing. Offset checks: `typedef char x[((u32)&((T *)0)->f == o) ? 1 : -1];`. For a readable diff, objdump our object (after lnk2elf.py) and the baserom range and `diff -y` them.
 - Parked function with a jump table in a C file's rodata: `extern char L...[] asm("$L...");` per target, then `void *const jtbl_...[] = {...};` in place. A call shared between if/else branches: temp in the branches, arithmetic after the join. `lhu`+`lh` of one field: use the field directly, not a local. Store in a delay slot before a limit choice: do the store before the `if`. Dead float code in the ROM: park.
+- Every called function needs a prototype: without one egcs assumes an int return and keeps $v0 busy (shifts registers after the call). `T *const p` on a stack parameter lets its load move above pointer stores.
 - Time-box: a function still off after a handful of tries -> park it, move on.
 
 ## Rules
