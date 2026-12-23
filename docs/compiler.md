@@ -155,3 +155,8 @@ comments and `nonmatching` lines dropped, `glabel`/`endlabel` turned into
 `.globl`/`.ent`/`.end`, `.L` labels into `$L`, and spimdisasm's register
 names (`$a0`, `$fv0`) into numbers. asn64 assembles it byte for byte; the
 first users were `obj_find_ground` and `obj_update_ground`.
+
+Two instructions need more than renaming, because asn64 reads them differently:
+
+- `div $zero, a, b` is asn64's checking macro, so it is written `div a, b`.
+- `break n` gets its code in different bits, so it is written as a `.word`.

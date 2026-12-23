@@ -54,6 +54,13 @@ def convert_splat(path: str) -> list[str]:
             continue
         s = re.sub(r"(?<![\w$])\.L(\w+)", r"$L\1", s)   # .L800142BC -> $L800142BC
         s = REG_RE.sub(lambda m: REGS[m.group(1)], s)
+        # `div $zero, a, b` is the bare instruction to GNU as but asn64's checking
+        # macro; asn64 writes the bare instruction for `div a, b`.
+        s = re.sub(r"^(d?divu?)\s+\$0\s*,\s*", r"\1\t", s)
+        # GNU as puts `break n`'s code in bits 16-25; asn64 puts it lower.
+        m = re.match(r"break\s+(\w+)$", s)
+        if m:
+            s = f".word\t0x{(int(m.group(1), 0) << 16) | 0xD:08X}"
         out.append(s if s.endswith(":") else "\t" + s)
     return out
 
