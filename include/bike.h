@@ -83,8 +83,7 @@ typedef struct Bike {
     Body body;
     u8 pad1B4[0x68];
     Vec3f unk21C;
-    f32 unk228;
-    f32 unk22C;
+    f32 unk228[2];          // by wheel: how far it is into the ground
     Obj wheel[2];
     u16 unk308;
     u8 pad30A[2];
@@ -304,6 +303,8 @@ typedef struct Rider {
 
 // Compile-time offset checks.
 #define BIKE_ASSERT_OFFSET(T, f, o) typedef char T##_##f##_check[((u32)&((T *)0)->f == (o)) ? 1 : -1]
+BIKE_ASSERT_OFFSET(Bike, unk228, 0x228);
+BIKE_ASSERT_OFFSET(Bike, wheel, 0x230);
 BIKE_ASSERT_OFFSET(RiderPoint, unkC4, 0xC4);
 BIKE_ASSERT_OFFSET(Rider, unk98, 0x98);
 BIKE_ASSERT_OFFSET(Rider, body, 0x108);

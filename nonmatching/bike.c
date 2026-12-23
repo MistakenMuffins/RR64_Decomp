@@ -1,4 +1,3 @@
 // Attempts for the parked functions of src/bike.c (Bike, Rider structs there).
 //
-// func_80036B78 and func_80036218 are long float/vector sequences (0x730-0x878
-// bytes) with the ROM spilling %hi values to the stack; not attempted yet.
+// func_80036B78 is a long float/vector sequence (0x878 bytes); not attempted yet.

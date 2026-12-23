@@ -10,7 +10,6 @@ typedef struct BikeData {
 
 extern Racer D_800D8570[];
 extern BikeData D_800A55D0[];
-extern SurfaceInfo D_8009F2B0[];
 // Struct fields, not plain globals: RR_bikeEvent reads them after storing through k.
 typedef struct BikeTune {
     f32 v;
@@ -130,8 +129,8 @@ void RR_bikeReset(Bike *k) {
     k->unk21C.x = 0.0f;
     k->unk21C.y = 0.0f;
     k->unk21C.z = 1.0f;
-    k->unk228 = 0.0f;
-    k->unk22C = 0.0f;
+    k->unk228[0] = 0.0f;
+    k->unk228[1] = 0.0f;
     RR_objInit(&k->wheel[0]);
     RR_objInit(&k->wheel[1]);
     k->unk308 = 0;
@@ -316,7 +315,7 @@ void RR_bikeWheelHeights(Bike *k) {
     k->wheel[0].z = (p.z + b->unk8) * 4.0f;
     RR_objUpdateGround(&k->wheel[0]);
     RR_vec3Copy(&k->wheel[0].normal, &k->unk21C);
-    k->unk228 = k->wheel[0].z * 0.25f - (p.z - 0.3f);
+    k->unk228[0] = k->wheel[0].z * 0.25f - (p.z - 0.3f);
     RR_vec3Copy(&k->body.pos_next, &q);
     q.x += b->axis_z_next.x * 0.6f;
     q.y += b->axis_z_next.y * 0.6f;
@@ -325,15 +324,15 @@ void RR_bikeWheelHeights(Bike *k) {
     k->wheel[1].y = q.y * 4.0f;
     k->wheel[1].z = (q.z + b->unk8) * 4.0f;
     RR_objUpdateGround(&k->wheel[1]);
-    k->unk22C = k->wheel[1].z * 0.25f - (q.z - 0.3f);
-    if (k->unk228 > 8.0f && k->unk22C < 2.0f) {
-        k->unk22C = k->unk228;
+    k->unk228[1] = k->wheel[1].z * 0.25f - (q.z - 0.3f);
+    if (k->unk228[0] > 8.0f && k->unk228[1] < 2.0f) {
+        k->unk228[1] = k->unk228[0];
         k->wheel[0].unk18 = 0;
         k->wheel[0].prev_tri[0] = NULL;
         k->wheel[1].unk18 = 0;
         k->wheel[1].prev_tri[0] = NULL;
-    } else if (k->unk22C > 8.0f && k->unk228 < 2.0f) {
-        k->unk228 = k->unk22C;
+    } else if (k->unk228[1] > 8.0f && k->unk228[0] < 2.0f) {
+        k->unk228[0] = k->unk228[1];
         k->wheel[0].unk18 = 0;
         k->wheel[0].prev_tri[0] = NULL;
         k->wheel[1].unk18 = 0;
@@ -364,7 +363,7 @@ void func_80035AF0(Bike *k) {
     f32 fric;
 
     b = &k->body;
-    if (k->unk228 > k->unk22C) {
+    if (k->unk228[0] > k->unk228[1]) {
         RR_vec3Copy(&k->wheel[0].normal, &n);
         r.x = k->wheel[0].x * 0.25f - k->body.pos_next.x;
         r.y = k->wheel[0].y * 0.25f - k->body.pos_next.y;
@@ -409,11 +408,11 @@ void func_80035AF0(Bike *k) {
     RR_vec3Add(&b->force, &drag, &b->force);
     RR_vec3Cross(&r, &drag, &drag_torque);
     RR_vec3Add(&b->torque, &drag_torque, &b->torque);
-    if (k->unk228 > -0.3f) {
+    if (k->unk228[0] > -0.3f) {
         r.x = k->wheel[0].x * 0.25f - k->body.pos_next.x;
         r.y = k->wheel[0].y * 0.25f - k->body.pos_next.y;
         r.z = k->wheel[0].z * 0.25f - k->body.pos_next.z;
-        f = func_800458F0(k->unk228, &k->wheel[0].normal, b->mass);
+        f = func_800458F0(k->unk228[0], &k->wheel[0].normal, b->mass);
         RR_vec3Scale(&k->wheel[0].normal, &push, f);
         RR_vec3Cross(&r, &push, &push_torque);
         RR_vec3Add(&b->force, &push, &b->force);
@@ -432,11 +431,11 @@ void func_80035AF0(Bike *k) {
             RR_vec3Add(&b->torque, &drag_torque, &b->torque);
         }
     }
-    if (k->unk22C > -0.3f) {
+    if (k->unk228[1] > -0.3f) {
         r.x = k->wheel[1].x * 0.25f - k->body.pos_next.x;
         r.y = k->wheel[1].y * 0.25f - k->body.pos_next.y;
         r.z = k->wheel[1].z * 0.25f - k->body.pos_next.z;
-        f = func_800458F0(k->unk22C, &k->wheel[1].normal, b->mass);
+        f = func_800458F0(k->unk228[1], &k->wheel[1].normal, b->mass);
         RR_vec3Scale(&k->wheel[1].normal, &push, f);
         RR_vec3Cross(&r, &push, &push_torque);
         RR_vec3Add(&b->force, &push, &b->force);
@@ -458,13 +457,127 @@ void func_80035AF0(Bike *k) {
     }
 }
 
-const f32 D_80004398 = -0.15f;
-const f32 D_8000439C = 0.25f;
-const f32 D_800043A0 = 1.0f;
-const f32 D_800043A4 = 0.5f;
-const f32 D_800043A8 = 0.25f;
-const f32 D_800043AC = -0.3f;
-INCLUDE_ASM("asm/nonmatchings/bike", func_80036218);
+// Wheel/ground forces with both wheels near the ground: shares the downward force between the two
+// contacts so that it is cancelled without pitching the bike, then adds friction, a spring force
+// for each wheel within 0.3 of the ground and that force's friction.
+void func_80036218(Bike *k) {
+    Body *b;
+    Vec3f n[2];
+    Vec3f r[2];
+    Vec3f v[2];
+    Vec3f w[2];
+    Vec3f arm[2];
+    Vec3f c[2];
+    Vec3f push[2];
+    Vec3f drag[2];
+    Vec3f push_torque[2];
+    Vec3f drag_torque[2];
+    Vec3f side;
+    Vec3f up;
+    f32 speed[2];
+    f32 f[2];
+    f32 fric[2];
+    f32 rr[2];
+    f32 im;
+    f32 load;
+    f32 a0;
+    f32 a1;
+    f32 pitch;
+    f32 den;
+    f32 inv;
+    s32 i;
+    Obj *wheel;
+    f32 *grip;
+    f32 *mu;
+
+    b = &k->body;
+    if (k->unk228[0] < -0.15f || k->unk228[1] < -0.15f) {
+        func_80035AF0(k);
+        return;
+    }
+    RR_vec3Copy(&k->wheel[0].normal, &n[0]);
+    r[0].x = k->wheel[0].x * 0.25f - k->body.pos_next.x;
+    r[0].y = k->wheel[0].y * 0.25f - k->body.pos_next.y;
+    r[0].z = k->wheel[0].z * 0.25f - k->body.pos_next.z;
+    RR_vec3Copy(&k->body.vel_next, &v[0]);
+    RR_vec3Cross(&k->body.axis_z_next, &n[0], &arm[0]);
+    RR_vec3Scale(&arm[0], &arm[0], 0.6f);
+    RR_vec3Copy(&k->wheel[1].normal, &n[1]);
+    r[1].x = k->wheel[1].x * 0.25f - k->body.pos_next.x;
+    r[1].y = k->wheel[1].y * 0.25f - k->body.pos_next.y;
+    r[1].z = k->wheel[1].z * 0.25f - k->body.pos_next.z;
+    RR_vec3Copy(&k->body.vel_next, &v[1]);
+    RR_vec3Cross(&k->body.axis_z_next, &n[0], &arm[1]);
+    RR_vec3Scale(&arm[1], &arm[1], -0.6f);
+    RR_vec3Add(&n[0], &n[1], &up);
+    RR_vec3Normalize(&up);
+    RR_vec3Cross(&up, &k->body.axis_z_next, &side);
+    RR_vec3Cross(&k->body.ang_vel_next, &r[0], &c[0]);
+    RR_vec3Cross(&k->body.ang_vel_next, &r[1], &c[1]);
+    RR_vec3Add(&v[0], &c[0], &v[0]);
+    RR_vec3Add(&v[1], &c[1], &v[1]);
+    RR_vec3Cross(&k->body.torque, &r[0], &w[0]);
+    RR_vec3Cross(&k->body.torque, &r[1], &w[1]);
+    RR_vec3Reject(&v[0], &n[0], &v[0]);
+    RR_vec3Reject(&v[1], &n[1], &v[1]);
+    im = b->mass * b->inv_inertia.y;
+    rr[0] = im * RR_vec3Dot(&r[0], &r[0]);
+    rr[1] = im * RR_vec3Dot(&r[1], &r[1]);
+    speed[0] = RR_vec3Normalize(&v[0]);
+    speed[1] = RR_vec3Normalize(&v[1]);
+    load = -RR_vec3Dot(&k->body.force, &up);
+    a0 = RR_vec3Dot(&arm[0], &side);
+    a1 = RR_vec3Dot(&arm[1], &side);
+    pitch = -RR_vec3Dot(&k->body.torque, &side);
+    den = a1 - a0;
+    if (den != 0.0f) {
+        inv = 1.0f / den;
+        f[0] = (a1 * load - pitch) * inv;
+        f[1] = (pitch - a0 * load) * inv;
+    } else {
+        f[1] = f[0] = load * 0.5f;
+    }
+    for (i = 0; i < 2; i++) {
+        if (f[i] < 0.0f) {
+            f[i] = 0.0f;
+        }
+        fric[i] = D_8009F260.unk30[b->unk24] * f[i];
+        push[i].x = f[i] * n[i].x;
+        push[i].y = f[i] * n[i].y;
+        push[i].z = f[i] * n[i].z;
+        RR_vec3Add(&b->force, &push[i], &b->force);
+        RR_vec3Cross(&r[i], &push[i], &push_torque[i]);
+        RR_vec3Add(&b->torque, &push_torque[i], &b->torque);
+        drag[i].x = -fric[i] * v[i].x;
+        drag[i].y = -fric[i] * v[i].y;
+        drag[i].z = -fric[i] * v[i].z;
+        RR_vec3Add(&b->force, &drag[i], &b->force);
+        RR_vec3Cross(&r[i], &drag[i], &drag_torque[i]);
+        RR_vec3Add(&b->torque, &drag_torque[i], &b->torque);
+    }
+    for (i = 0; i < 2; i++) {
+        if (k->unk228[i] > -0.3f) {
+            r[i].x = k->wheel[i].x * 0.25f - k->body.pos_next.x;
+            r[i].y = k->wheel[i].y * 0.25f - k->body.pos_next.y;
+            r[i].z = k->wheel[i].z * 0.25f - k->body.pos_next.z;
+            f[i] = func_800458F0(k->unk228[i], &k->wheel[i].normal, b->mass);
+            RR_vec3Scale(&k->wheel[i].normal, &push[i], f[i]);
+            RR_vec3Add(&b->force, &push[i], &b->force);
+            RR_vec3Cross(&r[i], &push[i], &push_torque[i]);
+            RR_vec3Add(&b->torque, &push_torque[i], &b->torque);
+            if (f[i] > 0.0f) {
+                wheel = &k->wheel[i];
+                grip = &D_8009F2B0[wheel->surface].unk0[1];
+                mu = &D_8009F260.unk30[b->unk24];
+                fric[i] = *grip * *mu * f[i];
+                RR_vec3Scale(&v[i], &drag[i], -fric[i]);
+                RR_vec3Add(&b->force, &drag[i], &b->force);
+                RR_vec3Cross(&r[i], &drag[i], &drag_torque[i]);
+                RR_vec3Add(&b->torque, &drag_torque[i], &b->torque);
+            }
+        }
+    }
+}
 
 void RR_bikeGravityDrag(Bike *k) {
     Body *b;
