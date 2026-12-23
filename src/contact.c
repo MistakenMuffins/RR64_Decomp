@@ -52,7 +52,7 @@ void func_800415E0(Rider *r) {
         mu = surf[r->obj[3].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
         RR_vec3Copy(&r->unk50C, &arm);
         RR_vec3Copy(&r->body.vel_next, &v);
-        if (r->unk5B8 != r->obj[3].surface) {
+        if (r->unk5AC[3] != r->obj[3].surface) {
             rough = 0.8f;
         }
     } else if (r->unk100 == 15) {
@@ -60,7 +60,7 @@ void func_800415E0(Rider *r) {
         mu = surf[r->obj[4].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
         RR_vec3Copy(&r->unk518, &arm);
         RR_vec3Copy(&r->body.vel_next, &v);
-        if (r->unk5BC != r->obj[4].surface) {
+        if (r->unk5AC[4] != r->obj[4].surface) {
             rough = 0.8f;
         }
     } else if (r->unk100 == 13) {
@@ -70,7 +70,7 @@ void func_800415E0(Rider *r) {
         arm.z = -b->params.unk4 * r->unkC4.z;
         mu = surf[r->obj[2].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
         RR_vec3Copy(&r->body.vel_next, &v);
-        if (r->unk5B4 != r->obj[2].surface) {
+        if (r->unk5AC[2] != r->obj[2].surface) {
             rough = 0.8f;
         }
     }
@@ -571,7 +571,7 @@ void func_8004377C(Rider *r) {
             r->point[1].unk8C.z = 100000.0f;
         }
         w = D_8009F2B0[r->obj[0].surface].unk0[1] * r->point[0].unk18 * r->point[0].unk8C.z;
-        if (r->obj[0].surface != r->unk5AC) {
+        if (r->obj[0].surface != r->unk5AC[0]) {
             s = fabsf(RR_vec3Dot(&r->point[0].unk7C, &r->unkD0));
             if (0.0f < s) {
                 s /= r->point[0].unk88;
@@ -588,7 +588,7 @@ void func_8004377C(Rider *r) {
         w *= RR_vec3Dot(&u0, &r->unkD0);
         r->point[0].unk8C.y += w;
         w = D_8009F2B0[r->obj[1].surface].unk0[1] * r->point[1].unk18 * r->point[1].unk8C.z;
-        if (r->obj[1].surface != r->unk5B0) {
+        if (r->obj[1].surface != r->unk5AC[1]) {
             s = fabsf(RR_vec3Dot(&r->point[1].unk7C, &r->unkD0));
             if (0.0f < s) {
                 s /= r->point[1].unk88;

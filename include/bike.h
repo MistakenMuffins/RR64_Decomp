@@ -192,7 +192,7 @@ typedef struct RiderPoint {
     f32 unk28;
     f32 unk2C;
     f32 unk30;
-    u8 pad34[0xC];
+    Vec3f unk34;            // unk40 of the last step
     Vec3f unk40;
     Vec3f unk4C;
     Vec3f unk58;
@@ -335,11 +335,7 @@ typedef struct Rider {
     f32 unk590;
     f32 unk594;
     f32 unk598[5];          // how far each of obj[] is into the ground (< 0: above it)
-    f32 unk5AC;
-    f32 unk5B0;
-    f32 unk5B4;
-    f32 unk5B8;
-    f32 unk5BC;
+    f32 unk5AC[5];          // the obj[]s' surfaces in the last step
     Obj obj[5];
     Vec3f unk7DC;
     f32 unk7E8;

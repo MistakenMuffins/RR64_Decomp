@@ -227,7 +227,7 @@ What has moved registers or instructions so far, when the logic was already righ
 
 - **An INCLUDE_ASM function's constants can live in the C file:** `migrate_rodata_to_functions`
   is off (sn_fixup can't take rodata inside an included `.s`), so define them as `const`
-  globals just before the INCLUDE_ASM (`RR_riderUpdate` in `rider.c`). No file split needed.
+  globals just before the INCLUDE_ASM. No file split needed.
 - **`cvt.d.w`, then add 2^32 when negative** = an unsigned int to float, e.g. `strlen(s) + 2`.
 - **Display lists that store g_gfx_head after every command and never reload it:**
   `gCmd(g_gfx_head++, w0, w1)` with the real gbi macro shape (`RR_rectFill`). Other writers use a local

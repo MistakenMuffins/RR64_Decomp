@@ -1,10 +1,8 @@
 // Rider physics (0x80037AC0 - 0x800415D4, one original file): engine torque, the rider's frame
 // and contact points, the angular steps, the wheel spin states, the drive train, the rider's
 // pitch/lean, the contact points' grip states, rigid-body helpers, the rider's setup, gear
-// changes and the racers' control handlers. The still-asm functions' constants and jump tables
-// are defined in C just before their INCLUDE_ASM (jump-table targets through asm labels).
+// changes and the racers' control handlers.
 #include "common.h"
-#include "include_asm.h"
 #include "bike.h"
 #include "race.h"
 #include "road.h"
@@ -68,6 +66,21 @@ s32 RR_bodyPredictLinear(Body *b);
 void RR_bodyPredictAngular(Body *b);
 void RR_bodyStepDelta(Body *b);
 void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out);
+extern s32 D_800A4F24;          // view layout (0: one view, 1: two, 2: four)
+f32 RR_rand01(void);
+void RR_objReset(Obj *o);
+void RR_objCopy(Obj *src, Obj *dst);
+void func_8003F0E8(Rider *r);
+void func_80056724(Rider *r, f32 hit);
+void func_80056824(Rider *r, f32 hit);
+void func_80057A24(Rider *r);
+s32 func_800784B4(struct Inst *inst);
+void func_80078588(Vec3f *pos, Vec3f *vel, Vec3f *n, s32 kind);
+void func_800786A8(Vec3f *p, Vec3f *v, Vec3f *n, u16 surface, u16 a4);
+void func_8007880C(Vec3f *p, Vec3f *v, Vec3f *n, u16 surface, u16 a4);
+void func_800789F4(Vec3f *p, Vec3f *v, Vec3f *n, u16 a3);
+void func_80078B34(Vec3f *p, Vec3f *v, Vec3f *n, u16 a3);
+void func_80078C5C(Vec3f *p, Vec3f *v, Vec3f *n, u16 surface, u16 a4);
 void RR_riderUpdate(Rider *r);
 void func_8003E0A4(Rider *r);
 void func_80063B50(u16 *counts, s32 event, char *name, s32 kind);
@@ -1118,84 +1131,671 @@ void func_8003AC7C(Body *b, Vec3f *v, Vec3f *n, u16 kind) {
     }
 }
 
-// Not matched yet (notes in nonmatching/rider.c); its constants:
-const f32 D_800045CC = -1.0f;
-const f32 D_800045D0 = 0.5f;
-const f32 D_800045D4 = -0.5f;
-const f32 D_800045D8 = 4.0f;
-const f32 D_800045DC = 0.25f;
-const f32 D_800045E0 = 1.0f;
-const f32 D_800045E4 = 1.0f;
-const f32 D_800045E8 = 1.0f;
-const f32 D_800045EC = 1.0f;
-const f32 D_800045F0 = 0.25f;
-const f32 D_800045F4 = 4.0f;
-const f32 D_800045F8 = -10.0f;
-const f32 D_800045FC = 4.0f;
-const f32 D_80004600 = 0.25f;
-const f32 D_80004604 = 1.0f;
-const f32 D_80004608 = 1.0f;
-const f32 D_8000460C = 0.25f;
-const f32 D_80004610 = 4.0f;
-const f32 D_80004614 = -10.0f;
-const f32 D_80004618 = 4.0f;
-const f32 D_8000461C = 1.0f;
-const f32 D_80004620 = 0.25f;
-const f32 D_80004624 = 1.0f;
-const f32 D_80004628 = 1.0f;
-const f32 D_8000462C = 1.0f;
-const f32 D_80004630 = 10.0f;
-const f32 D_80004634 = 8.0f;
-const f32 D_80004638 = 0.5f;
-const f32 D_8000463C = 0.05f;
-const f32 D_80004640 = 1.05f;
-const f32 D_80004644 = 0.25f;
-const f32 D_80004648 = 0.15f;
-const f32 D_8000464C = 0.8f;
-const f32 D_80004650 = 10.0f;
-const f32 D_80004654 = 0.1f;
-const f32 D_80004658 = 1.0f;
-const f32 D_8000465C = 0.05f;
-const f32 D_80004660 = 1.05f;
-const f32 D_80004664 = 0.25f;
-const f32 D_80004668 = 0.15f;
-const f32 D_8000466C = 0.8f;
-const f32 D_80004670 = 10.0f;
-const f32 D_80004674 = 0.1f;
-const f32 D_80004678 = 1.0f;
-const f32 D_8000467C = 0.05f;
-const f32 D_80004680 = 1.05f;
-const f32 D_80004684 = 0.25f;
-const f32 D_80004688 = 0.15f;
-const f32 D_8000468C = 0.8f;
-const f32 D_80004690 = 10.0f;
-const f32 D_80004694 = 0.1f;
-const f32 D_80004698 = 1.0f;
-const f32 D_8000469C = 25.0f;
-const f32 D_800046A0 = -0.3f;
-const f32 D_800046A4 = 1.0f;
-const f32 D_800046A8 = 1.0f;
-const f32 D_800046AC = 1.0f;
-const f32 D_800046B0 = -0.3f;
-const f32 D_800046B4 = -0.3f;
-const f32 D_800046B8 = 0.15f;
-const f32 D_800046BC = 0.85f;
-const f32 D_800046C0 = 10.0f;
-const f32 D_800046C4 = 0.1f;
-const f32 D_800046C8 = 1.0f;
-const f32 D_800046CC = 10.0f;
-const f32 D_800046D0 = 1.25f;
-const f32 D_800046D4 = 0.15f;
-const f32 D_800046D8 = 0.85f;
-const f32 D_800046DC = 10.0f;
-const f32 D_800046E0 = 0.1f;
-const f32 D_800046E4 = 1.0f;
-const f32 D_800046E8 = 10.0f;
-const f32 D_800046EC = 1.25f;
-const f32 D_800046F0 = 150.0f;
-const f32 D_800046F4 = -0.5f;
-const f32 D_800046F8 = -0.5f;
-INCLUDE_ASM("asm/nonmatchings/rider", RR_riderUpdate);
+// The rider's main physics step: finds the ground (or the vehicle) under the two wheels, the body and
+// the two ends of the frame, bounces whatever is too deep, picks the wheels' next states, then moves
+// the rider out of the ground.
+void RR_riderUpdate(Rider *r) {
+    Body *b = &r->body;
+    SurfaceInfo *tbl = D_8009F2B0;
+    f32 depth[5];           // how far each obj is into the ground
+    Vec3f spray;
+    Vec3f imp;
+    Vec3f ang;
+    Vec3f side;
+    Vec3f spin;
+    Vec3f front;            // the frame's front end
+    Vec3f rear;             // and its rear end
+    Vec3f front_arm;
+    Vec3f rear_arm;
+    Vec3f arm;
+    Vec3f n;
+    Vec3f vel;
+    Vec3f pos;
+    f32 hit = 0.0f;
+    f32 max_hit = -1.0f;
+    u16 was_off = r->unk7FA;
+    f32 h0;
+    f32 h1;
+    f32 a0;
+    f32 c0;
+    f32 a1;
+    f32 c1;
+    f32 a2;
+    f32 c2;
+    f32 a3;
+    f32 c3;
+    f32 a4;
+    f32 c4;
+    f32 d;
+    f32 k;
+    f32 max;
+    s32 which;
+    s32 i;
+
+    for (i = 0; i < 5; i++) {
+        r->unk5AC[i] = r->obj[i].surface;
+    }
+    r->unk7FC = 0;
+    RR_vec3Copy(&r->point[0].unk40, &r->point[0].unk34);
+    RR_vec3Copy(&r->point[1].unk40, &r->point[1].unk34);
+    RR_vec3Copy(&b->pos, &r->point[0].unk40);
+    a0 = r->params.unk30 * 0.5f;
+    c0 = r->params.unk1C;
+    r->point[0].unk40.x += a0 * b->axis_x.x - c0 * b->axis_z.x;
+    r->point[0].unk40.y += a0 * b->axis_x.y - c0 * b->axis_z.y;
+    r->point[0].unk40.z += a0 * b->axis_x.z - c0 * b->axis_z.z;
+    RR_vec3Copy(&b->pos, &r->point[1].unk40);
+    a1 = r->params.unk30 * -0.5f - r->unk548;
+    c1 = r->unk54C;
+    r->point[1].unk40.x += a1 * b->axis_x.x - c1 * b->axis_z.x;
+    r->point[1].unk40.y += a1 * b->axis_x.y - c1 * b->axis_z.y;
+    r->point[1].unk40.z += a1 * b->axis_x.z - c1 * b->axis_z.z;
+    RR_vec3Copy(&b->pos, &r->unk53C);
+    a2 = r->params.unk30 * -0.5f;
+    c2 = r->params.unk1C;
+    r->unk53C.x += a2 * b->axis_x.x - c2 * b->axis_z.x;
+    r->unk53C.y += a2 * b->axis_x.y - c2 * b->axis_z.y;
+    r->unk53C.z += a2 * b->axis_x.z - c2 * b->axis_z.z;
+    a3 = r->params.unk30 * 0.5f;
+    c3 = r->params.unk20;
+    front_arm.x = a3 * b->axis_x.x + c3 * b->axis_z.x;
+    front_arm.y = a3 * b->axis_x.y + c3 * b->axis_z.y;
+    front_arm.z = a3 * b->axis_x.z + c3 * b->axis_z.z;
+    a4 = r->params.unk30 * -0.5f;
+    c4 = r->params.unk24;
+    rear_arm.x = a4 * b->axis_x.x + c4 * b->axis_z.x;
+    rear_arm.y = a4 * b->axis_x.y + c4 * b->axis_z.y;
+    rear_arm.z = a4 * b->axis_x.z + c4 * b->axis_z.z;
+
+    // The front wheel.
+    r->obj[0].x = r->point[0].unk40.x * 4.0f;
+    r->obj[0].y = r->point[0].unk40.y * 4.0f;
+    r->obj[0].z = (b->pos.z + b->params.unk8) * 4.0f;
+    if (!r->unk7FA && RR_objUpdateGround(&r->obj[0])) {
+        h0 = r->obj[0].z * 0.25f;
+        h0 -= RR_clampF(r->unk858, 0.0f, 1.3f);
+        RR_vec3Copy(&r->obj[0].normal, &r->point[0].unk98);
+        depth[0] = h0 - (r->point[0].unk40.z - r->point[0].unk8);
+        RR_objCopy(&r->obj[0], &r->obj[3]);
+        RR_objCopy(&r->obj[0], &r->obj[2]);
+    } else {
+        r->point[0].unk98.x = 0.0f;
+        r->point[0].unk98.y = 0.0f;
+        r->point[0].unk98.z = 1.0f;
+        depth[0] = 0.0f;
+        h0 = r->point[0].unk40.z - r->point[0].unk8;
+        RR_objReset(&r->obj[3]);
+        RR_objReset(&r->obj[2]);
+    }
+    if (r->unk564 != NULL) {
+        h0 = r->unk564->body.pos.z + r->unk564->unk30;
+        r->point[0].unk98.x = 0.0f;
+        r->point[0].unk98.y = 0.0f;
+        r->point[0].unk98.z = 1.0f;
+        depth[0] = h0 - (r->point[0].unk40.z - r->point[0].unk8);
+    } else if (r->unk578) {
+        h0 = r->unk584;
+        r->point[0].unk98.x = 0.0f;
+        r->point[0].unk98.y = 0.0f;
+        r->point[0].unk98.z = 1.0f;
+        depth[0] = h0 - (r->point[0].unk40.z - r->point[0].unk8);
+    }
+
+    // The front end.
+    r->obj[3].normal.x = 0.0f;
+    r->obj[3].normal.y = 0.0f;
+    r->obj[3].normal.z = 1.0f;
+    RR_vec3Add(&b->pos, &front_arm, &front);
+    if (RR_vec3Dot(&r->point[0].unk98, &front_arm) < r->unk554 * 0.25f) {
+        r->obj[3].x = front.x * 4.0f;
+        r->obj[3].y = front.y * 4.0f;
+        r->obj[3].z = (b->pos.z + b->params.unk8) * 4.0f;
+        if (!r->unk7FA && RR_objUpdateGround(&r->obj[3])) {
+            depth[3] = r->obj[3].z * 0.25f - (front.z - r->params.unk28);
+            depth[3] -= RR_clampF(r->unk858, 0.0f, 1.3f);
+            RR_objCopy(&r->obj[3], &r->obj[2]);
+        } else {
+            depth[3] = 0.0f;
+            RR_objReset(&r->obj[2]);
+        }
+        if (r->unk570 != NULL) {
+            depth[3] = r->unk570->body.pos.z;
+            depth[3] -= front.z - r->params.unk28;
+        } else if (r->unk57E) {
+            depth[3] = r->unk590;
+            depth[3] -= front.z - r->params.unk28;
+        }
+    } else {
+        depth[3] = -10.0f;
+        RR_objInit(&r->obj[3]);
+    }
+
+    // The body.
+    r->obj[2].x = b->pos.x * 4.0f;
+    r->obj[2].y = b->pos.y * 4.0f;
+    r->obj[2].z = (b->pos.z + b->params.unk8) * 4.0f;
+    if (RR_objUpdateGround(&r->obj[2])) {
+        depth[2] = r->obj[2].z * 0.25f - (b->pos.z - b->params.unk4);
+        depth[2] -= RR_clampF(r->unk858, 0.0f, 1.3f);
+        if (r->unk7FA) {
+            h0 = r->obj[2].z * 0.25f;
+            depth[0] = h0 - (r->point[0].unk40.z - r->point[0].unk8);
+        }
+        r->unk7FA = 0;
+        RR_objCopy(&r->obj[2], &r->obj[4]);
+        RR_objCopy(&r->obj[2], &r->obj[1]);
+    } else {
+        r->unk7FA = 1;
+        h0 = 0.0f;
+        r->point[0].unk98.x = 0.0f;
+        r->point[0].unk98.y = 0.0f;
+        r->point[0].unk98.z = 1.0f;
+        depth[0] = 0.0f - (r->point[0].unk40.z - r->point[0].unk8);
+        depth[3] = 0.0f - (front.z - r->params.unk28);
+        depth[2] = 0.0f - (b->pos.z - b->params.unk4);
+        RR_objReset(&r->obj[4]);
+        RR_objReset(&r->obj[1]);
+    }
+    if (r->unk56C != NULL) {
+        depth[2] = r->unk56C->body.pos.z + r->unk56C->unk30;
+        depth[2] -= b->pos.z - b->params.unk4;
+    } else if (r->unk57C) {
+        depth[2] = r->unk58C;
+        depth[2] -= b->pos.z - b->params.unk4;
+    }
+
+    // The rear end.
+    r->obj[4].normal.x = 0.0f;
+    r->obj[4].normal.y = 0.0f;
+    r->obj[4].normal.z = 1.0f;
+    RR_vec3Add(&b->pos, &rear_arm, &rear);
+    if (RR_vec3Dot(&r->unkC4, &rear_arm) < r->unk558 * 0.25f) {
+        r->obj[4].x = rear.x * 4.0f;
+        r->obj[4].y = rear.y * 4.0f;
+        r->obj[4].z = (b->pos.z + b->params.unk8) * 4.0f;
+        if (r->unk7FA) {
+            depth[4] = 0.0f - (rear.z - r->params.unk2C);
+        } else if (RR_objUpdateGround(&r->obj[4])) {
+            depth[4] = r->obj[4].z * 0.25f - (rear.z - r->params.unk2C);
+            depth[4] -= RR_clampF(r->unk858, 0.0f, 1.3f);
+        } else {
+            depth[4] = 0.0f;
+        }
+        RR_objCopy(&r->obj[4], &r->obj[1]);
+        if (r->unk574 != NULL) {
+            depth[4] = r->unk574->body.pos.z + r->unk574->unk30;
+            depth[4] -= rear.z - r->params.unk2C;
+        } else if (r->unk580) {
+            depth[4] = r->unk594;
+            depth[4] -= rear.z - r->params.unk2C;
+        }
+    } else {
+        depth[4] = -10.0f;
+        RR_objInit(&r->obj[4]);
+    }
+
+    // The rear wheel.
+    r->obj[1].x = r->point[1].unk40.x * 4.0f;
+    r->obj[1].y = r->point[1].unk40.y * 4.0f;
+    r->obj[1].z = (b->pos.z + b->params.unk8) * 4.0f;
+    if (r->unk7FA) {
+        h1 = 0.0f;
+        depth[1] = 0.0f - (r->point[1].unk40.z - r->point[1].unk8);
+        r->unk550 = h1;
+        r->point[1].unk98.x = 0.0f;
+        r->point[1].unk98.y = 0.0f;
+        r->point[1].unk98.z = 1.0f;
+        r->obj[1].normal.x = 0.0f;
+        r->obj[1].normal.y = 0.0f;
+        r->obj[1].normal.z = 1.0f;
+    } else if (RR_objUpdateGround(&r->obj[1])) {
+        h1 = r->obj[1].z * 0.25f;
+        h1 -= RR_clampF(r->unk858, 0.0f, 1.3f);
+        r->unk550 = h1;
+        RR_vec3Copy(&r->obj[1].normal, &r->point[1].unk98);
+        depth[1] = h1 - (r->point[1].unk40.z - r->point[1].unk8);
+    } else {
+        h1 = r->point[1].unk40.z - r->point[1].unk8;
+        r->point[1].unk98.x = 0.0f;
+        r->point[1].unk98.y = 0.0f;
+        r->point[1].unk98.z = 1.0f;
+        depth[1] = 0.0f;
+        r->unk550 = h1;
+    }
+    if (r->unk568 != NULL) {
+        h1 = r->unk568->body.pos.z + r->unk568->unk30;
+        r->point[1].unk98.x = 0.0f;
+        r->point[1].unk98.y = 0.0f;
+        r->point[1].unk98.z = 1.0f;
+        depth[1] = h1 - (r->point[1].unk40.z - r->point[1].unk8);
+    } else if (r->unk57A) {
+        h1 = r->unk588;
+        r->point[1].unk98.x = 0.0f;
+        r->point[1].unk98.y = 0.0f;
+        r->point[1].unk98.z = 1.0f;
+        depth[1] = h1 - (r->point[1].unk40.z - r->point[1].unk8);
+    }
+
+    for (i = 0; i < 5; i++) {
+        if (10.0f < depth[i] && depth[2] < 8.0f) {
+            depth[i] = 0.0f;
+        }
+        if (r->unk818 && depth[i] < 0.0f) {
+            depth[i] = 0.0f;
+        }
+    }
+    d = sqrtf((r->point[0].unk40.x - r->point[1].unk40.x) * (r->point[0].unk40.x - r->point[1].unk40.x) +
+              (r->point[0].unk40.y - r->point[1].unk40.y) * (r->point[0].unk40.y - r->point[1].unk40.y));
+    r->unk4AC = -RR_angleWrap(RR_atan2Fast(h0 - h1, d));
+
+    // Just went off the ground's edge, or came back: move there and stop.
+    if (r->unk7FA != was_off) {
+        depth[2] = (depth[0] + depth[1]) * 0.5f;
+        b->pos.z += depth[2];
+        r->point[0].unk40.z += depth[2];
+        r->point[1].unk40.z += depth[2];
+        if (r->point[0].unk20 != 4 && r->point[1].unk20 != 4) {
+            if (r->unk100 == 2 && r->point[0].unkB0 == 0.0f && r->point[1].unkB0 == 0.0f) {
+                func_8003A578(r);
+            } else {
+                func_8003A550(r);
+            }
+        } else if (0.0f < r->unk4C8 || (r->unk100 == 9 && r->body.euler.y < -r->params.unk6C)) {
+            func_8003A5F8(r);
+        }
+        RR_eulerToQuat(&b->euler, &b->quat);
+        RR_quatToAxes(&b->quat, &b->axis_x, &b->axis_y, &b->axis_z);
+        return;
+    }
+
+    // The body hits the ground.
+    if (0.05f < depth[2]) {
+        RR_vec3Copy(&r->obj[2].normal, &n);
+        arm.x = r->obj[2].x * 0.25f - b->pos.x;
+        arm.y = r->obj[2].y * 0.25f - b->pos.y;
+        arm.z = r->obj[2].z * 0.25f - b->pos.z;
+        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[r->obj[2].surface].unk10 * 1.05f, 0);
+        if (hit < 0.0f) {
+            hit = 0.0f;
+        }
+        max_hit = (hit < max_hit) ? max_hit : hit;
+    }
+    if (0.15f < depth[2]) {
+        RR_vec3Scale(&n, &imp, hit);
+        RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
+        RR_vec3Cross(&arm, &imp, &ang);
+        RR_vec3Scale(&ang, &ang, 0.4f);
+        RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
+        RR_vec3Copy(&b->vel, &vel);
+        RR_vec3Cross(&b->ang_vel, &arm, &spin);
+        RR_vec3Add(&vel, &spin, &vel);
+        RR_vec3Reject(&vel, &n, &vel);
+        RR_vec3Normalize(&vel);
+        k = 0.8f;
+        RR_vec3Scale(&vel, &imp, -D_8009F260.unk30[b->params.unk24] * tbl[r->obj[2].surface].unk0[1]);
+        if (r->obj[2].surface != r->unk5AC[2] && RR_rand01() < k) {
+            RR_vec3Cross(&arm, &vel, &side);
+            if (b->speed < 10.0f) {
+                k = b->speed * 0.1f * k;
+            }
+            RR_vec3Scale(&imp, &imp, k * 10.0f);
+            func_8003AC7C(b, &imp, &side, 0);
+        }
+        RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
+        RR_vec3Cross(&arm, &imp, &ang);
+        RR_vec3Scale(&ang, &ang, 0.4f);
+        RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
+        if (func_800784B4(r->inst)) {
+            RR_vec3Copy(&b->pos, &pos);
+            pos.z -= b->params.unk4;
+            if (1.0f <= tbl[r->obj[2].surface].unk10) {
+                func_800789F4(&pos, &b->vel, &r->obj[2].normal, r->racer->unk26);
+            } else {
+                func_80078C5C(&pos, &b->vel, &r->obj[2].normal, r->obj[2].surface, r->racer->unk26);
+            }
+        }
+    }
+    // The front end hits the ground.
+    if (0.05f < depth[3]) {
+        RR_vec3Copy(&r->obj[3].normal, &n);
+        arm.x = r->obj[3].x * 0.25f - b->pos.x;
+        arm.y = r->obj[3].y * 0.25f - b->pos.y;
+        arm.z = r->obj[3].z * 0.25f - b->pos.z;
+        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[r->obj[3].surface].unk10 * 1.05f, 0);
+        max_hit = (hit < max_hit) ? max_hit : hit;
+    }
+    if (0.15f < depth[3]) {
+        RR_vec3Scale(&n, &imp, hit);
+        RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
+        RR_vec3Cross(&arm, &imp, &ang);
+        RR_vec3Scale(&ang, &ang, 0.4f);
+        RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
+        RR_vec3Copy(&b->vel, &vel);
+        RR_vec3Cross(&b->ang_vel, &arm, &spin);
+        RR_vec3Add(&vel, &spin, &vel);
+        RR_vec3Reject(&vel, &n, &vel);
+        RR_vec3Normalize(&vel);
+        k = 0.8f;
+        RR_vec3Scale(&vel, &imp, -D_8009F260.unk30[b->params.unk24] * tbl[r->obj[3].surface].unk0[1]);
+        if (r->obj[3].surface != r->unk5AC[3] && RR_rand01() < k) {
+            RR_vec3Cross(&arm, &vel, &side);
+            if (b->speed < 10.0f) {
+                k = b->speed * 0.1f * k;
+            }
+            RR_vec3Scale(&imp, &imp, k * 10.0f);
+            func_8003AC7C(b, &imp, &side, 0);
+        }
+        RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
+        RR_vec3Cross(&arm, &imp, &ang);
+        RR_vec3Scale(&ang, &ang, 0.4f);
+        RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
+        if (func_800784B4(r->inst)) {
+            RR_vec3Add(&arm, &b->pos, &pos);
+            if (1.0f <= tbl[r->obj[3].surface].unk10) {
+                func_800789F4(&pos, &b->vel, &r->obj[3].normal, r->racer->unk26);
+            } else {
+                func_80078C5C(&pos, &b->vel, &r->obj[3].normal, r->obj[3].surface, r->racer->unk26);
+            }
+        }
+    }
+    // The rear end hits the ground.
+    if (0.05f < depth[4]) {
+        RR_vec3Copy(&r->obj[4].normal, &n);
+        arm.x = r->obj[4].x * 0.25f - b->pos.x;
+        arm.y = r->obj[4].y * 0.25f - b->pos.y;
+        arm.z = r->obj[4].z * 0.25f - b->pos.z;
+        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[r->obj[4].surface].unk10 * 1.05f, 0);
+        max_hit = (hit < max_hit) ? max_hit : hit;
+    }
+    if (0.15f < depth[4]) {
+        RR_vec3Scale(&n, &imp, hit);
+        RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
+        RR_vec3Cross(&arm, &imp, &ang);
+        RR_vec3Scale(&ang, &ang, 0.4f);
+        RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
+        RR_vec3Copy(&b->vel, &vel);
+        RR_vec3Cross(&b->ang_vel, &arm, &spin);
+        RR_vec3Add(&vel, &spin, &vel);
+        RR_vec3Reject(&vel, &n, &vel);
+        RR_vec3Normalize(&vel);
+        k = 0.8f;
+        RR_vec3Scale(&vel, &imp, -D_8009F260.unk30[b->params.unk24] * tbl[r->obj[4].surface].unk0[1]);
+        if (r->obj[4].surface != r->unk5AC[4] && RR_rand01() < k) {
+            RR_vec3Cross(&arm, &vel, &side);
+            if (b->speed < 10.0f) {
+                k = b->speed * 0.1f * k;
+            }
+            RR_vec3Scale(&imp, &imp, k * 10.0f);
+            func_8003AC7C(b, &imp, &side, 0);
+        }
+        RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
+        RR_vec3Cross(&arm, &imp, &ang);
+        RR_vec3Scale(&ang, &ang, 0.4f);
+        RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
+        if (func_800784B4(r->inst)) {
+            RR_vec3Add(&arm, &b->pos, &pos);
+            if (1.0f <= tbl[r->obj[4].surface].unk10) {
+                func_800789F4(&pos, &b->vel, &r->obj[4].normal, r->racer->unk26);
+            } else {
+                func_80078C5C(&pos, &b->vel, &r->obj[4].normal, r->obj[4].surface, r->racer->unk26);
+            }
+        }
+    }
+
+    // Which part is deepest?
+    which = 0;
+    max = depth[0];
+    for (i = 1; i < 5; i++) {
+        if (max < depth[i]) {
+            which = i;
+            max = depth[i];
+        }
+    }
+    if (25.0f < max_hit) {
+        func_80056824(r, max_hit);
+    }
+    if (which != 0 && which != 1) {
+        if (max < -0.3f) {
+            r->point[0].unk24 = 4;
+            r->point[1].unk24 = 4;
+            r->unk55C = -0.3f;
+            r->unk560 = -0.3f;
+            r->unk104 = 8;
+            return;
+        }
+        if (which == 2 && (r->point[0].unk20 == 2 || r->point[1].unk20 == 2 || r->unk564 != NULL ||
+                           r->unk568 != NULL || r->unk578 || r->unk57A)) {
+            b->ang_impulse.x -= b->axis_x.x * b->params.inertia.x * b->euler.x;
+            b->ang_impulse.y -= b->axis_x.y * b->params.inertia.x * b->euler.x;
+            b->ang_impulse.z -= b->axis_x.z * b->params.inertia.x * b->euler.x;
+            RR_vec3Copy(&b->pos, &pos);
+            pos.z -= b->params.unk4;
+            if (func_800784B4(r->inst) && (g_frame_count + r->racer->unk0) % (D_800A4F24 + 1) == 0) {
+                if (1.0f <= tbl[r->obj[2].surface].unk10) {
+                    func_80078588(&pos, &b->vel, &r->obj[2].normal, r->racer->unk26);
+                } else {
+                    func_8007880C(&pos, &b->vel, &r->obj[2].normal, r->obj[2].surface, r->racer->unk26);
+                }
+            }
+            func_80057A24(r);
+        } else {
+            r->unk7FC = 1;
+            r->point[0].unk24 = 4;
+            r->point[1].unk24 = 4;
+            // Inferred: max isn't read again, so egcs drops this, but it separates the two uses of 4 below.
+            if (r->unk7F6) {
+                max = 0.0f;
+            }
+            if (!r->unk7F6) {
+                func_80063B7C(r->racer);
+                func_8003F0E8(r);
+            }
+            if (which == 2) {
+                if (r->unk7F6 == 1) {
+                    r->unk104 = 13;
+                }
+                RR_vec3Copy(&r->obj[2].normal, &n);
+                RR_vec3Scale(&n, &arm, -r->body.params.unk4);
+                if (func_800784B4(r->inst) && (g_frame_count + r->racer->unk0) % (D_800A4F24 + 1) == 0) {
+                    // The offset, not the position: the original's mistake.
+                    RR_vec3Add(&b->pos, &arm, &pos);
+                    if (1.0f <= tbl[r->obj[2].surface].unk10) {
+                        func_80078588(&arm, &b->vel, &n, r->racer->unk26);
+                    } else {
+                        func_8007880C(&arm, &b->vel, &n, r->obj[2].surface, r->racer->unk26);
+                    }
+                }
+            } else if (which == 4) {
+                if (r->unk7F6 == 1) {
+                    r->unk104 = 15;
+                }
+                depth[2] = depth[4];
+                RR_vec3Copy(&r->obj[4].normal, &n);
+                RR_vec3Copy(&rear_arm, &arm);
+                if (func_800784B4(r->inst) && (g_frame_count + r->racer->unk0) % (D_800A4F24 + 1) == 0) {
+                    RR_vec3Add(&rear_arm, &b->pos, &pos);
+                    if (1.0f <= tbl[r->obj[4].surface].unk10) {
+                        func_80078588(&pos, &b->vel, &n, r->racer->unk26);
+                    } else {
+                        func_8007880C(&pos, &b->vel, &n, r->obj[4].surface, r->racer->unk26);
+                    }
+                }
+            } else if (which == 3) {
+                if (r->unk7F6 == 1) {
+                    r->unk104 = 14;
+                }
+                depth[2] = depth[3];
+                RR_vec3Copy(&r->obj[3].normal, &n);
+                RR_vec3Copy(&front_arm, &arm);
+                if (func_800784B4(r->inst) && (g_frame_count + r->racer->unk0) % (D_800A4F24 + 1) == 0) {
+                    RR_vec3Add(&front_arm, &b->pos, &pos);
+                    if (1.0f <= tbl[r->obj[3].surface].unk10) {
+                        func_80078588(&pos, &b->vel, &n, r->racer->unk26);
+                    } else {
+                        func_8007880C(&pos, &b->vel, &n, r->obj[3].surface, r->racer->unk26);
+                    }
+                }
+            }
+        }
+    } else {
+        if (depth[0] < -0.3f) {
+            r->point[0].unk24 = 4;
+            depth[0] = 0.0f;
+        } else if (0.0f < depth[0] || which == 0) {
+            if (r->point[0].unk24 == 4) {
+                if (r->point[0].unk10 < fabsf(r->unk4B0) || r->point[0].unkC4) {
+                    func_80039FE8(&r->point[0]);
+                } else {
+                    r->point[0].unk24 = 2;
+                }
+                if (r->obj[0].surface == 13) {
+                    RR_vec3Copy(&r->point[0].unk40, &pos);
+                    func_80078C5C(&pos, &b->vel, &r->obj[0].normal, r->obj[0].surface, r->racer->unk26);
+                }
+            }
+        } else if (0.0f < r->unk4C8) {
+            r->point[0].unk24 = 4;
+            depth[0] = 0.0f;
+        }
+        if (depth[1] < -0.3f) {
+            r->point[1].unk24 = 4;
+            depth[1] = 0.0f;
+        } else if (0.0f < depth[1] || which == 1) {
+            if (r->point[1].unk24 == 4) {
+                if (r->point[1].unk10 < fabsf(r->unk4B0) || r->point[1].unkC4) {
+                    func_80039FE8(&r->point[1]);
+                } else {
+                    r->point[1].unk24 = 2;
+                }
+                if (r->obj[1].surface == 13) {
+                    RR_vec3Copy(&r->point[1].unk40, &pos);
+                    func_80078C5C(&pos, &b->vel, &r->obj[1].normal, r->obj[1].surface, r->racer->unk26);
+                }
+            }
+        }
+    }
+
+    if (0.15f < depth[0]) {
+        RR_vec3Copy(&r->point[0].unk58, &arm);
+        RR_vec3Copy(&r->point[0].unk98, &n);
+        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[r->obj[0].surface].unk10 * 0.85f, 0);
+        if (r->point[0].unk20 == 4) {
+            max_hit = RR_maxF(max_hit, hit);
+        }
+        RR_vec3Scale(&n, &imp, hit);
+        RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
+        RR_vec3Cross(&arm, &imp, &ang);
+        RR_vec3Scale(&ang, &ang, 0.3f);
+        RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
+        RR_vec3Copy(&b->vel, &vel);
+        RR_vec3Cross(&b->ang_vel, &arm, &spin);
+        RR_vec3Add(&vel, &spin, &vel);
+        k = fabsf(RR_vec3Dot(&r->unkD0, &vel));
+        if (0.0f < k) {
+            k /= RR_vec3Length(&vel);
+        }
+        RR_vec3Reject(&vel, &n, &vel);
+        RR_vec3Reject(&vel, &r->unkB8, &vel);
+        RR_vec3Normalize(&vel);
+        RR_vec3Scale(&vel, &imp, -r->point[0].unk18 * tbl[r->obj[0].surface].unk0[1]);
+        if (r->obj[0].surface != r->unk5AC[0] && RR_rand01() < k) {
+            RR_vec3Cross(&arm, &vel, &side);
+            if (b->speed < 10.0f) {
+                k *= b->speed * 0.1f;
+            }
+            RR_vec3Scale(&imp, &imp, k * 10.0f);
+            func_8003AC7C(b, &imp, &side, 0);
+        }
+        RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
+        RR_vec3Cross(&arm, &imp, &ang);
+        RR_vec3Scale(&ang, &ang, 0.3f);
+        RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
+        if (func_800784B4(r->inst)) {
+            RR_vec3Add(&b->pos, &arm, &pos);
+            if (1.0f <= tbl[r->obj[0].surface].unk10 && r->point[0].unk20 == 4) {
+                func_80078B34(&pos, &b->vel, &r->obj[0].normal, r->racer->unk26);
+            }
+        }
+        if (b->params.mass * 10.0f < hit && r->obj[0].surface == 13 && !r->unk7F6) {
+            func_80063B7C(r->racer);
+            func_8003F0E8(r);
+            r->unk858 = 1.25f;
+        }
+    }
+    if (0.15f < depth[1]) {
+        RR_vec3Copy(&r->point[1].unk58, &arm);
+        RR_vec3Copy(&r->point[1].unk98, &n);
+        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[r->obj[1].surface].unk10 * 0.85f, 0);
+        if (r->point[1].unk20 == 4) {
+            max_hit = RR_maxF(max_hit, hit);
+        }
+        RR_vec3Scale(&n, &imp, hit);
+        RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
+        RR_vec3Cross(&arm, &imp, &ang);
+        RR_vec3Scale(&ang, &ang, 0.3f);
+        RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
+        RR_vec3Copy(&b->vel, &vel);
+        RR_vec3Cross(&b->ang_vel, &arm, &spin);
+        RR_vec3Add(&vel, &spin, &vel);
+        k = fabsf(RR_vec3Dot(&r->unkD0, &vel));
+        if (0.0f < k) {
+            k /= RR_vec3Length(&vel);
+        }
+        RR_vec3Reject(&vel, &n, &vel);
+        RR_vec3Reject(&vel, &r->unkB8, &vel);
+        RR_vec3Normalize(&vel);
+        RR_vec3Scale(&vel, &imp, -r->point[1].unk18 * tbl[r->obj[1].surface].unk0[1]);
+        if (r->obj[1].surface != r->unk5AC[1] && RR_rand01() < k) {
+            RR_vec3Cross(&arm, &vel, &side);
+            if (b->speed < 10.0f) {
+                k *= b->speed * 0.1f;
+            }
+            RR_vec3Scale(&imp, &imp, k * 10.0f);
+            func_8003AC7C(b, &imp, &side, 0);
+        }
+        RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
+        RR_vec3Cross(&arm, &imp, &ang);
+        RR_vec3Scale(&ang, &ang, 0.3f);
+        RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
+        if (func_800784B4(r->inst)) {
+            RR_vec3Add(&b->pos, &arm, &pos);
+            if (1.0f <= tbl[r->obj[1].surface].unk10 && r->point[1].unk20 == 4) {
+                func_80078B34(&pos, &b->vel, &r->obj[1].normal, r->racer->unk26);
+            }
+        }
+        if (b->params.mass * 10.0f < hit && r->obj[1].surface == 13 && !r->unk7F6) {
+            func_80063B7C(r->racer);
+            func_8003F0E8(r);
+            r->unk858 = 1.25f;
+        }
+    }
+    if (150.0f < max_hit) {
+        func_80056724(r, max_hit);
+    }
+    func_8003A758(r, depth[0], depth[1], depth[2]);
+    RR_eulerToQuat(&b->euler, &b->quat);
+    RR_quatToAxes(&b->quat, &b->axis_x, &b->axis_y, &b->axis_z);
+    if (func_800784B4(r->inst) && (g_frame_count + r->racer->unk0) % (D_800A4F24 + 1) == 0) {
+        if (r->point[0].unk20 == 3) {
+            if (RR_randI(100) < 7) {
+                RR_vec3Scale(&r->unkB8, &spray, r->point[0].unk28 * -0.5f * r->point[0].unk4);
+                RR_vec3Add(&b->vel, &spray, &spray);
+                func_800786A8(&r->point[0].unk40, &spray, &r->point[0].unk98, r->obj[0].surface, r->racer->unk26);
+            }
+        } else if (r->point[0].unk20 == 2 && r->obj[0].surface != 5 && RR_randI(100) < 4) {
+            func_800786A8(&r->point[0].unk40, &b->vel, &r->point[0].unk98, r->obj[0].surface, r->racer->unk26);
+        }
+        if (r->point[1].unk20 == 3) {
+            if (RR_randI(100) < 7) {
+                RR_vec3Scale(&r->unkB8, &spray, r->point[1].unk28 * -0.5f * r->point[1].unk4);
+                RR_vec3Add(&b->vel, &spray, &spray);
+                func_800786A8(&r->point[1].unk40, &spray, &r->point[1].unk98, r->obj[1].surface, r->racer->unk26);
+            }
+        } else if (r->point[1].unk20 == 2 && r->obj[1].surface != 5 && RR_randI(100) < 4) {
+            func_800786A8(&r->point[1].unk40, &b->vel, &r->point[1].unk98, r->obj[1].surface, r->racer->unk26);
+        }
+    }
+}
 
 void func_8003D4BC(RiderPoint *p) {
     if (p->unk20 != 4 && p->unk8C.z < 0.0f) {
@@ -1413,8 +2013,6 @@ void func_8003DE8C(Rider *r) {
     RR_vec3Zero(&r->point[0].unk8C);
     RR_vec3Zero(&r->point[1].unk8C);
 }
-
-// Not matched yet (notes in nonmatching/rider.c); its constants:
 
 // The body's moment of inertia about axis n (kind != 0: the next step's axes).
 f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind) {
@@ -1804,11 +2402,11 @@ void func_8003EBC0(Rider *r) {
     r->unk598[2] = 0.0f;
     r->unk598[3] = 0.0f;
     r->unk598[4] = 0.0f;
-    r->unk5AC = 0.0f;
-    r->unk5B0 = 0.0f;
-    r->unk5B4 = 0.0f;
-    r->unk5B8 = 0.0f;
-    r->unk5BC = 0.0f;
+    r->unk5AC[0] = 0.0f;
+    r->unk5AC[1] = 0.0f;
+    r->unk5AC[2] = 0.0f;
+    r->unk5AC[3] = 0.0f;
+    r->unk5AC[4] = 0.0f;
     RR_objInit(&r->obj[0]);
     RR_objInit(&r->obj[1]);
     RR_objInit(&r->obj[2]);
