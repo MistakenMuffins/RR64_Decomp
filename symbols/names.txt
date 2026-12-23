@@ -156,3 +156,6 @@ obj_init = 0x80014604;
 obj_copy = 0x80014668;             // (src, dst)
 obj_find_cell = 0x800146C8;        // grid cell under the object; 0 if outside or empty
 obj_find_item = 0x800147D8;        // binary search of the cell's list by sub-cell key
+obj_find_ground = 0x80014A10;      // ground triangle under the object: height, normal, surface, colour
+obj_update_ground = 0x80014DE4;    // per-frame: cached triangle, previous one, then a grid search
+obj_update_ground_reset = 0x80015008; // (o, reset) forgets the cached triangles first

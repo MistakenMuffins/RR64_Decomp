@@ -6,12 +6,56 @@ egcs writes a few GNU-as/ELF-only directives that asn64 rejects:
   duplicate `func:` label (before .ent)  second copy dropped
   .local X + .comm X,n,a                 -> .lcomm X,n   (what SN's own cc1n64 writes)
   .comm X,n,a                            -> .comm X,n
+  .include "asm/nonmatchings/..."       inlined, converted from splat's GNU syntax
+                                         (INCLUDE_ASM; see convert_splat below)
+  .include "include/labels.inc"          dropped (GNU-as macros)
 Output uses CRLF line endings, which asn64 requires.
 
 Usage: python tools/sn_fixup.py in.s out.s
 """
+import os
 import re
 import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# spimdisasm's register names -> the plain numbers egcs writes.
+GPR = ["zero", "at", "v0", "v1", "a0", "a1", "a2", "a3",
+       "t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7",
+       "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7",
+       "t8", "t9", "k0", "k1", "gp", "sp", "fp", "ra"]
+FPR = ["fv0", "fv0f", "fv1", "fv1f", "ft0", "ft0f", "ft1", "ft1f",
+       "ft2", "ft2f", "ft3", "ft3f", "fa0", "fa0f", "fa1", "fa1f",
+       "ft4", "ft4f", "ft5", "ft5f", "fs0", "fs0f", "fs1", "fs1f",
+       "fs2", "fs2f", "fs3", "fs3f", "fs4", "fs4f", "fs5", "fs5f"]
+REGS = {n: f"${i}" for i, n in enumerate(GPR)}
+REGS["s8"] = "$30"
+REGS.update({n: f"$f{i}" for i, n in enumerate(FPR)})
+REG_RE = re.compile(r"\$(" + "|".join(sorted(REGS, key=len, reverse=True)) + r")\b")
+
+
+def convert_splat(path: str) -> list[str]:
+    """Turn one splat/spimdisasm function file into SN asn64 syntax."""
+    out: list[str] = []
+    text = open(os.path.join(ROOT, path), encoding="latin-1").read()
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s.startswith(("nonmatching ", ".include", ".section", ".set gp")):
+            continue
+        m = re.match(r"glabel\s+(\w+)", s)
+        if m:
+            name = m.group(1)
+            out += [f"\t.globl\t{name}", f"\t.ent\t{name}", f"{name}:"]
+            continue
+        m = re.match(r"endlabel\s+(\w+)", s)
+        if m:
+            out.append(f"\t.end\t{m.group(1)}")
+            continue
+        s = re.sub(r"(?<![\w$])\.L(\w+)", r"$L\1", s)   # .L800142BC -> $L800142BC
+        s = REG_RE.sub(lambda m: REGS[m.group(1)], s)
+        out.append(s if s.endswith(":") else "\t" + s)
+    return out
 
 
 def fixup(text: str) -> str:
@@ -20,6 +64,17 @@ def fixup(text: str) -> str:
     out: list[str] = []
     for line in text.splitlines():
         s = line.strip()
+        m = re.match(r'\.include\s+"([^"]+)"$', s)
+        if m:
+            inc = m.group(1)
+            if inc.startswith("asm/nonmatchings/"):
+                out += convert_splat(inc)
+            elif not inc.endswith("labels.inc"):
+                out.append(line)
+            continue
+        if s == ".section .text":
+            out.append("\t.text")
+            continue
         if re.match(r"\.(version|type|size|ident)\b", s):
             continue
         m = re.match(r"\.local\s+(\w+)$", s)

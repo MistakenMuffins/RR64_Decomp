@@ -76,7 +76,8 @@ segments:
       - [0x13470, c, vec]
       - [0x14E54, asm]
       - [0x15080, c, code_15080]
-      - [0x15610, asm]
+      - [0x159E4, c, code_159E4]
+      - [0x15C34, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

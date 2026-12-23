@@ -93,5 +93,6 @@ void vec3_copy(Vec3f *src, Vec3f *dst);
 s32 obj_find_cell(Obj *o);
 s32 obj_find_item(Obj *o);
 u16 obj_find_ground(Obj *o);
+s32 obj_update_ground(Obj *o);
 
 #endif

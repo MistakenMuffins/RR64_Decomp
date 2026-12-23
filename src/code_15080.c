@@ -1,5 +1,6 @@
-// Bit interleaving, object setup and grid lookup (0x80014480 - 0x80014A10).
+// Bit interleaving, object setup and grid lookup (0x80014480 - 0x80014DE4).
 #include "obj.h"
+#include "include_asm.h"
 
 // Gathers the even bits of x (0, 2, 4 ... 14) into one byte.
 u8 bits_even(u16 x) {
@@ -177,3 +178,6 @@ s32 obj_find_item(Obj *o) {
     o->key = key;
     return 1;
 }
+
+// Not matched yet; see nonmatching/obj_find_ground.c for the best attempt.
+INCLUDE_ASM("asm/nonmatchings/code_15080", obj_find_ground);

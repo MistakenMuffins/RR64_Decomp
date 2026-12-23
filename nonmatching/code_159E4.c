@@ -1,8 +1,8 @@
-// Per-frame ground update for grid objects (0x80014DE4 - 0x80015034).
-// Not in the build yet. obj_update_ground is 19 instructions off, all in the
+// obj_update_ground (0x80014DE4): best attempt so far. The build uses the
+// original assembly (INCLUDE_ASM in src/code_159E4.c). 19 instructions off, all in the
 // "found" block: the ROM loads h and the colour bytes in a different order and
 // registers (tried: h into a local first, add operand order, 3-byte struct copy,
-// local order). obj_update_ground_reset matches.
+// local order).
 #include "obj.h"
 
 // Keeps the object on the ground: re-tests the triangle it was on, then the
@@ -82,11 +82,3 @@ fail:
     return r;
 }
 
-// Same as obj_update_ground; with reset set, forgets the cached triangles first.
-void obj_update_ground_reset(Obj *o, u16 reset) {
-    if (reset) {
-        o->tri[0] = NULL;
-        o->prev_tri[0] = NULL;
-    }
-    obj_update_ground(o);
-}

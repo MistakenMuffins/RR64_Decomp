@@ -138,3 +138,13 @@ Found with the first function that reads globals (`obj_find_cell`): the ROM load
 flag egcs emits `lw $a3, x` and the assembler expands it with one register, which shifts register
 choice everywhere. With `-msplit-addresses` egcs splits the address itself. Everything matched
 before still matches with it.
+
+## INCLUDE_ASM (unmatched functions inside a C file)
+
+`INCLUDE_ASM("asm/nonmatchings/<file>", name);` (from `include/include_asm.h`)
+keeps a function as its original assembly. egcs copies the `.include` line
+into its output; `tools/sn_fixup.py` then inlines the splat file in SN syntax:
+comments and `nonmatching` lines dropped, `glabel`/`endlabel` turned into
+`.globl`/`.ent`/`.end`, `.L` labels into `$L`, and spimdisasm's register
+names (`$a0`, `$fv0`) into numbers. asn64 assembles it byte for byte; the
+first users were `obj_find_ground` and `obj_update_ground`.

@@ -54,7 +54,8 @@ $(BUILD)/src/%.egcs.s: src/%.c $(wildcard include/*.h)
 	@mkdir -p $(dir $@)
 	tools/egcs_cc.sh $< $@
 
-$(BUILD)/src/%.sn.s: $(BUILD)/src/%.egcs.s tools/sn_fixup.py
+# sn_fixup.py also inlines INCLUDE_ASM functions from asm/nonmatchings/.
+$(BUILD)/src/%.sn.s: $(BUILD)/src/%.egcs.s tools/sn_fixup.py $(wildcard asm/nonmatchings/*/*.s)
 	python3 tools/sn_fixup.py $< $@
 
 $(BUILD)/src/%.obj: $(BUILD)/src/%.sn.s
