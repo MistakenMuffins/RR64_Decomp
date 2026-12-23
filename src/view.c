@@ -270,7 +270,21 @@ void RR_mtxMul(Mtx *m) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/view", func_80016DE8);
+// Multiplies the current matrix by one built from a quaternion and a position.
+void func_80016DE8(Vec4f *q, Vec3f *pos) {
+    Gfx *gfx = g_gfx_head;
+    f32 mf[4][4];
+    Mtx *m = D_800B6550[g_gfx_buffer] + D_800B0810;
+
+    RR_quatToMatrix(q, pos, mf);
+    guMtxF2L(mf, m);
+    gSPMatrix(gfx++, m, 0);
+    g_gfx_head = gfx;
+    D_800B0810++;
+    if (D_8009DBE8 < D_800B0810) {
+        D_8009DBE8 = D_800B0810;
+    }
+}
 
 // Copies m into the matrix pool without loading it.
 void func_80016EA4(Mtx *m) {
