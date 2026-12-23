@@ -310,6 +310,14 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   the NULL return last.
 - **egcs moves a zero store through a struct pointer above a store to a global scalar**; the
   ROM doesn't, and source order can't put it back (park, `pool.c`).
+- **`ori` in an index** (`sll` by 5, then `ori 8`) is `tbl[r * 4 | 1]`, not `+ 1`. Indexing the
+  array each time beat a pointer local in that loop (63 → 10).
+- **Several return blocks in the ROM:** write early `return n;` statements.
+- **`lui` register order off:** read the global into a local before the stores
+  (`v = *p; A = p + 1; B = v;`). A counter read into a local can fix which register holds a
+  constant (`n = G; if (n == 0) { ...; n = 10; G = n; } else G = n - 1;`).
+- **Cartridge addresses like `D_B0F6C440`:** keep them extern symbols; an integer constant gives
+  `lui`+`ori` instead of `lui`+`addiu`.
 - **A parked function that owns all of a file's rodata** (and the C functions have none): no
   `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
   later moves the constants into C.
