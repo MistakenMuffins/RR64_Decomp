@@ -45,6 +45,8 @@ Windows host; WSL Ubuntu runs the toolchain. main segment vram = rom + 0x7FFFF40
 - ROM keeps `&b->count` in a register: `s32 *n = &b->unk2C;` and loop on `*n`. Local struct reached through a saved register: `T *hp = &h;`. Float compare load order: `a->z >= p.z` loads a->z first.
 - Float constant reused from a saved register: write the literal at each use. Float literals must round exactly (only the full build checks them).
 - A flag cleared in an outer loop's delay slot: make it the loop's first statement; `if (n) {...} n++;` not `if (n++)`. A load before a run of zero stores goes first in the source.
+- Field reloaded instead of kept in a register: a store to an address-taken local comes between (swap the two statements). Load before a branch both sides use: `rel = speed; if (c) rel -= x; else rel += x;`. Global array walked twice: pointer local initialised in the declarations. Two parameters with swapped saved registers: write the final store in both branches. `blez` to a final return block: `if (n <= 0) { ...; return a; } return b;`.
+- Big functions (2 KB and up) are realistic with egcs 1.1.0: RR_cpuAvoidTraffic (0xC50) went from 104 off to 0 in about 6 rounds. Get the logic and blocks right first, and don't park one for its size alone.
 - Time-box: a function still off after a handful of tries -> park it, move on.
 
 ## Rules

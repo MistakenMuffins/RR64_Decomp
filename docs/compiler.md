@@ -347,6 +347,17 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
   `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
   later moves the constants into C.
 
+- **A field the ROM reloads later instead of keeping in a register:** look for a store to an address-taken
+  local in between. `d = o->dist - pos; dist = speed;` forces the reload, the other order doesn't. That
+  swap was the last fix for `RR_cpuAvoidTraffic` (0xC50, the first function over 2 KB to match).
+- **A load before a branch that both sides use:** `rel = speed; if (c) rel -= x; else rel += x; dist = rel;`.
+- **A global array walked twice, its address set up early:** a pointer local initialised in the
+  declarations (`Traffic **list = D_800D76E0;`).
+- **Two parameters with swapped saved registers:** the use count is off by one. Writing the final store in
+  both if/else branches can fix it (egcs merges the tails).
+- **`mtc1 $zero` before a `mov.s`:** `jb = i; best = d; if (best == 0.0f)`.
+- **`blez` to a final return block:** `if (n <= 0) { ...; return a; } return b;`.
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`RR_objFindCell`): the ROM loads a global as
