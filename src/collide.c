@@ -714,14 +714,93 @@ f32 RR_sphereTriSweepTime(Vec3f *p, Vec3f *a, f32 r, Vec3f *v0, Vec3f *v1, Vec3f
     return -37.0f;
 }
 
-// Constants of the asm functions func_8004B2E4 - func_8004BF5C (rodata migration is off).
-const f32 D_80004C34 = 1.0f;
-const f32 D_80004C38 = -1.0f;
-const f32 D_80004C3C = 1.0f;
-const f32 D_80004C40 = 1.0f;
-const f32 D_80004C44 = 1.0f;
-const f32 D_80004C48 = 1.0f;
-const f32 D_80004C4C = -1.0f;
+// A body's spheres against an upright wall: bottom edge v0 - v1 (it may slope), height hgt. Applies
+// an impulse for each sphere that touches it and returns the largest one.
+f32 func_8004B2E4(Body *a, Vec3f *v0, Vec3f *v1, f32 hgt) {
+    BodySpheres *bs = &a->spheres;
+    s32 *n = &bs->count;
+    SphereSet *prev = &a->prev;
+    SphereSet *cur = &a->cur;
+    Hit h;
+    Hit *hp = &h;
+    Vec3f c, q, up, dir, nrm, w, d;
+    f32 depth;
+    f32 max = 0.0f;
+    f32 s;
+    s32 i;
+    f32 t, imp, dist, side, slope, inv, u, m, z;
+
+    s = side = 1.0f;
+    up.x = up.y = 0.0f;
+    up.z = 1.0f;
+    RR_vec3Sub(v1, v0, &dir);
+    RR_vec3Cross(&up, &dir, &nrm);
+    RR_vec3Normalize(&nrm);
+    RR_vec3Sub(&a->pos, v0, &w);
+    t = RR_vec3Dot(&w, &nrm);
+    if (t < 0.0f) {
+        s = -1.0f;
+    }
+    if (a->unk8 < t * s && a->unk8 < (t + RR_vec3Dot(&a->step, &nrm)) * s) {
+        return max;
+    }
+    if (a->unk188 == 0) {
+        RR_bodySpheresUpdate(a);
+    }
+    slope = dir.z;
+    dir.z = 0.0f;
+    inv = 1.0f / RR_vec3Normalize(&dir);
+    for (i = 0; i < *n; i++) {
+        t = RR_sphereWallSweepTime(&prev->p[i], &cur->p[i], bs->r[i], v0, v1, &depth);
+        if (0.0f <= t && t < 1.0f) {
+            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            RR_vec3Sub(&q, v0, &d);
+            u = RR_vec3Dot(&d, &dir) * inv;
+            m = bs->r[i] * inv;
+            if (0.0f - m <= u && u <= m + 1.0f) {
+                z = v0->z + slope * u;
+                if (z - bs->r[i] <= q.z && q.z <= z + hgt + bs->r[i]) {
+                    hp->t = t;
+                    RR_vec3Copy(&q, &c);
+                    hp->i = i;
+                    if (hp->t == 0.0f) {
+                        hp->depth = depth;
+                    } else {
+                        hp->depth = 0.0f;
+                    }
+                    RR_vec3Sub(&c, v0, &d);
+                    dist = RR_vec3Dot(&d, &nrm);
+                    side = 1.0f;
+                    if (dist < 0.0f) {
+                        side = -1.0f;
+                    }
+                    if (0.0f < s) {
+                        RR_vec3Copy(&nrm, &hp->normal);
+                    } else {
+                        hp->normal.x = -nrm.x;
+                        hp->normal.y = -nrm.y;
+                        hp->normal.z = 0.0f;
+                    }
+                    if (s != side) {
+                        dist = 0.0f;
+                    }
+                    hp->pos.x = c.x - hp->normal.x * dist * side;
+                    hp->pos.y = c.y - hp->normal.y * dist * side;
+                    hp->pos.z = c.z;
+                    imp = RR_bodyImpulse(a, hp, 1.02f);
+                    if (max < imp) {
+                        max = imp;
+                    }
+                }
+            }
+        }
+    }
+    return max;
+}
+
+// Constants of the asm functions func_8004B758 - func_8004BF5C (rodata migration is off).
 const f32 D_80004C50 = 1.0f;
 const f32 D_80004C54 = -1.0f;
 const f32 D_80004C58 = 0.5f;
@@ -737,8 +816,6 @@ const f32 D_80004C7C = -1.0f;
 const f32 D_80004C80 = 1.0f;
 const f32 D_80004C84 = 1.0f;
 const f32 D_80004C88 = -1.0f;
-
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004B2E4);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004B758);
 
