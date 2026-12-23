@@ -1,6 +1,4 @@
-// 2D and 3D vector helpers (0x80012870 - 0x80014254).
-// The original file may start earlier or run further; these are the
-// functions matched so far.
+// 2D and 3D vector helpers (0x80012870 - 0x8001447C). The original file may start earlier.
 
 #include "common.h"
 
@@ -610,3 +608,52 @@ s32 RR_vec2InTriangleUv(Vec2f *p, Vec2f *o, Vec2f *q, Vec2f *pt) {
     return 0;
 }
 
+// Distance of v from a plane (normal x, y, z and offset w); 0 within 1 of it.
+f32 func_80014254(Vec4f *p, Vec3f *v) {
+    f32 d = p->x * v->x + p->y * v->y + p->z * v->z + p->w;
+
+    if (d < 1.0f && d > -1.0f) {
+        return 0.0f;
+    }
+    return d;
+}
+
+// The same code again.
+f32 func_800142C4(Vec4f *p, Vec3f *v) {
+    f32 d = p->x * v->x + p->y * v->y + p->z * v->z + p->w;
+
+    if (d < 1.0f && d > -1.0f) {
+        return 0.0f;
+    }
+    return d;
+}
+
+// The same for a point in whole numbers.
+f32 func_80014334(Vec4f *p, Vec3s *v) {
+    f32 d = p->x * v->x + p->y * v->y + p->z * v->z + p->w;
+
+    if (d < 1.0f && d > -1.0f) {
+        return 0.0f;
+    }
+    return d;
+}
+
+// 1 if v is in front of the plane, or less than 1 behind it.
+s32 func_800143BC(Vec4f *p, Vec3s *v) {
+    f32 d = p->x * v->x + p->y * v->y + p->z * v->z + p->w;
+
+    if (d > -1.0f) {
+        return 1;
+    }
+    return 0;
+}
+
+// 1 if a and b point away from each other (dot product -0.01 or less).
+s32 func_8001442C(Vec3f *a, Vec3f *b) {
+    f32 d = a->x * b->x + a->y * b->y + a->z * b->z;
+
+    if (d > -0.01f) {
+        return 0;
+    }
+    return 1;
+}

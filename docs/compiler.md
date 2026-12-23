@@ -122,8 +122,7 @@ What has moved registers or instructions so far, when the logic was already righ
 - **Pointer temporaries** (`u8 *pc = p->cn;`) make egcs step the base pointer.
 - **Truncated literals.** 1/127 is `0.007874015f`, not `1.0f / 127.0f`.
 
-- **Plane dead zones** (0x80014254-0x8001447C, still assembly): `if (d < 1.0f && d > -1.0f) return 0.0f; return d;`,
-  with the plane as the first argument, gives `func_80014254`'s code in a test.
+- **Dead zones:** `if (d < 1.0f && d > -1.0f) return 0.0f; return d;` (`func_80014254`).
 - **Separate zero stores.** `x = 0.0f;` on its own line compiles to `sw $zero`; a chain
   `a = b = c = 0.0f;` loads 0 into a float register and uses `swc1`.
 - **Integer copies.** Fields copied with `lw`/`sw` (not `lwc1`/`swc1`) are integers, even if they
