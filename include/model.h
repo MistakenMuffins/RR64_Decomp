@@ -11,10 +11,17 @@ typedef struct Xform {
     s32 count;              // entries in the buffer this one belongs to
 } Xform; // 0x20
 
-// An object of a model file's tree; what follows depends on the type (Obj12 below, Obj11 and Obj13 in node.c).
+// An object of a model file's tree; what follows depends on the type (Obj12 and Obj13 below, Obj11 in node.c).
 typedef struct ModelObj {
     u32 type;
 } ModelObj;
+
+// Relative link to a child object; resolved to a pointer while walking.
+typedef struct ObjRef {
+    s32 offset;
+    s32 unk4;
+    void *ptr;
+} ObjRef;
 
 // A part of the model with its own transform.
 typedef struct Obj12 {
@@ -31,6 +38,20 @@ typedef struct Obj12 {
     Vec3f pos;      // 0x38
     u8 pad44[0x14];
 } Obj12;            // 0x58, followed by unk18 * 0x18 + unk20 * 0x10 bytes, then the children
+
+// The root of a model's tree.
+typedef struct Obj13 {
+    u32 type;
+    u8 pad4[8];
+    s16 count;      // 0xC
+    u8 padE[4];
+    u16 unk12;              // 0x12, index in g_view_far_scales
+    u8 pad14[4];
+    Vec4f rot;      // 0x18
+    Vec3f pos;      // 0x28
+    u8 pad34[0xC];
+    ObjRef children[1];     // 0x40
+} Obj13;
 
 // One entry of the node pool (node.c). Links are s16 offsets in 8-byte units.
 typedef struct Node {

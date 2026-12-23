@@ -52,8 +52,8 @@ void RR_linkPoolInit(void) {
     for (i = 0; i < D_800BC9A4 - 1; i++) {
         p[i].unk0 = NULL;
         p[i].unk4 = NULL;
-        p[i].unk8 = p[i].unkC = p[i].unk10 = p[i].pos.x = p[i].pos.y = p[i].pos.z = 0.0f;
-        p[i].unk14 = 1.0f;
+        p[i].rot.x = p[i].rot.y = p[i].rot.z = p[i].pos.x = p[i].pos.y = p[i].pos.z = 0.0f;
+        p[i].rot.w = 1.0f;
         p[i].unk24 = -1;
         p[i].unk26 = 0;
         p[i].prev = NULL;
@@ -61,10 +61,10 @@ void RR_linkPoolInit(void) {
     }
     D_8009DCA0[D_800BC9A4 - 1].unk0 = NULL;
     D_8009DCA0[D_800BC9A4 - 1].unk4 = NULL;
-    D_8009DCA0[D_800BC9A4 - 1].unk8 = D_8009DCA0[D_800BC9A4 - 1].unkC =
-        D_8009DCA0[D_800BC9A4 - 1].unk10 = D_8009DCA0[D_800BC9A4 - 1].pos.x = D_8009DCA0[D_800BC9A4 - 1].pos.y =
+    D_8009DCA0[D_800BC9A4 - 1].rot.x = D_8009DCA0[D_800BC9A4 - 1].rot.y =
+        D_8009DCA0[D_800BC9A4 - 1].rot.z = D_8009DCA0[D_800BC9A4 - 1].pos.x = D_8009DCA0[D_800BC9A4 - 1].pos.y =
         D_8009DCA0[D_800BC9A4 - 1].pos.z = 0.0f;
-    D_8009DCA0[D_800BC9A4 - 1].unk14 = 1.0f;
+    D_8009DCA0[D_800BC9A4 - 1].rot.w = 1.0f;
     D_8009DCA0[D_800BC9A4 - 1].unk24 = -1;
     D_8009DCA0[D_800BC9A4 - 1].unk26 = 0;
     D_8009DCA0[D_800BC9A4 - 1].prev = NULL;
@@ -91,10 +91,10 @@ void RR_linkFree(Link *p) {
         p->pos.z = zero;
         p->pos.y = zero;
         p->pos.x = zero;
-        p->unk10 = zero;
-        p->unkC = zero;
-        p->unk8 = zero;
-        p->unk14 = one;
+        p->rot.z = zero;
+        p->rot.y = zero;
+        p->rot.x = zero;
+        p->rot.w = one;
         p->next = next;
     }
 }

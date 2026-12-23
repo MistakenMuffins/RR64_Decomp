@@ -2,13 +2,6 @@
 #include "common.h"
 #include "model.h"
 
-// Relative link to a child object; resolved to a pointer while walking.
-typedef struct ObjRef {
-    s32 offset;
-    s32 unk4;
-    void *ptr;
-} ObjRef;
-
 typedef struct Obj11 {
     u32 type;
     u8 pad4[8];
@@ -16,17 +9,6 @@ typedef struct Obj11 {
     u8 padE[0x2A];
     ObjRef children[1];     // 0x38
 } Obj11;
-
-typedef struct Obj13 {
-    u32 type;
-    u8 pad4[8];
-    s16 count;      // 0xC
-    u8 padE[0xA];
-    Vec4f rot;      // 0x18
-    Vec3f pos;      // 0x28
-    u8 pad34[0xC];
-    ObjRef children[1];     // 0x40
-} Obj13;
 
 void RR_heapFree(s32, void *);
 void *RR_heapAlloc(s32, u32);

@@ -152,7 +152,9 @@ segments:
       - [0x6940, .rodata, game_thread]
       - [0x6954, rodata]    # three stray words ("e\x04he", "ap\x0c\0", 0x9666): end of the game thread file's rodata
       - [0x6960, .rodata, race_anim]
-      - [0x69E0, rodata]
+      - [0x69E0, .rodata, camera]
+      - [0x6BD4, rodata]    # three stray words (0x174, 0x2C000000, 0x96660000): end of the camera file's rodata
+      - [0x6BE0, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x1507C, textbin]    # 4 bytes (0xC): end of the vector file, not code
@@ -239,7 +241,9 @@ segments:
       - [0x5BAD4, textbin]    # 12 bytes ("_s\x04bank$", 0x94): end of the game thread file, not code
       - [0x5BAE0, c, race_anim]
       - [0x5CC0C, textbin]    # 4 bytes ("olet"): end of the race animation file, not code
-      - [0x5CC10, asm]
+      - [0x5CC10, c, camera]
+      - [0x60014, textbin]    # 12 bytes, "ace_object\x04.": end of the camera file, not code
+      - [0x60020, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

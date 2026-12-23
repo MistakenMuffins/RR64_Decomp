@@ -7,10 +7,7 @@
 typedef struct Link {
     void *unk0;
     void *unk4;
-    f32 unk8;
-    f32 unkC;
-    f32 unk10;
-    f32 unk14;
+    Vec4f rot;
     Vec3f pos;              // 0x18
     s16 unk24;
     s16 unk26;

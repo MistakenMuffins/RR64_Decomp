@@ -44,7 +44,8 @@ typedef struct Obstacle {
 typedef struct Prop {
     s32 unk0;
     s32 unk4;
-    s32 unk8;
+    u16 unk8;
+    u8 padA[2];
     s32 unkC;
     u8 pad10[8];
     Body body;
