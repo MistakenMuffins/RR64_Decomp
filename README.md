@@ -3,6 +3,8 @@
 A matching decompilation of Road Rash 64 (N64, USA v1.0): C source that compiles
 with the original compiler to a ROM identical, byte for byte, to the retail game.
 
+Using AI tools to help speed up the decoding and decomp'ing process while utilizing claude
+
 **No game code, assets or ROM are included.** You need your own copy of the game.
 
 [![Progress map: every function, sized by bytes, green matched, amber parked, grey not started](docs/progress.svg)](https://mistakenmuffins.github.io/RR64_Decomp/progress.html)
