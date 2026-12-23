@@ -160,3 +160,25 @@ Two instructions need more than renaming, because asn64 reads them differently:
 
 - `div $zero, a, b` is asn64's checking macro, so it is written `div a, b`.
 - `break n` gets its code in different bits, so it is written as a `.word`.
+
+## Display-list writers: a compiler difference (2026-12-23)
+
+Seven functions in `view.c` that write Gfx commands don't match, and the cause is
+in the compiler, not the source:
+
+- **What the ROM does.** Loads of scalar globals move above stores through the Gfx
+  pointer. In `mtx_load_quat`, for example, the matrix counter is read before `w0` is
+  written, and `D_8009DBE8` between `w0` and `w1`. Array loads such as
+  `D_800B6550[g_gfx_buffer]` stay below the stores. That is exactly GCC's later
+  "a fixed-address scalar can't alias a varying struct access" rule
+  (`fixed_scalar_and_varying_struct_p`, from gcc 2.95).
+- **What our egcs 1.1.2 does.** It never moves a load above a store through an
+  unknown pointer. The `-dS` dump shows the load depending on both Gfx stores (which
+  are `mem/s`) even with a plain `symbol_ref` address. Nothing changes this:
+  `-fstrict-aliasing`, `-fargument-noalias(-global)`, scheduling flags, without
+  `-msplit-addresses`, the pointer as a parameter, a `const` global, a struct field
+  or an array element.
+- **So:** the original compiler had that alias rule. It was most likely a later SN
+  `ccn64` built on egcs/gcc 2.95, which would otherwise schedule like egcs 1.1.2.
+  Testing a gcc 2.95-based MIPS compiler is the next step. Until then these
+  functions stay as asm (`nonmatching/view.c`).
