@@ -800,24 +800,161 @@ f32 func_8004B2E4(Body *a, Vec3f *v0, Vec3f *v1, f32 hgt) {
     return max;
 }
 
-// Constants of the asm functions func_8004B758 - func_8004BF5C (rodata migration is off).
-const f32 D_80004C50 = 1.0f;
-const f32 D_80004C54 = -1.0f;
-const f32 D_80004C58 = 0.5f;
-const f32 D_80004C5C = -0.5f;
-const f32 D_80004C60 = 1.0f;
-const f32 D_80004C64 = 0.25f;
-const f32 D_80004C68 = 1.0f;
-const f32 D_80004C6C = 1.0f;
-const f32 D_80004C70 = 1.0f;
-const f32 D_80004C74 = -1.0f;
+// The rider's version of func_8004B2E4, over five spheres: the body, the two contact points and two
+// along the body's x axis. Spheres 1 and 2 see the wall 0.25 lower. A loose rider coming over the top
+// is thrown up and over once (unk818), noting the top's height (unk578 - unk594).
+f32 func_8004B758(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt) {
+    Body *b = &rd->body;
+    Hit h;
+    Hit *hp = &h;
+    Vec3f prev[5];
+    Vec3f cur[5];
+    f32 radii[5];
+    Vec3f iv, c, q, up, dir, nrm, w, d, old;
+    f32 depth;
+    f32 s;
+    f32 max = 0.0f;
+    s32 i;
+    f32 slope, inv, full;
+    f32 t, imp, dist, side, u, m, x;
+
+    s = side = 1.0f;
+    up.x = up.y = 0.0f;
+    up.z = 1.0f;
+    RR_vec3Sub(v1, v0, &dir);
+    RR_vec3Cross(&up, &dir, &nrm);
+    RR_vec3Normalize(&nrm);
+    RR_vec3Sub(&rd->body.pos, v0, &w);
+    t = RR_vec3Dot(&w, &nrm);
+    if (t < 0.0f) {
+        s = -1.0f;
+    }
+    if (b->unk8 < t * s && b->unk8 < (t + RR_vec3Dot(&rd->body.step, &nrm)) * s) {
+        return max;
+    }
+    RR_vec3Copy(&b->pos, &prev[0]);
+    RR_vec3Copy(&b->pos_next, &cur[0]);
+    radii[0] = b->unk4;
+    RR_vec3Copy(&rd->point[0].unk40, &prev[1]);
+    RR_vec3Copy(&rd->point[0].unk4C, &cur[1]);
+    radii[1] = rd->point[0].unk8;
+    RR_vec3Copy(&rd->point[1].unk40, &prev[2]);
+    RR_vec3Copy(&rd->point[1].unk4C, &cur[2]);
+    radii[2] = rd->point[1].unk8;
+    prev[3].x = rd->unk3C * 0.5f * b->axis_x.x + rd->unk2C * b->axis_z.x;
+    prev[3].y = rd->unk3C * 0.5f * b->axis_x.y + rd->unk2C * b->axis_z.y;
+    prev[3].z = rd->unk3C * 0.5f * b->axis_x.z + rd->unk2C * b->axis_z.z;
+    RR_vec3Add(&prev[3], &b->pos, &prev[3]);
+    RR_vec3Copy(&rd->unk524, &cur[3]);
+    radii[3] = rd->unk34;
+    x = rd->unk3C * -0.5f;
+    prev[4].x = x * b->axis_x.x + rd->unk30 * b->axis_z.x;
+    prev[4].y = x * b->axis_x.y + rd->unk30 * b->axis_z.y;
+    prev[4].z = x * b->axis_x.z + rd->unk30 * b->axis_z.z;
+    RR_vec3Add(&prev[4], &b->pos, &prev[4]);
+    RR_vec3Copy(&rd->unk530, &cur[4]);
+    radii[4] = rd->unk38;
+    slope = dir.z;
+    dir.z = 0.0f;
+    inv = 1.0f / RR_vec3Normalize(&dir);
+    full = hgt;
+    for (i = 0; i < 5; i++) {
+        if (i == 1 || i == 2) {
+            hgt = full - 0.25f;
+        } else {
+            hgt = full;
+        }
+        t = RR_sphereWallSweepTime(&prev[i], &cur[i], radii[i], v0, v1, &depth);
+        if (0.0f <= t && t < 1.0f) {
+            q.x = prev[i].x + t * (cur[i].x - prev[i].x);
+            q.y = prev[i].y + t * (cur[i].y - prev[i].y);
+            q.z = prev[i].z + t * (cur[i].z - prev[i].z);
+            RR_vec3Sub(&q, v0, &d);
+            u = RR_vec3Dot(&d, &dir) * inv;
+            m = radii[i] * inv;
+            if (0.0f - m <= u && u <= m + 1.0f) {
+                if (v0->z + slope * u - radii[i] <= q.z && q.z <= v0->z + slope * u + hgt + radii[i]) {
+                    hp->t = t;
+                    RR_vec3Copy(&q, &c);
+                    hp->i = i;
+                    if (hp->t == 0.0f) {
+                        hp->depth = depth;
+                    } else {
+                        hp->depth = 0.0f;
+                    }
+                    RR_vec3Sub(&c, v0, &d);
+                    dist = RR_vec3Dot(&d, &nrm);
+                    side = 1.0f;
+                    if (dist < 0.0f) {
+                        side = -1.0f;
+                    }
+                    if (0.0f < s) {
+                        RR_vec3Copy(&nrm, &hp->normal);
+                    } else {
+                        hp->normal.x = -nrm.x;
+                        hp->normal.y = -nrm.y;
+                        hp->normal.z = 0.0f;
+                    }
+                    if (s != side) {
+                        dist = 0.0f;
+                    }
+                    hp->pos.x = c.x - hp->normal.x * dist * side;
+                    hp->pos.y = c.y - hp->normal.y * dist * side;
+                    hp->pos.z = c.z;
+                    if (v0->z + slope * u + hgt < b->pos.z + D_800A2174
+                        && (RR_vec3Dot(&rd->unkB8, &hp->normal) <= D_800A2188 || v0->z + slope * u + hgt < b->pos.z)
+                        && func_80048A1C(rd)) {
+                        if (rd->unk818 != 0) {
+                            continue;
+                        }
+                        imp = -RR_vec3Dot(&rd->body.vel, &hp->normal);
+                        if (imp < 0.0f) {
+                            imp = 0.0f;
+                        }
+                        imp = D_800A2170 + D_800A216C * imp;
+                        imp *= b->mass;
+                        rd->unk578 = 1;
+                        rd->unk584 = v0->z + slope * u + hgt;
+                        rd->unk57E = 1;
+                        rd->unk590 = v0->z + slope * u + hgt;
+                        rd->unk57C = 1;
+                        rd->unk58C = v0->z + slope * u + hgt;
+                        rd->unk57A = 1;
+                        rd->unk588 = v0->z + slope * u + hgt;
+                        rd->unk580 = 1;
+                        rd->unk594 = v0->z + slope * u + hgt;
+                        hp->normal.z = D_800A2168;
+                        RR_vec3Normalize(&hp->normal);
+                        RR_vec3Scale(&hp->normal, &iv, imp);
+                        RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
+                        rd->unk818 = 1;
+                    } else if (i == 0) {
+                        if (func_800784B4(rd->inst)) {
+                            func_80078588(&hp->pos, &b->vel, &hp->normal, rd->racer->unk26);
+                        }
+                        RR_vec3Copy(&b->impulse, &old);
+                        imp = RR_bodyImpulse(b, hp, 1.02f);
+                        RR_vec3Sub(&b->impulse, &old, &iv);
+                        RR_vec3Add(&rd->unkF4, &iv, &rd->unkF4);
+                    } else {
+                        imp = RR_bodyImpulse(b, hp, 1.02f);
+                    }
+                    if (max < imp) {
+                        max = imp;
+                    }
+                }
+            }
+        }
+    }
+    return max;
+}
+
+// Constants of the asm function func_8004BF5C (rodata migration is off).
 const f32 D_80004C78 = 1.0f;
 const f32 D_80004C7C = -1.0f;
 const f32 D_80004C80 = 1.0f;
 const f32 D_80004C84 = 1.0f;
 const f32 D_80004C88 = -1.0f;
-
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004B758);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004BF5C);
 
