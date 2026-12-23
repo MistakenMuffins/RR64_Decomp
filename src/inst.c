@@ -1,5 +1,5 @@
 // Instance pool: 0x148-byte entries on a free list, linked lists of them and LOD selection
-// (0x8001B600 - 0x8001BCF0). RR_instPoolInit doesn't match yet; attempt in nonmatching/inst.c.
+// (0x8001B600 - 0x8001BCF0).
 #include "common.h"
 #include "include_asm.h"
 
@@ -52,7 +52,59 @@ void RR_vec4Copy(Vec4f *src, Vec4f *dst);
 void RR_vec4Add(Vec4f *a, Vec4f *b, Vec4f *out);
 
 // Clears the pool and chains every entry onto the free list.
-INCLUDE_ASM("asm/nonmatchings/inst", RR_instPoolInit);
+
+void RR_instPoolInit(void) {
+    u32 i;
+    s32 j;
+
+    if (g_inst_pool != NULL) {
+        RR_heapFree(0, g_inst_pool);
+    }
+    g_inst_pool = RR_heapAlloc(0, g_inst_count * sizeof(Inst));
+    g_inst_free = g_inst_pool;
+    for (i = 0; i < g_inst_count - 1; i++) {
+        g_inst_pool[i].type = 0;
+        g_inst_pool[i].unk4 = 0;
+        RR_vec4Zero(&g_inst_pool[i].unk18);
+        g_inst_pool[i].model = NULL;
+        g_inst_pool[i].lod = 0;
+        g_inst_pool[i].shared = 0;
+        for (j = 0; j < 4; j++) {
+            g_inst_pool[i].unk5C[j].a = NULL;
+            g_inst_pool[i].unk5C[j].b = NULL;
+        }
+        for (j = 0; j < 3; j++) {
+            g_inst_pool[i].lods[j] = NULL;
+            g_inst_pool[i].unk50[j] = NULL;
+            g_inst_pool[i].unk4A[j] = 0;
+        }
+        for (j = 0; j < 4; j++) {
+            g_inst_pool[i].lod_dist[j] = 0;
+        }
+        g_inst_pool[i].prev = NULL;
+        g_inst_pool[i].next = &g_inst_pool[i + 1];
+    }
+    g_inst_pool[g_inst_count - 1].type = 0;
+    g_inst_pool[g_inst_count - 1].unk4 = 0;
+    RR_vec4Zero(&g_inst_pool[i].unk18);
+    g_inst_pool[g_inst_count - 1].model = NULL;
+    g_inst_pool[g_inst_count - 1].lod = 0;
+    g_inst_pool[g_inst_count - 1].shared = 0;
+    for (j = 0; j < 4; j++) {
+        g_inst_pool[g_inst_count - 1].unk5C[j].a = NULL;
+        g_inst_pool[g_inst_count - 1].unk5C[j].b = NULL;
+    }
+    for (j = 0; j < 3; j++) {
+        g_inst_pool[g_inst_count - 1].lods[j] = NULL;
+        g_inst_pool[g_inst_count - 1].unk50[j] = NULL;
+        g_inst_pool[g_inst_count - 1].unk4A[j] = 0;
+    }
+    for (j = 0; j < 4; j++) {
+        g_inst_pool[g_inst_count - 1].lod_dist[j] = 0;
+    }
+    g_inst_pool[g_inst_count - 1].prev = NULL;
+    g_inst_pool[g_inst_count - 1].next = NULL;
+}
 
 void RR_instFree(Inst *p) {
     Inst *head;
