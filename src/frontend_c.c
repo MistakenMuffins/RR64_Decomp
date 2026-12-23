@@ -258,7 +258,7 @@ void RR_codeRewardRender(void) {
 }
 
 // Strings the ROM has between the two screens' constants: the options pages' text and the buttons
-// for it, used only from .data (still asm; D_800025F8 also from frontend_e.c).
+// for it, used only from .data (still asm; D_800025F8 also from frontend_d.c).
 const char D_800024D0[] = "Control Setup";
 const char D_800024E0[] = "Show Team Credits";
 const char D_800024F4[] = "  Elsewhere:";

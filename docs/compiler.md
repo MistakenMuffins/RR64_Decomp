@@ -220,7 +220,7 @@ What has moved registers or instructions so far, when the logic was already righ
 - **`li 2` in a `beqz` delay slot, then `li 1`:** `s32 pic = 2; if (roll < 50) pic = 1;`
   (the ternary and if/else forms don't match).
 - **The ROM shares one register for `lui %hi` and an `lbu` value:** the global is one byte. Declare it
-  `extern u8 g_cont_pattern;` (`frontend_e.c`); see "-G1".
+  `extern u8 g_cont_pattern;` (`frontend_d.c`); see "-G1".
 - **A jump table makes the C file's rodata 8-aligned** (egcs emits `.align 3`).
 - **Identical string literals are merged within one C file**, so functions sharing a literal
   have to be in the same file.

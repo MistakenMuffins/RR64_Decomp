@@ -24,7 +24,7 @@ D_B1E08690_end = 0xB1E0A7B0;
 
 /* " CONTINUE" in src/frontend_b.c's rodata: the later screens (still asm) use the same string. */
 D_800016FC = 0x800016FC;
-/* RR_optionsMenuRender's strings in src/frontend_c.c's rodata, also used by the later screens (still asm):
+/* RR_optionsMenuRender's strings in src/frontend_c.c's rodata, also used by the later screens (asm, and the pause menu in src/frontend_d.c):
    "High Res", "%d", " BACK" and " DONE". */
 D_80002620 = 0x80002620;
 D_8000262C = 0x8000262C;
