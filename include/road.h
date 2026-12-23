@@ -5,6 +5,24 @@
 #include "common.h"
 #include "body.h"
 
+// How a kind of roadside object or vehicle collides. Sizes in centimetres.
+typedef struct DfSub {
+    u8 pad0[6];
+    s16 unk6;               // width
+    s16 unk8;               // depth
+    s16 unkA;               // height
+    u16 unkC;               // set: a box, else an upright cylinder
+    u16 unkE;               // 0xDEAD: not solid, sets off a bike event instead
+} DfSub;
+
+typedef struct DfEnt {
+    u8 pad0[3];
+    u8 unk3;
+    u8 unk4;
+    u8 pad5[3];
+    DfSub sub;
+} DfEnt;
+
 // A vehicle on the road (0x360 bytes, from a pool: pool.c).
 typedef struct Traffic {
     s32 unk0;
@@ -23,7 +41,9 @@ typedef struct Traffic {
     Body body;
     u8 pad_body[0x334 - 0x44 - sizeof(Body)];
     u16 unk334;
-    u8 pad336[0x1A];
+    u8 pad336[2];
+    CollideNode link;       // in the moving grid
+    u8 pad344[0xC];
     s32 unk350;             // its engine sound playing (-1: none)
     s32 unk354;             // and which sound that is
     f32 unk358;             // squared distance to beat for the passing-by sound
@@ -44,18 +64,20 @@ typedef struct Obstacle {
 typedef struct Prop {
     s32 unk0;
     s32 unk4;
-    u16 unk8;
+    u16 unk8;               // set: can be hit
     u8 padA[2];
     s32 unkC;
-    u8 pad10[8];
+    s32 unk10;              // 2: knocked over
+    u8 pad14[4];
     Body body;
     u8 pad_body[0x304 - 0x18 - sizeof(Body)];
     s32 unk304;             // picks the animation of type 3 (1 or not)
     u8 pad308[8];
     f32 unk310;             // animation time
-    u8 pad314[0x10];
+    u8 pad314[0xC];
+    f32 unk320;             // > 0: still standing
     f32 unk324;             // height
-    u8 pad328[0x18];
+    CollideNode link[2];    // in the moving grid, in the static grid
     struct Prop *next;
     s32 unk344;
 } Prop;
@@ -63,10 +85,13 @@ typedef struct Prop {
 typedef char Traffic_size_check[(sizeof(Traffic) == 0x360) ? 1 : -1];
 typedef char Traffic_body_check[((u32)&((Traffic *)0)->body == 0x44) ? 1 : -1];
 typedef char Traffic_unk334_check[((u32)&((Traffic *)0)->unk334 == 0x334) ? 1 : -1];
+typedef char Traffic_link_check[((u32)&((Traffic *)0)->link == 0x338) ? 1 : -1];
+typedef char Prop_link_check[((u32)&((Prop *)0)->link == 0x328) ? 1 : -1];
 typedef char Traffic_unk350_check[((u32)&((Traffic *)0)->unk350 == 0x350) ? 1 : -1];
 typedef char Obstacle_size_check[(sizeof(Obstacle) == 0x20) ? 1 : -1];
 typedef char Prop_size_check[(sizeof(Prop) == 0x348) ? 1 : -1];
 
+extern DfEnt *D_800DF210[];
 extern s32 D_800A6528;      // vehicle count
 extern Traffic *D_800D76E0[];
 extern Obstacle *D_800A6400;      // all obstacles

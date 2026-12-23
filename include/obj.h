@@ -35,9 +35,11 @@ typedef struct GridBlock {
 } GridBlock;
 
 typedef struct GridCellData {
-    u8 pad0[0x10];
+    u8 pad0[0xE];
+    u16 unkE;
     s32 block_offset;
-    u8 pad14[8];
+    s32 wall_offset;        // to an 8 x 8 table of WallList offsets, 0 = no walls
+    u8 pad18[4];
     f32 origin_x;
     f32 origin_y;
 } GridCellData;

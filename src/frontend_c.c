@@ -1543,7 +1543,7 @@ s32 RR_pakScan(void);
 s32 RR_saveSlotInfo(s32 slot, char *name, s32 *a, s32 *b);
 s32 RR_saveRead(s32 slot, PlayerInfo *data);
 void RR_pakReinit(void);
-void func_8005F480(PlayerInfo *p);
+void RR_playerInfoReset(PlayerInfo *p);
 void func_800561D0(void);
 void func_8000B8BC(void);
 
@@ -1708,7 +1708,7 @@ void RR_gameSelectRender(void) {
     if (g_menu_input[0] & 5) {
         if (err == 1) {
             D_8009ED1C = 0;
-            func_8005F480(&D_800D6A40);
+            RR_playerInfoReset(&D_800D6A40);
             RR_strCopy(D_800D6A40.name, "Player 1");
             D_800D6A40.money = 2000;
             D_800D6A40.gang = 8;
@@ -1723,7 +1723,7 @@ void RR_gameSelectRender(void) {
             if (D_8009ED1C != 0) {
                 D_8009ED1C = 0;
             } else if (D_8009E128 == 0) {
-                func_8005F480(&D_800D6A40);
+                RR_playerInfoReset(&D_800D6A40);
                 RR_strCopy(D_800D6A40.name, "Player 1");
                 D_800D6A40.money = 2000;
                 D_800D6A40.gang = 8;
@@ -1739,7 +1739,7 @@ void RR_gameSelectRender(void) {
     } else if (g_menu_input[0] & 2) {
         if (err == 10 || err == 5) {
             D_8009ED1C = 0;
-            func_8005F480(&D_800D6A40);
+            RR_playerInfoReset(&D_800D6A40);
             RR_strCopy(D_800D6A40.name, "Player 1");
             D_800D6A40.money = 2000;
             D_800D6A40.gang = 8;

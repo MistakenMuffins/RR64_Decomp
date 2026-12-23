@@ -1227,13 +1227,13 @@ void RR_riderUpdate(Rider *r) {
         RR_objReset(&r->obj[3]);
         RR_objReset(&r->obj[2]);
     }
-    if (r->unk564 != NULL) {
-        h0 = r->unk564->body.pos.z + r->unk564->unk30;
+    if (r->unk564[0] != NULL) {
+        h0 = r->unk564[0]->body.pos.z + r->unk564[0]->unk30;
         r->point[0].unk98.x = 0.0f;
         r->point[0].unk98.y = 0.0f;
         r->point[0].unk98.z = 1.0f;
         depth[0] = h0 - (r->point[0].unk40.z - r->point[0].unk8);
-    } else if (r->unk578) {
+    } else if (r->unk578[0]) {
         h0 = r->unk584;
         r->point[0].unk98.x = 0.0f;
         r->point[0].unk98.y = 0.0f;
@@ -1258,10 +1258,10 @@ void RR_riderUpdate(Rider *r) {
             depth[3] = 0.0f;
             RR_objReset(&r->obj[2]);
         }
-        if (r->unk570 != NULL) {
-            depth[3] = r->unk570->body.pos.z;
+        if (r->unk564[3] != NULL) {
+            depth[3] = r->unk564[3]->body.pos.z;
             depth[3] -= front.z - r->params.unk28;
-        } else if (r->unk57E) {
+        } else if (r->unk578[3]) {
             depth[3] = r->unk590;
             depth[3] -= front.z - r->params.unk28;
         }
@@ -1296,10 +1296,10 @@ void RR_riderUpdate(Rider *r) {
         RR_objReset(&r->obj[4]);
         RR_objReset(&r->obj[1]);
     }
-    if (r->unk56C != NULL) {
-        depth[2] = r->unk56C->body.pos.z + r->unk56C->unk30;
+    if (r->unk564[2] != NULL) {
+        depth[2] = r->unk564[2]->body.pos.z + r->unk564[2]->unk30;
         depth[2] -= b->pos.z - b->params.unk4;
-    } else if (r->unk57C) {
+    } else if (r->unk578[2]) {
         depth[2] = r->unk58C;
         depth[2] -= b->pos.z - b->params.unk4;
     }
@@ -1322,10 +1322,10 @@ void RR_riderUpdate(Rider *r) {
             depth[4] = 0.0f;
         }
         RR_objCopy(&r->obj[4], &r->obj[1]);
-        if (r->unk574 != NULL) {
-            depth[4] = r->unk574->body.pos.z + r->unk574->unk30;
+        if (r->unk564[4] != NULL) {
+            depth[4] = r->unk564[4]->body.pos.z + r->unk564[4]->unk30;
             depth[4] -= rear.z - r->params.unk2C;
-        } else if (r->unk580) {
+        } else if (r->unk578[4]) {
             depth[4] = r->unk594;
             depth[4] -= rear.z - r->params.unk2C;
         }
@@ -1362,13 +1362,13 @@ void RR_riderUpdate(Rider *r) {
         depth[1] = 0.0f;
         r->unk550 = h1;
     }
-    if (r->unk568 != NULL) {
-        h1 = r->unk568->body.pos.z + r->unk568->unk30;
+    if (r->unk564[1] != NULL) {
+        h1 = r->unk564[1]->body.pos.z + r->unk564[1]->unk30;
         r->point[1].unk98.x = 0.0f;
         r->point[1].unk98.y = 0.0f;
         r->point[1].unk98.z = 1.0f;
         depth[1] = h1 - (r->point[1].unk40.z - r->point[1].unk8);
-    } else if (r->unk57A) {
+    } else if (r->unk578[1]) {
         h1 = r->unk588;
         r->point[1].unk98.x = 0.0f;
         r->point[1].unk98.y = 0.0f;
@@ -1563,8 +1563,8 @@ void RR_riderUpdate(Rider *r) {
             r->unk104 = 8;
             return;
         }
-        if (which == 2 && (r->point[0].unk20 == 2 || r->point[1].unk20 == 2 || r->unk564 != NULL ||
-                           r->unk568 != NULL || r->unk578 || r->unk57A)) {
+        if (which == 2 && (r->point[0].unk20 == 2 || r->point[1].unk20 == 2 || r->unk564[0] != NULL ||
+                           r->unk564[1] != NULL || r->unk578[0] || r->unk578[1])) {
             b->ang_impulse.x -= b->axis_x.x * b->params.inertia.x * b->euler.x;
             b->ang_impulse.y -= b->axis_x.y * b->params.inertia.x * b->euler.x;
             b->ang_impulse.z -= b->axis_x.z * b->params.inertia.x * b->euler.x;
@@ -2061,8 +2061,8 @@ f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind) {
 }
 
 // Finds the ground under the rider's two contact points and three body spheres (obj[]) and how
-// far each is into it (unk598; < 0: above it). A vehicle's top (unk564 - unk574) or a wall's top
-// (unk578 - unk594) replaces the ground. The grid works in quarter units. unk858, up to 1.3,
+// far each is into it (unk598; < 0: above it). A vehicle's top (unk564) or a wall's top
+// (unk578, unk584 - unk594) replaces the ground. The grid works in quarter units. unk858, up to 1.3,
 // lowers the ground.
 void func_8003E0A4(Rider *r) {
     Body *b = &r->body;
@@ -2096,13 +2096,13 @@ void func_8003E0A4(Rider *r) {
         RR_objReset(&r->obj[3]);
         RR_objReset(&r->obj[2]);
     }
-    if (r->unk564 != NULL) {
-        h0 = r->unk564->body.pos_next.z + r->unk564->unk30;
+    if (r->unk564[0] != NULL) {
+        h0 = r->unk564[0]->body.pos_next.z + r->unk564[0]->unk30;
         r->point[0].unk98.x = 0.0f;
         r->point[0].unk98.y = 0.0f;
         r->point[0].unk98.z = 1.0f;
         r->unk598[0] = h0 - (r->point[0].unk4C.z - r->point[0].unk8);
-    } else if (r->unk578) {
+    } else if (r->unk578[0]) {
         h0 = r->unk584;
         r->point[0].unk98.x = 0.0f;
         r->point[0].unk98.y = 0.0f;
@@ -2128,10 +2128,10 @@ void func_8003E0A4(Rider *r) {
         RR_vec3Copy(&D_8009F5CC, &r->obj[3].normal);
         RR_objInit(&r->obj[3]);
     }
-    if (r->unk570 != NULL) {
-        r->unk598[3] = r->unk570->body.pos_next.z + r->unk570->unk30;
+    if (r->unk564[3] != NULL) {
+        r->unk598[3] = r->unk564[3]->body.pos_next.z + r->unk564[3]->unk30;
         r->unk598[3] -= r->unk524.z - r->params.unk28;
-    } else if (r->unk57E) {
+    } else if (r->unk578[3]) {
         r->unk598[3] = r->unk590;
         r->unk598[3] -= r->unk524.z - r->params.unk28;
     }
@@ -2161,13 +2161,13 @@ void func_8003E0A4(Rider *r) {
         RR_objReset(&r->obj[4]);
         RR_objReset(&r->obj[1]);
     }
-    if (r->unk56C != NULL) {
-        h1 = r->unk56C->body.pos_next.z + r->unk56C->unk30;
+    if (r->unk564[2] != NULL) {
+        h1 = r->unk564[2]->body.pos_next.z + r->unk564[2]->unk30;
         r->unkC4.x = 0.0f;
         r->unkC4.y = 0.0f;
         r->unkC4.z = 1.0f;
         r->unk598[2] = h1 - (b->pos_next.z - b->params.unk4);
-    } else if (r->unk57C) {
+    } else if (r->unk578[2]) {
         h1 = r->unk58C;
         r->unkC4.x = 0.0f;
         r->unkC4.y = 0.0f;
@@ -2193,10 +2193,10 @@ void func_8003E0A4(Rider *r) {
         RR_vec3Copy(&D_8009F5CC, &r->obj[4].normal);
         RR_objInit(&r->obj[4]);
     }
-    if (r->unk574 != NULL) {
-        r->unk598[4] = r->unk574->body.pos_next.z + r->unk574->unk30;
+    if (r->unk564[4] != NULL) {
+        r->unk598[4] = r->unk564[4]->body.pos_next.z + r->unk564[4]->unk30;
         r->unk598[4] -= r->unk530.z - r->params.unk2C;
-    } else if (r->unk580) {
+    } else if (r->unk578[4]) {
         r->unk598[4] = r->unk594;
         r->unk598[4] -= r->unk530.z - r->params.unk2C;
     }
@@ -2220,13 +2220,13 @@ void func_8003E0A4(Rider *r) {
         r->unk598[1] = h0 - (r->point[1].unk4C.z - r->point[1].unk8);
         r->unk598[0] = h0 - (r->point[0].unk4C.z - r->point[0].unk8);
     }
-    if (r->unk568 != NULL) {
-        h0 = r->unk568->body.pos_next.z + r->unk568->unk30;
+    if (r->unk564[1] != NULL) {
+        h0 = r->unk564[1]->body.pos_next.z + r->unk564[1]->unk30;
         r->point[1].unk98.x = 0.0f;
         r->point[1].unk98.y = 0.0f;
         r->point[1].unk98.z = 1.0f;
         r->unk598[1] = h0 - (r->point[1].unk4C.z - r->point[1].unk8);
-    } else if (r->unk57A) {
+    } else if (r->unk578[1]) {
         h0 = r->unk588;
         r->point[1].unk98.x = 0.0f;
         r->point[1].unk98.y = 0.0f;
@@ -2387,16 +2387,16 @@ void func_8003EBC0(Rider *r) {
     r->unk558 = sqrtf(r->params.unk30 * 0.25f * r->params.unk30 + r->params.unk24 * r->params.unk24);
     r->unk55C = 0.0f;
     r->unk560 = 0.0f;
-    r->unk564 = NULL;
-    r->unk568 = NULL;
-    r->unk56C = NULL;
-    r->unk570 = NULL;
-    r->unk574 = NULL;
-    r->unk578 = 0;
-    r->unk57A = 0;
-    r->unk57C = 0;
-    r->unk57E = 0;
-    r->unk580 = 0;
+    r->unk564[0] = NULL;
+    r->unk564[1] = NULL;
+    r->unk564[2] = NULL;
+    r->unk564[3] = NULL;
+    r->unk564[4] = NULL;
+    r->unk578[0] = 0;
+    r->unk578[1] = 0;
+    r->unk578[2] = 0;
+    r->unk578[3] = 0;
+    r->unk578[4] = 0;
     r->unk598[0] = 0.0f;
     r->unk598[1] = 0.0f;
     r->unk598[2] = 0.0f;
@@ -2448,12 +2448,12 @@ void RR_riderInit(Rider *r, s32 idx, s32 kind) {
         r->unk4F8 = r->unk4FC;
     }
     r->unk7EC = 0;
-    r->link[0].unk0 = 1;
+    r->link[0].type = 1;
     r->link[0].owner = r;
-    r->link[0].unk8 = 0;
-    r->link[1].unk0 = 1;
+    r->link[0].next = 0;
+    r->link[1].type = 1;
     r->link[1].owner = r;
-    r->link[1].unk8 = 0;
+    r->link[1].next = 0;
     for (i = 0; i < 15; i++) {
         r->unk838[i] = 0;
     }

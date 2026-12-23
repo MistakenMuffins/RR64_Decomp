@@ -63,6 +63,23 @@ typedef struct Body {
     SphereSet cur;          // the spheres at pos_next, world space
 } Body;
 
+// Where two bodies touch.
+typedef struct Hit {
+    f32 t;
+    f32 depth;
+    s32 i;
+    s32 j;
+    Vec3f pos;
+    Vec3f normal;
+} Hit;
+
+// Files something that can be hit into a square of the collision grids (collide_game.c).
+typedef struct CollideNode {
+    s32 type;               // 1 rider, 2 bike, 3 prop, 4 vehicle
+    void *owner;
+    struct CollideNode *next;
+} CollideNode;
+
 typedef char BodyParams_size_check[(sizeof(BodyParams) == 0x60) ? 1 : -1];
 typedef char Body_flags_check[((u32)&((Body *)0)->flags == 0x60) ? 1 : -1];
 typedef char Body_prev_check[((u32)&((Body *)0)->prev == 0x18C) ? 1 : -1];

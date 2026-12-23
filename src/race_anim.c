@@ -305,7 +305,7 @@ void RR_wheelsAnimate(void) {
             continue;
         }
         pt = &r->point[1];
-        if (r->obj[1].surface != 13 && r->unk568 == NULL && r->unk57A == 0 && wheelSkids(r, pt)) {
+        if (r->obj[1].surface != 13 && r->unk564[1] == NULL && r->unk578[1] == 0 && wheelSkids(r, pt)) {
             if (pt->unk20 == 3) {
                 if (racers[p->unk40].unk26 == 0) {
                     D_800B0AA8[racers[p->unk40].unk8] = 1;
@@ -333,7 +333,7 @@ void RR_wheelsAnimate(void) {
             continue;
         }
         pt = &r->point[0];
-        if (r->obj[0].surface != 13 && r->unk564 == NULL && r->unk578 == 0 && wheelSkids(r, pt)) {
+        if (r->obj[0].surface != 13 && r->unk564[0] == NULL && r->unk578[0] == 0 && wheelSkids(r, pt)) {
             if (pt->unk20 == 3) {
                 if (racers[p->unk40].unk26 == 0) {
                     D_800B0AA8[racers[p->unk40].unk8] = 1;

@@ -31,21 +31,6 @@ typedef struct NodeSet {
     void *p[3];
 } NodeSet;
 
-typedef struct DfSub {
-    u8 pad0[6];
-    s16 unk6;
-    s16 unk8;
-    s16 unkA;
-} DfSub;
-
-typedef struct DfEnt {
-    u8 pad0[3];
-    u8 unk3;
-    u8 unk4;
-    u8 pad5[3];
-    DfSub sub;
-} DfEnt;
-
 typedef struct TexHdrEnt {
     s32 a;
     s32 b;
@@ -69,11 +54,6 @@ typedef struct SpawnList {
     s32 count;
     SpawnPoint points[1];
 } SpawnList;
-
-typedef struct SkinRef {
-    u16 unk0;
-    s32 unk4;
-} SkinRef;
 
 void RR_atanTableInit(void);
 Inst *RR_instAlloc(void);
@@ -115,7 +95,6 @@ extern u32 D_800A1504[];
 extern u32 D_800A1510[];
 extern u32 D_800A151C[];
 extern u32 D_800A1548[];
-extern SkinRef D_800A1574[];
 extern u16 D_800A16DC[];
 extern s32 D_800A1738;
 extern s32 D_800A1740;
@@ -156,7 +135,6 @@ extern Racer D_800D8570[];
 extern Node *D_800DAC50[];
 extern Node *D_800DAC88[];
 extern CacheEnt D_800DACD8[];
-extern DfEnt *D_800DF210[];
 
 void RR_mathInit(void) {
     RR_atanTableInit();

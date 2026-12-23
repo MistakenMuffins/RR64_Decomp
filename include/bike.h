@@ -70,6 +70,14 @@ typedef struct AttackMove {
     u16 unk4A;
 } AttackMove;
 
+// A racer's looks, by Racer.unk1C.
+typedef struct SkinRef {
+    u16 unk0;               // which of two builds
+    s32 unk4;
+} SkinRef;
+
+extern SkinRef D_800A1574[];
+
 // A racer (0x118 bytes, D_800D8570[]): the rider, the bike and the controls (who drives it).
 typedef struct Racer {
     s32 unk0;
@@ -103,7 +111,7 @@ typedef struct Racer {
 
 // A racer and a timer; all cleared when the timer runs out (func_80063668).
 typedef struct HitInfo {
-    s32 unk0;
+    Racer *unk0;            // who hit last
     Racer *racer;
     f32 time;
     s32 unkC;
@@ -129,9 +137,13 @@ typedef struct Bike {
     f32 unk318;             // and how far
     Racer *unk31C;          // the next nearest
     f32 unk320;
-    u8 pad324[0x204];
+    u32 unk324;
+    Body weapon;            // the weapon held, for its collisions
+    u8 pad51C[0xC];
     s16 unk528;             // < 0: no weapon model shown
-    u8 pad52A[0xE];
+    u8 pad52A[2];
+    f32 unk52C;             // damage of a blow
+    u8 pad530[8];
     void *unk538;
     Vec3f unk53C;
     f32 unk548;
@@ -156,12 +168,7 @@ typedef struct Bike {
     u8 pad582[2];
     struct Rider *rider;
     u8 pad588[0x10];
-    s32 unk598;
-    struct Bike *unk59C;
-    s32 unk5A0;
-    s32 unk5A4;
-    struct Bike *unk5A8;
-    s32 unk5AC;
+    CollideNode link[2];    // in the moving grid, in the static grid
     s32 unk5B0;
     u16 unk5B4;
     u16 unk5B6;
@@ -213,13 +220,6 @@ typedef struct RiderPoint {
     u16 unkC4;
     u8 padC6[2];
 } RiderPoint;
-
-// Links a rider into one of two lists (0xC bytes).
-typedef struct RiderLink {
-    s32 unk0;
-    struct Rider *owner;
-    s32 unk8;
-} RiderLink;
 
 // What a rider starts from, one entry per kind (D_800A0800[Rider.unk0]).
 typedef struct RiderParams {
@@ -320,16 +320,8 @@ typedef struct Rider {
     f32 unk55C;
     f32 unk560;
     // The vehicle whose box each body sphere is inside of (func_8004DBCC): sphere 1, 2, 0, 1, 2.
-    struct Traffic *unk564;
-    struct Traffic *unk568;
-    struct Traffic *unk56C;
-    struct Traffic *unk570;
-    struct Traffic *unk574;
-    u16 unk578;
-    u16 unk57A;
-    u16 unk57C;
-    u16 unk57E;
-    u16 unk580;
+    struct Traffic *unk564[5];
+    u16 unk578[5];
     u8 pad582[2];
     f32 unk584;
     f32 unk588;
@@ -356,7 +348,7 @@ typedef struct Rider {
     u16 unk81A;
     u16 unk81C;
     u8 pad81E[2];
-    RiderLink link[2];
+    CollideNode link[2];    // in the moving grid, in the static grid
     s16 unk838[16];
     f32 unk858;
     f32 unk85C;
@@ -407,6 +399,9 @@ BIKE_ASSERT_OFFSET(Racer, unk104, 0x104);
 extern AttackMove D_800A5584[][24];
 
 BIKE_ASSERT_OFFSET(Bike, unk568, 0x568);
+BIKE_ASSERT_OFFSET(Bike, weapon, 0x328);
+BIKE_ASSERT_OFFSET(Bike, unk52C, 0x52C);
+BIKE_ASSERT_OFFSET(Bike, link, 0x598);
 BIKE_ASSERT_OFFSET(Bike, next, 0x5C0);
 BIKE_ASSERT_OFFSET(Bike, unk5C4, 0x5C4);
 BIKE_ASSERT_OFFSET(Rider, next, 0x860);

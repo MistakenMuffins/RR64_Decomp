@@ -60,7 +60,7 @@ typedef struct RaceState {
     s32 unk28;              // players left in the race
     s32 perps;
     s32 unk30;              // racers left out of the count shown
-    u8 pad34[4];
+    s32 unk34;
     s32 unk38;              // racers knocked out
     s32 unk3C;
     u8 pad40[8];
@@ -111,12 +111,17 @@ typedef struct PlayerInfo {
     u32 gang;               // 1, 2: Thrashers, 3, 4: Rumblers, 5, 6, 8: no gang (5, 6 set by the bike's range)
     s32 first_gang;         // the first gang joined (0: none yet); picks the cheat code RR_codeRewardRender shows
     s32 unk24;              // index in unk54 of the last one stepped up
-    u8 pad28[0x10];
+    s32 unk28;
+    s32 unk2C;
+    s32 unk30;
+    u8 pad34[4];
     s32 money;
     s32 level;
     s32 wins[5];            // per level, 4 bits a race
-    s16 unk54[16];          // steps, up to 4 (at least 13 of them)
-    u8 pad74[0xF8 - 0x74];
+    s16 unk54[15];          // steps, up to 4
+    u16 unk72[21];
+    u16 events[45];         // event counts (Racer.unk2C)
+    u8 padF6[2];
 } PlayerInfo;
 
 typedef char RaceSetup_size_check[(sizeof(RaceSetup) == 0x48) ? 1 : -1];

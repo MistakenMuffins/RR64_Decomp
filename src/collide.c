@@ -9,15 +9,6 @@ static inline f32 *bodyRadii(Body *c) {
     return c->params.spheres.r;
 }
 
-typedef struct Hit {
-    f32 t;
-    f32 depth;
-    s32 i;
-    s32 j;
-    Vec3f pos;
-    Vec3f normal;
-} Hit;
-
 extern f32 D_800A2160;
 extern f32 D_800A2164;
 extern f32 D_800A2168;
@@ -461,7 +452,7 @@ f32 func_80049D80(Rider *rd, Prop *p) {
                 RR_vec3Scale(&hp->normal, &iv, -imp);
                 RR_vec3AddMaxLength(&pb->impulse, &iv, &pb->impulse);
                 rd->unk818 = 1;
-                rd->unk57A = 1;
+                rd->unk578[1] = 1;
                 if (p->unkC == 1 || p->unkC == 3) {
                     rd->unk588 = p->body.pos.z + p->unk324 * 0.5f;
                 } else {
@@ -883,7 +874,7 @@ f32 func_8004B2E4(Body *a, Vec3f *v0, Vec3f *v1, f32 hgt) {
 
 // The rider's version of func_8004B2E4, over five spheres: the body, the two contact points and two
 // along the body's x axis. Spheres 1 and 2 see the wall 0.25 lower. A loose rider coming over the top
-// is thrown up and over once (unk818), noting the top's height (unk578 - unk594).
+// is thrown up and over once (unk818), noting the top's height (unk578, unk584 - unk594).
 f32 func_8004B758(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt) {
     Body *b = &rd->body;
     Hit h;
@@ -994,15 +985,15 @@ f32 func_8004B758(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt) {
                         }
                         imp = D_800A2170 + D_800A216C * imp;
                         imp *= b->params.mass;
-                        rd->unk578 = 1;
+                        rd->unk578[0] = 1;
                         rd->unk584 = v0->z + slope * u + hgt;
-                        rd->unk57E = 1;
+                        rd->unk578[3] = 1;
                         rd->unk590 = v0->z + slope * u + hgt;
-                        rd->unk57C = 1;
+                        rd->unk578[2] = 1;
                         rd->unk58C = v0->z + slope * u + hgt;
-                        rd->unk57A = 1;
+                        rd->unk578[1] = 1;
                         rd->unk588 = v0->z + slope * u + hgt;
-                        rd->unk580 = 1;
+                        rd->unk578[4] = 1;
                         rd->unk594 = v0->z + slope * u + hgt;
                         hp->normal.z = D_800A2168;
                         RR_vec3Normalize(&hp->normal);
@@ -1417,7 +1408,7 @@ f32 func_8004CBFC(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
 }
 
 // func_8004CBFC with one height for all spheres. The sweep's special result -137.314163 counts as
-// a touch at t = 0 here, and the top's height is noted for that sphere (unk578 - unk594).
+// a touch at t = 0 here, and the top's height is noted for that sphere (unk578, unk584 - unk594).
 f32 func_8004D168(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
     Body *b = &rd->body;
     BodySpheres *bs = &b->params.spheres;
@@ -1444,16 +1435,16 @@ f32 func_8004D168(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
         if (t == -137.314163f) {
             t = 0.0f;
             if (i == 0) {
-                rd->unk57C = 1;
+                rd->unk578[2] = 1;
                 rd->unk58C = v0->z + hgt;
             } else if (i == 1) {
-                rd->unk578 = 1;
-                rd->unk57E = 1;
+                rd->unk578[0] = 1;
+                rd->unk578[3] = 1;
                 rd->unk584 = v0->z + hgt;
                 rd->unk590 = v0->z + hgt;
             } else if (i == 2) {
-                rd->unk57A = 1;
-                rd->unk580 = 1;
+                rd->unk578[1] = 1;
+                rd->unk578[4] = 1;
                 rd->unk588 = v0->z + hgt;
                 rd->unk594 = v0->z + hgt;
             }
@@ -1593,7 +1584,7 @@ f32 func_8004D75C(Body *a, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
 }
 
 // The rider's version of func_8004D75C (and func_8004D168 against a moving vehicle). Spheres
-// already inside the box note the vehicle (unk564 - unk574). A rider knocked off by the vehicle
+// already inside the box note the vehicle (unk564). A rider knocked off by the vehicle
 // is thrown along the normal, and the racer's event 0x1D is counted.
 f32 func_8004DBCC(Rider *rd, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
     Body *b = &rd->body;
@@ -1635,13 +1626,13 @@ f32 func_8004DBCC(Rider *rd, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
             t = 0.0f;
             inside = 1;
             if (i == 0) {
-                rd->unk56C = v;
+                rd->unk564[2] = v;
             } else if (i == 1) {
-                rd->unk564 = v;
-                rd->unk570 = v;
+                rd->unk564[0] = v;
+                rd->unk564[3] = v;
             } else if (i == 2) {
-                rd->unk568 = v;
-                rd->unk574 = v;
+                rd->unk564[1] = v;
+                rd->unk564[4] = v;
             }
         }
         if (0.0f <= t && t < 1.0f) {

@@ -192,7 +192,7 @@ void func_80056330(Bike *a, Bike *k) {
     }
 }
 
-void func_800564E0(Bike *k) {
+void func_800564E0(Bike *k, Prop *p) {
     f32 vol;
     f32 pan;
     s32 priority;
@@ -370,7 +370,7 @@ s32 func_80056C4C(Rider *a, Rider *b) {
     return 1;
 }
 
-s32 func_80056CFC(Rider *r, Bike *k, f32 hit) {
+s32 func_80056CFC(Rider *r, Prop *p, f32 hit) {
     f32 vol;
     f32 pan;
     s32 priority;
@@ -410,12 +410,12 @@ s32 RR_sfxCrash(Rider *r, f32 hit) {
     return 0;
 }
 
-void func_80056F10(Rider *r, f32 hit) {
-    RR_sfxCrash(r, hit);
+s32 func_80056F10(Rider *r, f32 hit) {
+    return RR_sfxCrash(r, hit);
 }
 
-void func_80056F2C(Rider *r, f32 hit) {
-    RR_sfxCrash(r, hit);
+s32 func_80056F2C(Rider *r, f32 hit) {
+    return RR_sfxCrash(r, hit);
 }
 
 // The tyres of a rolling bike, by surface. 1 while it's to be heard.

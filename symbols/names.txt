@@ -604,3 +604,34 @@ RR_nodeToSceneFacing = 0x8005F21C;   // the same, turned towards the eye
 RR_posToScene = 0x8005F2EC;          // (pos, out): 0 when too far to draw
 RR_instancesToScene = 0x8005F368;    // all of the above for the current view
 RR_cameraResetModes = 0x8005F3B4;    // follow mode in every view
+
+// Player progress (player.c)
+RR_playerInfoReset = 0x8005F480;     // (info): a new player's progress
+RR_playerInfoCopy = 0x8005F52C;      // (src, dst)
+
+// Collisions between racers, props and vehicles (collide_game.c). Handlers are called by type through D_800A537C.
+RR_collideNone = 0x8005F570;
+RR_collideRiderRider = 0x8005F7A4;   // (rider, rider)
+RR_collideRiderBike = 0x8005FA18;    // (rider, bike)
+RR_collideRiderProp = 0x8005FDF0;    // (rider, prop)
+RR_collideRiderTraffic = 0x8005FF10; // (rider, vehicle)
+RR_collideBikeTraffic = 0x80060008;  // (bike, vehicle)
+RR_collidePropTraffic = 0x80060188;  // (prop, vehicle)
+RR_collideBikeBike = 0x80060370;     // (bike, bike)
+RR_collideBikeProp = 0x8006093C;     // (bike, prop)
+RR_collidePropProp = 0x80060A84;     // (prop, prop)
+RR_collideBikeRider = 0x80060B04;    // the same with the arguments swapped
+RR_collidePropBike = 0x80060B28;
+RR_collidePropRider = 0x80060B4C;
+RR_collideTrafficRider = 0x80060B70;
+RR_collideTrafficBike = 0x80060B94;
+RR_collideTrafficProp = 0x80060BB8;
+RR_collideGridsReset = 0x80060BDC;
+RR_collideNodePush = 0x80060BF0;     // (&head, node)
+RR_collideMovingAdd = 0x80060C00;    // (node, x, y): files it by 8-unit squares
+RR_collideStaticAdd = 0x80060D3C;    // (node, x, y): files it by track grid cell and sub-cell
+RR_collideMovingRun = 0x80060F6C;    // tests everything in the same or neighbouring squares
+RR_nearestRacersReset = 0x80061B4C;
+RR_collidePlacedRun = 0x80061BBC;    // static grid against the instances of D_800A1460
+RR_collideStaticRun = 0x80062594;    // static grid against scenery and walls, then RR_collidePlacedRun
+RR_collideAll = 0x80063504;          // once per frame

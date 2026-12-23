@@ -320,7 +320,7 @@ void func_80054DB4(Racer *r, u16 *held) {
     q->unk88 = g_clock + c->unkB0 * 2.0f;
 }
 
-// a and b ran into each other (called by func_8005F7A4).
+// a and b ran into each other (called by RR_collideRiderRider).
 // a's own time is tested and set by a's index, b's is tested by b's but set by a's.
 void func_80054F08(Racer *a, Racer *b) {
     RacerEC *e;

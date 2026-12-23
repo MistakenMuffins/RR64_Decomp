@@ -829,7 +829,8 @@ functions = [
     { name = "func_8005F368", vram = 0x8005F368, size = 0x4C },
     { name = "func_8005F3B4", vram = 0x8005F3B4, size = 0x60 },
     { name = "func_8005F420", vram = 0x8005F420, size = 0x60 },
-    { name = "func_8005F480", vram = 0x8005F480, size = 0xF0 },
+    { name = "func_8005F480", vram = 0x8005F480, size = 0xAC },
+    { name = "func_8005F52C", vram = 0x8005F52C, size = 0x44 },
     { name = "__dummy_copy_8005F570", vram = 0x8005F570, size = 0x8 }, # exact signature: __dummy
     { name = "func_8005F578", vram = 0x8005F578, size = 0x22C },
     { name = "func_8005F7A4", vram = 0x8005F7A4, size = 0x274 },
