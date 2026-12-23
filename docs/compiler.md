@@ -270,6 +270,18 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **Side-by-side diff:** convert out.obj with lnk2elf.py, `mips-linux-gnu-objdump -d -M
   reg-names=numeric` it, objdump the same range of baserom.us.z64 (`-b binary -m mips -EB
   --start-address/--stop-address`), and `diff -y`. Clearer than sncmp when counts shift.
+- **INCLUDE_ASM with a jump table, inside a C file's .rodata:** declare each target as
+  `extern char L8003F758[] asm("$L8003F758");` and define `void *const jtbl_80004858[] = {...};`
+  in place (plus a zero word before it if the ROM pads to 8). Builds and matches (`rider.c`).
+- **The ROM shares one call between if/else branches** (only a pointer argument differs): put
+  the in-branch result in a temporary and do the arithmetic after the join (28 → 0).
+- **`lhu` and `lh` of the same field, `sll/sra` at a join:** use the struct field directly
+  (`r->unk48C++`), not a local (88 → 3).
+- **A shared constant reloaded later:** split the product into its own `*=` statement.
+- **`if (c) { a = b = K; } else a = b;`** gives the ROM's two paths without a reload.
+- **A `swc1` in a beqz delay slot before a limit choice:** do the store before the `if`
+  (`lim = 0.99f; p->unkB0 = x; if (p->unk0) lim = 0.9f;`).
+- **Dead float code in the ROM** (computed, never used): our egcs deletes it. Park.
 - **A parked function that owns all of a file's rodata** (and the C functions have none): no
   `const` definitions needed, a plain `rodata` piece is enough (`hud.c`). Whoever matches it
   later moves the constants into C.
