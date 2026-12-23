@@ -69,9 +69,14 @@ segments:
       - [0x1900, .rodata, vec]
       - [0x1954, rodata]    # one float; keeps the next piece 8-aligned
       - [0x1958, rodata]
+      - [0x1980, .rodata, code_15080]
+      - [0x1984, rodata]    # one float; keeps the next piece 8-aligned
+      - [0x1988, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
+      - [0x15080, c, code_15080]
+      - [0x152C8, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

@@ -126,3 +126,7 @@ What has moved registers or instructions so far, when the logic was already righ
 Not matched yet: the plane dead-zone functions at 0x80014254-0x8001447C. The closest version
 (21 instructions off) is `if (d < 1.0f) { r = 0.0f; if (!(d > -1.0f)) r = d; } else r = d;`,
 where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
+- **Separate zero stores.** `x = 0.0f;` on its own line compiles to `sw $zero`; a chain
+  `a = b = c = 0.0f;` loads 0 into a float register and uses `swc1`.
+- **Integer copies.** Fields copied with `lw`/`sw` (not `lwc1`/`swc1`) are integers, even if they
+  are zeroed like vectors.
