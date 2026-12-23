@@ -2,6 +2,7 @@
 // that the other threads can go on. Requests sit in a table of 32; their indexes go through a queue.
 // Requests that nobody waits for are put off until no other request is left.
 #include "common.h"
+#include "font.h"
 #include "load.h"
 #include "sched.h"
 
@@ -37,17 +38,12 @@ extern OSMesgQueue D_800B1940;      // DMA done
 extern OSMesgQueue D_800B1960;      // requests for the loader thread
 
 // Where the start-up files are kept.
-extern void *D_800B0AD0;
+extern ModelObj *D_800B0AD0;
 extern void *D_800B12D8;
-extern void *D_800B14D8;
-extern void *D_800B14DC;
-extern void *D_800B14EC;
-extern void *D_800B14F0;
-extern void *D_800B1958;
-extern void *D_800D42D8;
-extern void *g_font_image_large;
-extern void *g_font_image_medium;
-extern void *g_font_image_small;
+extern ModelObj *D_800B14D8;
+extern ModelObj *D_800B14DC;
+extern ModelObj *D_800B1958;
+extern ModelObj *D_800D42D8;
 
 // Cartridge addresses of the start-up files (scalar u8: see -G1 in tools/egcs_cc.sh).
 extern u8 D_B00B67C0;

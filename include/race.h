@@ -3,6 +3,7 @@
 
 // The race itself: each racer's standing, the racers' distances and the race's rules.
 #include "common.h"
+#include "path.h"
 #include "bike.h"
 
 // A racer's standing (Racer.info).
@@ -31,7 +32,7 @@ typedef struct RacerInfo {
     u16 unk4C;
     u16 unk4E;
     u16 unk50;
-    u8 pad52[2];
+    u16 unk52;
     u16 unk54;              // tag mode: it
     u8 pad56[2];
     s32 score;
@@ -46,22 +47,16 @@ typedef struct TrackPos {
     f32 dist;
 } TrackPos;
 
-// One track (0x4C bytes, D_800A6524).
-typedef struct TrackInfo {
-    char name[0x18];
-    u8 pad18[0x4C - 0x18];
-} TrackInfo;
-
 typedef struct RaceState {
-    TrackInfo *unk0;
-    u8 pad4[4];
+    Route *unk0;            // the way through the road network (NULL: none)
+    s32 unk4;               // riding direction along the road at the finish (1 or -1)
     s32 end;                // last path node
     f32 unkC;               // length of a lap
-    u8 pad10[4];
+    f32 unk10;              // length of the stretch before the first lap
     f32 unk14;              // finish distance
-    u8 pad18[4];
+    f32 unk18;              // t of the finish on its node's curve
     s32 start;              // node the start segment begins at (0: none)
-    u8 pad20[4];
+    s32 unk20;              // t of the start there, cut to a whole number
     s32 laps;
     s32 unk28;              // players left in the race
     s32 perps;
@@ -69,19 +64,42 @@ typedef struct RaceState {
     s32 unk34;
     s32 unk38;              // racers knocked out
     s32 unk3C;
-    u8 pad40[8];
+    s32 unk40;
+    u8 pad44[4];
     s32 leader;
     u8 pad4C[4];
     f32 unk50;
-    u8 pad54[4];
+    f32 unk54;
     u16 unk58;
     u16 unk5A;
     u16 unk5C;              // tag mode
     u16 unk5E;
     u16 unk60;
-    u16 unk62;
+    u16 reverse;            // the route is ridden backwards
     u8 pad64[0xC];
 } RaceState;
+
+typedef char RaceState_size_check[(sizeof(RaceState) == 0x70) ? 1 : -1];
+
+// A place in the road network, moved along by func_80066DC4.
+// The tail is inferred: only 0x00 - 0x37 is ever used.
+typedef struct RoadPos {
+    s32 road;               // road end (D_800D6840), always the road's first one
+    s32 node;
+    s32 dir;                // 1 or -1
+    s32 step;               // how far along the route (Route.road)
+    f32 t;                  // from that node
+    f32 len;                // length of the node's curve
+    f32 unk18;
+    f32 unk1C;
+    Racer *unk20;           // 20 - 34: as in RacerInfo (nearest ... unk3C)
+    Racer *unk24;
+    Racer *unk28;
+    f32 unk2C;
+    f32 unk30;
+    f32 unk34;
+    u8 pad38[0x18];
+} RoadPos;
 
 typedef struct {
     s32 price;
@@ -126,11 +144,11 @@ typedef struct PlayerInfo {
     u8 padF6[2];
 } PlayerInfo;
 
-typedef char RaceState_size_check[(sizeof(RaceState) == 0x70) ? 1 : -1];
 typedef char RaceSetup_size_check[(sizeof(RaceSetup) == 0x48) ? 1 : -1];
-typedef char TrackInfo_size_check[(sizeof(TrackInfo) == 0x4C) ? 1 : -1];
 typedef char PlayerInfo_size_check[(sizeof(PlayerInfo) == 0xF8) ? 1 : -1];
 
+extern u32 D_800A6578;         // players
+extern u32 D_800A656C;         // racer count
 extern TrackPos D_800D77A0[];
 extern RaceState D_800D7620;
 extern Unk800D8510 D_800D8510;

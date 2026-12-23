@@ -37,8 +37,8 @@ void func_8004F9C0(void);
 void func_8004FF40(s32 pass);
 f32 RR_vec2SegmentNearest(Vec2f *a, Vec2f *b, Vec2f *p, Vec2f *out, f32 *side);
 
-s32 func_8004F650(s32 a, s32 b) {
-    return b;
+s32 func_8004F650(Racer *r, s32 seg) {
+    return seg;
 }
 
 s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {

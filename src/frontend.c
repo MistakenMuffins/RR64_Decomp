@@ -130,7 +130,7 @@ extern u16 D_800A5334[15]; // levels and race lists unlocked
 extern s32 D_800A64D8;     // track
 extern s32 D_800A64DC;
 extern char *D_800A64E8;   // its name
-extern TrackInfo *D_800A6524;
+extern Route *D_800A6524;
 extern u32 D_800A6570;     // cops
 extern f32 D_800A65F8;
 extern f32 D_800A6688;     // length of the track
@@ -184,8 +184,6 @@ extern s32 D_8009CC4C;
 extern s32 D_8009CCB4;
 extern s32 D_8009CC58;          // brightness
 extern s32 D_800A4F24;
-extern s32 D_800B1A20;
-extern s32 D_8009DB2C;
 extern BoxCmd *g_box_queue_top;
 extern BoxCmd g_box_queue[];
 extern f32 D_8009E15C[4];
@@ -229,7 +227,6 @@ extern s32 D_8009EF2C[4];   // players: 0 not in, 1 picking a bike, 2 ready
 extern s32 D_8009EF3C[];    // bike shown, index in the level's list
 extern s32 D_8009EF5C;      // players
 extern s8 D_8009EF60[6];    // which lines of page 1 from the third on can be changed
-extern u32 D_800A6578;      // players
 extern s32 D_800A73D0[];
 extern char *D_800A745C[];  // names of the kinds of game
 extern u16 D_800A7520[4];
@@ -261,7 +258,6 @@ void RR_viewCameraSet(Vec3f *eye, Vec3f *at, Vec3f *up, s32 i);
 void RR_viewBasisFromCamera(s32 i);
 void RR_viewBuildMatrices(void);
 void RR_eulerToQuat(Vec3f *e, Vec4f *q);
-void func_8000F9E8(Node *m, s32 b);
 void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
 void func_80047A9C(void);
 void RR_trackMapBuild(void);
@@ -272,7 +268,6 @@ s32 RR_strCopy(char *dst, char *src);
 void func_8005F420(s32 id, u16 below); // sets unlock flag id (D_800A5334); below: and all under it
 void func_8007D970(void);
 void func_80024B9C(void);
-void func_8000FF64(Node *m, s32 b);
 char *RR_strCopyN(char *dst, char *src, s32 n);
 s32 RR_clampI(s32 x, s32 lo, s32 hi);
 void func_8002FF54(void);
@@ -281,7 +276,7 @@ s32 func_80046F68(Rider *o, s32 arg1, u32 kind);
 void func_800470F0(Bike *o, s32 arg1, s32 skin, u32 kind);
 s32 func_80047D68(void);
 void func_80048034(void);
-f32 func_800696E0(TrackInfo *t);
+f32 func_800696E0(Route *t);
 void RR_instListFree(Inst *list);
 s32 RR_pakScan(void);
 s32 RR_saveSlotInfo(s32 slot, char *name, s32 *a, s32 *b);
@@ -1345,7 +1340,7 @@ void RR_bikePreviewDraw(void) {
     RR_eulerToQuat(&rot, &xf->rot);
     RR_vec3Zero(&pos[0]);
     RR_vec3Copy(&pos[0], &a->model->xform->pos);
-    func_8000F9E8(a->model, 0);
+    RR_modelDraw(a->model, 0);
     RR_trackMapDraw(&pos[0], &a->model->xform->rot);
 }
 
@@ -1431,10 +1426,10 @@ void func_80024B9C(void) {
         pos.y = __sinf(a2) * r0;
         pos.z = -80.0f;
         RR_vec3Copy(&pos, &d->model->xform->pos);
-        func_8000F9E8(a->model, 0);
-        func_8000F9E8(b->model, 0);
-        func_8000F9E8(c->model, 0);
-        func_8000F9E8(d->model, 0);
+        RR_modelDraw(a->model, 0);
+        RR_modelDraw(b->model, 0);
+        RR_modelDraw(c->model, 0);
+        RR_modelDraw(d->model, 0);
     }
 }
 
@@ -1544,8 +1539,8 @@ void func_80024EB8(s32 n, Vec3f *unused, f32 dist) {
         } else {
             b->model->xform->pos.z = a->model->xform->pos.z + D_8009F6B4[a->unk40].height * 100.0f + D_8009EB24 + 3.0f;
         }
-        func_8000F9E8(a->model, 0);
-        func_8000FF64(b->model, 0);
+        RR_modelDraw(a->model, 0);
+        RR_modelDrawSkin(b->model, 0);
         a = a->next;
         b = b->next;
     }
@@ -4814,8 +4809,8 @@ void RR_boxQueueFlush(void) {
 // Draws a filled rectangle: sets the 2D render state and the primitive colour, then an
 // untextured, scissored texture rectangle (clamped to 0 on the left and top).
 void RR_rectFill(f32 x, f32 y, f32 w, f32 h, f32 *rgba) {
-    D_800B1A20 = 0;
-    D_8009DB2C = 0;
+    g_combine_mode = 0;
+    g_texture_loaded = NULL;
     gCmd(g_gfx_head++, 0xE7000000, 0);
     gCmd(g_gfx_head++, 0xE3000A01, 0);
     gCmd(g_gfx_head++, 0xE3000C00, 0);

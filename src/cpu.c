@@ -18,7 +18,6 @@ extern RacerFC D_800A24F0[];
 extern Racer100 D_800A4310[];
 extern Racer104 D_800D4A00[];
 extern Racer D_800D8570[];
-extern u32 D_800A656C;      // racer count
 extern s32 D_800A54E0;
 extern u16 D_800A24C6;
 extern f32 D_800A6458[];

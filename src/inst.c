@@ -7,8 +7,6 @@ extern Inst *g_inst_pool;       // D_8009DC54
 extern u32 g_inst_count;        // D_800BC9B4
 extern Inst *g_inst_free;       // D_800BBCF0
 extern s32 g_inst_used;         // D_8009DC50
-extern Vec4f D_8009DC58;
-extern Vec4f D_8009DC68;
 extern Vec4f D_8009DC78;
 extern s32 D_8009DBA8;
 extern s32 g_view_layout;
@@ -41,8 +39,8 @@ void RR_instPoolInit(void) {
         g_inst_pool[i].lod = 0;
         g_inst_pool[i].shared = 0;
         for (j = 0; j < 4; j++) {
-            g_inst_pool[i].unk5C[j].a = NULL;
-            g_inst_pool[i].unk5C[j].b = NULL;
+            g_inst_pool[i].unk5C[j].mtx[0] = NULL;
+            g_inst_pool[i].unk5C[j].mtx[1] = NULL;
         }
         for (j = 0; j < 3; j++) {
             g_inst_pool[i].lods[j] = NULL;
@@ -62,8 +60,8 @@ void RR_instPoolInit(void) {
     g_inst_pool[g_inst_count - 1].lod = 0;
     g_inst_pool[g_inst_count - 1].shared = 0;
     for (j = 0; j < 4; j++) {
-        g_inst_pool[g_inst_count - 1].unk5C[j].a = NULL;
-        g_inst_pool[g_inst_count - 1].unk5C[j].b = NULL;
+        g_inst_pool[g_inst_count - 1].unk5C[j].mtx[0] = NULL;
+        g_inst_pool[g_inst_count - 1].unk5C[j].mtx[1] = NULL;
     }
     for (j = 0; j < 3; j++) {
         g_inst_pool[g_inst_count - 1].lods[j] = NULL;
@@ -92,14 +90,14 @@ void RR_instFree(Inst *p) {
     p->model = NULL;
     p->lod = 0;
     for (i = 0; i < 4; i++) {
-        if (p->unk5C[i].a != NULL) {
-            RR_heapFree(1, p->unk5C[i].a);
+        if (p->unk5C[i].mtx[0] != NULL) {
+            RR_heapFree(1, p->unk5C[i].mtx[0]);
         }
-        p->unk5C[i].a = NULL;
-        if (p->unk5C[i].b != NULL) {
-            RR_heapFree(1, p->unk5C[i].b);
+        p->unk5C[i].mtx[0] = NULL;
+        if (p->unk5C[i].mtx[1] != NULL) {
+            RR_heapFree(1, p->unk5C[i].mtx[1]);
         }
-        p->unk5C[i].b = NULL;
+        p->unk5C[i].mtx[1] = NULL;
     }
     for (j = 0; j < 3; j++) {
         if (p->lods[j] != NULL) {

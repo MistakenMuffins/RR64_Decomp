@@ -74,6 +74,12 @@ segments:
       - [0x11B0, rodata]    # "Other Game" (used only from .data)
       - [0x11BC, .rodata, pad]
       - [0x11C0, rodata]
+      - [0x1830, .rodata, font]
+      - [0x186C, rodata]    # one stray word: end of the font file's rodata
+      - [0x1870, .rodata, model_draw]
+      - [0x18A0, .rodata, inst_draw]
+      - [0x18A4, rodata]    # three stray words (0x00940800, 0x0C000000, 0x26F): end of the instance drawing file's rodata
+      - [0x18B0, .rodata, profile]
       - [0x1900, .rodata, vec]
       - [0x1974, rodata]    # three stray words ("e.eos", 0, 0x960D): end of the vector file's rodata
       - [0x1980, .rodata, code_15080]
@@ -158,6 +164,9 @@ segments:
       - [0x71C0, .rodata, attack]
       - [0x73E4, rodata]    # three stray words (0x96, 0x0D00F600, 0x24000000): end of the attack file's rodata
       - [0x73F0, rodata]
+      - [0x7484, .rodata, route]    # its strings ("race0.nav" ..., used only from .data) are before it
+      - [0x755C, .rodata, route_b]
+      - [0x7600, rodata]
       - [0x9230, asm]    # SN Systems' debug stub: C from another compiler, then hand-written exception code
       - [0xAB60, c, main]
       - [0xAC58, textbin]    # 8 bytes, "bject\x05N6": end of the main file, not code
@@ -166,7 +175,15 @@ segments:
       - [0xBED0, c, pad]
       - [0xD320, c, load]
       - [0xDCB8, textbin]    # 8 bytes, "MPED_AUT": end of the load file, not code
-      - [0xDCC0, asm]
+      - [0xDCC0, c, bundle]
+      - [0xE328, textbin]    # 8 bytes ("DING", 3): end of the bundle file, not code
+      - [0xE330, c, font]
+      - [0xF23C, textbin]    # 4 bytes: end of the font file, not code
+      - [0xF240, c, model_draw]
+      - [0x11234, textbin]    # 12 bytes: end of the model drawing file, not code
+      - [0x11240, c, inst_draw]
+      - [0x12D08, textbin]    # 8 bytes, "ision_re": end of the instance drawing file, not code
+      - [0x12D10, c, profile]
       - [0x13470, c, vec]
       - [0x1507C, textbin]    # 4 bytes (0xC): end of the vector file, not code
       - [0x15080, c, code_15080]
@@ -254,7 +271,10 @@ segments:
       - [0x6506C, textbin]    # 4 bytes (0x00000100): end of the race event file, not code
       - [0x65070, c, attack]
       - [0x66C38, textbin]    # 8 bytes, "player\x0en": end of the attack file, not code
-      - [0x66C40, asm]
+      - [0x66C40, c, route]
+      - [0x69698, c, route_b]    # rest of route.c, split off while func_80068314 (the last one of route.c) is asm
+      - [0x6B1F4, textbin]    # 12 bytes ("4_NORMAL@", zeros): end of the route file, not code
+      - [0x6B200, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

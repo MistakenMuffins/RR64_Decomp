@@ -1,0 +1,242 @@
+// Bundles (0x8000D0C0 - 0x8000D728): node files hold trees of objects that refer to each other by
+// offsets. These walk a loaded file, turn the offsets into pointers and note where things are.
+// g_op_names has the original names of the object types (0x44 is "op_N64AnimationBundle").
+#include "common.h"
+#include "model.h"
+#include "anim.h"
+
+// A bundle: count children. 0x44 animations, 0x45 sprites.
+typedef struct Bundle {
+    u32 type;
+    u8 pad4[8];
+    s32 count;
+    ObjRef children[1];     // 0x10
+} Bundle;
+
+// An animation (type 0x1A): the bones follow.
+typedef struct AnimObj {
+    u32 type;
+    u8 pad4[8];
+    s32 set;                // 0xC, first index in D_800B74B0
+    AnimCursor bones[1];    // 0x10
+} AnimObj;
+
+// 0x40 op_N64ObjectBundle
+typedef struct ObjectBundle {
+    u32 type;
+    u8 pad4[8];
+    s32 count;
+    u8 pad10[0x30];
+    ObjRef children[1];     // 0x40
+} ObjectBundle;
+
+// 0x42 op_N64LODBundle
+typedef struct LodBundle {
+    u32 type;
+    u8 pad4[0x18];
+    s32 count;              // 0x1C
+    u8 pad20[0x20];
+    ObjRef children[1];     // 0x40
+} LodBundle;
+
+// 0x41 op_N64Object and 0x43 op_N64LOD: where the model's tree is.
+typedef struct BundleItem {
+    u32 type;
+    u8 pad4[0xA];
+    u16 tree;               // 0xE, offset; an op_N64Object's in 8-byte units
+} BundleItem;
+
+// 0x47, not in g_op_names: two lists of children, one after the other.
+typedef struct Bundle47 {
+    u32 type;
+    u8 pad4[8];
+    u16 count_a;
+    u16 count_b;
+    ObjRef children[1];     // 0x10
+} Bundle47;
+
+typedef struct OpName {
+    s32 type;
+    char *name;
+} OpName;
+
+extern s32 D_8009CEA0;          // bones so far in the animation being loaded
+extern s32 D_8009CEA4;
+extern OpName g_op_names[98];
+extern s32 D_8009DBF8;          // animations of the current set
+extern s32 D_8009DBFC;
+extern s32 D_8009DC2C;          // current set
+extern s32 D_800B1980;          // levels of detail so far
+extern AnimTrack D_800B74B0[][85][11];
+extern AnimTrack D_800BA088[][4];
+
+void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
+    ObjRef *ref;
+    s32 count;
+    s32 i;
+    AnimCursor *cur;
+    ModelObj *next;
+    u32 type;
+
+    type = obj->type;
+    switch (type) {
+        case 0x44:
+            next = (ModelObj *)((Bundle *)obj)->children;
+            ref = (ObjRef *)next;
+            count = ((Bundle *)obj)->count;
+            for (i = 0; i < count; i++) {
+                ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
+                RR_animBundleLoad(ref[i].ptr, obj, depth + 1);
+            }
+            break;
+        case 0x1A:
+            D_8009CEA0 = 0;
+            D_8009DC2C = ((AnimObj *)obj)->set;
+            D_8009DBF8++;
+            RR_animBundleLoad((ModelObj *)((AnimObj *)obj)->bones, obj, depth + 1);
+            break;
+        case 0x19:
+            cur = (AnimCursor *)obj;
+            D_800B74B0[D_8009DC2C][D_8009DBF8][D_8009CEA0].cur = cur;
+            D_800B74B0[D_8009DC2C][D_8009DBF8][D_8009CEA0].rot = cur->keys;
+            D_800B74B0[D_8009DC2C][D_8009DBF8][D_8009CEA0].pos = (PosKey *)&cur->keys[cur->rot_count];
+            D_8009CEA0++;
+            next = (ModelObj *)((u8 *)cur + (sizeof(AnimCursor) + cur->rot_count * sizeof(RotKey)
+                                             + cur->pos_count * sizeof(PosKey)));
+            type = next->type;
+            if (type == 0x19) {
+                RR_animBundleLoad(next, obj, depth + 1);
+            }
+            break;
+    }
+}
+
+void RR_boneAnimBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
+    ObjRef *ref;
+    s32 count;
+    s32 i;
+    AnimCursor *cur;
+    ModelObj *next;
+    u32 type;
+
+    type = obj->type;
+    switch (type) {
+        case 0x44:
+            next = (ModelObj *)((Bundle *)obj)->children;
+            ref = (ObjRef *)next;
+            count = ((Bundle *)obj)->count;
+            for (i = 0; i < count; i++) {
+                ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
+                RR_boneAnimBundleLoad(ref[i].ptr, obj, depth + 1);
+            }
+            break;
+        case 0x1A:
+            D_8009CEA4 = 0;
+            D_8009DC2C = ((AnimObj *)obj)->set;
+            D_8009DBFC++;
+            RR_boneAnimBundleLoad((ModelObj *)((AnimObj *)obj)->bones, obj, depth + 1);
+            break;
+        case 0x19:
+            cur = (AnimCursor *)obj;
+            D_800BA088[D_8009DBFC][D_8009CEA4].cur = cur;
+            D_800BA088[D_8009DBFC][D_8009CEA4].rot = cur->keys;
+            D_800BA088[D_8009DBFC][D_8009CEA4].pos = (PosKey *)&cur->keys[cur->rot_count];
+            next = (ModelObj *)((u8 *)cur + (sizeof(AnimCursor) + cur->rot_count * sizeof(RotKey)
+                                             + cur->pos_count * sizeof(PosKey)));
+            D_8009CEA4++;
+            type = next->type;
+            if (type == 0x19) {
+                RR_boneAnimBundleLoad(next, obj, depth + 1);
+            }
+            break;
+    }
+}
+
+void RR_lodBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out) {
+    ObjRef *ref;
+    s32 count;
+    s32 i;
+
+    switch (obj->type) {
+        case 0x42:
+            D_800B1980 = 0;
+            ref = ((LodBundle *)obj)->children;
+            count = ((LodBundle *)obj)->count;
+            for (i = 0; i < count; i++) {
+                ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
+                RR_lodBundleLoad(ref[i].ptr, obj, depth + 1, out);
+            }
+            break;
+        case 0x43:
+            out[D_800B1980] = (ModelObj *)((u8 *)obj + ((BundleItem *)obj)->tree);
+            D_800B1980++;
+            break;
+    }
+}
+
+void RR_objectBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out, s32 *n) {
+    ObjRef *ref;
+    s32 count;
+    s32 i;
+
+    switch (obj->type) {
+        case 0x40:
+            *n = 0;
+            ref = ((ObjectBundle *)obj)->children;
+            count = ((ObjectBundle *)obj)->count;
+            for (i = 0; i < count; i++) {
+                ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
+                RR_objectBundleLoad(ref[i].ptr, obj, depth + 1, out, n);
+            }
+            break;
+        case 0x41:
+            out[*n] = (ModelObj *)((u8 *)obj + ((BundleItem *)obj)->tree * 8);
+            (*n)++;
+            break;
+    }
+}
+
+void func_8000D61C(Bundle47 *obj, ModelObj *parent, void **b, void **a) {
+    ObjRef *ref = (ObjRef *)obj;
+    s32 count;
+    s32 i;
+
+    if (obj->type == 0x47) {
+        ref = obj->children;
+        count = obj->count_a;
+        for (i = 0; i < count; i++) {
+            a[i] = (u8 *)&ref[i] + ref[i].offset;
+        }
+        count = obj->count_b;
+        for (i = 0; i < count; i++) {
+            b[i] = (u8 *)&ref[obj->count_a + i] + ref[obj->count_a + i].offset;
+        }
+    }
+}
+
+void RR_spriteBundleLoad(ModelObj *obj, ModelObj *parent, void **out, s32 *n) {
+    ObjRef *ref;
+    s32 count;
+    s32 i;
+
+    if (obj->type == 0x45) {
+        ref = ((Bundle *)obj)->children;
+        count = ((Bundle *)obj)->count;
+        *n = count;
+        for (i = 0; i < count; i++) {
+            out[i] = (u8 *)&ref[i] + ref[i].offset;
+        }
+    }
+}
+
+char *RR_opName(s32 type) {
+    s32 i;
+    OpName *p;
+
+    for (i = 0, p = g_op_names; i < 98; i++, p++) {
+        if (p->type == type) {
+            return p->name;
+        }
+    }
+    return NULL;
+}

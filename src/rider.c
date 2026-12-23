@@ -40,7 +40,7 @@ void func_80056000(s32 weapon);
 void func_8003D710(Rider *r, RiderPoint *p);
 void func_8003DC4C(Rider *r, RiderPoint *p);
 
-s32 func_80068E20(Racer *p, f32 dist, f32 range, s32 k);
+s32 func_80068E20(Racer *p, f32 dist, f32 range, u16 keep);
 void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
 extern f32 D_800A1410;
 extern Racer D_800D8570[];
@@ -85,7 +85,6 @@ void func_80063B7C(Racer *r);
 f32 func_80066AC8(Racer *p);
 void RR_stateRequest(s32 state);
 extern s32 D_800A4FA0[];
-extern u32 D_800A6578;          // players
 extern u16 D_8009F5C4;
 extern Vec3f D_8009F5CC;         // straight up
 

@@ -5,7 +5,9 @@
 #include "common.h"
 #include "body.h"
 #include "gfx.h"
+#include "heap.h"
 #include "menu.h"
+#include "model.h"
 #include "sched.h"
 #include "state.h"
 #include "video.h"
@@ -53,7 +55,6 @@ extern u16 D_8009CD82;
 extern u16 D_8009CD84;
 extern u16 D_8009CD88;
 extern u16 D_8009DCD0;
-extern s32 D_8009DB2C;
 extern s32 D_8009DBEC;
 extern s32 D_800A4F24;
 extern u16 D_800A659A;
@@ -79,7 +80,6 @@ extern OSMesg D_800B0848[1];
 extern OSViMode D_800B0850;
 extern s32 D_800B08A0;
 extern s32 D_800B08A4;
-extern s32 D_800B1A20;
 extern s32 g_view_current;
 extern u32 D_800BC9A0;
 extern u32 D_800BC9C4;
@@ -99,7 +99,6 @@ void osWritebackDCacheAll(void);
 OSMesgQueue *RR_schedGetGfxQ(Sched *sc);
 void RR_envColorBlack(void);
 void RR_primColorClear(void);
-void func_80012180(s32 row);
 void func_8000A550(void);
 void func_8000B00C(void);
 u32 func_8000B260(void);
@@ -189,13 +188,13 @@ void RR_renderThread(void *arg) {
         func_8000A550();
         g_state_table[g_state].render();
         if (D_800A77C8.unk1A != 0) {
-            func_80012180(0);
-            func_80012180(1);
-            func_80012180(2);
-            func_80012180(3);
-            func_80012180(4);
-            func_80012180(5);
-            func_80012180(6);
+            RR_heapBarDraw(0);
+            RR_heapBarDraw(1);
+            RR_heapBarDraw(2);
+            RR_heapBarDraw(3);
+            RR_heapBarDraw(4);
+            RR_heapBarDraw(5);
+            RR_heapBarDraw(6);
         }
         func_8000B00C();
         osSendMesg(&D_800B07F0, NULL, 0);
@@ -326,8 +325,8 @@ void func_8000A550(void) {
              GPACK_RGBA5551(g_fog_col_red, g_fog_col_green, g_fog_col_blue, 1));
     gDPFillRectangle(gfx++, 0, 0, g_screen_width - 1, g_screen_height - 1);
     gCmd(gfx++, 0xE3000A01, 0x100000);
-    D_800B1A20 = 0;
-    D_8009DB2C = 0;
+    g_combine_mode = 0;
+    g_texture_loaded = NULL;
     D_8009CCB0--;
     D_8009DBEC = -1;
     gCmd(gfx++, 0xD9FFFFFF, func_8000B260());

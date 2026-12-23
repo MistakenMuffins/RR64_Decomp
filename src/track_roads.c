@@ -199,7 +199,7 @@ s32 RR_junctionNextReverse(Route *r, s32 end, Junction *j) {
             return road + 1;
         }
     }
-    road = RR_roadOfNode(RR_roadNodeNearest(&r->unk34, &dir));
+    road = RR_roadOfNode(RR_roadNodeNearest(&r->start, &dir));
     if (dir > 0) {
         road++;
     }

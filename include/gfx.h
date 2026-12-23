@@ -93,6 +93,39 @@ extern Mtx *D_800B6550[2];      // matrix pool per frame buffer
         gDPSetTile(pkt, fmt, 1, ((w) * 1 + 7) >> 3, 0, 0, 2, 0);                                 \
         gDPSetTileSize(pkt, ((w) - 1) << 2, ((h) - 1) << 2);                                     \
     }
+// As gDPSetTile, with a mask per direction and wrapping.
+#define gDPSetTileMask(pkt, fmt, siz, line, tmem, tile, maskt, masks)                            \
+    gCmd(pkt,                                                                                    \
+         SHIFTL(0xF5, 24, 8) | SHIFTL(fmt, 21, 3) | SHIFTL(siz, 19, 2) | SHIFTL(line, 9, 9) |    \
+             SHIFTL(tmem, 0, 9),                                                                 \
+         SHIFTL(tile, 24, 3) | SHIFTL(maskt, 14, 4) | SHIFTL(masks, 4, 4))
+// A wrapping texture: w x h texels of siz, loaded as 16-bit words. lrs, words and line depend on siz.
+#define gDPLoadTextureMask(pkt, img, fmt, siz, w, h, masks, maskt, lrs, words, line)             \
+    {                                                                                            \
+        gDPSetTextureImage(pkt, fmt, 2, img);                                                    \
+        gDPSetTileMask(pkt, fmt, 2, 0, 0, 7, maskt, masks);                                      \
+        gDPLoadSync(pkt);                                                                        \
+        gDPLoadBlock(pkt, lrs, ((1 << 11) + MAX(1, words) - 1) / MAX(1, words));                 \
+        gDPPipeSync(pkt);                                                                        \
+        gDPSetTileMask(pkt, fmt, siz, line, 0, 0, maskt, masks);                                 \
+        gDPSetTileSize(pkt, ((w) - 1) << 2, ((h) - 1) << 2);                                     \
+    }
+#define gDPLoadTextureMask16(pkt, img, fmt, w, h, masks, maskt)                                  \
+    gDPLoadTextureMask(pkt, img, fmt, 2, w, h, masks, maskt, (w) * (h) - 1, (w) * 2 / 8, ((w) * 2 + 7) >> 3)
+#define gDPLoadTextureMask8(pkt, img, fmt, w, h, masks, maskt)                                   \
+    gDPLoadTextureMask(pkt, img, fmt, 1, w, h, masks, maskt, (((w) * (h) + 1) >> 1) - 1, (w) * 1 / 8, \
+                       ((w) * 1 + 7) >> 3)
+#define gDPLoadTextureMask4(pkt, img, fmt, w, h, masks, maskt)                                   \
+    gDPLoadTextureMask(pkt, img, fmt, 0, w, h, masks, maskt, (((w) * (h) + 3) >> 2) - 1, (w) / 16, \
+                       (((w) >> 1) + 7) >> 3)
+#define gDPSetTextureLUT(pkt, type) gCmd(pkt, 0xE3001001, type)
+#define gSPTexture(pkt, s, t, on) gCmd(pkt, 0xD7000000 | (on), SHIFTL(s, 16, 16) | SHIFTL(t, 0, 16))
+#define gSPSegment(pkt, seg, base) gCmd(pkt, 0xDB060000 | SHIFTL((seg) * 4, 0, 16), (u32)(base))
+#define gSPVertex(pkt, v, n, v0)                                                                 \
+    gCmd(pkt, SHIFTL(0x01, 24, 8) | SHIFTL(n, 12, 8) | SHIFTL((v0) + (n), 1, 7), (u32)(v))
+#define gSPPopMatrix(pkt) gCmd(pkt, 0xD8380002, 0x40)
+#define gSPDisplayList(pkt, dl) gCmd(pkt, 0xDE000000, (u32)(dl))
+#define gSPEndDisplayList(pkt) gCmd(pkt, 0xDF000000, 0)
 #define gSPScisTextureRectangle(pkt, xl, yl, xh, yh, s, t, dsdx, dtdy)                           \
     {                                                                                            \
         gCmd(pkt,                                                                                \

@@ -8,35 +8,7 @@
 //   unused  every caller passes something, nothing reads it
 #include "common.h"
 #include "model.h"
-
-// Where one bone of an animation is in its keys.
-typedef struct AnimCursor {
-    u8 pad0[0xE];
-    s8 rot_count;
-    s8 pos_count;
-    s32 rot_key;            // 0x10
-    f32 rot_time;           // 0x14
-    s32 pos_key;            // 0x18
-    f32 pos_time;           // 0x1C
-} AnimCursor; // 0x20
-
-typedef struct RotKey {
-    Vec4c rot;
-    s16 time;
-    s16 unk6;
-} RotKey; // 0x8
-
-typedef struct PosKey {
-    Vec3s pos;
-    s16 time;
-} PosKey; // 0x8
-
-// One bone of an animation.
-typedef struct AnimTrack {
-    AnimCursor *cur;
-    RotKey *rot;
-    PosKey *pos;
-} AnimTrack; // 0xC
+#include "anim.h"
 
 extern s32 D_8009DBF8;
 extern s32 D_8009DC00[11];     // each bone's mirror image

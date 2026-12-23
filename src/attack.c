@@ -16,7 +16,6 @@ extern s32 D_800A54E0;              // buttons held together for a special move
 extern s16 D_800A54EC[15];          // the weapon's model, by weapon (-1: none)
 extern f32 D_800A550C[15];          // by weapon
 extern f32 D_800A5548[15];          // damage, by weapon
-extern u32 D_800A6578;              // players
 
 f32 RR_clampF(f32 x, f32 min, f32 max);
 f32 RR_randF(f32 max);

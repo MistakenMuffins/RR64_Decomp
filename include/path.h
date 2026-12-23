@@ -51,12 +51,13 @@ typedef struct TrackRoads {
     PathNode nodes[1];
 } TrackRoads;
 
-// A race's way through the road network.
+// A race: its name and its way through the road network.
 typedef struct Route {
-    u8 pad0[0x1C];
+    char name[0x18];
+    u8 pad18[4];
     u8 road[24];            // road ends (D_800D6840) in the order they are ridden to, ended by 0xFF
-    Vec3f unk34;            // start: x, y and heading
-    Vec3f unk40;            // finish
+    Vec3f start;            // x, y and heading
+    Vec3f finish;
 } Route;
 
 extern s32 D_800A21C4;      // segment count
@@ -71,6 +72,6 @@ extern PathNode *D_800D6844;    // road nodes
 typedef char PathSeg_size_check[(sizeof(PathSeg) == 0x50) ? 1 : -1];
 typedef char PathNode_size_check[(sizeof(PathNode) == 0x10) ? 1 : -1];
 typedef char Junction_size_check[(sizeof(Junction) == 0x10) ? 1 : -1];
-typedef char Route_unk40_check[((u32)&((Route *)0)->unk40 == 0x40) ? 1 : -1];
+typedef char Route_size_check[(sizeof(Route) == 0x4C) ? 1 : -1];
 
 #endif

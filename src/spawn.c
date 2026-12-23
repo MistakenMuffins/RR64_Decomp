@@ -30,7 +30,7 @@ typedef struct TexEnt {
 } TexEnt;
 
 typedef struct NodeSet {
-    void *p[3];
+    ModelObj *p[3];
 } NodeSet;
 
 void RR_atanTableInit(void);
@@ -46,11 +46,7 @@ void *RR_heapAlloc(s32 heap, u32 size);
 void RR_heapFree(s32 heap, void *ptr);
 s32 RR_randI(s32 n);
 void RR_hudReset(void);
-void func_8000D0C0(void *a, s32 b, s32 c);
-void func_8000D284(void *a, s32 b, s32 c);
-void func_8000D424(void *a, s32 b, s32 c, NodeSet *out);
-void func_8000D518(void *a, s32 b, s32 c, void *out, void *e);
-void func_80011988(Inst *p, Inst *list);
+void RR_instBuildLists(Inst *p, Inst *list);
 void func_800465A0(void);
 void func_80046670(void);
 s32 func_8007B220(s32 a, s32 b);
@@ -84,25 +80,25 @@ extern SpawnPoint *D_800A1800;
 extern s32 D_800A1804;
 extern u32 D_800A6574;
 extern s32 D_800A7570;
-extern void *D_800B0AD0;
-extern void *D_800B14D8;
-extern void *D_800B14DC;
-extern void *D_800B1958;
+extern ModelObj *D_800B0AD0;
+extern ModelObj *D_800B14D8;
+extern ModelObj *D_800B14DC;
+extern ModelObj *D_800B1958;
 extern Node *D_800D3800;
-extern void *D_800D3808[];
+extern ModelObj *D_800D3808[];
 extern TexEnt D_800D3840[];
 extern NodeSet D_800D40C0[];
 extern Node *D_800D4168;
-extern void *D_800D4170[];
+extern ModelObj *D_800D4170[];
 extern void *D_800D41A8[];
-extern void *D_800D41F0[];
+extern ModelObj *D_800D41F0[];
 extern NodeSet D_800D4228[];
-extern void *D_800D42D0[];
-extern void *D_800D42D8;
-extern void *D_800D42E0[];
-extern void *D_800D4318[];
+extern ModelObj *D_800D42D0[];
+extern ModelObj *D_800D42D8;
+extern ModelObj *D_800D42E0[];
+extern ModelObj *D_800D4318[];
 extern NodeSet D_800D4340[];
-extern void *D_800D43E8[];
+extern ModelObj *D_800D43E8[];
 extern TexHdr *D_800D4868;
 extern NodeSet D_800D4870[];
 extern Racer D_800D8570[];
@@ -122,7 +118,7 @@ void func_8004674C(Rider *o, s32 arg1, u32 kind) {
     if (kind < 12) {
         if (D_800D41F0[m] == NULL) {
             func_8000CD34(&D_800D41F0[m], 0, D_800A148C[m] - D_800A1464[m], D_800A1464[m]);
-            func_8000D424(D_800D41F0[m], 0, 0, &D_800D40C0[m]);
+            RR_lodBundleLoad(D_800D41F0[m], NULL, 0, D_800D40C0[m].p);
         }
         inst = RR_instAlloc();
         inst->type = 1;
@@ -136,7 +132,7 @@ void func_8004674C(Rider *o, s32 arg1, u32 kind) {
     } else if (kind < 24) {
         if (D_800D3808[m] == NULL) {
             func_8000CD34(&D_800D3808[m], 0, D_800A1548[m] - D_800A151C[m], D_800A151C[m]);
-            func_8000D424(D_800D3808[m], 0, 0, &D_800D4340[m]);
+            RR_lodBundleLoad(D_800D3808[m], NULL, 0, D_800D4340[m].p);
         }
         inst = RR_instAlloc();
         inst->type = 1;
@@ -150,7 +146,7 @@ void func_8004674C(Rider *o, s32 arg1, u32 kind) {
     } else if (kind < 27) {
         if (D_800D42E0[m] == NULL) {
             func_8000CD34(&D_800D42E0[m], 0, D_800A1510[m] - D_800A1504[m], D_800A1504[m]);
-            func_8000D424(D_800D42E0[m], 0, 0, &D_800D4228[m]);
+            RR_lodBundleLoad(D_800D42E0[m], NULL, 0, D_800D4228[m].p);
         }
         inst = RR_instAlloc();
         inst->type = 1;
@@ -164,7 +160,7 @@ void func_8004674C(Rider *o, s32 arg1, u32 kind) {
     } else if (kind < 37) {
         if (D_800D4170[m] == NULL) {
             func_8000CD34(&D_800D4170[m], 0, D_800A14DC[m] - D_800A14B4[m], D_800A14B4[m]);
-            func_8000D424(D_800D4170[m], 0, 0, &D_800D4870[m]);
+            RR_lodBundleLoad(D_800D4170[m], NULL, 0, D_800D4870[m].p);
         }
         inst = RR_instAlloc();
         inst->type = 1;
@@ -177,7 +173,7 @@ void func_8004674C(Rider *o, s32 arg1, u32 kind) {
         RR_instListAppend(&D_800A1450, inst);
     }
     o->inst = inst;
-    func_80011988(inst, D_800A1450);
+    RR_instBuildLists(inst, D_800A1450);
 }
 
 u32 func_80046B28(u32 n, s32 slot) {
@@ -304,7 +300,7 @@ void func_80046C24(Bike *o, s32 arg1, s32 a2, u32 kind) {
     inst->unk40 = arg1;
     RR_instListAppend(&D_800A1454, inst);
     o->inst = inst;
-    func_80011988(inst, D_800A1454);
+    RR_instBuildLists(inst, D_800A1454);
 }
 
 s32 func_80046F68(Rider *o, s32 arg1, u32 kind) {
@@ -481,7 +477,7 @@ void func_800474CC(Prop *o) {
     inst->model = inst->lods[0];
     inst->unk40 = o->unk4;
     RR_instListAppend(&D_800A1458, inst);
-    func_80011988(inst, D_800A1458);
+    RR_instBuildLists(inst, D_800A1458);
 }
 
 void func_80047668(Traffic *o, s32 arg1) {
@@ -552,7 +548,7 @@ void func_80047668(Traffic *o, s32 arg1) {
         RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
     inst->unk40 = idx;
     RR_instListAppend(&D_800A145C, inst);
-    func_80011988(inst, D_800A145C);
+    RR_instBuildLists(inst, D_800A145C);
 }
 
 void func_800478A4(Link *o, s32 arg1) {
@@ -711,8 +707,8 @@ void func_80047E94(void) {
 void func_80047EB8(void) {
     s32 i;
 
-    func_8000D0C0(D_800B14DC, 0, 0);
-    func_8000D284(D_800B0AD0, 0, 0);
+    RR_animBundleLoad(D_800B14DC, NULL, 0);
+    RR_boneAnimBundleLoad(D_800B0AD0, NULL, 0);
     for (i = 0; i < 12; i++) {
         D_800D41F0[i] = NULL;
     }
@@ -726,10 +722,10 @@ void func_80047EB8(void) {
         D_800D42E0[i] = NULL;
     }
     func_80048254();
-    func_8000D518(D_800D42D8, 0, 0, D_800D4318, &D_800A1738);
+    RR_objectBundleLoad(D_800D42D8, NULL, 0, D_800D4318, &D_800A1738);
     func_80047E08();
-    func_8000D518(D_800B1958, 0, 0, D_800D43E8, &D_800A1740);
-    func_8000D518(D_800B14D8, 0, 0, D_800D42D0, &D_800A1740);
+    RR_objectBundleLoad(D_800B1958, NULL, 0, D_800D43E8, &D_800A1740);
+    RR_objectBundleLoad(D_800B14D8, NULL, 0, D_800D42D0, &D_800A1740);
     D_800D3800 = RR_nodeListBuild(D_800D42D0[0]);
     D_800D4168 = RR_nodeListBuild(D_800D42D0[1]);
     func_8007D8D0();

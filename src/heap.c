@@ -1,27 +1,15 @@
 // Heap allocator: up to 16 heaps, each a chain of blocks with 8-byte headers ending in a
 // used block of size 0 (0x8001BCF0 - 0x8001C1C0).
 #include "common.h"
-
-typedef struct HeapBlock {
-    s32 size;       // payload bytes after the header and padding
-    s16 align;
-    u8 used;        // the terminating block is used with size 0
-    u8 pad;         // bytes between the header and the aligned payload
-} HeapBlock;
-
-#define HEADER_SIZE ((s32)sizeof(HeapBlock))
+#include "heap.h"
 
 #define BLOCK_HDR(b) ((u8 *)(b) + ((b)->pad + HEADER_SIZE) - (u8 *)(b))  // header + padding
-#define BLOCK_NEXT(b) ((HeapBlock *)((u8 *)(b) + ((b)->size + HEADER_SIZE) + (b)->pad))
 
 // The payload address. An inline function, not a macro: RR_heapFree and RR_heapAllocAt only
 // match that way.
 static inline u8 *blockData(HeapBlock *b) {
     return (u8 *)b + (b->pad + HEADER_SIZE);
 }
-
-extern s32 g_heap_size[16];         // D_800BBD40
-extern HeapBlock *g_heap_base[16];  // D_800BBD00
 
 void RR_heapResetAll(void) {
     s32 i;

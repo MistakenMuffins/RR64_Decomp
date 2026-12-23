@@ -50,8 +50,6 @@ extern s32 D_8009CC50;
 extern u32 D_8009CC54;
 extern u16 D_800A2192;
 extern f32 D_800A21A4;
-extern u32 D_800A656C;          // racer count
-extern u32 D_800A6578;          // players
 extern s32 D_800A657C[];        // racer shown in each view
 extern Racer D_800D8570[];
 extern Node *D_800DAC50[];

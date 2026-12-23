@@ -75,6 +75,12 @@ def read_expr(r: Reader):
         if a_t and b_t:
             raise SystemExit("lnk2elf: can't add two symbols")
         return a_t or b_t, (a_v + b_v) & 0xFFFFFFFF
+    if t == 0x2E:                                   # symbol minus constant (&sym + 0x80000000 comes out so)
+        a_t, a_v = read_expr(r)
+        b_t, b_v = read_expr(r)
+        if bool(a_t) == bool(b_t):
+            raise SystemExit("lnk2elf: can only subtract a constant from a symbol")
+        return (a_t, (a_v - b_v) & 0xFFFFFFFF) if a_t else (b_t, (b_v - a_v) & 0xFFFFFFFF)
     raise SystemExit(f"lnk2elf: unknown expression type {t:#x} at {r.i - 1:#x}")
 
 

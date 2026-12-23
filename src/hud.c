@@ -10,8 +10,6 @@
 extern f32 g_hud_smooth[4];
 extern Racer D_800D8570[];
 extern s32 D_800A657C[];        // racer shown in each view
-extern u32 D_800A6578;          // players
-extern u32 D_800A656C;          // racer count
 extern s32 D_800A4F24;          // view layout (0: one view, 1: two, 2: four)
 extern u16 D_800A2192;
 extern u16 D_8009F3DC[];
@@ -26,7 +24,7 @@ s32 sprintf(char *buf, const char *fmt, ...);
 void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
                    f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
                    f32 arg15, u16 arg16, u16 arg17);
-void func_80012668(f32 x, f32 y, f32 scale, f32 rpm, s32 speed, s32 gear);
+void RR_speedometerDraw(f32 x, f32 y, f32 scale, f32 rpm, s32 speed, s32 gear);
 void func_80063E88(RacerUnk88 *p);
 s32 func_8006A460(s32 racer, f32 *r, f32 *g, f32 *b);
 
@@ -208,7 +206,7 @@ void RR_raceHudRender(s32 parts) {
         if (D_800A4F24 == 0) {
             SMOOTH_SPEED(0);
             if (flags[0]) {
-                func_80012668(sx * 260.0f, sy * 190.0f, 1.5f,
+                RR_speedometerDraw(sx * 260.0f, sy * 190.0f, 1.5f,
                               VIEWED(0).rider->unk498 / VIEWED(0).rider->params.unk0,
                               g_hud_smooth[0] * 2.237f, VIEWED(0).rider->unk48C);
             }

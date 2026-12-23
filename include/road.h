@@ -4,6 +4,7 @@
 // What stands or moves on the road besides the racers.
 #include "common.h"
 #include "body.h"
+#include "obj.h"
 
 // How a kind of roadside object or vehicle collides. Sizes in centimetres.
 typedef struct DfSub {
@@ -39,7 +40,8 @@ typedef struct Traffic {
     s32 unk3C;
     u8 pad40[4];
     Body body;
-    u8 pad_body[0x334 - 0x44 - sizeof(Body)];
+    Obj obj;                // 0x238
+    u8 pad2A4[0x334 - 0x2A4];
     u16 unk334;
     u8 pad336[2];
     CollideNode link;       // in the moving grid
@@ -70,7 +72,9 @@ typedef struct Prop {
     s32 unk10;              // 2: knocked over
     u8 pad14[4];
     Body body;
-    u8 pad_body[0x304 - 0x18 - sizeof(Body)];
+    u8 pad20C[8];
+    Obj obj;                // 0x214
+    u8 pad280[0x304 - 0x280];
     s32 unk304;             // picks the animation of type 3 (1 or not)
     u8 pad308[8];
     f32 unk310;             // animation time

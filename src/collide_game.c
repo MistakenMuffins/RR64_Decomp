@@ -69,8 +69,6 @@ typedef struct WallList {
 } WallList;
 
 extern Racer D_800D8570[];
-extern u32 D_800A656C;      // racer count
-extern u32 D_800A6578;      // players
 extern u16 D_8009F5C0;
 extern u16 D_8009F5C2;
 extern s32 D_8009F05C;      // which cop picture (1 or 2), 0 = pick one

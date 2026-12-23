@@ -29,13 +29,12 @@ typedef struct BikeAnims {
 
 typedef char BikeAnims_size_check[(sizeof(BikeAnims) == 0x38) ? 1 : -1];
 
-extern Vec4f D_8009DC58;            // distances of the levels of detail
 extern s32 D_800A63C4[];            // model by weapon, -1: none
 extern u16 D_800A2192;
 extern u16 D_800A65BC;
 extern BikeAnims D_800A4F30[];
-extern void *D_800D4318[];
-extern void *D_800D43E8[];          // weapon models
+extern ModelObj *D_800D4318[];
+extern ModelObj *D_800D43E8[];          // weapon models
 extern Racer D_800D8570[];
 extern s32 g_view_current;
 extern s32 g_view_count;

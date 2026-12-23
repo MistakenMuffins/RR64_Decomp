@@ -3,6 +3,7 @@
 
 // Models: their node lists and the instances that show them.
 #include "common.h"
+#include "gfx.h"
 
 // A model's or node's position and rotation.
 typedef struct Xform {
@@ -53,6 +54,44 @@ typedef struct Obj13 {
     ObjRef children[1];     // 0x40
 } Obj13;
 
+// A texture in a model file; the texels follow, then the palette.
+typedef struct Texture {
+    u8 pad0[0x20];
+    u16 frame_count;        // 0x20
+    u8 pad22[2];
+    u16 flags;              // 0x24, 0x8000: intensity (else a palette, if it has one), 4: animated
+    u16 palette;            // 0x26, from the texels
+    f32 frame_time;         // 0x28
+    u32 width;              // 0x2C
+    u32 height;             // 0x30
+    s16 frame;              // 0x34, the one shown now
+    s16 bits;               // 0x36, per texel: 16, 8 or 4
+    f32 time;               // 0x38, that it has been shown
+    s32 frame_size;         // 0x3C, in bytes
+    u8 texels[1];           // 0x40
+} Texture;
+
+// Some vertices and the triangles between them; the triangles follow the vertices, three 5-bit indices each.
+typedef struct Mesh {
+    u16 tri_count;
+    u16 vtx_count;
+    u16 size;               // of all of it, in bytes
+    u16 vtx_size;           // of the vertices, in bytes
+    Vtx vtx[1];             // 0x8
+} Mesh;
+
+// A piece of a model with one texture (type 0x10): meshes, each with its vertices and triangles.
+typedef struct Obj10 {
+    u32 type;
+    u8 pad4[8];
+    u16 count;              // 0xC, meshes
+    u16 texture;            // 0xE, 8-byte units before this object; 0xFFFF: none
+    u8 pad10[2];
+    u16 texture_slot;       // 0x12, index in the shared textures
+    u8 pad14[0x14];
+    Mesh meshes[1];         // 0x28
+} Obj10;
+
 // One entry of the node pool (node.c). Links are s16 offsets in 8-byte units.
 typedef struct Node {
     s16 unk0;       // depth while building, then link to the next node of that depth
@@ -67,8 +106,7 @@ typedef struct Node {
 } Node; // 0x18
 
 typedef struct InstBuf {
-    void *a;
-    void *b;
+    Mtx *mtx[2];            // per frame buffer
 } InstBuf;
 
 // What an instance shows: by type, 1 rider, 2 bike, 3 prop, 4 vehicle, 5 and 7 link.
@@ -94,19 +132,42 @@ typedef struct Inst {
     u16 lod;                // 0x44
     u16 prev_lod;           // 0x46
     u16 shared;             // 0x48, set: unk50 isn't ours to free
-    u16 unk4A[3];
-    void *unk50[3];
-    InstBuf unk5C[4];
-    u8 pad7C[0x148 - 0x7C];
+    s16 unk4A[3];           // per LOD: textures its display list uses
+    Gfx *unk50[3];          // per LOD: its display list
+    InstBuf unk5C[4];       // per view: its matrices
+    Texture *unk7C[3][8];   // per LOD: those textures
+    u8 *unkDC[3][8];        // and their texels
+    Gfx *unk13C[3];         // per LOD: the display list's end command
 } Inst; // 0x148
 
 typedef char Node_size_check[(sizeof(Node) == 0x18) ? 1 : -1];
 typedef char Inst_size_check[(sizeof(Inst) == 0x148) ? 1 : -1];
 
+extern Vec4f D_8009DC58;        // up to which distance each level of detail is shown
+extern Vec4f D_8009DC68;        // added to it for bikes
+extern u8 *g_texture_loaded;    // texels loaded last
+extern s32 g_combine_mode;      // set last (0: none)
 extern Inst *D_800A1450;        // riders
 extern Inst *D_800A1454;        // bikes
 extern Inst *D_800A1458;        // props
 extern Inst *D_800A145C;        // vehicles
 extern Inst *D_800A1460;        // the rest
+
+// Bundles: files with several models or animations (bundle.c).
+void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth);
+void RR_boneAnimBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth);
+void RR_lodBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out);
+void RR_objectBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out, s32 *n);
+
+// Drawing (model_draw.c).
+void RR_mtxF2L(f32 mf[4][4], Mtx *m);
+s32 RR_textureFind(Obj10 *obj, u32 flags, Texture *tex, Texture **out);
+void RR_textureMasks(Texture *tex, s8 *masks, s8 *maskt);
+void RR_textureSetCombine(Texture *tex, Gfx **gfx, u32 flags);
+void RR_polysetAddTris(Obj10 *obj, Gfx **gfx);
+void RR_modelDraw(Node *node, u32 flags);
+void RR_modelDrawSkin(Node *node, u32 flags);
+void RR_modelDrawOrtho(Node *node, u32 flags);
+void RR_orthoInit(f32 scale);
 
 #endif

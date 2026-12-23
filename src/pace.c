@@ -7,7 +7,6 @@
 #include "racer.h"
 #include "path.h"
 
-extern u32 D_800A6578;      // players
 extern f32 D_800A24E0;
 
 s32 RR_signI(f32 x);

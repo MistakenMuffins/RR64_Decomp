@@ -42,6 +42,14 @@ g_controller_buttons = 0x8009CD90; // u16[4], one per controller
 g_controller_pressed = 0x8009CD98; // u16[4]: buttons newly pressed this frame
 
 // ---- Added with the first C++ translation -----------------------------
+RR_mtxF2L = 0x8000E640;              // only calls guMtxF2L
+RR_instListSize = 0x80011258;        // bytes of a model's display list; counts its matrices and textures
+RR_instListBuild = 0x80011754;       // (node, type, gfx, textures, flags)
+RR_instBuildLists = 0x80011988;      // (inst, list): its display lists, shared with one of the same model
+RR_instDrawList = 0x80011CC0;        // (list, own matrices)
+RR_heapBarDraw = 0x80012180;         // (heap): debug bar of the heap's free blocks
+RR_gridMapDraw = 0x800123F4;         // debug map of the world grid, with player 1
+RR_speedometerDraw = 0x80012668;     // (x, y, scale, rpm 0-1, speed, gear)
 RR_profileLap = 0x80012110;          // CPU ticks since the previous call
 RR_stateRequest = 0x80048544;        // sets g_state_next
 RR_introRender = 0x80021B0C;  // state 1: boot logos, text pages, title by frame count
@@ -652,3 +660,34 @@ RR_eventMessageSet = 0x800636B0;    // (events, event, name, n): writes the mess
 RR_attackSetDamage = 0x80064470;    // (bike): damage and push of the current move
 RR_attackFirstMove = 0x80064588;    // (weapon): the move an attack with it starts with
 RR_weaponBodySetup = 0x800657E8;    // (bike, weapon, move): the weapon's body for its collisions
+
+// ---- Bundles: offsets to pointers in loaded node files (src/bundle.c) -------
+RR_animBundleLoad = 0x8000D0C0;      // (obj, parent, depth): fills the riders' animation table
+RR_boneAnimBundleLoad = 0x8000D284;  // the same for the animations of up to 4 bones
+RR_lodBundleLoad = 0x8000D424;       // (obj, parent, depth, out): one tree per level of detail
+RR_objectBundleLoad = 0x8000D518;    // (obj, parent, depth, out, &count)
+RR_spriteBundleLoad = 0x8000D6A8;    // (obj, unused, out, &count)
+RR_opName = 0x8000D6F4;              // (type): a node type's name, NULL if unknown
+g_op_names = 0x8009CEA8;             // [98] type and name
+
+RR_fontLoadSmall = 0x8000D730;       // starts the text's display list with the small font
+
+// ---- Drawing models (src/model_draw.c) --------------------------------------
+RR_mtxF2L = 0x8000E640;              // guMtxF2L
+RR_textureFind = 0x8000E65C;         // (polyset, flags, texture, &out): 0 if it has none
+RR_textureMasks = 0x8000E780;        // (texture, &mask_s, &mask_t): log2 of the size
+RR_textureSetCombine = 0x8000E91C;   // (texture, &gfx, flags): combiner and render mode
+RR_textureLoad = 0x8000EC30;         // (texture, pixels, &gfx, mask_s, mask_t)
+RR_textureSet = 0x8000F594;          // (polyset, flags, texture): all of the above
+RR_polysetAddTris = 0x8000F7F4;      // (polyset, &gfx): vertices and triangles
+RR_polysetDrawTextured = 0x8000F958; // (polyset, flags): with its own texture
+RR_polysetDraw = 0x8000F9B0;         // (polyset): with the texture that is set
+RR_modelDraw = 0x8000F9E8;           // (node, flags): polysets with their own textures
+RR_modelDrawSkin = 0x8000FF64;       // (node, flags): with the nodes' textures
+RR_orthoInit = 0x8000FB90;           // (scale)
+RR_modelDrawOrtho = 0x8000FC0C;      // (node, flags)
+RR_modelDrawOrthoSkin = 0x8000FDB0;  // (node, flags)
+RR_instListDraw = 0x80010120;        // (inst): a list with the instances' colours
+RR_riderExtrasDraw = 0x80010420;     // per rider, the models in D_800DAC50 and D_800DAC88
+g_combine_mode = 0x800B1A20;         // s32: combiner RR_textureSetCombine set last
+g_texture_loaded = 0x8009DB2C;       // void *: pixels RR_textureSet loaded last
