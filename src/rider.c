@@ -16,6 +16,7 @@ f32 RR_minF(f32 a, f32 b);
 f32 RR_clampF(f32 x, f32 min, f32 max);
 s32 RR_randI(s32 n);
 void RR_eulerToQuat(Vec3f *e, Vec4f *q);
+void RR_vec4Copy(Vec4f *src, Vec4f *dst);
 f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind);
 f32 func_80037B24(Rider *r);
 void func_80037C54(Rider *r, RiderPoint *p);
@@ -2241,15 +2242,130 @@ void func_80040FC0(Rider *r, RiderPoint *p) {
     }
 }
 
-// Not matched yet (notes in nonmatching/rider.c); its constants:
-const f32 D_800049C0 = 0.5f;
-const f32 D_800049C4 = 4.0f;
-const f32 D_800049C8 = -1000.0f;
-const f32 D_800049CC = 0.25f;
-const f32 D_800049D0 = 4.0f;
-const f32 D_800049D4 = -1000.0f;
-const f32 D_800049D8 = 0.25f;
-const f32 D_800049DC = 0.5f;
-const f32 D_800049E0 = 1.0f;
-const f32 D_800049E4 = 9.549296f;
-INCLUDE_ASM("asm/nonmatchings/rider", func_80041090);
+// Puts rider r on the ground at pos, facing yaw, moving at the given speed: finds the ground under
+// both contact points, rebuilds the body's orientation from it, then the speeds, states and gear.
+void func_80041090(Rider *r, Vec2f *pos, f32 yaw, f32 speed) {
+    Body *b = &r->body;
+    f32 cos_yaw;
+    f32 sin_yaw;
+    f32 h0;
+    f32 h1;
+    Obj obj;
+    Vec3f e;
+    Vec4f q;
+
+    b->euler.x = 0.0f;
+    b->euler.y = 0.0f;
+    b->euler.z = yaw;
+    cos_yaw = __cosf(yaw);
+    sin_yaw = __sinf(yaw);
+    b->pos.x = pos->x;
+    b->pos.y = pos->y;
+    r->point[0].unk58.x = r->params.unk30 * 0.5f;
+    r->point[0].unk58.y = 0.0f;
+    r->point[0].unk58.z = -r->params.unk1C;
+    r->point[1].unk58.x = -r->params.unk30 * 0.5f;
+    r->point[1].unk58.y = 0.0f;
+    r->point[1].unk58.z = -r->params.unk1C;
+    r->point[1].unk40.x = b->pos.x + r->point[1].unk58.x * cos_yaw - r->point[1].unk58.y * sin_yaw;
+    r->point[1].unk40.y = b->pos.y + r->point[1].unk58.y * cos_yaw + r->point[1].unk58.x * sin_yaw;
+    r->point[0].unk40.x = b->pos.x + r->point[0].unk58.x * cos_yaw - r->point[0].unk58.y * sin_yaw;
+    r->point[0].unk40.y = b->pos.y + r->point[0].unk58.y * cos_yaw + r->point[0].unk58.x * sin_yaw;
+
+    RR_objInit(&obj);
+    obj.x = r->point[1].unk40.x * 4.0f;
+    obj.y = r->point[1].unk40.y * 4.0f;
+    obj.z = -1000.0f;
+    if (RR_objUpdateGround(&obj)) {
+        h1 = obj.z * 0.25f;
+        r->unk550 = h1;
+    } else {
+        h1 = 0.0f;
+        r->unk7FA = 1;
+        r->unk550 = h1;
+        r->point[1].unk40.z = r->point[1].unk8;
+    }
+    obj.x = r->point[0].unk40.x * 4.0f;
+    obj.y = r->point[0].unk40.y * 4.0f;
+    obj.z = -1000.0f;
+    if (r->unk7FA == 0 && RR_objUpdateGround(&obj)) {
+        h0 = obj.z * 0.25f;
+    } else {
+        h1 = h0 = 0.0f;
+        r->unk7FA = 1;
+        r->point[0].unk40.z = r->point[0].unk8;
+        r->unk550 = h0;
+        r->point[1].unk40.z = r->point[1].unk8;
+    }
+    r->point[1].unk4C.z = r->point[1].unk40.z = h1 + r->point[1].unk8;
+    r->point[0].unk4C.z = r->point[0].unk40.z = h0 + r->point[0].unk8;
+    b->pos.z = (h0 + h1) * 0.5f;
+    b->pos.z += r->params.unk1C;
+
+    b->euler.x = 0.0f;
+    b->euler.y = r->unk4AC = -RR_angleWrap(RR_atan2Fast(h0 - h1, r->params.unk30));
+    b->euler.z = yaw;
+    e.x = 0.0f;
+    e.y = r->unk4AC;
+    e.z = yaw;
+    RR_eulerToQuat(&e, &q);
+    RR_vec4Copy(&q, &b->quat);
+    RR_quatNormalize(&b->quat, &b->quat);
+    RR_quatToAxes(&b->quat, &b->axis_x, &b->axis_y, &b->axis_z);
+    RR_axesToEuler(&b->axis_x, &b->axis_y, &b->axis_z, &b->euler);
+    RR_vec4Copy(&b->quat, &b->quat_next);
+
+    b->speed = speed;
+    b->vel.x = speed * b->axis_x.x;
+    b->vel.y = speed * b->axis_x.y;
+    b->vel.z = speed * b->axis_x.z;
+    RR_vec3Copy(&b->vel, &r->point[0].unk70);
+    RR_vec3Copy(&b->vel, &r->point[1].unk70);
+    RR_vec3Copy(&b->vel_next, &r->point[0].unk7C);
+    RR_vec3Copy(&b->vel_next, &r->point[1].unk7C);
+    r->point[0].unk88 = speed;
+    r->point[1].unk88 = speed;
+    r->unk98 = 1.0f;
+    r->unk9C = 1.0f;
+    r->point[0].unk28 = speed / r->point[0].unk4;
+    r->point[1].unk28 = speed / r->point[1].unk4;
+    if (0.0f < speed) {
+        r->point[0].unk20 = 2;
+        r->point[1].unk20 = 2;
+        r->point[0].unk24 = 2;
+        r->point[1].unk24 = 2;
+        r->unk100 = 2;
+        r->unk104 = 2;
+        b->flags = 0;
+    } else {
+        r->point[0].unk20 = 1;
+        r->point[1].unk20 = 1;
+        r->point[0].unk24 = 1;
+        r->point[1].unk24 = 1;
+        r->unk100 = 1;
+        r->unk104 = 1;
+        b->flags = 1;
+    }
+    RR_vec3Zero(&b->ang_vel);
+    RR_vec3Zero(&b->ang_mom);
+    RR_vec3Zero(&b->ang_vel_next);
+    RR_vec3Copy(&b->vel, &b->vel_next);
+    b->speed_next = b->speed;
+    RR_vec3Copy(&b->pos, &b->pos_next);
+    RR_vec3Copy(&b->euler, &b->euler_next);
+    RR_vec3Copy(&b->axis_x, &b->axis_x_next);
+    RR_vec3Copy(&b->axis_y, &b->axis_y_next);
+    RR_vec3Copy(&b->axis_z, &b->axis_z_next);
+    RR_vec3Zero(&r->unkE8);
+    func_80037C90(r);
+    RR_bodyClearForces(b);
+    RR_bodyClearImpulses(b);
+
+    r->unk490 = r->params.unk40 * r->params.unk4C[r->unk48C] * r->point[1].unk28 * 9.549296f;
+    while (r->unk48C < r->params.unk48 && r->params.unk0 < r->unk490) {
+        r->unk48C++;
+        r->unk490 = r->params.unk40 * r->params.unk4C[r->unk48C] * r->point[1].unk28 * 9.549296f;
+    }
+    r->unk498 = r->unk490;
+    RR_vec3Copy(&r->body.pos, &r->unk7DC);
+}
