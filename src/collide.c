@@ -18,7 +18,9 @@ typedef struct CBody {
     SphereSet cur;
 } CBody;
 
-#define CB_RADIUS(c) (&(c)->body.unk54)
+static inline f32 *bodyRadii(CBody *c) {
+    return &c->body.unk54;
+}
 
 typedef struct Hit {
     f32 t;
@@ -238,7 +240,6 @@ s32 func_80049358(Body *a, Prop *p, Vec3f *n, f32 d) {
     return 1;
 }
 
-
 s32 func_8004940C(CBody *a, CBody *b, Hit *h) {
     s32 *na = &a->body.unk2C;
     s32 *nb = &b->body.unk2C;
@@ -260,14 +261,11 @@ s32 func_8004940C(CBody *a, CBody *b, Hit *h) {
     }
     h->depth = 0.0f;
     for (i = 0; i < *na; i++) {
-        f32 *ra = CB_RADIUS(a);
-        f32 *rb = CB_RADIUS(b);
-
         for (j = 0; j < *nb; j++) {
-            if (RR_vec3DistanceSq(&pa->p[i], &pb->p[j]) < (ra[i] + rb[j]) * (ra[i] + rb[j])) {
+            if (RR_vec3DistanceSq(&pa->p[i], &pb->p[j]) < (bodyRadii(a)[i] + bodyRadii(b)[j]) * (bodyRadii(a)[i] + bodyRadii(b)[j])) {
                 t = 0.0f;
             } else {
-                t = RR_sphereSweepTime(&pa->p[i], &ca->p[i], ra[i], &pb->p[j], &cb->p[j], rb[j]);
+                t = RR_sphereSweepTime(&pa->p[i], &ca->p[i], bodyRadii(a)[i], &pb->p[j], &cb->p[j], bodyRadii(b)[j]);
             }
             if (0.0f <= t && t < best) {
                 hit = 1;
@@ -277,7 +275,7 @@ s32 func_8004940C(CBody *a, CBody *b, Hit *h) {
                 h->t = t;
                 RR_vec3Lerp(&pa->p[i], &ca->p[i], &qa, t);
                 RR_vec3Lerp(&pb->p[j], &cb->p[j], &qb, t);
-                RR_vec3Lerp(&qa, &qb, &h->pos, ra[i] / (ra[i] + rb[j]));
+                RR_vec3Lerp(&qa, &qb, &h->pos, bodyRadii(a)[i] / (bodyRadii(a)[i] + bodyRadii(b)[j]));
                 RR_vec3Sub(&qa, &qb, &h->normal);
                 RR_vec3Normalize(&h->normal);
             }
@@ -286,8 +284,58 @@ s32 func_8004940C(CBody *a, CBody *b, Hit *h) {
     return hit;
 }
 
-const f32 D_80004BBC = 1.0f;
-INCLUDE_ASM("asm/nonmatchings/collide", func_800496B0);
+f32 func_800496B0(CBody *a, CBody *b) {
+    s32 *na = &a->body.unk2C;
+    s32 *nb = &b->body.unk2C;
+    SphereSet *pa = &a->prev;
+    SphereSet *pb = &b->prev;
+    SphereSet *ca = &a->cur;
+    SphereSet *cb = &b->cur;
+    Hit h;
+    Hit *hp = &h;
+    Vec3f qa, qb;
+    f32 max = 0.0f;
+    s32 i, j;
+    f32 t, d, imp;
+
+    if (a->body.unk188 == 0) {
+        RR_bodySpheresUpdate(a);
+    }
+    if (b->body.unk188 == 0) {
+        RR_bodySpheresUpdate(b);
+    }
+    for (i = 0; i < *na; i++) {
+        for (j = 0; j < *nb; j++) {
+            d = RR_vec3DistanceSq(&pa->p[i], &pb->p[j]);
+            if (d < (bodyRadii(a)[i] + bodyRadii(b)[j]) * (bodyRadii(a)[i] + bodyRadii(b)[j])) {
+                t = 0.0f;
+            } else {
+                t = RR_sphereSweepTime(&pa->p[i], &ca->p[i], bodyRadii(a)[i], &pb->p[j], &cb->p[j], bodyRadii(b)[j]);
+            }
+            if (0.0f <= t && t < 1.0f) {
+                hp->i = i;
+                hp->j = j;
+                hp->t = t;
+                RR_vec3Lerp(&pa->p[i], &ca->p[i], &qa, t);
+                RR_vec3Lerp(&pb->p[j], &cb->p[j], &qb, t);
+                RR_vec3Lerp(&qa, &qb, &hp->pos, bodyRadii(a)[i] / (bodyRadii(a)[i] + bodyRadii(b)[j]));
+                RR_vec3Sub(&qa, &qb, &hp->normal);
+                RR_vec3Normalize(&hp->normal);
+                if (hp->t == 0.0f) {
+                    d = sqrtf(d);
+                    hp->depth = bodyRadii(a)[i] + bodyRadii(b)[j] - d;
+                } else {
+                    hp->depth = 0.0f;
+                }
+                imp = RR_bodyPairImpulse(&a->body, &b->body, hp);
+                if (max < imp) {
+                    max = imp;
+                }
+            }
+        }
+    }
+    return max;
+}
 
 f32 func_800499E0(CBody *a, Prop *p) {
     Body *pb = &p->body;
@@ -316,13 +364,13 @@ f32 func_800499E0(CBody *a, Prop *p) {
     for (i = 0; i < *n; i++) {
         func_80012A30((Vec2f *)&a->prev.p[i], &pa);
         d = RR_vec2Distance(&pa, &pq);
-        if (a->prev.p[i].z >= p0.z && a->prev.p[i].z <= p0.z + hgt && d < CB_RADIUS(a)[i] + r) {
-            hp->depth = CB_RADIUS(a)[i] + r - d;
+        if (a->prev.p[i].z >= p0.z && a->prev.p[i].z <= p0.z + hgt && d < bodyRadii(a)[i] + r) {
+            hp->depth = bodyRadii(a)[i] + r - d;
             t = 0.0f;
             RR_vec3Copy(&a->prev.p[i], &qa);
             RR_vec3Copy(&p0, &qb);
         } else {
-            t = RR_circleSweepTime((Vec2f *)&a->prev.p[i], (Vec2f *)&a->cur.p[i], CB_RADIUS(a)[i], (Vec2f *)&p0, (Vec2f *)&p1, r);
+            t = RR_circleSweepTime((Vec2f *)&a->prev.p[i], (Vec2f *)&a->cur.p[i], bodyRadii(a)[i], (Vec2f *)&p0, (Vec2f *)&p1, r);
             qa.z = a->prev.p[i].z + t * (cur->p[i].z - a->prev.p[i].z);
             qb.z = p0.z + t * (p1.z - p0.z);
             if (qb.z <= qa.z && qa.z <= qb.z + hgt) {
@@ -413,12 +461,12 @@ f32 func_8004A378(CBody *a, Vec3f *p, f32 r, f32 hgt, f32 k) {
     for (i = 0; i < *n; i++) {
         func_80012A30((Vec2f *)&a->prev.p[i], &pa);
         d = RR_vec2Distance(&pa, &pp);
-        if (a->prev.p[i].z >= p->z && a->prev.p[i].z <= p->z + hgt && d < CB_RADIUS(a)[i] + r) {
-            hp->depth = CB_RADIUS(a)[i] + r - d;
+        if (a->prev.p[i].z >= p->z && a->prev.p[i].z <= p->z + hgt && d < bodyRadii(a)[i] + r) {
+            hp->depth = bodyRadii(a)[i] + r - d;
             t = 0.0f;
             RR_vec3Copy(&a->prev.p[i], &q);
         } else {
-            t = RR_circlePointSweepTime((Vec2f *)&a->prev.p[i], (Vec2f *)&a->cur.p[i], CB_RADIUS(a)[i], (Vec2f *)p, r);
+            t = RR_circlePointSweepTime((Vec2f *)&a->prev.p[i], (Vec2f *)&a->cur.p[i], bodyRadii(a)[i], (Vec2f *)p, r);
             q.z = a->prev.p[i].z + t * (cur->p[i].z - a->prev.p[i].z);
             if (p->z <= q.z && q.z <= p->z + hgt) {
                 q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
@@ -480,12 +528,12 @@ f32 func_8004A6E8(Rider *rd, Vec3f *p, f32 r, f32 hgt, f32 k) {
         do {
             func_80012A30((Vec2f *)&c->prev.p[i], &pa);
             d = RR_vec2Distance(&pa, &pp);
-            if (c->prev.p[i].z >= p->z && c->prev.p[i].z <= p->z + hgt && d < CB_RADIUS(c)[i] + r) {
-                hp->depth = CB_RADIUS(c)[i] + r - d;
+            if (c->prev.p[i].z >= p->z && c->prev.p[i].z <= p->z + hgt && d < bodyRadii(c)[i] + r) {
+                hp->depth = bodyRadii(c)[i] + r - d;
                 t = 0.0f;
                 RR_vec3Copy(&c->prev.p[i], &q);
             } else {
-                t = RR_circlePointSweepTime((Vec2f *)&c->prev.p[i], (Vec2f *)&c->cur.p[i], CB_RADIUS(c)[i], (Vec2f *)p, r);
+                t = RR_circlePointSweepTime((Vec2f *)&c->prev.p[i], (Vec2f *)&c->cur.p[i], bodyRadii(c)[i], (Vec2f *)p, r);
                 q.z = c->prev.p[i].z + t * (cur->p[i].z - c->prev.p[i].z);
                 if (p->z <= q.z && q.z <= p->z + hgt) {
                     q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
@@ -559,10 +607,10 @@ s32 func_8004AB98(Bike *k, Vec3f *p, f32 r, f32 h, s32 event) {
     for (i = 0; i < *n; i++) {
         func_80012A30((Vec2f *)&c->prev.p[i], &pk);
         d = RR_vec2Distance(&pk, &pp);
-        if (p->z <= c->prev.p[i].z && c->prev.p[i].z <= p->z + h && d < CB_RADIUS(c)[i] + r) {
+        if (p->z <= c->prev.p[i].z && c->prev.p[i].z <= p->z + h && d < bodyRadii(c)[i] + r) {
             t = 0.0f;
         } else {
-            t = RR_circlePointSweepTime((Vec2f *)&c->prev.p[i], (Vec2f *)&c->cur.p[i], CB_RADIUS(c)[i], (Vec2f *)p, r);
+            t = RR_circlePointSweepTime((Vec2f *)&c->prev.p[i], (Vec2f *)&c->cur.p[i], bodyRadii(c)[i], (Vec2f *)p, r);
             q.z = c->prev.p[i].z + t * (cur->p[i].z - c->prev.p[i].z);
             if (!(p->z <= q.z && q.z <= p->z + h)) {
                 t = -77.0f;

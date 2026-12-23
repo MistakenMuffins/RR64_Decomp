@@ -1,57 +1,5 @@
 // Attempts for collide.c's unmatched functions (types and prototypes: see src/collide.c).
 
-// func_800496B0: same loop shape as func_8004940C, not tuned (166 of 204).
-f32 func_800496B0(CBody *a, CBody *b) {
-    s32 *na = &a->body.unk2C;
-    s32 *nb = &b->body.unk2C;
-    SphereSet *pa = &a->prev;
-    SphereSet *pb = &b->prev;
-    SphereSet *ca = &a->cur;
-    SphereSet *cb = &b->cur;
-    Hit h;
-    Vec3f qa, qb;
-    f32 max = 0.0f;
-    s32 i, j;
-    f32 t, d, imp;
-
-    if (a->body.unk188 == 0) {
-        RR_bodySpheresUpdate(a);
-    }
-    if (b->body.unk188 == 0) {
-        RR_bodySpheresUpdate(b);
-    }
-    for (i = 0; i < *na; i++) {
-        for (j = 0; j < *nb; j++) {
-            d = RR_vec3DistanceSq(&pa->p[i], &pb->p[j]);
-            if (d < (CB_RADIUS(a)[i] + CB_RADIUS(b)[j]) * (CB_RADIUS(a)[i] + CB_RADIUS(b)[j])) {
-                t = 0.0f;
-            } else {
-                t = RR_sphereSweepTime(&pa->p[i], &ca->p[i], CB_RADIUS(a)[i], &pb->p[j], &cb->p[j], CB_RADIUS(b)[j]);
-            }
-            if (0.0f <= t && t < 1.0f) {
-                h.j = j;
-                h.t = t;
-                h.i = i;
-                RR_vec3Lerp(&pa->p[i], &ca->p[i], &qa, t);
-                RR_vec3Lerp(&pb->p[j], &cb->p[j], &qb, t);
-                RR_vec3Lerp(&qa, &qb, &h.pos, CB_RADIUS(a)[i] / (CB_RADIUS(a)[i] + CB_RADIUS(b)[j]));
-                RR_vec3Sub(&qa, &qb, &h.normal);
-                RR_vec3Normalize(&h.normal);
-                if (h.t == 0.0f) {
-                    h.depth = CB_RADIUS(a)[i] + CB_RADIUS(b)[j] - sqrtf(d);
-                } else {
-                    h.depth = 0.0f;
-                }
-                imp = RR_bodyPairImpulse(&a->body, &b->body, &h);
-                if (max < imp) {
-                    max = imp;
-                }
-            }
-        }
-    }
-    return max;
-}
-
 // RR_sphereTriSweepTime: 76 of 205 differ, saved-register choice for the stack parameters (the ROM
 // puts v0 in $s5, out in $s2) and the float zero/sign registers swapped.
 f32 RR_sphereTriSweepTime(Vec3f *p, Vec3f *a, f32 r, Vec3f *v0, Vec3f *v1, Vec3f *v2, f32 *out) {
