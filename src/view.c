@@ -272,7 +272,26 @@ void RR_mtxMul(Mtx *m) {
 
 INCLUDE_ASM("asm/nonmatchings/view", func_80016DE8);
 
-INCLUDE_ASM("asm/nonmatchings/view", func_80016EA4);
+// Copies m into the matrix pool without loading it.
+void func_80016EA4(Mtx *m) {
+    _bcopy(m, D_800B6550[g_gfx_buffer] + D_800B0810++, sizeof(Mtx));
+}
+
+// Loads pool matrix i.
+void func_80016EF4(s32 i) {
+    Gfx *gfx = g_gfx_head;
+
+    gSPMatrix(gfx++, D_800B6550[g_gfx_buffer] + i, 3);
+    g_gfx_head = gfx;
+}
+
+// Multiplies by pool matrix i.
+void func_80016F48(s32 i) {
+    Gfx *gfx = g_gfx_head;
+
+    gSPMatrix(gfx++, D_800B6550[g_gfx_buffer] + i, 0);
+    g_gfx_head = gfx;
+}
 
 // One full-screen view with camera 0 looking from eye to at. near is unused.
 void RR_viewInit(Vec3f *eye, Vec3f *at, Vec3f *up, f32 aspect, f32 near, f32 far, f32 fov) {
