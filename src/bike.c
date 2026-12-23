@@ -372,9 +372,64 @@ void func_800373F0(Rider *r, Bike *k) {
 
 // The rider gets off: the bike gets its own mass back and the rider's spin. Not matching yet
 // (register choice), attempt in nonmatching/bike.c. Its constants:
-const f32 D_80004410 = 19.0f;
-const f32 D_80004414 = 0.5f;
-INCLUDE_ASM("asm/nonmatchings/bike", RR_bikeRiderGetOff);
+void RR_bikeRiderGetOff(Rider *r, Bike *k) {
+    Vec3f off;
+    Vec3f t;
+    f32 h;
+    f32 a;
+    f32 half;
+    s32 n;
+
+    func_800373F0(r, k);
+    k->rider->unk4F8 -= 19.0f;
+    half = 0.5f;
+    h = r->unk48 * half;
+    a = r->unk40;
+    off.x = h * r->body.axis_z.x + a * r->body.axis_x.x;
+    off.y = h * r->body.axis_z.y + a * r->body.axis_x.y;
+    off.z = h * r->body.axis_z.z + a * r->body.axis_x.z;
+    RR_vec3Cross(&r->body.ang_vel, &off, &t);
+    RR_vec3Add(&k->body.vel, &t, &k->body.vel);
+    k->body.vel.x += k->body.impulse.x / k->body.mass;
+    k->body.vel.y += k->body.impulse.y / k->body.mass;
+    k->body.vel.z += k->body.impulse.z / k->body.mass;
+    RR_vec3Copy(&k->body.vel, &k->body.vel_next);
+    RR_vec3Copy(&r->body.ang_vel, &k->body.ang_vel);
+    RR_vec3Copy(&k->body.ang_vel, &k->body.ang_vel_next);
+    k->body.ang_mom.x = k->body.inertia.x * k->body.ang_vel.x;
+    k->body.ang_mom.y = k->body.inertia.y * k->body.ang_vel.y;
+    k->body.ang_mom.z = k->body.inertia.z * k->body.ang_vel.z;
+    RR_vec3Add(&k->body.ang_impulse, &k->body.ang_mom, &k->body.ang_mom);
+    k->body.ang_vel.x = k->body.ang_vel.x * k->body.inv_inertia.x;
+    k->body.ang_vel.y = k->body.ang_vel.y * k->body.inv_inertia.y;
+    k->body.ang_vel.z = k->body.ang_vel.z * k->body.inv_inertia.z;
+    RR_vec4Copy(&r->body.quat, &k->body.quat);
+    RR_vec4Copy(&r->body.quat_next, &k->body.quat_next);
+    r->unk7F6 = 1;
+    r->unk7F8 = 0;
+    k->unk57C = 0;
+    RR_bodyClearForces(&k->body);
+    RR_bodyClearImpulses(&k->body);
+    k->unk570 = 0;
+    k->unk572 = 0;
+    k->unk576 = 0;
+    k->unk558 = 0.0f;
+    k->unk55C = 0.0f;
+    k->unk20 = 3;
+    k->unk24 = 3;
+    k->body.flags = 2;
+    k->unk310 = 0.0f;
+    if (k->racer->unk8 >= 0) {
+        n = RR_randI(350) / 100;
+        if (n == 0) {
+            D_800A4FA0[k->racer->unk8] = 8;
+        } else if (n == 1) {
+            D_800A4FA0[k->racer->unk8] = 6;
+        } else {
+            D_800A4FA0[k->racer->unk8] = 7;
+        }
+    }
+}
 
 void RR_bikeRiderMergeMass(Rider *r, Bike *k) {
     f32 m;

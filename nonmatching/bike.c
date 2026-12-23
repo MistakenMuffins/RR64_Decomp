@@ -3,66 +3,6 @@
 // func_80036B78, func_80035AF0 and func_80036218 are long float/vector sequences (0x728-0x878
 // bytes) with the ROM spilling %hi values to the stack; not attempted yet.
 
-// 2 of 173 differ: the ROM loads 0.5f into $f6, egcs reuses $f2 (19.0f's register).
-// Tried: all 120 declaration orders, reorder.py on the first block, 0.5f * h, h *= 0.5f, no locals,
-// an inline helper, 20 statement orders.
-void RR_bikeRiderGetOff(Rider *r, Bike *k) {
-    Vec3f off;
-    Vec3f t;
-    f32 h;
-    f32 a;
-    s32 n;
-
-    func_800373F0(r, k);
-    k->rider->unk4F8 -= 19.0f;
-    h = r->unk48 * 0.5f;
-    a = r->unk40;
-    off.x = h * r->body.axis_z.x + a * r->body.axis_x.x;
-    off.y = h * r->body.axis_z.y + a * r->body.axis_x.y;
-    off.z = h * r->body.axis_z.z + a * r->body.axis_x.z;
-    RR_vec3Cross(&r->body.ang_vel, &off, &t);
-    RR_vec3Add(&k->body.vel, &t, &k->body.vel);
-    k->body.vel.x += k->body.impulse.x / k->body.mass;
-    k->body.vel.y += k->body.impulse.y / k->body.mass;
-    k->body.vel.z += k->body.impulse.z / k->body.mass;
-    RR_vec3Copy(&k->body.vel, &k->body.vel_next);
-    RR_vec3Copy(&r->body.ang_vel, &k->body.ang_vel);
-    RR_vec3Copy(&k->body.ang_vel, &k->body.ang_vel_next);
-    k->body.ang_mom.x = k->body.inertia.x * k->body.ang_vel.x;
-    k->body.ang_mom.y = k->body.inertia.y * k->body.ang_vel.y;
-    k->body.ang_mom.z = k->body.inertia.z * k->body.ang_vel.z;
-    RR_vec3Add(&k->body.ang_impulse, &k->body.ang_mom, &k->body.ang_mom);
-    k->body.ang_vel.x = k->body.ang_vel.x * k->body.inv_inertia.x;
-    k->body.ang_vel.y = k->body.ang_vel.y * k->body.inv_inertia.y;
-    k->body.ang_vel.z = k->body.ang_vel.z * k->body.inv_inertia.z;
-    RR_vec4Copy(&r->body.quat, &k->body.quat);
-    RR_vec4Copy(&r->body.quat_next, &k->body.quat_next);
-    r->unk7F6 = 1;
-    r->unk7F8 = 0;
-    k->unk57C = 0;
-    RR_bodyClearForces(&k->body);
-    RR_bodyClearImpulses(&k->body);
-    k->unk570 = 0;
-    k->unk572 = 0;
-    k->unk576 = 0;
-    k->unk558 = 0.0f;
-    k->unk55C = 0.0f;
-    k->unk20 = 3;
-    k->unk24 = 3;
-    k->body.flags = 2;
-    k->unk310 = 0.0f;
-    if (k->racer->unk8 >= 0) {
-        n = RR_randI(350) / 100;
-        if (n == 0) {
-            D_800A4FA0[k->racer->unk8] = 8;
-        } else if (n == 1) {
-            D_800A4FA0[k->racer->unk8] = 6;
-        } else {
-            D_800A4FA0[k->racer->unk8] = 7;
-        }
-    }
-}
-
 // Logic believed right, but the ROM keeps more addresses in saved registers ($s7 = &b->pos,
 // $fp = &q, &d in $s3 for the whole block; frame 0xB8 vs 0xB0).
 void RR_bikeWheelContacts(Bike *k) {
