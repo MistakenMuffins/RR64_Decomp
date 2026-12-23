@@ -246,7 +246,10 @@ typedef struct RiderParams {
     f32 unk6C;
     f32 unk70;
     f32 unk74;
-    u8 pad78[0x10];
+    f32 unk78;
+    f32 unk7C;
+    f32 unk80;
+    u8 pad84[4];
     f32 unk88;
 } RiderParams; // 0x8C
 

@@ -7,4 +7,3 @@
 // at 0x5C0.. (RR_objReset/RR_objUpdateGround/RR_objCopy), collision impulses
 // (RR_bodyContactImpulse, func_8003AC7C, RR_vec3AddMaxLength), state changes on r->unk100 (10 reads)
 // and sounds (func_800784B4 and neighbours). Its 76 constants are D_800045CC - D_800046F8.
-// Also not attempted yet: func_8004090C (jump table).

@@ -19,7 +19,7 @@ extern Racer100 D_800A4310[];
 extern Racer104 D_800D4A00[];
 extern Racer D_800D8570[];
 extern u32 D_800A656C;      // racer count
-extern u16 D_800A54E2;
+extern s32 D_800A54E0;
 extern u16 D_800A24C6;
 extern f32 D_800A6458[];
 extern s32 D_800A6418;
@@ -123,7 +123,7 @@ void func_800512C8(Racer *r, s32 arg1) {
     Racer104 *q = r->unk104;
 
     D_800D5AA0[r->unk0] = D_800A6400;
-    D_800A24C6 = D_800A54E2;
+    D_800A24C6 = D_800A54E0;
     func_80051150(r, arg1);
     func_80051428(r);
     q->unk8 = RR_cpuRandOffset(r);

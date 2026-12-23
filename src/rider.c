@@ -35,7 +35,12 @@ extern u16 g_controller_buttons[4];
 extern u16 g_controller_pressed[4];
 extern s8 g_stick_x[4];
 extern s8 g_stick_y[4];
-extern u16 D_800A54D8[];
+extern s32 D_800A54D8;
+extern s32 D_800A54DC;
+extern f32 D_8009F520[];
+extern f32 D_8009F540[];
+void func_800645E4(Racer *p, u16 held, u16 pressed, f32 x);
+void func_80056000(s32 weapon);
 void func_8003D710(Rider *r, RiderPoint *p);
 void func_8003DC4C(Rider *r, RiderPoint *p);
 
@@ -2280,15 +2285,15 @@ void func_800404BC(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake,
 }
 
 void func_80040500(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer) {
-    *pressed &= D_800A54D8[1] | 0xF;
-    *held = (*held & (D_800A54D8[1] | 0xF)) | 0x10;
+    *pressed &= D_800A54D8 | 0xF;
+    *held = (*held & (D_800A54D8 | 0xF)) | 0x10;
     *brake = 0.0f;
     RR_vec3Zero(steer);
 }
 
 void func_80040558(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer) {
-    *pressed &= D_800A54D8[1] | 0x2F;
-    *held = (*held & (D_800A54D8[1] | 0x2F)) | 0x10;
+    *pressed &= D_800A54D8 | 0x2F;
+    *held = (*held & (D_800A54D8 | 0x2F)) | 0x10;
     *throttle = 1000.0f;
     *brake = 0.0f;
     steer->x = RR_clampF(steer->x, -0.08726646f, 0.08726646f);
@@ -2360,28 +2365,150 @@ void RR_racerPlayerControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f3
     steer->z = -x * 0.02f * 0.6632251f;
 }
 
-// Not matched yet (notes in nonmatching/rider.c); its constants:
-const f32 D_80004948 = 0.25f;
-const f32 D_8000494C = 0.75f;
-const f32 D_80004950 = 1.25f;
-const f32 D_80004954 = 0.15f;
-const f32 D_80004958 = 6.0f;
-const f32 D_8000495C = 6.0f;
-// func_8004090C's jump table (its targets are jlabels in the included asm)
-extern char L80040D0C[] asm("$L80040D0C");
-extern char L80040D1C[] asm("$L80040D1C");
-extern char L80040D2C[] asm("$L80040D2C");
-extern char L80040D3C[] asm("$L80040D3C");
-void *const jtbl_80004960[] = { L80040D0C, L80040D0C, L80040D1C, L80040D1C, L80040D2C, L80040D1C, L80040D3C, L80040D3C, L80040D1C, L80040D1C, L80040D3C, L80040D3C, L80040D3C, L80040D3C, L80040D3C };
-const f32 D_8000499C = 3600.0f;
-const f32 D_800049A0 = 1800.0f;
-const f32 D_800049A4 = 900.0f;
-const f32 D_800049A8 = 2.0f;
-const f32 D_800049AC = 500.0f;
-const f32 D_800049B0 = 1.2005999f;
-const f32 D_800049B4 = 1.0f;
-const f32 D_800049B8 = 0.25f;
-INCLUDE_ASM("asm/nonmatchings/rider", func_8004090C);
+// Applies a racer's controls to its rider: throttle and gears, held-button timers, the lean and pitch
+// targets, then the torques that turn the body to them (in the air, unk100 8, about all three axes).
+// While down (unk7F6) the attack button picks the next weapon the rider has instead.
+void func_8004090C(Racer *p, u16 pressed, u16 held, f32 throttle, f32 brake, Vec3f *steer) {
+    Rider *r = p->rider;
+    Body *b = &r->body;
+    Vec3f force;
+    Vec3f torque;
+    f32 k;
+    f32 c;
+    f32 pitch_vel;
+    f32 diff_pitch;
+    f32 pitch_torque;
+    f32 yaw_vel;
+    f32 diff_yaw;
+    f32 yaw_torque;
+    f32 roll_vel;
+    f32 diff_roll;
+    f32 roll_torque;
+    f32 inertia;
+
+    r->unk494 = r->unk494 * 0.75f + throttle * 0.25f;
+    if (r->params.unk0 < r->unk494) {
+        r->unk494 = r->params.unk0;
+    }
+    if (r->unk7F4) {
+        RR_riderAutoShift(r);
+    }
+    if (r->params.unk0 * 1.25f < r->unk490) {
+        r->unk490 = r->params.unk0 * 1.25f;
+    }
+    if (held & D_800A54DC) {
+        r->unk4F4 += g_frame_dt;
+    } else {
+        r->unk4F4 = 0.0f;
+    }
+    if (held & 0x20) {
+        r->unk4C4 = 1;
+    } else {
+        r->unk4C4 = 0;
+    }
+    r->unk504 += (brake - r->unk504) * 0.15f;
+    r->unk49C = steer->x;
+    if (r->unk4C8 > 0.0f) {
+        r->unk4C8 += g_frame_dt;
+        if (r->unk4C8 > 0.15f && !(held & 0x8000)) {
+            r->unk4C8 = 0.0f;
+        }
+    } else if ((held & 0x8000) && b->speed > 6.0f && r->unk100 == 2) {
+        r->unk4C8 = g_frame_dt;
+        func_80063B50(r->racer->unk2C, 0x26, r->racer->name, 0);
+        r->point[0].unk24 = 4;
+        r->unk104 = 9;
+    }
+    if ((r->unk100 != 2 && r->unk100 != 9) || b->speed < 6.0f) {
+        r->unk4C8 = 0.0f;
+    }
+    if (r->unk100 == 8 && !r->unk7F6) {
+        k = r->params.unk7C;
+        c = 2.0f * sqrtf(k * b->params.inertia.y);
+        pitch_vel = RR_vec3Dot(&b->ang_vel, &b->axis_y);
+        diff_pitch = b->euler.y - steer->y;
+        pitch_torque = -k * diff_pitch - c * pitch_vel;
+        b->torque.x += pitch_torque * b->axis_y.x;
+        b->torque.y += pitch_torque * b->axis_y.y;
+        b->torque.z += pitch_torque * b->axis_y.z;
+        k = r->params.unk80;
+        c = 2.0f * sqrtf(k * b->params.inertia.z);
+        yaw_vel = b->ang_vel.z;
+        diff_yaw = RR_angleDiff(b->euler.z, RR_angleWrap(RR_atan2Fast(b->vel.y, b->vel.x)) + steer->z);
+        yaw_torque = -k * diff_yaw - c * yaw_vel;
+        b->torque.z += yaw_torque;
+        k = r->params.unk78;
+        c = 2.0f * sqrtf(k * b->params.inertia.x);
+        roll_vel = RR_vec3Dot(&b->ang_vel, &b->axis_x);
+        r->unk49C = 0.0f;
+        diff_roll = b->euler.x - r->unk49C;
+        roll_torque = -k * diff_roll - c * roll_vel;
+        b->torque.x += roll_torque * b->axis_x.x;
+        b->torque.y += roll_torque * b->axis_x.y;
+        b->torque.z += roll_torque * b->axis_x.z;
+    }
+    if (!r->unk7F6) {
+        switch (r->unk100) {
+        case 1:
+        case 2:
+            k = 3600.0f;
+            break;
+        case 3:
+        case 4:
+        case 6:
+        case 9:
+        case 10:
+            k = 1800.0f;
+            break;
+        case 5:
+            k = 900.0f;
+            break;
+        case 7:
+        case 8:
+        case 11:
+        case 12:
+        case 13:
+        case 14:
+        case 15:
+        default:
+            k = 0.0f;
+            break;
+        }
+        if (!r->unk7F6 && b->speed <= 2.0f) {
+            k += 500.0f;
+        }
+        k *= 1.2005999f;
+        k *= D_8009F540[D_800A6418] + (1.0f - D_8009F540[D_800A6418]) * r->unk4E4;
+        k *= D_8009F520[D_800A6418];
+        if (r->bike->unk5C8 > 0.0f || r->bike->unk5CC > 0.0f) {
+            k *= 0.25f;
+        }
+        c = 2.0f * sqrtf(k * b->params.inertia.x);
+        roll_vel = RR_vec3Dot(&b->ang_vel, &b->axis_x);
+        diff_roll = b->euler.x - r->unk49C;
+        roll_torque = -k * diff_roll - c * roll_vel;
+        RR_vec3Scale(&b->axis_x, &torque, roll_torque);
+        RR_vec3Add(&b->torque, &torque, &b->torque);
+        inertia = b->params.inertia.x;
+        RR_vec3Scale(&torque, &torque, r->params.unk1C * (b->params.mass / inertia));
+        RR_vec3Cross(&torque, &b->axis_z, &force);
+        RR_vec3Scale(&r->unkD0, &force, RR_vec3Dot(&force, &r->unkD0));
+        RR_vec3Add(&b->force, &force, &b->force);
+    }
+    if (!r->unk7F6) {
+        func_800645E4(p, held, pressed, steer->x);
+    } else if (held & pressed & D_800A54D8) {
+        r->bike->unk5B0++;
+        while (r->unk838[r->bike->unk5B0] == 0) {
+            r->bike->unk5B0++;
+            if (r->bike->unk5B0 >= 15u) {
+                r->bike->unk5B0 = 1;
+                break;
+            }
+        }
+        func_80056000(r->bike->unk5B0);
+    }
+}
 
 void func_80040FC0(Rider *r, RiderPoint *p) {
     if (p->unkC4) {
