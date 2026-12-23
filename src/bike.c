@@ -31,7 +31,7 @@ void func_80056144(s32 a, Bike *k);
 void RR_bikeReset(Bike *k);
 void func_80036218(Bike *k);
 void func_80036B78(Bike *k);
-f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *d, f32 e, s32 a4);
+f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind);
 s32 func_800784B4(struct Inst *inst);
 void func_800786A8(Vec3f *p, Vec3f *v, Vec3f *n, u16 surface, u16 a4);
 void func_800565BC(Bike *k, f32 hit);

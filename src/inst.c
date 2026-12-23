@@ -13,8 +13,8 @@ extern Vec4f D_8009DC68;
 extern Vec4f D_8009DC78;
 extern s32 D_8009DBA8;
 extern s32 g_view_layout;
-extern s32 g_view_cols[];
-extern s32 g_view_rows[];
+extern s32 g_view_cols[3];
+extern s32 g_view_rows[3];
 
 void *RR_heapAlloc(s32 heap, u32 size);
 void RR_heapFree(s32 heap, void *ptr);

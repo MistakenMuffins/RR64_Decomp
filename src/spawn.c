@@ -81,8 +81,8 @@ void RR_atanTableInit(void);
 Inst *RR_instAlloc(void);
 void RR_instListAppend(Inst **list, Inst *p);
 void RR_instListFree(Inst *list);
-Node *RR_nodeListBuild(void *obj);
-Node *RR_nodeListBuildB(void *obj);
+Node *RR_nodeListBuild(ModelObj *obj);
+Node *RR_nodeListBuildB(ModelObj *obj);
 Node *RR_nodeFollow(Node *n, s16 link);
 Node *RR_nodeAlloc(void);
 void RR_nodeRemoveList(Node *n);
@@ -393,7 +393,7 @@ s32 func_80046F68(Rider *o, s32 arg1, u32 kind) {
     inst->type = 1;
     inst->owner.rider = o;
     inst->model = inst->lods[0] =
-        RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
+        RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
     inst->unk40 = kind;
     RR_instListAppend(&D_800A1450, inst);
     return 1;
@@ -500,7 +500,7 @@ void func_80047668(Traffic *o, s32 arg1) {
     }
     D_800DACD8[idx].time = g_frame_count + 400000000;
     inst->model = inst->lods[0] =
-        RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
+        RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
     inst->unk40 = idx;
     RR_instListAppend(&D_800A145C, inst);
     func_80011988(inst, D_800A145C);
@@ -530,7 +530,7 @@ void func_800478A4(Link *o, s32 arg1) {
     }
     D_800DACD8[idx].time = g_frame_count + 400000000;
     inst->model = inst->lods[0] =
-        RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
+        RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
     RR_instListAppend(&D_800A1460, inst);
 }
 
@@ -577,7 +577,7 @@ void func_80047A9C(void) {
         }
         D_800DACD8[idx].time = g_frame_count + 400000000;
         inst->model = inst->lods[0] =
-            RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
+            RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
         RR_instListAppend(&D_800A1460, inst);
     }
 }
@@ -595,7 +595,7 @@ void func_80047BC0(void) {
     }
     D_800DACD8[idx].time = g_frame_count + 400000000;
     inst->model = inst->lods[0] =
-        RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
+        RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
     RR_instListAppend(&D_800A1460, inst);
 }
 
@@ -612,7 +612,7 @@ void func_80047C94(void) {
     }
     D_800DACD8[idx].time = g_frame_count + 400000000;
     inst->model = inst->lods[0] =
-        RR_nodeListBuild((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8);
+        RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
     RR_instListAppend(&D_800A1460, inst);
 }
 

@@ -57,8 +57,8 @@ extern u32 D_800B0810;      // matrices used this frame
 extern u32 D_8009DBE8;      // most matrices used in any frame
 
 void _bcopy(void *src, void *dst, s32 size);
-void guMtxF2L(f32 (*mf)[4], Mtx *m);
-void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 (*mf)[4]);
+void guMtxF2L(f32 mf[4][4], Mtx *m);
+void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 m[4][4]);
 
 extern u32 g_frame_count;
 extern f32 D_8009DBD8[];

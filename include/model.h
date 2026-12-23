@@ -11,6 +11,11 @@ typedef struct Xform {
     s32 count;              // entries in the buffer this one belongs to
 } Xform; // 0x20
 
+// An object of a model file's tree; what follows depends on the type (Obj11 - Obj13 in node.c).
+typedef struct ModelObj {
+    u32 type;
+} ModelObj;
+
 // One entry of the node pool (node.c). Links are s16 offsets in 8-byte units.
 typedef struct Node {
     s16 unk0;       // depth while building, then link to the next node of that depth
@@ -21,7 +26,7 @@ typedef struct Node {
     u16 flags;      // bit 0 of a model's first node: no LOD switching
     Xform *xform;
     void *unk10;    // texture
-    void *data;     // the ModelObj this node came from
+    ModelObj *data; // the object this node came from
 } Node; // 0x18
 
 typedef struct InstBuf {

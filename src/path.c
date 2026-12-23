@@ -16,7 +16,7 @@ f32 RR_clampF(f32 x, f32 min, f32 max);
 f32 RR_approxHypot(f32 x, f32 y);
 void RR_vec2Copy(Vec2f *src, Vec2f *dst);
 void RR_heapFree(s32 heap, void *p);
-void *RR_heapAlloc(s32 heap, s32 size);
+void *RR_heapAlloc(s32 heap, u32 size);
 s32 func_80066D70(s32 node);
 s32 func_80066DA0(s32 node);
 void func_8004F9C0(void);

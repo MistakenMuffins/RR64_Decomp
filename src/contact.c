@@ -9,7 +9,7 @@ void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out);
 f32 func_800458F0(f32 x, Vec3f *v, f32 mass);
 f32 func_80037AC0(Rider *r);
 f32 func_8003DE40(Rider *r);
-void func_8003D4F8(Rider *r, RiderPoint *p, f32 *a, f32 *b);
+f32 func_8003D4F8(Rider *r, RiderPoint *p, f32 *force, f32 *limit);
 void func_800415E0(Rider *r);
 void func_80041F9C(Rider *r);
 void func_80042BB8(Rider *r);

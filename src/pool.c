@@ -18,7 +18,7 @@ typedef struct PoolG {          // 0x2C bytes
     struct PoolG *next;
 } PoolG;
 
-extern void *RR_heapAlloc(s32 heap, s32 size);
+extern void *RR_heapAlloc(s32 heap, u32 size);
 extern void _bzero(void *dst, s32 n);
 
 extern u32 D_800BC9B8;          // Prop count

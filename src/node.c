@@ -10,10 +10,6 @@ typedef struct ObjRef {
     void *ptr;
 } ObjRef;
 
-typedef struct ModelObj {
-    u32 type;
-} ModelObj;
-
 typedef struct Obj11 {
     u32 type;
     u8 pad4[8];
@@ -49,7 +45,7 @@ typedef struct Obj13 {
 } Obj13;
 
 void RR_heapFree(s32, void *);
-void *RR_heapAlloc(s32, s32);
+void *RR_heapAlloc(s32, u32);
 void RR_vec3Copy(Vec3f *src, Vec3f *dst);
 void RR_vec4Copy(Vec4f *src, Vec4f *dst);
 
@@ -69,7 +65,6 @@ extern u32 D_800BC9BC;
 extern Node *D_800BACD0;
 extern Node *D_800BACD4;
 extern Node *D_800BACD8;
-
 
 s16 RR_nodeLink(Node *from, Node *to) {
     if (to != NULL) {
@@ -109,7 +104,7 @@ void RR_nodePoolInit(void) {
         D_8009DC40[i].xform = NULL;
         D_8009DC40[i].unk0 = 0;
         D_8009DC40[i].unk2 = 0;
-        D_8009DC40[i].data = 0;
+        D_8009DC40[i].data = NULL;
         D_8009DC40[i].prev = 0;
         D_8009DC40[i].next = RR_nodeLink(&D_8009DC40[i], &D_8009DC40[i + 1]);
     }
@@ -135,7 +130,7 @@ void RR_nodeFree(Node *n) {
     }
     head = D_800BACD0;
     n->type = 0;
-    n->data = 0;
+    n->data = NULL;
     n->prev = 0;
     n->next = RR_nodeLink(n, head);
     n->flags = 0;

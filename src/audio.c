@@ -41,7 +41,7 @@ typedef struct MusTask {
 
 void osInvalDCache(void *p, s32 n);
 s32 osPiStartDma(OSIoMesg *io, s32 pri, s32 dir, u32 rom, void *ram, u32 size, OSMesgQueue *mq);
-void *RR_heapAlloc(s32 flags, s32 size);
+void *RR_heapAlloc(s32 flags, u32 size);
 void RR_schedAddClient(Sched *sc, SchedClient *c, OSMesgQueue *mq);
 OSMesgQueue *RR_schedGetAudioQ(Sched *sc);
 void func_80080C9C(void *hooks);

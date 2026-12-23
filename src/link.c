@@ -9,8 +9,8 @@ typedef struct LinkList {
     Link *head;
 } LinkList;
 
-extern void *RR_heapAlloc(s32 heap, s32 size);
-extern void *RR_heapAllocAt(s32 heap, s32 size, void *addr);
+extern void *RR_heapAlloc(s32 heap, u32 size);
+extern void *RR_heapAllocAt(s32 heap, u32 size, u8 *addr);
 extern void RR_heapFree(s32 heap, void *ptr);
 extern void RR_poolsAlloc(void);
 void RR_linkFree(Link *p);
@@ -163,11 +163,11 @@ void RR_memLayoutInit(u16 hires) {
         D_800BC9C8 = 20;
         D_800BC9B8 = 20;
         D_800BC9C0 = 14;
-        D_800D6868[0] = RR_heapAllocAt(0, 0x4B000, (void *)0x804C0000);
-        D_800D6868[1] = RR_heapAllocAt(0, D_800BC9CC * D_800BC9C4 * 2, (void *)0x80400000);
-        D_800D6860 = RR_heapAllocAt(0, D_800BC9CC * D_800BC9C4 * 2, (void *)0x80300000);
-        D_800D6854 = RR_heapAllocAt(0, 0x400, (void *)0x80280000);
-        D_800D6858 = RR_heapAllocAt(0, 0x10000, (void *)0x80210000);
+        D_800D6868[0] = RR_heapAllocAt(0, 0x4B000, (u8 *)0x804C0000);
+        D_800D6868[1] = RR_heapAllocAt(0, D_800BC9CC * D_800BC9C4 * 2, (u8 *)0x80400000);
+        D_800D6860 = RR_heapAllocAt(0, D_800BC9CC * D_800BC9C4 * 2, (u8 *)0x80300000);
+        D_800D6854 = RR_heapAllocAt(0, 0x400, (u8 *)0x80280000);
+        D_800D6858 = RR_heapAllocAt(0, 0x10000, (u8 *)0x80210000);
         D_800D6850 = D_800D6858 + 0x10000;
         D_800BC9A0 = 18000;
         D_800AC658[0] = RR_heapAlloc(0, D_800BC9A0 * 8 + 0x140);
