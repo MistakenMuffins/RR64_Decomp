@@ -112,7 +112,9 @@ segments:
       - [0x5064, rodata]    # three stray words ("IDI_META_EOT"): end of the bike file's rodata
       - [0x5070, .rodata, rider]
       - [0x55E8, rodata]    # 8 bytes, ".112fake": end of the rider file's rodata
-      - [0x55F0, rodata]
+      - [0x55F0, .rodata, contact]
+      - [0x575C, rodata]    # one stray word (0x463): end of the contact file's rodata
+      - [0x5760, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -162,7 +164,9 @@ segments:
       - [0x386B4, textbin]    # 12 bytes, "r_typesR": end of the bike file, not code
       - [0x386C0, c, rider]
       - [0x421D4, textbin]    # 12 bytes, "playerR\0" and 0x00180300: end of the rider file, not code
-      - [0x421E0, asm]
+      - [0x421E0, c, contact]
+      - [0x46C2C, textbin]    # 4 bytes, "ioR\0": end of the contact file, not code
+      - [0x46C30, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

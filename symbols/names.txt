@@ -464,3 +464,4 @@ RR_angleQuadrant = 0x8003F12C;      // (angle): (angle + PI) / (PI/2) as s16
 RR_riderAutoShift = 0x800402B8;     // (rider): automatic gear changes
 RR_racerNoControls = 0x80040488;    // (racer, ...): controls of a racer that does nothing
 RR_racerPlayerControls = 0x80040664;// (racer, pressed, held, throttle, brake, steer): a player's controls
+func_80043774 = 0x80043774;  // empty function (splat matched it as libultra __dummy)
