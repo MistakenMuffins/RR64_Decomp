@@ -49,7 +49,7 @@ RR_introRender = 0x80021B0C;  // state 1: boot logos, text pages, title by frame
 // ---- Boot intro (RR_introRender) ------------------------------------------
 RR_spriteDraw = 0x8001EB90;          // queues a sprite for this frame: (bank, id, x, y, SpriteArgs...), 18 args
 RR_rectFill = 0x8002FBA0;            // (x, y, w, h, f32 rgba[4]*): RDP rectangle into the display list
-RR_textDraw = 0x800796F8;            // (str, x, y, u8 rgba[4]*, mode, scale), coords in 320x240 units
+RR_textDraw = 0x800796F8;            // (str, x, y, u8 rgba[4]*, font, scale), coords in 320x240 units
 RR_stateAdvance = 0x800488C4;        // RR_stateRequest(g_state_links[g_state].next)
 g_ui_sprites = 0x800D6870;         // sprite bank from RR_spriteBankLoad at boot
 g_intro_skip = 0x8009F250;         // u16: Start pressed in the first 20 frames
@@ -61,7 +61,7 @@ g_screen_width = 0x800B0808;       // s32
 g_screen_height = 0x800B080C;      // s32
 
 // ---- 2D drawing ------------------------------------------------------------
-RR_textDrawEx = 0x800795AC;         // queues text: (str, x, y, rgba x4, rgba2 x4, mode, unk_56, unk_57, scale), 15 args
+RR_textDrawEx = 0x800795AC;         // queues text: (str, x, y, rgba x4, box rgba x4, font, box, shadow, scale), 15 args
 g_gfx_head = 0x800AC650;           // Gfx*: next free display-list slot
 g_gfx_buffer = 0x8009CBA4;         // s32: which of the two frame buffers is being built (0/1)
 g_sprite_counts = 0x800BC9D0;      // u16[2]: queued sprites per buffer

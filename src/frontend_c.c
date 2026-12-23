@@ -10,6 +10,7 @@
 #include "racer.h"
 #include "sprite.h"
 #include "state.h"
+#include "text.h"
 
 // A line of the scrolling credits (D_8009E2C8; text NULL ends the table).
 typedef struct {
@@ -105,9 +106,6 @@ extern char *D_8009EA50[]; // what each control does
 extern u8 *D_8009EA88[];   // and its buttons
 extern char D_800016FC[];  // " CONTINUE" (frontend_b.c)
 
-void RR_textDraw(char *str, f32 x, f32 y, u8 *rgba, s16 mode, f32 scale);
-void RR_textDrawEx(char *str, f32 x, f32 y, u8 r, u8 g, u8 b, u8 a, u8 r2, u8 g2, u8 b2, u8 a2,
-                   s16 mode, u16 unk_56, u16 unk_57, f32 scale);
 void RR_rectFill(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
 void RR_colorCopy(u8 *dst, u8 *src);
 void RR_colorPulse(f32 *a, f32 *b);

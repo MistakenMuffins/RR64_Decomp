@@ -4,6 +4,7 @@
 // RR_pakScan reads every file of ours into g_save_slots and works out which slots are free;
 // RR_saveWrite and RR_saveRead use it. func_8000C0C8..func_8000C6A8 wrap the osPfs calls.
 #include "common.h"
+#include "text.h"
 
 typedef struct SaveData {
     char name[0x30];
@@ -41,7 +42,6 @@ extern void _bzero(void *dst, s32 n);
 extern s32 sprintf(char *dst, const char *fmt, ...);
 
 void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
-void RR_textDraw(char *str, f32 x, f32 y, u8 *rgba, s32 mode, f32 scale);
 
 extern s32 g_screen_width;
 extern s32 g_screen_height;

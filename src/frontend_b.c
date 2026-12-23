@@ -5,6 +5,7 @@
 #include "common.h"
 #include "sprite.h"
 #include "race.h"
+#include "text.h"
 
 extern s32 g_screen_width;
 extern s32 g_screen_height;
@@ -23,7 +24,6 @@ void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 
                    f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
                    f32 arg15, u16 arg16, u16 arg17);
 void RR_rectFill(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
-void RR_textDraw(char *str, f32 x, f32 y, u8 *rgba, s32 mode, f32 scale);
 void RR_stateAdvance(void);
 void RR_stateRequest(s32 state);
 void RR_colorPulse(f32 *a, f32 *b);
@@ -34,8 +34,6 @@ s32 sprintf(char *buf, const char *fmt, ...);
 void func_8007DB5C(void *src, void *dst);
 void RR_buttonGlyphsDraw(u8 *str, f32 x, f32 y);
 void RR_buttonHintsDraw(char *a, char *b, char *c);
-void RR_textDrawEx(char *str, f32 x, f32 y, u8 r, u8 g, u8 b, u8 a, u8 r2, u8 g2, u8 b2, u8 a2,
-                   s32 mode, s32 unk_56, s32 unk_57, f32 scale);
 
 extern u32 g_state_frames;
 extern u16 g_menu_buttons[4];

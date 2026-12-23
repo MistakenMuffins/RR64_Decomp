@@ -5,6 +5,7 @@
 #include "gfx.h"
 #include "race.h"
 #include "sprite.h"
+#include "text.h"
 
 extern f32 g_hud_smooth[4];
 extern Racer D_800D8570[];
@@ -22,8 +23,6 @@ extern SpriteBank *g_ui_sprites;
 f32 RR_clampF(f32 x, f32 min, f32 max);
 void RR_envColorWhite(void);
 s32 sprintf(char *buf, const char *fmt, ...);
-void RR_textDrawEx(char *str, f32 x, f32 y, u8 r, u8 g, u8 b, u8 a, u8 r2, u8 g2, u8 b2, u8 a2,
-                   s32 mode, s32 unk_56, s32 unk_57, f32 scale);
 void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
                    f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
                    f32 arg15, u16 arg16, u16 arg17);

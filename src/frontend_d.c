@@ -5,6 +5,7 @@
 #include "common.h"
 #include "sprite.h"
 #include "race.h"
+#include "text.h"
 
 extern s32 g_screen_width;
 extern s32 g_screen_height;
@@ -26,7 +27,6 @@ extern char D_800016FC[]; // " CONTINUE" (frontend_b.c)
 void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
                    f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
                    f32 arg15, u16 arg16, u16 arg17);
-void RR_textDraw(char *str, f32 x, f32 y, u8 *rgba, s32 mode, f32 scale);
 void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
 void RR_buttonHintsDraw(char *a, char *b, char *c);
 void RR_stateAdvance(void);
