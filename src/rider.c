@@ -266,12 +266,99 @@ void func_80037C90(Rider *r) {
 }
 
 // func_800383A0's:
-const f32 D_800044A0 = 0.5f;
-const f32 D_800044A4 = 0.5f;
 
 // Moves *p into [lo, hi] by at most the two step sizes. Not matching yet (float register choice),
 // attempt in nonmatching/rider.c.
-INCLUDE_ASM("asm/nonmatchings/rider", func_800383A0);
+
+void func_800383A0(f32 *p, f32 lo, f32 lo_step, f32 hi, f32 hi_step) {
+    f32 t;
+    f32 v;
+
+    if (hi < lo) {
+        RR_swapF(&lo, &hi);
+        RR_swapF(&lo_step, &hi_step);
+    }
+    if (*p < lo) {
+        t = (lo - *p) * 0.5f;
+        if (t <= lo_step) {
+            if (t <= hi_step) {
+                *p = lo;
+                lo_step -= t;
+                hi_step -= t;
+            } else {
+                *p += hi_step;
+                if (lo - *p < lo_step) {
+                    *p = lo;
+                } else {
+                    *p += lo_step;
+                }
+                return;
+            }
+        } else if (t <= hi_step) {
+            *p += lo_step;
+            lo_step = 0.0f;
+            if (lo - *p < hi_step) {
+                hi_step -= lo - *p;
+                *p = lo;
+            } else {
+                *p += hi_step;
+                return;
+            }
+        } else {
+            *p += lo_step;
+            *p += hi_step;
+            return;
+        }
+    }
+    if (hi <= *p) {
+        t = (*p - hi) * 0.5f;
+        if (t <= lo_step) {
+            if (t <= hi_step) {
+                lo_step -= t;
+                hi_step -= t;
+                *p = hi;
+            } else {
+                *p -= hi_step;
+                v = *p - hi;
+                hi_step = 0.0f;
+                if (v < lo_step) {
+                    lo_step -= v;
+                    *p = hi;
+                } else {
+                    *p -= lo_step;
+                    return;
+                }
+            }
+        } else if (t <= hi_step) {
+            *p -= lo_step;
+            if (*p - hi < hi_step) {
+                *p = hi;
+            } else {
+                *p -= hi_step;
+            }
+            return;
+        } else {
+            *p -= lo_step;
+            *p -= hi_step;
+            return;
+        }
+    }
+    if (lo_step <= hi_step) {
+        hi_step -= lo_step;
+        if (hi - *p <= hi_step) {
+            *p = hi;
+        } else {
+            *p += hi_step;
+        }
+    } else {
+        lo_step -= hi_step;
+        if (*p - lo <= lo_step) {
+            *p = lo;
+        } else {
+            *p -= lo_step;
+        }
+    }
+}
 
 // The rider version of RR_bodyIntegrateAngular (no "moving again" test, and some states never rest).
 void RR_riderIntegrateAngular(Rider *r) {
