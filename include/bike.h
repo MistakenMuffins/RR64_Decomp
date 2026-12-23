@@ -100,7 +100,6 @@ typedef struct Bike {
     s32 unk20;
     u32 unk24;
     Body body;
-    u8 pad1B4[0x68];
     Vec3f unk21C;
     f32 unk228[2];          // by wheel: how far it is into the ground
     Obj wheel[2];
@@ -246,7 +245,6 @@ typedef struct Rider {
     s32 unk100;
     s32 unk104;
     Body body;
-    u8 pad294[0x68];
     RiderPoint point[2];
     s16 unk48C;
     u8 pad48E[2];

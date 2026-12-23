@@ -1,25 +1,13 @@
 // Body collisions (0x800489C0 - 0x8004E828, one original file): swept-sphere tests between
-// bodies' collision spheres (up to 4 per body, local offsets in Body.unk30, radii in
-// Body.unk54), against track triangles and against points, plus the impulse responses.
+// bodies' collision spheres (up to 4 per body, local offsets and radii in
+// Body.spheres), against track triangles and against points, plus the impulse responses.
 #include "common.h"
 #include "include_asm.h"
 #include "bike.h"
 #include "road.h"
 
-typedef struct SphereSet {
-    s32 count;
-    Vec3f p[4];
-} SphereSet;
-
-// A body with its collision spheres (radii in body.unk54[]).
-typedef struct CBody {
-    Body body;
-    SphereSet prev;
-    SphereSet cur;
-} CBody;
-
-static inline f32 *bodyRadii(CBody *c) {
-    return &c->body.unk54;
+static inline f32 *bodyRadii(Body *c) {
+    return c->spheres.r;
 }
 
 typedef struct Hit {
@@ -37,13 +25,14 @@ extern f32 D_800A2168;
 extern f32 D_800A216C;
 extern f32 D_800A2170;
 extern f32 D_800A2174;
+extern f32 D_800A2188;
 
 f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind);
 void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out);
 void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
 f32 RR_vec3DistanceSq(Vec3f *a, Vec3f *b);
 void RR_vec3Lerp(Vec3f *a, Vec3f *b, Vec3f *out, f32 t);
-void RR_bodySpheresUpdate(CBody *c);
+void RR_bodySpheresUpdate(Body *c);
 f32 RR_bodyPairImpulse(Body *a, Body *b, struct Hit *h);
 void func_80012A30(Vec2f *src, Vec2f *dst);
 f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
@@ -233,9 +222,9 @@ s32 func_80049358(Body *a, Prop *p, Vec3f *n, f32 d) {
     return 1;
 }
 
-s32 func_8004940C(CBody *a, CBody *b, Hit *h) {
-    s32 *na = &a->body.unk2C;
-    s32 *nb = &b->body.unk2C;
+s32 func_8004940C(Body *a, Body *b, Hit *h) {
+    s32 *na = &a->spheres.count;
+    s32 *nb = &b->spheres.count;
     SphereSet *pa = &a->prev;
     SphereSet *pb = &b->prev;
     SphereSet *ca = &a->cur;
@@ -246,10 +235,10 @@ s32 func_8004940C(CBody *a, CBody *b, Hit *h) {
     s32 i, j;
     f32 t;
 
-    if (a->body.unk188 == 0) {
+    if (a->unk188 == 0) {
         RR_bodySpheresUpdate(a);
     }
-    if (b->body.unk188 == 0) {
+    if (b->unk188 == 0) {
         RR_bodySpheresUpdate(b);
     }
     h->depth = 0.0f;
@@ -277,9 +266,9 @@ s32 func_8004940C(CBody *a, CBody *b, Hit *h) {
     return hit;
 }
 
-f32 func_800496B0(CBody *a, CBody *b) {
-    s32 *na = &a->body.unk2C;
-    s32 *nb = &b->body.unk2C;
+f32 func_800496B0(Body *a, Body *b) {
+    s32 *na = &a->spheres.count;
+    s32 *nb = &b->spheres.count;
     SphereSet *pa = &a->prev;
     SphereSet *pb = &b->prev;
     SphereSet *ca = &a->cur;
@@ -291,10 +280,10 @@ f32 func_800496B0(CBody *a, CBody *b) {
     s32 i, j;
     f32 t, d, imp;
 
-    if (a->body.unk188 == 0) {
+    if (a->unk188 == 0) {
         RR_bodySpheresUpdate(a);
     }
-    if (b->body.unk188 == 0) {
+    if (b->unk188 == 0) {
         RR_bodySpheresUpdate(b);
     }
     for (i = 0; i < *na; i++) {
@@ -320,7 +309,7 @@ f32 func_800496B0(CBody *a, CBody *b) {
                 } else {
                     hp->depth = 0.0f;
                 }
-                imp = RR_bodyPairImpulse(&a->body, &b->body, hp);
+                imp = RR_bodyPairImpulse(a, b, hp);
                 if (max < imp) {
                     max = imp;
                 }
@@ -330,9 +319,9 @@ f32 func_800496B0(CBody *a, CBody *b) {
     return max;
 }
 
-f32 func_800499E0(CBody *a, Prop *p) {
+f32 func_800499E0(Body *a, Prop *p) {
     Body *pb = &p->body;
-    s32 *n = &a->body.unk2C;
+    s32 *n = &a->spheres.count;
     SphereSet *prev = &a->prev;
     SphereSet *cur = &a->cur;
     Hit h;
@@ -343,7 +332,7 @@ f32 func_800499E0(CBody *a, Prop *p) {
     s32 i;
     f32 hgt, r, d, t, imp;
 
-    if (a->body.unk188 == 0) {
+    if (a->unk188 == 0) {
         RR_bodySpheresUpdate(a);
     }
     RR_vec3Copy(&pb->pos, &p0);
@@ -351,7 +340,7 @@ f32 func_800499E0(CBody *a, Prop *p) {
     RR_vec3Copy(&pb->pos_next, &p1);
     p1.z -= p->unk324 * 0.5f;
     func_80012A30((Vec2f *)&pb->pos, &pq);
-    func_80012A30((Vec2f *)&a->body.pos, &pa);
+    func_80012A30((Vec2f *)&a->pos, &pa);
     r = pb->unk4;
     hgt = p->unk324;
     for (i = 0; i < *n; i++) {
@@ -386,7 +375,7 @@ f32 func_800499E0(CBody *a, Prop *p) {
             hp->pos.x = qb.x + hp->normal.x * r;
             hp->pos.y = qb.y + hp->normal.y * r;
             hp->pos.z = qa.z;
-            imp = RR_bodyPairImpulse(&a->body, pb, hp);
+            imp = RR_bodyPairImpulse(a, pb, hp);
             if (max < imp) {
                 max = imp;
             }
@@ -428,8 +417,8 @@ f32 RR_circlePointSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, f32 rc) {
 
 // func_8004A378's and func_8004A6E8's:
 
-f32 func_8004A378(CBody *a, Vec3f *p, f32 r, f32 hgt, f32 k) {
-    s32 *n = &a->body.unk2C;
+f32 func_8004A378(Body *a, Vec3f *p, f32 r, f32 hgt, f32 k) {
+    s32 *n = &a->spheres.count;
     SphereSet *prev = &a->prev;
     SphereSet *cur = &a->cur;
     Hit h;
@@ -440,15 +429,15 @@ f32 func_8004A378(CBody *a, Vec3f *p, f32 r, f32 hgt, f32 k) {
     s32 i;
     f32 d, t, imp;
 
-    func_80012A30((Vec2f *)&a->body.pos, &pa);
+    func_80012A30((Vec2f *)&a->pos, &pa);
     func_80012A30((Vec2f *)p, &pp);
-    func_80012A30((Vec2f *)&a->body.step, &st);
+    func_80012A30((Vec2f *)&a->step, &st);
     d = RR_vec2Distance(&pa, &pp);
     max = 0.0f;
-    if (r + a->body.unk8 + RR_vec2Length(&st) < d) {
+    if (r + a->unk8 + RR_vec2Length(&st) < d) {
         return max;
     }
-    if (a->body.unk188 == 0) {
+    if (a->unk188 == 0) {
         RR_bodySpheresUpdate(a);
     }
     for (i = 0; i < *n; i++) {
@@ -479,7 +468,7 @@ f32 func_8004A378(CBody *a, Vec3f *p, f32 r, f32 hgt, f32 k) {
             hp->pos.x = p->x + hp->normal.x * r;
             hp->pos.y = p->y + hp->normal.y * r;
             hp->pos.z = q.z;
-            imp = RR_bodyImpulse(&a->body, hp, k + 0.02f);
+            imp = RR_bodyImpulse(a, hp, k + 0.02f);
             if (max < imp) {
                 max = imp;
             }
@@ -490,8 +479,8 @@ f32 func_8004A378(CBody *a, Vec3f *p, f32 r, f32 hgt, f32 k) {
 
 f32 func_8004A6E8(Rider *rd, Vec3f *p, f32 r, f32 hgt, f32 k) {
     Body *b = &rd->body;
-    CBody *c = (CBody *)b;
-    s32 *n = &b->unk2C;
+    Body *c = b;
+    s32 *n = &b->spheres.count;
     SphereSet *prev = &c->prev;
     SphereSet *cur = &c->cur;
     Hit h;
@@ -582,19 +571,19 @@ s32 func_8004AB98(Bike *k, Vec3f *p, f32 r, f32 h, s32 event) {
     Vec3f q;
     f32 d, t;
     s32 i;
-    CBody *c = (CBody *)&k->body;
-    s32 *n = &k->body.unk2C;
+    Body *c = &k->body;
+    s32 *n = &k->body.spheres.count;
     SphereSet *cur = &c->cur;
 
     func_80012A30((Vec2f *)&k->body.pos, &pk);
     func_80012A30((Vec2f *)p, &pp);
     func_80012A30((Vec2f *)&k->body.step, &st);
     d = RR_vec2Distance(&pk, &pp);
-    if (r + c->body.unk8 + RR_vec2Length(&st) < d) {
+    if (r + c->unk8 + RR_vec2Length(&st) < d) {
         return 0;
     }
     p->z -= 4.0f;
-    if (c->body.unk188 == 0) {
+    if (c->unk188 == 0) {
         RR_bodySpheresUpdate(c);
     }
     for (i = 0; i < *n; i++) {
@@ -773,6 +762,8 @@ INCLUDE_ASM("asm/nonmatchings/collide", func_8004BF5C);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004C308);
 
+f32 func_8004C308(Vec3f *p, Vec3f *a, f32 r, Vec3f *v0, Vec3f *v1, f32 k, Vec3f *n, f32 *depth);
+
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004C8F4);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004CBFC);
@@ -785,15 +776,15 @@ INCLUDE_ASM("asm/nonmatchings/collide", func_8004DBCC);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004E2D8);
 
-void RR_bodySpheresUpdate(CBody *c) {
+void RR_bodySpheresUpdate(Body *c) {
     s32 i;
-    s32 *n = &c->body.unk2C;
+    s32 *n = &c->spheres.count;
 
     for (i = 0; i < *n; i++) {
-        RR_vec3Transform(&((Vec3f *)&c->body.unk30)[i], &c->body.axis_x, &c->body.axis_y, &c->body.axis_z, &c->prev.p[i]);
-        RR_vec3Transform(&((Vec3f *)&c->body.unk30)[i], &c->body.axis_x_next, &c->body.axis_y_next, &c->body.axis_z_next, &c->cur.p[i]);
-        RR_vec3Add(&c->body.pos, &c->prev.p[i], &c->prev.p[i]);
-        RR_vec3Add(&c->body.pos_next, &c->cur.p[i], &c->cur.p[i]);
+        RR_vec3Transform(&c->spheres.p[i], &c->axis_x, &c->axis_y, &c->axis_z, &c->prev.p[i]);
+        RR_vec3Transform(&c->spheres.p[i], &c->axis_x_next, &c->axis_y_next, &c->axis_z_next, &c->cur.p[i]);
+        RR_vec3Add(&c->pos, &c->prev.p[i], &c->prev.p[i]);
+        RR_vec3Add(&c->pos_next, &c->cur.p[i], &c->cur.p[i]);
     }
-    c->body.unk188 = 1;
+    c->unk188 = 1;
 }

@@ -3,6 +3,19 @@
 
 #include "common.h"
 
+// A body's collision spheres (up to 3): local offsets and radii.
+typedef struct BodySpheres {
+    s32 count;
+    Vec3f p[3];
+    f32 r[3];
+} BodySpheres;
+
+// Sphere centres in world space.
+typedef struct SphereSet {
+    s32 count;
+    Vec3f p[4];
+} SphereSet;
+
 // A rigid body (bikes and riders). The axes come in the order x, z, y.
 typedef struct Body {
     f32 mass;
@@ -12,19 +25,7 @@ typedef struct Body {
     Vec3f inv_inertia;      // diagonal, body space
     s32 unk24;
     f32 unk28;
-    s32 unk2C;
-    f32 unk30;
-    f32 unk34;
-    f32 unk38;
-    f32 unk3C;
-    f32 unk40;
-    f32 unk44;
-    f32 unk48;
-    f32 unk4C;
-    f32 unk50;
-    f32 unk54;
-    f32 unk58;
-    f32 unk5C;
+    BodySpheres spheres;
     u16 flags;              // bit 0: at rest, bit 1: never put to rest
     u8 pad62[2];
     Vec3f pos;
@@ -52,8 +53,14 @@ typedef struct Body {
     Vec3f torque;
     Vec3f ang_impulse;
     Vec3f step;             // pos_next - pos
-    u16 unk188;
+    u16 unk188;             // prev and cur are up to date
+    SphereSet prev;         // the spheres at pos, world space
+    SphereSet cur;          // the spheres at pos_next, world space
 } Body;
+
+typedef char Body_flags_check[((u32)&((Body *)0)->flags == 0x60) ? 1 : -1];
+typedef char Body_prev_check[((u32)&((Body *)0)->prev == 0x18C) ? 1 : -1];
+typedef char Body_size_check[(sizeof(Body) == 0x1F4) ? 1 : -1];
 
 // Physics tuning values.
 typedef struct PhysTune {

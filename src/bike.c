@@ -55,25 +55,25 @@ void RR_bikeBodyParams(Body *b, s32 kind) {
     b->unk24 = 1;
     b->unk28 = 0.25f;
     if (kind == 0) {
-        b->unk2C = 2;
-        b->unk34 = 0.0f;
-        b->unk38 = 0.0f;
-        b->unk54 = 0.3f;
-        b->unk40 = 0.0f;
-        b->unk58 = 0.25f;
-        b->unk30 = -0.01f;
-        b->unk3C = 0.22f;
-        b->unk44 = 0.32f;
+        b->spheres.count = 2;
+        b->spheres.p[0].y = 0.0f;
+        b->spheres.p[0].z = 0.0f;
+        b->spheres.r[0] = 0.3f;
+        b->spheres.p[1].y = 0.0f;
+        b->spheres.r[1] = 0.25f;
+        b->spheres.p[0].x = -0.01f;
+        b->spheres.p[1].x = 0.22f;
+        b->spheres.p[1].z = 0.32f;
     } else if (kind == 1) {
-        b->unk2C = 2;
-        b->unk34 = 0.0f;
-        b->unk54 = 0.3f;
-        b->unk40 = 0.0f;
-        b->unk58 = 0.25f;
-        b->unk30 = -0.06f;
-        b->unk38 = 0.08f;
-        b->unk3C = 0.11f;
-        b->unk44 = 0.42f;
+        b->spheres.count = 2;
+        b->spheres.p[0].y = 0.0f;
+        b->spheres.r[0] = 0.3f;
+        b->spheres.p[1].y = 0.0f;
+        b->spheres.r[1] = 0.25f;
+        b->spheres.p[0].x = -0.06f;
+        b->spheres.p[0].z = 0.08f;
+        b->spheres.p[1].x = 0.11f;
+        b->spheres.p[1].z = 0.42f;
     }
 }
 
@@ -192,11 +192,11 @@ void RR_bikeInit(Bike *k, s32 model, s32 a2) {
 }
 
 void func_80035354(Body *b) {
-    b->unk2C = 2;
-    b->unk54 = 0.35f;
-    b->unk58 = 0.35f;
-    b->unk30 = 0.04f;
-    b->unk3C = 0.04f;
+    b->spheres.count = 2;
+    b->spheres.r[0] = 0.35f;
+    b->spheres.r[1] = 0.35f;
+    b->spheres.p[0].x = 0.04f;
+    b->spheres.p[1].x = 0.04f;
 }
 
 void RR_bikeWheelContacts(Bike *k) {
@@ -818,19 +818,19 @@ void func_800373F0(Rider *r, Bike *k) {
     s = 1.0f / k->body.mass;
     RR_bikeBodyParams(&k->body, k->kind);
     s *= k->body.mass;
-    k->body.unk2C = 3;
-    k->body.unk30 = 0.0f;
-    k->body.unk54 = 0.32f;
-    k->body.unk34 = 0.0f;
-    k->body.unk38 = 0.0f;
-    k->body.unk3C = 0.0f;
-    k->body.unk44 = 0.6f;
-    k->body.unk40 = 0.0f;
-    k->body.unk48 = 0.0f;
-    k->body.unk58 = 0.3f;
-    k->body.unk50 = -0.6f;
-    k->body.unk4C = 0.0f;
-    k->body.unk5C = 0.28f;
+    k->body.spheres.count = 3;
+    k->body.spheres.p[0].x = 0.0f;
+    k->body.spheres.r[0] = 0.32f;
+    k->body.spheres.p[0].y = 0.0f;
+    k->body.spheres.p[0].z = 0.0f;
+    k->body.spheres.p[1].x = 0.0f;
+    k->body.spheres.p[1].z = 0.6f;
+    k->body.spheres.p[1].y = 0.0f;
+    k->body.spheres.p[2].x = 0.0f;
+    k->body.spheres.r[1] = 0.3f;
+    k->body.spheres.p[2].z = -0.6f;
+    k->body.spheres.p[2].y = 0.0f;
+    k->body.spheres.r[2] = 0.28f;
     RR_vec3Scale(&k->body.force, &k->body.force, s);
     RR_vec3Scale(&k->body.impulse, &k->body.impulse, s);
     RR_vec3Scale(&k->body.torque, &k->body.torque, s);
