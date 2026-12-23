@@ -1,10 +1,19 @@
-// 2D and 3D vector helpers (0x80012870 - 0x80012B9C).
+// 2D and 3D vector helpers (0x80012870 - 0x800134E8).
 // The original file may start earlier or run further; these are the
 // functions matched so far.
 
 #include "common.h"
 
-void func_80012D3C(Vec3f *src, Vec3f *dst);
+// 1/127 cut off after nine digits: what the original source used (1.0f / 127.0f
+// rounds one bit higher and doesn't match).
+#define ONE_OVER_127 0.007874015f
+
+void vec3_copy(Vec3f *src, Vec3f *dst);
+void vec3_rotate_x(Vec3f *v, Vec3f *out, f32 angle);
+void vec3_rotate_y(Vec3f *v, Vec3f *out, f32 angle);
+void vec3_rotate_z(Vec3f *v, Vec3f *out, f32 angle);
+f32 func_8001B3E0(f32 y, f32 x);
+f32 func_800135A8(f32 angle);
 
 f32 vec2_dot(Vec2f *a, Vec2f *b) {
     return a->x * b->x + a->y * b->y;
@@ -70,7 +79,7 @@ void vec3_cross(Vec3f *a, Vec3f *b, Vec3f *out) {
     tmp.x = a->y * b->z - b->y * a->z;
     tmp.y = a->z * b->x - b->z * a->x;
     tmp.z = a->x * b->y - b->x * a->y;
-    func_80012D3C(&tmp, out);
+    vec3_copy(&tmp, out);
 }
 
 f32 vec3_dot(Vec3f *a, Vec3f *b) {
@@ -88,4 +97,223 @@ f32 vec3_normalize(Vec3f *v) {
         v->z *= inv;
     }
     return len;
+}
+
+f32 vec3_length(Vec3f *v) {
+    return sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
+}
+
+f32 vec3_length_sq(Vec3f *v) {
+    return v->x * v->x + v->y * v->y + v->z * v->z;
+}
+
+f32 vec3_distance(Vec3f *a, Vec3f *b) {
+    f32 dx = a->x - b->x;
+    f32 dy = a->y - b->y;
+    f32 dz = a->z - b->z;
+    return sqrtf(dx * dx + dy * dy + dz * dz);
+}
+
+f32 vec3_distance_sq(Vec3f *a, Vec3f *b) {
+    f32 dx = a->x - b->x;
+    f32 dy = a->y - b->y;
+    f32 dz = a->z - b->z;
+    return dx * dx + dy * dy + dz * dz;
+}
+
+void vec3_add(Vec3f *a, Vec3f *b, Vec3f *out) {
+    out->x = a->x + b->x;
+    out->y = a->y + b->y;
+    out->z = a->z + b->z;
+}
+
+void vec3_sub(Vec3f *a, Vec3f *b, Vec3f *out) {
+    out->x = a->x - b->x;
+    out->y = a->y - b->y;
+    out->z = a->z - b->z;
+}
+
+void vec3_negate(Vec3f *v, Vec3f *out) {
+    out->x = -v->x;
+    out->y = -v->y;
+    out->z = -v->z;
+}
+
+void vec3_copy(Vec3f *src, Vec3f *dst) {
+    dst->x = src->x;
+    dst->y = src->y;
+    dst->z = src->z;
+}
+
+// Packed vector (each axis -127..127) to floats in -1..1.
+void vec3s_to_vec3f(Vec3s *in, Vec3f *out) {
+    out->x = in->x * ONE_OVER_127;
+    out->y = in->y * ONE_OVER_127;
+    out->z = in->z * ONE_OVER_127;
+}
+
+// Same code as vec3_copy.
+void func_80012DA0(Vec3f *src, Vec3f *dst) {
+    dst->x = src->x;
+    dst->y = src->y;
+    dst->z = src->z;
+}
+
+void vec3_scale(Vec3f *v, Vec3f *out, f32 s) {
+    out->x = s * v->x;
+    out->y = s * v->y;
+    out->z = s * v->z;
+}
+
+void vec3_scale_xy(Vec3f *v, Vec3f *out, f32 s) {
+    out->x = s * v->x;
+    out->y = s * v->y;
+    out->z = v->z;
+}
+
+void vec3_scale_x(Vec3f *v, Vec3f *out, f32 s) {
+    out->x = s * v->x;
+    out->y = v->y;
+    out->z = v->z;
+}
+
+void vec3_scale_y(Vec3f *v, Vec3f *out, f32 s) {
+    out->x = v->x;
+    out->y = s * v->y;
+    out->z = v->z;
+}
+
+void vec3_scale_z(Vec3f *v, Vec3f *out, f32 s) {
+    out->x = v->x;
+    out->y = v->y;
+    out->z = s * v->z;
+}
+
+void vec3_zero(Vec3f *v) {
+    v->x = v->y = v->z = 0.0f;
+}
+
+void vec3_set_up(Vec3f *v) {
+    v->x = v->y = 0.0f;
+    v->z = 1.0f;
+}
+
+// out = v.x * a + v.y * b + v.z * c, one axis at a time.
+void vec3_transform(Vec3f *v, Vec3f *a, Vec3f *b, Vec3f *c, Vec3f *out) {
+    out->x = v->x * a->x + v->y * b->x + v->z * c->x;
+    out->y = v->x * a->y + v->y * b->y + v->z * c->y;
+    out->z = v->x * a->z + v->y * b->z + v->z * c->z;
+}
+
+void vec3_rotate_x(Vec3f *v, Vec3f *out, f32 angle) {
+    f32 c = __cosf(angle);
+    f32 s = __sinf(angle);
+    Vec3f tmp;
+
+    vec3_copy(v, &tmp);
+    out->x = v->x;
+    out->y = tmp.y * c - tmp.z * s;
+    out->z = tmp.z * c + tmp.y * s;
+}
+
+void vec3_rotate_y(Vec3f *v, Vec3f *out, f32 angle) {
+    f32 c = __cosf(angle);
+    f32 s = __sinf(angle);
+    Vec3f tmp;
+
+    vec3_copy(v, &tmp);
+    out->y = tmp.y;
+    out->x = tmp.x * c + tmp.z * s;
+    out->z = tmp.z * c - tmp.x * s;
+}
+
+void vec3_rotate_z(Vec3f *v, Vec3f *out, f32 angle) {
+    f32 c = __cosf(angle);
+    f32 s = __sinf(angle);
+    Vec3f tmp;
+
+    vec3_copy(v, &tmp);
+    out->z = tmp.z;
+    out->x = tmp.x * c - tmp.y * s;
+    out->y = tmp.y * c + tmp.x * s;
+}
+
+// Rotates v by angle around axis: turn the axis onto Z, rotate, turn back.
+void vec3_rotate_axis(Vec3f *v, Vec3f *out, Vec3f *axis, f32 angle) {
+    Vec3f a;
+    Vec3f b;
+    f32 yaw = func_800135A8(func_8001B3E0(axis->x, axis->z));
+    f32 pitch;
+
+    vec3_rotate_y(v, &a, -yaw);
+    pitch = func_800135A8(func_8001B3E0(axis->y, sqrtf(axis->x * axis->x + axis->z * axis->z)));
+    vec3_rotate_x(&a, &b, pitch);
+    vec3_rotate_z(&b, &a, angle);
+    vec3_rotate_x(&a, &b, -pitch);
+    vec3_rotate_y(&b, out, yaw);
+}
+
+void vec3_lerp(Vec3f *a, Vec3f *b, Vec3f *out, f32 t) {
+    out->x = (1.0f - t) * a->x + t * b->x;
+    out->y = (1.0f - t) * a->y + t * b->y;
+    out->z = (1.0f - t) * a->z + t * b->z;
+}
+
+// Lerp between two packed vectors (-127..127), result as floats in -1..1.
+void vec3s_lerp(Vec3s *a, Vec3s *b, Vec3f *out, f32 t) {
+    f32 ta = (1.0f - t) * ONE_OVER_127;
+    f32 tb = t * ONE_OVER_127;
+
+    out->x = ta * a->x + tb * b->x;
+    out->y = ta * a->y + tb * b->y;
+    out->z = ta * a->z + tb * b->z;
+}
+
+// Same code as vec3_normalize.
+f32 func_80013324(Vec3f *v) {
+    f32 len = sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
+
+    if (len != 0.0f) {
+        f32 inv = 1.0f / len;
+        v->x *= inv;
+        v->y *= inv;
+        v->z *= inv;
+    }
+    return len;
+}
+
+// Same code as vec3_length.
+f32 func_800133C8(Vec3f *v) {
+    return sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
+}
+
+void vec4_identity(Vec4f *q) {
+    q->x = q->y = q->z = 0.0f;
+    q->w = 1.0f;
+}
+
+void vec4_zero(Vec4f *q) {
+    q->x = q->y = q->z = q->w = 0.0f;
+}
+
+// Same code as vec3_copy.
+void func_8001344C(Vec3f *src, Vec3f *dst) {
+    dst->x = src->x;
+    dst->y = src->y;
+    dst->z = src->z;
+}
+
+void vec4_copy(Vec4f *src, Vec4f *dst) {
+    dst->x = src->x;
+    dst->y = src->y;
+    dst->z = src->z;
+    dst->w = src->w;
+}
+
+// Packed 4-vector (each -127..127) to floats in -1..1.
+void vec4c_to_vec4f(Vec4c *in, Vec4f *out) {
+    out->x = in->x * ONE_OVER_127;
+    out->y = in->y * ONE_OVER_127;
+    out->z = in->z * ONE_OVER_127;
+    out->w = in->w * ONE_OVER_127;
 }

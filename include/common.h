@@ -18,6 +18,20 @@ typedef struct Vec3f {
     f32 x, y, z;
 } Vec3f;
 
+typedef struct Vec4f {
+    f32 x, y, z, w;
+} Vec4f;
+
+typedef struct Vec4c {
+    s8 x, y, z, w;
+} Vec4c;
+
+typedef struct Vec3s {
+    s16 x, y, z;
+} Vec3s;
+
 f32 sqrtf(f32);
+f32 __sinf(f32);
+f32 __cosf(f32);
 
 #endif
