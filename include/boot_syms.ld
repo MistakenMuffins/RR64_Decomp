@@ -21,3 +21,6 @@ D_B1E08620_end = 0xB1E08690;
 
 /* " CONTINUE" in src/frontend_b.c's rodata: the later screens (still asm) use the same string. */
 D_800016FC = 0x800016FC;
+/* func_80009808 (invalidates the instruction cache) ends at 0x80000000 + 16 KB - 0x20; splat takes that
+   constant for an address inside hud.c's rodata. */
+D_80003FE0 = 0x80003FE0;

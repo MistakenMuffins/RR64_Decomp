@@ -30,16 +30,31 @@ typedef struct RacerF0 {
     s16 unk24;
 } RacerF0;
 
+// Something func_80063E88 draws over the view when unk0 is set: two pairs of coordinates,
+// shown while unk4C / unk50 are above a threshold.
+typedef struct RacerUnk88 {
+    u16 unk0;
+    s16 unk2;
+    s16 unk4;
+    s16 unk6;
+    s16 unk8;
+    u8 unkA[0x42];
+    f32 unk4C;
+    f32 unk50;
+    u8 pad54[4];
+} RacerUnk88;
+
 // A racer (0x118 bytes, D_800D8570[]): the rider, the bike and the controls (who drives it).
 typedef struct Racer {
     s32 unk0;
     s32 port;               // controller
     s32 unk8;
-    u8 padC[0x10];
+    char name[0x10];
     s32 unk1C;
     u8 pad20[6];
     u16 unk26;
-    u8 pad28[0xB8];
+    u8 pad28[0x60];
+    RacerUnk88 unk88;
     struct Rider *rider;
     struct Bike *bike;
     struct RacerInfo *info;
@@ -262,7 +277,8 @@ typedef struct Rider {
     u16 unk624;
     u8 pad626[0x6A];
     u16 unk690;
-    u8 pad692[0x15A];
+    u8 pad692[0x156];
+    f32 unk7E8;
     f32 unk7EC;
     f32 unk7F0;
     u16 unk7F4;
@@ -280,7 +296,7 @@ typedef struct Rider {
     u8 pad81E[2];
     RiderLink link[2];
     s16 unk838[16];
-    u8 pad858[4];
+    f32 unk858;
     f32 unk85C;
     struct Rider *next;     // in the free list (pool.c)
     s32 unk864;

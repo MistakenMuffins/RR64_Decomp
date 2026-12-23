@@ -109,7 +109,8 @@ segments:
       - [0x4220, rodata]
       - [0x4638, .rodata, frontend_e]    # starts with RR_screenAdjustRender's last float (defined in frontend_e.c)
       - [0x4A0C, rodata]    # one stray word, "lMas": end of the front-end file's rodata; own piece so the next one is 8-aligned
-      - [0x4A10, rodata]    # the race HUD file's (hud.c, all RR_raceHudRender's, still asm)
+      - [0x4A10, .rodata, hud]
+      - [0x4E48, rodata]    # two stray words: end of the race HUD file's rodata
       - [0x4E50, .rodata, body]
       - [0x4EA8, rodata]    # two stray words (0x10000B00, 0): end of the body file's rodata
       - [0x4EB0, .rodata, bike]
