@@ -16,13 +16,51 @@ void RR_bodyClearImpulses(Body *b) {
 }
 
 // One linear step into pos_next/vel_next. Returns 0 if the speed or position was clamped.
-// Not matching yet (ROM's load scheduling), attempt in nonmatching/body.c. Its constants:
-const f32 D_80004250 = 0.5f;
-const f32 D_80004254 = 350.0f;
-const f32 D_80004258 = 8700.0f;
-const f32 D_8000425C = 4350.0f;
-const f32 D_80004260 = -8700.0f;
-const f32 D_80004264 = -4350.0f;
+#define BODY_MAX_SPEED 350.0f
+
+s32 RR_bodyPredictLinear(Body *b) {
+    s32 ok;
+
+    ok = 1;
+    b->pos_next.x = b->pos.x + b->vel.x * g_frame_dt + b->accel.x * 0.5f * g_frame_dt_sq;
+    b->pos_next.y = b->pos.y + b->vel.y * g_frame_dt + b->accel.y * 0.5f * g_frame_dt_sq;
+    b->pos_next.z = b->pos.z + b->vel.z * g_frame_dt + b->accel.z * 0.5f * g_frame_dt_sq;
+    b->vel_next.x = b->vel.x + b->accel.x * g_frame_dt;
+    b->vel_next.y = b->vel.y + b->accel.y * g_frame_dt;
+    b->vel_next.z = b->vel.z + b->accel.z * g_frame_dt;
+    b->speed_next = RR_vec3Length(&b->vel_next);
+    if (b->speed_next > BODY_MAX_SPEED) {
+        RR_vec3Scale(&b->vel_next, &b->vel_next, BODY_MAX_SPEED / b->speed_next);
+        ok = 0;
+        b->speed_next = BODY_MAX_SPEED;
+    }
+    if (b->pos_next.x > 8700.0f) {
+        b->pos_next.x = 8700.0f;
+        ok = 0;
+    }
+    if (b->pos_next.y > 8700.0f) {
+        b->pos_next.y = 8700.0f;
+        ok = 0;
+    }
+    if (b->pos_next.z > 4350.0f) {
+        b->pos_next.z = 4350.0f;
+        ok = 0;
+    }
+    if (b->pos_next.x < -8700.0f) {
+        b->pos_next.x = -8700.0f;
+        ok = 0;
+    }
+    if (b->pos_next.y < -8700.0f) {
+        b->pos_next.y = -8700.0f;
+        ok = 0;
+    }
+    if (b->pos_next.z < -4350.0f) {
+        b->pos_next.z = -4350.0f;
+        ok = 0;
+    }
+    return ok;
+}
+
 // RR_bodyIntegrateLinear's (defined here: after an INCLUDE_ASM egcs thinks it is still in
 // .rodata and leaves them in .text).
 const f32 D_80004268 = 1.0f;
@@ -34,7 +72,6 @@ const f32 D_8000427C = 8700.0f;
 const f32 D_80004280 = 4350.0f;
 const f32 D_80004284 = -8700.0f;
 const f32 D_80004288 = -4350.0f;
-INCLUDE_ASM("asm/nonmatchings/body", RR_bodyPredictLinear);
 
 // The linear step: applies force and impulse to pos/vel, puts the body out of rest when it
 // moves. Returns 0 if clamped. Not matching yet, attempt in nonmatching/body.c.

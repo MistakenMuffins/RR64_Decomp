@@ -8,86 +8,6 @@
 
 #define BODY_MAX_SPEED 350.0f
 
-// 53 of 137 differ (frame 0x40 vs 0x48).
-s32 RR_bodyPredictLinear(Body *b) {
-    f32 dt, dt_sq;
-    f32 vx, vy, vz;
-    f32 ax, ay, az;
-    f32 dx, dy, dz;
-    f32 hx, hy, hz;
-    f32 px, py, pz;
-    s32 ok;
-
-    ok = 1;
-    dt = g_frame_dt;
-    vx = b->vel.x;
-    dx = vx * dt;
-    ax = b->accel.x;
-    hx = ax * 0.5f;
-    ay = b->accel.y;
-    hy = ay * 0.5f;
-    vy = b->vel.y;
-    dy = vy * dt;
-    az = b->accel.z;
-    hz = az * 0.5f;
-    vz = b->vel.z;
-    dz = vz * dt;
-    ax *= dt;
-    ay *= dt;
-    az *= dt;
-    dt_sq = g_frame_dt_sq;
-    hx *= dt_sq;
-    hy *= dt_sq;
-    hz *= dt_sq;
-    px = b->pos.x + dx;
-    vx += ax;
-    vy += ay;
-    vz += az;
-    pz = b->pos.z + dz;
-    py = b->pos.y + dy;
-    px += hx;
-    py += hy;
-    pz += hz;
-    b->vel_next.x = vx;
-    b->vel_next.y = vy;
-    b->vel_next.z = vz;
-    b->pos_next.x = px;
-    b->pos_next.y = py;
-    b->pos_next.z = pz;
-    b->speed_next = RR_vec3Length(&b->vel_next);
-    if (b->speed_next > BODY_MAX_SPEED) {
-        RR_vec3Scale(&b->vel_next, &b->vel_next, BODY_MAX_SPEED / b->speed_next);
-        ok = 0;
-        b->speed_next = BODY_MAX_SPEED;
-    }
-    if (b->pos_next.x > 8700.0f) {
-        b->pos_next.x = 8700.0f;
-        ok = 0;
-    }
-    if (b->pos_next.y > 8700.0f) {
-        b->pos_next.y = 8700.0f;
-        ok = 0;
-    }
-    if (b->pos_next.z > 4350.0f) {
-        b->pos_next.z = 4350.0f;
-        ok = 0;
-    }
-    if (b->pos_next.x < -8700.0f) {
-        b->pos_next.x = -8700.0f;
-        ok = 0;
-    }
-    if (b->pos_next.y < -8700.0f) {
-        b->pos_next.y = -8700.0f;
-        ok = 0;
-    }
-    if (b->pos_next.z < -4350.0f) {
-        b->pos_next.z = -4350.0f;
-        ok = 0;
-    }
-    return ok;
-}
-
-
 // 127 of 209 differ.
 s32 RR_bodyIntegrateLinear(Body *b) {
     Vec3f accel;
@@ -221,4 +141,3 @@ void RR_bodyPredictAngular(Body *b) {
     RR_quatToAxes(&b->quat_next, &b->axis_x_next, &b->axis_y_next, &b->axis_z_next);
     RR_axesToEuler(&b->axis_x_next, &b->axis_y_next, &b->axis_z_next, &b->euler_next);
 }
-
