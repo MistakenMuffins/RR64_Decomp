@@ -1,12 +1,11 @@
 // Attempts for the parked functions of src/rider.c (Rider and RiderPoint in include/bike.h).
 // The logic below is believed right; only register choice / scheduling differs.
 
-// 2 of 76 differ: the ROM compares speed < lo with the constant's register and keeps the copy
-// of speed for the later test the other way round.
+// 16 of 76 differ, the max(speed, 1000.0f). Exact with an older egcs, see "older egcs" in nonmatching/util.c.
+// Closest with ours (1 off): lo = 1000.0f and speed in locals, rpm = lo; if (!(speed < lo)) rpm = speed;
+// and r->unk490 read again in the `<= v` test.
 f32 func_80037B24(Rider *r) {
     f32 s;
-    f32 speed;
-    f32 lo;
     f32 rpm;
     f32 v;
     f32 base;
@@ -15,19 +14,14 @@ f32 func_80037B24(Rider *r) {
     if (r->unk81C != 0) {
         return 0.0f;
     }
-    lo = 1000.0f;
-    speed = r->unk490;
-    rpm = lo;
-    if (!(speed < lo)) {
-        rpm = speed;
-    }
+    rpm = r->unk490 < 1000.0f ? 1000.0f : r->unk490;
     if (rpm <= r->unk10) {
-        base = r->unk18 + (rpm - lo) * (r->unk14 - r->unk18) / (r->unk10 - lo);
+        base = r->unk18 + (rpm - 1000.0f) * (r->unk14 - r->unk18) / (r->unk10 - 1000.0f);
     } else {
         base = r->unk14 + (rpm - r->unk10) * (r->unk1C - r->unk14) / (r->unkC - r->unk10);
     }
     v = r->unk494;
-    if (speed <= v) {
+    if (r->unk490 <= v) {
         s = 1.0f;
         if (!(r->unkC < v)) {
             s = v / r->unkC;
@@ -484,10 +478,10 @@ f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind) {
     return b->inertia.x * dx + b->inertia.y * dy + b->inertia.z * dz;
 }
 
-// 2 of 92 differ: the loop setup, `move $3, $0` comes before `addiu $4, r, 0x838` in the ROM.
-// Tried for/while/do-while, index vs pointer, reorder.py on the statements around it.
-// Setting i before p gives the right order but swaps $3/$4 (i lives one insn longer, so p wins
-// the register); also tried u32/register/reusing idx as the counter, `r->unk7EC = i = 0`.
+// 2 of 92 differ: the loop setup, `move $3, $0` comes before `addiu $4, r, 0x838` in the ROM. Needs
+// D_800D8524 to be a struct member (a plain global's load moves above the unk94 store: 8 off).
+// Tried 260 shapes: for/while/do-while, index vs pointer, the link setup before or after or as a loop, i set
+// before p (right order, $3/$4 swapped).
 // Sets up rider r for racer slot idx (kind: bit 0 adds 20 to unk4FC, bits 0-1 pick unkA0).
 void RR_riderInit(Rider *r, s32 idx, s32 kind) {
     s16 *p;
@@ -502,13 +496,11 @@ void RR_riderInit(Rider *r, s32 idx, s32 kind) {
         r->unk4FC = r->unk4FC + 20.0f;
     }
     r->unk94 *= D_8009F560[D_800A6418];
-    if (D_800D8524 == 8 && r->racer->info->unk4A) {
+    if (D_800D8524.v == 8 && r->racer->info->unk4A) {
         r->unk4F8 = r->unk4FC = 1.0f;
     } else {
         r->unk4F8 = r->unk4FC;
     }
-    p = r->unk838;
-    i = 0;
     r->unk7EC = 0;
     r->link[0].unk0 = 1;
     r->link[0].owner = r;
@@ -516,8 +508,8 @@ void RR_riderInit(Rider *r, s32 idx, s32 kind) {
     r->link[1].unk0 = 1;
     r->link[1].owner = r;
     r->link[1].unk8 = 0;
-    for (; i < 15; i++) {
-        *p++ = 0;
+    for (p = r->unk838, i = 0; i < 15; i++, p++) {
+        *p = 0;
     }
     if ((kind & 3) == 0) {
         r->unkA0 = 0.9f;

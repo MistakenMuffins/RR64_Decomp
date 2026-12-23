@@ -98,8 +98,8 @@ loop_100:
 
 // func_80052038 (0x494, constants D_80004E9C - D_80004EC4): parked for its size.
 
-// func_80052668 (0x74): 3 instructions off, the known min-into-$v0 limitation: the ROM does
-// `bc1f; mov.s $f0,$f2 (delay); mov.s $f0,$f4`, egcs uses bc1tl/bc1fl whichever way it's written.
+// func_80052668 (0x74): 4 of 29 differ, the min (bc1f with a move in its delay slot). Exact with an older
+// egcs, see "older egcs" in nonmatching/util.c.
 f32 func_80052668(Racer *r) {
     Rider *rd = r->rider;
     f32 k = rd->unk9C * 0.95f + 0.05f;

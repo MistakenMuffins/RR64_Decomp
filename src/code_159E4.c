@@ -2,7 +2,7 @@
 #include "obj.h"
 #include "include_asm.h"
 
-// Not matched yet: 19 instructions off; see nonmatching/code_159E4.c.
+// Not matched yet: 7 instructions off; see nonmatching/code_159E4.c.
 INCLUDE_ASM("asm/nonmatchings/code_159E4", RR_objUpdateGround);
 
 // Same as RR_objUpdateGround; with reset set, forgets the cached triangles first.

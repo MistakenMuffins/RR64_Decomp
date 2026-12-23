@@ -138,10 +138,8 @@ f32 func_800496B0(CBody *a, CBody *b) {
     return max;
 }
 
-// func_800499E0: 2 of 232 differ: in the loop preheader the ROM spills the hoisted &pa
-// before copying the zero register (`mov.s $f28, $f24`); egcs copies first. Getting here took
-// `Hit *hp = &h`, the zero in a variable set inside `if (i < *n) { ... do {} while }`, the
-// `>=` compare (load order), and the qa/qb statement order. Zero as a literal: 132.
+// func_800499E0: 16 of 232 differ (2 with the 0.0f in a variable set inside a do {} while): the ROM hoists
+// 0.0f and &pa out of the loop. Exact with an older egcs, see "older egcs" in nonmatching/util.c.
 f32 func_800499E0(CBody *a, Prop *p) {
     Body *pb = &p->body;
     s32 *n = &a->body.unk2C;
@@ -152,7 +150,6 @@ f32 func_800499E0(CBody *a, Prop *p) {
     Vec3f qa, qb, p0, p1;
     Vec2f pq, pa;
     f32 max = 0.0f;
-    f32 zero;
     s32 i;
     f32 hgt, r, d, t, imp;
 
@@ -166,53 +163,50 @@ f32 func_800499E0(CBody *a, Prop *p) {
     func_80012A30((Vec2f *)&pb->pos, &pq);
     func_80012A30((Vec2f *)&a->body.pos, &pa);
     r = pb->unk4;
-    i = 0;
     hgt = p->unk324;
-    if (i < *n) {
-        zero = 0.0f;
-        do {
-            func_80012A30((Vec2f *)&a->prev.p[i], &pa);
-            d = RR_vec2Distance(&pa, &pq);
-            if (a->prev.p[i].z >= p0.z && a->prev.p[i].z <= p0.z + hgt && d < CB_RADIUS(a)[i] + r) {
-                hp->depth = CB_RADIUS(a)[i] + r - d;
-                t = 0.0f;
-                RR_vec3Copy(&a->prev.p[i], &qa);
-                RR_vec3Copy(&p0, &qb);
+    for (i = 0; i < *n; i++) {
+        func_80012A30((Vec2f *)&a->prev.p[i], &pa);
+        d = RR_vec2Distance(&pa, &pq);
+        if (a->prev.p[i].z >= p0.z && a->prev.p[i].z <= p0.z + hgt && d < CB_RADIUS(a)[i] + r) {
+            hp->depth = CB_RADIUS(a)[i] + r - d;
+            t = 0.0f;
+            RR_vec3Copy(&a->prev.p[i], &qa);
+            RR_vec3Copy(&p0, &qb);
+        } else {
+            t = RR_circleSweepTime((Vec2f *)&a->prev.p[i], (Vec2f *)&a->cur.p[i], CB_RADIUS(a)[i], (Vec2f *)&p0, (Vec2f *)&p1, r);
+            qa.z = a->prev.p[i].z + t * (cur->p[i].z - a->prev.p[i].z);
+            qb.z = p0.z + t * (p1.z - p0.z);
+            if (qb.z <= qa.z && qa.z <= qb.z + hgt) {
+                qa.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+                qa.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+                qb.x = p0.x + t * (p1.x - p0.x);
+                qb.y = p0.y + t * (p1.y - p0.y);
             } else {
-                t = RR_circleSweepTime((Vec2f *)&a->prev.p[i], (Vec2f *)&a->cur.p[i], CB_RADIUS(a)[i], (Vec2f *)&p0, (Vec2f *)&p1, r);
-                qa.z = a->prev.p[i].z + t * (cur->p[i].z - a->prev.p[i].z);
-                qb.z = p0.z + t * (p1.z - p0.z);
-                if (qb.z <= qa.z && qa.z <= qb.z + hgt) {
-                    qa.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
-                    qa.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
-                    qb.x = p0.x + t * (p1.x - p0.x);
-                    qb.y = p0.y + t * (p1.y - p0.y);
-                } else {
-                    t = -77.0f;
-                }
-                hp->depth = 0.0f;
+                t = -77.0f;
             }
-            if (zero <= t && t < 1.0f) {
-                hp->t = t;
-                hp->i = i;
-                hp->normal.x = qa.x - qb.x;
-                hp->normal.y = qa.y - qb.y;
-                hp->normal.z = zero;
-                RR_vec3Normalize(&hp->normal);
-                hp->pos.x = qb.x + hp->normal.x * r;
-                hp->pos.y = qb.y + hp->normal.y * r;
-                hp->pos.z = qa.z;
-                imp = RR_bodyPairImpulse(&a->body, pb, hp);
-                if (max < imp) {
-                    max = imp;
-                }
+            hp->depth = 0.0f;
+        }
+        if (0.0f <= t && t < 1.0f) {
+            hp->t = t;
+            hp->i = i;
+            hp->normal.x = qa.x - qb.x;
+            hp->normal.y = qa.y - qb.y;
+            hp->normal.z = 0.0f;
+            RR_vec3Normalize(&hp->normal);
+            hp->pos.x = qb.x + hp->normal.x * r;
+            hp->pos.y = qb.y + hp->normal.y * r;
+            hp->pos.z = qa.z;
+            imp = RR_bodyPairImpulse(&a->body, pb, hp);
+            if (max < imp) {
+                max = imp;
             }
-        } while (++i < *n);
+        }
     }
     return max;
 }
 
-// func_8004A378: 2 of 220 differ, the same preheader swap as func_800499E0.
+// func_8004A378: 16 of 220 differ (2 with the 0.0f in a variable set inside a do {} while): the ROM hoists
+// 0.0f and &pa out of the loop. Exact with an older egcs, see "older egcs" in nonmatching/util.c.
 f32 func_8004A378(CBody *a, Vec3f *p, f32 r, f32 hgt, f32 k) {
     s32 *n = &a->body.unk2C;
     SphereSet *prev = &a->prev;
@@ -222,7 +216,6 @@ f32 func_8004A378(CBody *a, Vec3f *p, f32 r, f32 hgt, f32 k) {
     Vec2f pp, pa, st;
     Vec3f q;
     f32 max;
-    f32 zero;
     s32 i;
     f32 d, t, imp;
 
@@ -237,43 +230,39 @@ f32 func_8004A378(CBody *a, Vec3f *p, f32 r, f32 hgt, f32 k) {
     if (a->body.unk188 == 0) {
         RR_bodySpheresUpdate(a);
     }
-    i = 0;
-    if (i < *n) {
-        zero = max;
-        do {
-            func_80012A30((Vec2f *)&a->prev.p[i], &pa);
-            d = RR_vec2Distance(&pa, &pp);
-            if (a->prev.p[i].z >= p->z && a->prev.p[i].z <= p->z + hgt && d < CB_RADIUS(a)[i] + r) {
-                hp->depth = CB_RADIUS(a)[i] + r - d;
-                t = 0.0f;
-                RR_vec3Copy(&a->prev.p[i], &q);
+    for (i = 0; i < *n; i++) {
+        func_80012A30((Vec2f *)&a->prev.p[i], &pa);
+        d = RR_vec2Distance(&pa, &pp);
+        if (a->prev.p[i].z >= p->z && a->prev.p[i].z <= p->z + hgt && d < CB_RADIUS(a)[i] + r) {
+            hp->depth = CB_RADIUS(a)[i] + r - d;
+            t = 0.0f;
+            RR_vec3Copy(&a->prev.p[i], &q);
+        } else {
+            t = RR_circlePointSweepTime((Vec2f *)&a->prev.p[i], (Vec2f *)&a->cur.p[i], CB_RADIUS(a)[i], (Vec2f *)p, r);
+            q.z = a->prev.p[i].z + t * (cur->p[i].z - a->prev.p[i].z);
+            if (p->z <= q.z && q.z <= p->z + hgt) {
+                q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+                q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
             } else {
-                t = RR_circlePointSweepTime((Vec2f *)&a->prev.p[i], (Vec2f *)&a->cur.p[i], CB_RADIUS(a)[i], (Vec2f *)p, r);
-                q.z = a->prev.p[i].z + t * (cur->p[i].z - a->prev.p[i].z);
-                if (p->z <= q.z && q.z <= p->z + hgt) {
-                    q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
-                    q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
-                } else {
-                    t = -77.0f;
-                }
-                hp->depth = 0.0f;
+                t = -77.0f;
             }
-            if (zero <= t && t < 1.0f) {
-                hp->t = t;
-                hp->i = i;
-                hp->normal.x = q.x - p->x;
-                hp->normal.y = q.y - p->y;
-                hp->normal.z = zero;
-                RR_vec3Normalize(&hp->normal);
-                hp->pos.x = p->x + hp->normal.x * r;
-                hp->pos.y = p->y + hp->normal.y * r;
-                hp->pos.z = q.z;
-                imp = RR_bodyImpulse(&a->body, hp, k + 0.02f);
-                if (max < imp) {
-                    max = imp;
-                }
+            hp->depth = 0.0f;
+        }
+        if (0.0f <= t && t < 1.0f) {
+            hp->t = t;
+            hp->i = i;
+            hp->normal.x = q.x - p->x;
+            hp->normal.y = q.y - p->y;
+            hp->normal.z = 0.0f;
+            RR_vec3Normalize(&hp->normal);
+            hp->pos.x = p->x + hp->normal.x * r;
+            hp->pos.y = p->y + hp->normal.y * r;
+            hp->pos.z = q.z;
+            imp = RR_bodyImpulse(&a->body, hp, k + 0.02f);
+            if (max < imp) {
+                max = imp;
             }
-        } while (++i < *n);
+        }
     }
     return max;
 }

@@ -1,8 +1,7 @@
 // RR_objUpdateGround (0x80014DE4): best attempt so far. The build uses the
-// original assembly (INCLUDE_ASM in src/code_159E4.c). 19 instructions off, all in the
-// "found" block: the ROM loads h and the colour bytes in a different order and
-// registers (tried: h into a local first, add operand order, 3-byte struct copy,
-// local order).
+// original assembly (INCLUDE_ASM in src/code_159E4.c). 7 instructions off, all in the
+// "found" block: the ROM uses $f2 for h and loads the 4.0f later. Tried about 80 orders of the colour and z
+// statements, inline helpers, a SurfaceInfo pointer, a 3-byte struct copy.
 #include "obj.h"
 
 // Keeps the object on the ground: re-tests the triangle it was on, then the
@@ -11,6 +10,7 @@
 s32 RR_objUpdateGround(Obj *o) {
     u8 color[4];
     f32 h;
+    f32 z;
     s32 r;
     Vtx *t;
 
@@ -42,7 +42,9 @@ found:
         o->color[0] = color[0];
         o->color[1] = color[1];
         o->color[2] = color[2];
-        o->z = h * 0.5f + D_8009F2B0[o->surface].height * 4.0f;
+        z = h * 0.5f;
+        z += D_8009F2B0[o->surface].height * 4.0f;
+        o->z = z;
         return 1;
     }
     o->prev_tri[2] = NULL;

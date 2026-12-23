@@ -8,9 +8,8 @@
 //   global address and leaves the jal delay slots after func_8000B8BC/RR_pakScan empty; ours
 //   keeps only the errs pointer and uses branch-likelies. A PfsState *ps local didn't help.
 // RR_saveWrite (0x2E4): same shape and the same kind of differences as RR_pakScan.
-// RR_saveRead (0xA8): one branch off: the ROM does `beqz state, end` with -1 in the delay slot
-//   and keeps the result in $v0; egcs inverts it into bne + j (tried 7 shapes: early returns,
-//   one ret variable, else-if chain). The small-function "result straight into $v0" limitation.
+// RR_saveRead (0xA8): 2 of 42 differ (`beqz` over a delay slot; ours `bne` + `j`). Exact with an older
+//   egcs, see "older egcs" in nonmatching/util.c. RR_saveWrite gets closer with it too (90 off, 35 with it).
 
 s32 RR_pakScan(void) {
     u8 letter;
@@ -169,21 +168,21 @@ fail:
 }
 
 s32 RR_saveRead(s32 slot, SaveSlot *data) {
-    s32 ret = -1;
     s32 err;
+    s32 ret;
 
-    if (g_save_state[slot] != 0) {
-        ret = g_pak_error;
-        if (ret == 0) {
-            err = RR_pakScan();
-            if (err == 0) {
-                _bcopy(&g_save_slots[slot], data, 0xF8);
-                ret = 1;
-            } else {
-                RR_pakSetError(err);
-                ret = err;
-            }
-        }
+    if (g_save_state[slot] == 0) {
+        return -1;
     }
-    return ret;
+    ret = g_pak_error;
+    if (ret != 0) {
+        return ret;
+    }
+    err = RR_pakScan();
+    if (err != 0) {
+        RR_pakSetError(err);
+        return err;
+    }
+    _bcopy(&g_save_slots[slot], data, 0xF8);
+    return 1;
 }

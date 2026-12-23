@@ -87,7 +87,8 @@ extern Node *D_800BACD0;
 extern Node *D_800BACD4;
 extern Node *D_800BACD8;
 
-// 3 of 99 differ: the ROM hoists the 0x12 constant out of the outer second loop (into $s2 in the outer guard's delay slot); ours only out of the inner loop
+// 3 of 99 differ: the ROM hoists the 0x12 constant out of the outer second loop. Exact with an older
+// egcs, see "older egcs" in nonmatching/util.c.
 Node *RR_nodeListBuild(ModelObj *obj) {
     Node *n;
     Node *m;
@@ -130,7 +131,7 @@ Node *RR_nodeListBuild(ModelObj *obj) {
     return D_800BACD8;
 }
 
-// 9 of 106 differ: same constant-hoisting difference as RR_nodeListBuild (0x12 and 1)
+// 6 of 106 differ, the same hoisting (0x12 and 1). Also exact with an older egcs.
 Node *RR_nodeListBuildB(ModelObj *obj) {
     Node *n;
     Node *m;
