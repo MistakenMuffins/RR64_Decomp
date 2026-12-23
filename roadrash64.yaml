@@ -122,7 +122,8 @@ segments:
       - [0x578C, rodata]    # one stray word (8): end of the state file's rodata
       - [0x5790, .rodata, collide]
       - [0x58E0, .rodata, game]
-      - [0x5920, rodata]
+      - [0x5920, .rodata, racer]
+      - [0x5950, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -184,7 +185,9 @@ segments:
       - [0x4F42C, textbin]    # 4 bytes (a zero word): end of the collide file, not code
       - [0x4F430, c, game]
       - [0x4F6CC, textbin]    # 4 bytes (0x00000100): end of the game frame file, not code
-      - [0x4F6D0, asm]
+      - [0x4F6D0, c, racer]
+      - [0x50244, textbin]    # 12 bytes (00000B62 "_attacki"): end of the racer file, not code
+      - [0x50250, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

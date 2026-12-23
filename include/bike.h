@@ -10,6 +10,8 @@ struct Rider;
 
 struct Bike;
 struct RacerInfo;
+struct RacerEC;
+struct Racer104;
 
 // A racer (0x118 bytes, D_800D8570[]): the rider, the bike and the controls (who drives it).
 typedef struct Racer {
@@ -24,9 +26,14 @@ typedef struct Racer {
     struct Rider *rider;
     struct Bike *bike;
     struct RacerInfo *info;
-    u8 padEC[0x20];
-    s32 unk10C;
-    u8 pad110[8];
+    struct RacerEC *unkEC;
+    u8 padF0[0x14];
+    struct Racer104 *unk104;
+    u8 pad108[4];
+    // Control hooks: unk10C reads the controls (NULL: none), unk110 applies them.
+    void (*unk10C)(struct Racer *r, u16 *a, u16 *b, f32 *c, f32 *d, Vec3f *v);
+    void (*unk110)(struct Racer *r, u16 a, u16 b, f32 c, f32 d, Vec3f *v);
+    u8 pad114[4];
 } Racer;
 
 typedef struct Bike {
@@ -283,6 +290,7 @@ BIKE_ASSERT_OFFSET(Rider, unk500, 0x500);
 BIKE_ASSERT_OFFSET(Rider, unk804, 0x804);
 BIKE_ASSERT_OFFSET(Racer, rider, 0xE0);
 BIKE_ASSERT_OFFSET(Racer, unk10C, 0x10C);
+BIKE_ASSERT_OFFSET(Racer, unk104, 0x104);
 typedef char Racer_size_check[(sizeof(Racer) == 0x118) ? 1 : -1];
 
 #endif
