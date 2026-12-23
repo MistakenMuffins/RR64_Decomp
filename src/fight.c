@@ -181,7 +181,7 @@ void RR_cpuAttack(Racer *r, u16 *held) {
                 RR_attackPoint(&hit, r, q->unk24->move);
                 func_8004F20C(r, &hit, t, &hit);
                 func_8004F20C(r, &q->unk1C->bike->body.pos, t, &at);
-                if (RR_vec3Distance(&hit, &at) < D_800A5584[k->kind][q->unk24->move].unk38 + q->unk1C->bike->body.unk8) {
+                if (RR_vec3Distance(&hit, &at) < D_800A5584[k->kind][q->unk24->move].unk38 + q->unk1C->bike->body.params.unk8) {
                     *held &= 0xFFF8;
                     q->unk24 = NULL;
                     done = 1;
@@ -196,7 +196,7 @@ void RR_cpuAttack(Racer *r, u16 *held) {
                 func_8004F20C(r, &hit, t, &hit);
                 func_8004F20C(r, &q->unk20->bike->body.pos, t, &at);
                 d = RR_vec3Distance(&hit, &at);
-                if (d < D_800A5584[k->kind][q->unk24->move].unk38 + q->unk20->bike->body.unk8) {
+                if (d < D_800A5584[k->kind][q->unk24->move].unk38 + q->unk20->bike->body.params.unk8) {
                     *held &= 0xFFF8;
                     q->unk24 = NULL;
                     done = 1;
@@ -239,7 +239,7 @@ void RR_cpuAttack(Racer *r, u16 *held) {
                 RR_attackPoint(&hit, r, q->unk24->move);
                 func_8004F20C(r, &hit, t, &hit);
                 func_8004F20C(r, &q->unk1C->bike->body.pos, t, &at);
-                if (RR_vec3Distance(&hit, &at) < D_800A5584[k->kind][q->unk24->move].unk38 + q->unk1C->bike->body.unk8) {
+                if (RR_vec3Distance(&hit, &at) < D_800A5584[k->kind][q->unk24->move].unk38 + q->unk1C->bike->body.params.unk8) {
                     *held |= q->unk24->buttons;
                     done = 1;
                 }
@@ -249,7 +249,7 @@ void RR_cpuAttack(Racer *r, u16 *held) {
                 RR_attackPoint(&hit, r, q->unk24->move);
                 func_8004F20C(r, &hit, 0.12f, &hit);
                 func_8004F20C(r, &q->unk20->bike->body.pos, 0.12f, &at);
-                if (RR_vec3Distance(&hit, &at) < D_800A5584[k->kind][q->unk24->move].unk38 + q->unk20->bike->body.unk8) {
+                if (RR_vec3Distance(&hit, &at) < D_800A5584[k->kind][q->unk24->move].unk38 + q->unk20->bike->body.params.unk8) {
                     *held |= q->unk24->buttons;
                     done = 1;
                 }

@@ -16,8 +16,8 @@ typedef struct SphereSet {
     Vec3f p[4];
 } SphereSet;
 
-// A rigid body (bikes and riders). The axes come in the order x, z, y.
-typedef struct Body {
+// The part of a body that is loaded from data (D_800A1404[], by kind).
+typedef struct BodyParams {
     f32 mass;
     f32 unk4;
     f32 unk8;
@@ -26,6 +26,11 @@ typedef struct Body {
     s32 unk24;
     f32 unk28;
     BodySpheres spheres;
+} BodyParams; // 0x60
+
+// A rigid body (bikes and riders). The axes come in the order x, z, y.
+typedef struct Body {
+    BodyParams params;
     u16 flags;              // bit 0: at rest, bit 1: never put to rest
     u8 pad62[2];
     Vec3f pos;
@@ -58,6 +63,7 @@ typedef struct Body {
     SphereSet cur;          // the spheres at pos_next, world space
 } Body;
 
+typedef char BodyParams_size_check[(sizeof(BodyParams) == 0x60) ? 1 : -1];
 typedef char Body_flags_check[((u32)&((Body *)0)->flags == 0x60) ? 1 : -1];
 typedef char Body_prev_check[((u32)&((Body *)0)->prev == 0x18C) ? 1 : -1];
 typedef char Body_size_check[(sizeof(Body) == 0x1F4) ? 1 : -1];
@@ -69,6 +75,7 @@ typedef struct PhysTune {
 } PhysTune;
 
 extern PhysTune D_8009F260;
+extern BodyParams *D_800A1404;     // by kind
 extern f32 g_frame_dt;
 extern f32 g_frame_dt_sq;   // g_frame_dt squared
 extern f32 g_frame_rate;    // 1 / g_frame_dt

@@ -145,14 +145,14 @@ void func_8004EB6C(Racer *r) {
     b = g->unk8;
     x = RR_clampF(a - q->unk94, -b, b);
     if (radius != 0.0f) {
-        force = rd->body.mass * rd->body.speed * rd->body.speed / radius;
+        force = rd->body.params.mass * rd->body.speed * rd->body.speed / radius;
     } else {
         force = 0.0f;
     }
     force *= 1.2f;
     k = q->unk0;
-    lean = func_8009C830((force - (-k * -x - 2.0f * sqrtf(k * rd->body.mass) * (rd->body.vel.x * f->dir.x + rd->body.vel.y * f->dir.y)))
-        / (rd->body.mass * (rd->unk9C * 0.95f + 0.05f) * D_8009F260.unk0[0]));
+    lean = func_8009C830((force - (-k * -x - 2.0f * sqrtf(k * rd->body.params.mass) * (rd->body.vel.x * f->dir.x + rd->body.vel.y * f->dir.y)))
+        / (rd->body.params.mass * (rd->unk9C * 0.95f + 0.05f) * D_8009F260.unk0[0]));
     a = rd->unk4A4;
     b = rd->unk4A8;
     lean = RR_clampF(lean, -a + b, a + b);

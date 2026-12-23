@@ -356,9 +356,9 @@ void RR_riderIntegrateAngular(Rider *r) {
     local.x = RR_vec3Dot(&b->ang_mom, &b->axis_x);
     local.y = RR_vec3Dot(&b->ang_mom, &b->axis_y);
     local.z = RR_vec3Dot(&b->ang_mom, &b->axis_z);
-    w.x = local.x * b->inv_inertia.x;
-    w.y = local.y * b->inv_inertia.y;
-    w.z = local.z * b->inv_inertia.z;
+    w.x = local.x * b->params.inv_inertia.x;
+    w.y = local.y * b->params.inv_inertia.y;
+    w.z = local.z * b->params.inv_inertia.z;
     b->ang_vel.x = w.x * b->axis_x.x + w.y * b->axis_y.x + w.z * b->axis_z.x;
     b->ang_vel.y = w.x * b->axis_x.y + w.y * b->axis_y.y + w.z * b->axis_z.y;
     b->ang_vel.z = w.x * b->axis_x.z + w.y * b->axis_y.z + w.z * b->axis_z.z;
@@ -409,9 +409,9 @@ void func_80038994(Rider *r) {
     m.x = RR_vec3Dot(&b->ang_mom, &b->axis_x);
     m.y = RR_vec3Dot(&b->ang_mom, &b->axis_y);
     m.z = RR_vec3Dot(&b->ang_mom, &b->axis_z);
-    w.x = m.x * b->inv_inertia.x;
-    w.y = m.y * b->inv_inertia.y;
-    w.z = m.z * b->inv_inertia.z;
+    w.x = m.x * b->params.inv_inertia.x;
+    w.y = m.y * b->params.inv_inertia.y;
+    w.z = m.z * b->params.inv_inertia.z;
     b->ang_vel.x = w.x * b->axis_x.x + w.y * b->axis_y.x + w.z * b->axis_z.x;
     b->ang_vel.y = w.x * b->axis_x.y + w.y * b->axis_y.y + w.z * b->axis_z.y;
     b->ang_vel.z = w.x * b->axis_x.z + w.y * b->axis_y.z + w.z * b->axis_z.z;
@@ -420,7 +420,7 @@ void func_80038994(Rider *r) {
     b->ang_vel.x -= s * c.x;
     b->ang_vel.y -= s * c.y;
     b->ang_vel.z -= s * c.z;
-    k = RR_vec3Dot(&r->unkE8, &r->unkDC) / r->body.mass;
+    k = RR_vec3Dot(&r->unkE8, &r->unkDC) / r->body.params.mass;
     n = RR_vec3Dot(&b->vel, &r->unkB8);
     lim = n * n * 0.125f;
     if (0.0f < k) {
@@ -447,9 +447,9 @@ void func_80038994(Rider *r) {
     w.x = RR_vec3Dot(&b->ang_vel, &b->axis_x);
     w.y = RR_vec3Dot(&b->ang_vel, &b->axis_y);
     w.z = RR_vec3Dot(&b->ang_vel, &b->axis_z);
-    m.x = w.x * b->inertia.x;
-    m.y = w.y * b->inertia.y;
-    m.z = w.z * b->inertia.z;
+    m.x = w.x * b->params.inertia.x;
+    m.y = w.y * b->params.inertia.y;
+    m.z = w.z * b->params.inertia.z;
     b->ang_mom.x = m.x * b->axis_x.x + m.y * b->axis_y.x + m.z * b->axis_z.x;
     b->ang_mom.y = m.x * b->axis_x.y + m.y * b->axis_y.y + m.z * b->axis_z.y;
     b->ang_mom.z = m.x * b->axis_x.z + m.y * b->axis_y.z + m.z * b->axis_z.z;
@@ -492,7 +492,7 @@ void func_80038E48(Rider *r) {
     b->ang_vel.x -= s * c.x;
     b->ang_vel.y -= s * c.y;
     b->ang_vel.z -= s * c.z;
-    k = RR_vec3Dot(&r->unkE8, &r->unkDC) / r->body.mass;
+    k = RR_vec3Dot(&r->unkE8, &r->unkDC) / r->body.params.mass;
     n = RR_vec3Dot(&b->vel, &r->unkB8);
     lim = n * n * 0.125f;
     if (0.0f < k) {
@@ -519,9 +519,9 @@ void func_80038E48(Rider *r) {
     w.x = RR_vec3Dot(&b->ang_vel, &b->axis_x);
     w.y = RR_vec3Dot(&b->ang_vel, &b->axis_y);
     w.z = RR_vec3Dot(&b->ang_vel, &b->axis_z);
-    m.x = w.x * b->inertia.x;
-    m.y = w.y * b->inertia.y;
-    m.z = w.z * b->inertia.z;
+    m.x = w.x * b->params.inertia.x;
+    m.y = w.y * b->params.inertia.y;
+    m.z = w.z * b->params.inertia.z;
     dt = g_frame_dt;
     b->ang_mom.x = m.x * b->axis_x.x + m.y * b->axis_y.x + m.z * b->axis_z.x;
     b->ang_mom.y = m.x * b->axis_x.y + m.y * b->axis_y.y + m.z * b->axis_z.y;
@@ -532,9 +532,9 @@ void func_80038E48(Rider *r) {
     m.x = RR_vec3Dot(&b->ang_mom, &b->axis_x);
     m.y = RR_vec3Dot(&b->ang_mom, &b->axis_y);
     m.z = RR_vec3Dot(&b->ang_mom, &b->axis_z);
-    w.x = m.x * b->inv_inertia.x;
-    w.y = m.y * b->inv_inertia.y;
-    w.z = m.z * b->inv_inertia.z;
+    w.x = m.x * b->params.inv_inertia.x;
+    w.y = m.y * b->params.inv_inertia.y;
+    w.z = m.z * b->params.inv_inertia.z;
     b->ang_vel.x = w.x * b->axis_x.x + w.y * b->axis_y.x + w.z * b->axis_z.x;
     b->ang_vel.y = w.x * b->axis_x.y + w.y * b->axis_y.y + w.z * b->axis_z.y;
     b->ang_vel.z = w.x * b->axis_x.z + w.y * b->axis_y.z + w.z * b->axis_z.z;
@@ -581,9 +581,9 @@ void func_80039324(Rider *r) {
     m.x = RR_vec3Dot(&b->ang_mom, &b->axis_x);
     m.y = RR_vec3Dot(&b->ang_mom, &b->axis_y);
     m.z = RR_vec3Dot(&b->ang_mom, &b->axis_z);
-    w.x = m.x * b->inv_inertia.x;
-    w.y = m.y * b->inv_inertia.y;
-    w.z = m.z * b->inv_inertia.z;
+    w.x = m.x * b->params.inv_inertia.x;
+    w.y = m.y * b->params.inv_inertia.y;
+    w.z = m.z * b->params.inv_inertia.z;
     b->ang_vel.x = w.x * b->axis_x.x + w.y * b->axis_y.x + w.z * b->axis_z.x;
     b->ang_vel.y = w.x * b->axis_x.y + w.y * b->axis_y.y + w.z * b->axis_z.y;
     b->ang_vel.z = w.x * b->axis_x.z + w.y * b->axis_y.z + w.z * b->axis_z.z;
@@ -592,7 +592,7 @@ void func_80039324(Rider *r) {
     b->ang_vel.x -= k * c.x;
     b->ang_vel.y -= k * c.y;
     b->ang_vel.z -= k * c.z;
-    k = RR_vec3Dot(&r->unkE8, &r->unkDC) / r->body.mass;
+    k = RR_vec3Dot(&r->unkE8, &r->unkDC) / r->body.params.mass;
     n = RR_vec3Dot(&b->vel, &r->unkB8);
     lim = n * n * 0.125f;
     if (0.0f < k) {
@@ -620,9 +620,9 @@ void func_80039324(Rider *r) {
     w.x = RR_vec3Dot(&b->ang_vel, &b->axis_x);
     w.y = RR_vec3Dot(&b->ang_vel, &b->axis_y);
     w.z = RR_vec3Dot(&b->ang_vel, &b->axis_z);
-    m.x = w.x * b->inertia.x;
-    m.y = w.y * b->inertia.y;
-    m.z = w.z * b->inertia.z;
+    m.x = w.x * b->params.inertia.x;
+    m.y = w.y * b->params.inertia.y;
+    m.z = w.z * b->params.inertia.z;
     b->ang_mom.x = m.x * b->axis_x.x + m.y * b->axis_y.x + m.z * b->axis_z.x;
     b->ang_mom.y = m.x * b->axis_x.y + m.y * b->axis_y.y + m.z * b->axis_z.y;
     b->ang_mom.z = m.x * b->axis_x.z + m.y * b->axis_y.z + m.z * b->axis_z.z;
@@ -1087,7 +1087,7 @@ void func_8003ABF8(Rider *r) {
 void func_8003AC7C(Body *b, Vec3f *v, Vec3f *n, u16 kind) {
     f32 lv = RR_vec3Length(v);
     f32 ln = RR_vec3Length(n);
-    f32 ke = b->mass * 0.5f * b->speed * b->speed;
+    f32 ke = b->params.mass * 0.5f * b->speed * b->speed;
     f32 e = lv * 0.5f * ln * lv * ln / RR_bodyInertiaAbout(b, n, kind);
 
     if (ke < e) {
@@ -1198,8 +1198,8 @@ f32 func_8003D4F8(Rider *r, RiderPoint *p, f32 *force, f32 *limit) {
     slide = p->unk0 ? p->unk18 * tbl[r->obj[0].surface].unk0[1] : p->unk18 * tbl[r->obj[1].surface].unk0[1];
     grip = p->unk0 ? p->unk1C * tbl[r->obj[0].surface].unk0[0] : p->unk1C * tbl[r->obj[1].surface].unk0[0];
     max = grip * p->unk8C.z;
-    if (max < r->body.mass) {
-        max = r->body.mass;
+    if (max < r->body.params.mass) {
+        max = r->body.params.mass;
     }
     *limit = max;
     f = sqrtf(p->unk8C.y * p->unk8C.y + p->unk8C.x * p->unk8C.x);
@@ -1291,8 +1291,8 @@ void func_8003D710(Rider *r, RiderPoint *p) {
         return;
     }
     max = grip * p->unk8C.z;
-    if (max < b->mass) {
-        max = b->mass;
+    if (max < b->params.mass) {
+        max = b->params.mass;
     }
     f = sqrtf(p->unk8C.y * p->unk8C.y + p->unk8C.x * p->unk8C.x);
     if (max < f) {
@@ -1399,16 +1399,16 @@ f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind) {
 
     RR_vec3Copy(n, &d);
     if (RR_vec3Normalize(&d) < 0.0001f) {
-        return b->inertia.z;
+        return b->params.inertia.z;
     }
     if (kind != 0) {
-        return b->inertia.x * fabsf(RR_vec3Dot(&b->axis_x_next, &d))
-             + b->inertia.y * fabsf(RR_vec3Dot(&b->axis_y_next, &d))
-             + b->inertia.z * fabsf(RR_vec3Dot(&b->axis_z_next, &d));
+        return b->params.inertia.x * fabsf(RR_vec3Dot(&b->axis_x_next, &d))
+             + b->params.inertia.y * fabsf(RR_vec3Dot(&b->axis_y_next, &d))
+             + b->params.inertia.z * fabsf(RR_vec3Dot(&b->axis_z_next, &d));
     } else {
-        return b->inertia.x * fabsf(RR_vec3Dot(&b->axis_x, &d))
-             + b->inertia.y * fabsf(RR_vec3Dot(&b->axis_y, &d))
-             + b->inertia.z * fabsf(RR_vec3Dot(&b->axis_z, &d));
+        return b->params.inertia.x * fabsf(RR_vec3Dot(&b->axis_x, &d))
+             + b->params.inertia.y * fabsf(RR_vec3Dot(&b->axis_y, &d))
+             + b->params.inertia.z * fabsf(RR_vec3Dot(&b->axis_z, &d));
     }
 }
 
@@ -1432,7 +1432,7 @@ f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind) {
     j = -v;
     j -= RR_vec3Dot(w, &c);
     j *= k;
-    j /= 1.0f / b->mass + RR_vec3Dot(&c, &c) / inertia;
+    j /= 1.0f / b->params.mass + RR_vec3Dot(&c, &c) / inertia;
     if (j < 0.0f) {
         j = 0.0f;
     }
@@ -1503,19 +1503,14 @@ void RR_riderPointReset(RiderPoint *p, u16 front) {
     p->unkC4 = 0;
 }
 
-typedef struct BodyInit {
-    s32 w[24];
-} BodyInit;
-extern BodyInit *D_800A1404;
-
 void RR_bodyLoadParams(Body *b, s32 kind) {
-    *(BodyInit *)b = D_800A1404[kind];
-    b->inertia.x *= 1.4f;
-    b->inertia.y *= 1.4f;
-    b->inertia.z *= 1.26f;
-    b->inv_inertia.x = 1.0f / b->inertia.x;
-    b->inv_inertia.y = 1.0f / b->inertia.y;
-    b->inv_inertia.z = 1.0f / b->inertia.z;
+    b->params = D_800A1404[kind];
+    b->params.inertia.x *= 1.4f;
+    b->params.inertia.y *= 1.4f;
+    b->params.inertia.z *= 1.26f;
+    b->params.inv_inertia.x = 1.0f / b->params.inertia.x;
+    b->params.inv_inertia.y = 1.0f / b->params.inertia.y;
+    b->params.inv_inertia.z = 1.0f / b->params.inertia.z;
 }
 
 void func_8003EB54(Body *b, s32 kind) {
@@ -1757,7 +1752,7 @@ void func_8003F3B0(Rider *r) {
         c = RR_vec3Dot(&b->axis_z, &r->unkD0);
         t = c * c;
         t = 1.0f - t;
-        t = r->body.mass * r->params.unk1C * r->params.unk1C * t * b->inv_inertia.x + 1.0f;
+        t = r->body.params.mass * r->params.unk1C * r->params.unk1C * t * b->params.inv_inertia.x + 1.0f;
         k = -v * 0.5f / t;
         RR_vec3Scale(&r->unkD0, &imp, k);
         RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);

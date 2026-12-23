@@ -68,7 +68,7 @@ s32 RR_bodyIntegrateLinear(Body *b) {
     f32 inv_mass;
     s32 ok;
 
-    inv_mass = 1.0f / b->mass;
+    inv_mass = 1.0f / b->params.mass;
     RR_vec3Scale(&b->impulse, &b->impulse, inv_mass * g_frame_rate);
     RR_vec3Scale(&b->force, &accel, inv_mass);
     ok = 1;
@@ -146,9 +146,9 @@ void RR_bodyIntegrateAngular(Body *b) {
     local.x = RR_vec3Dot(&b->ang_mom, &b->axis_x);
     local.y = RR_vec3Dot(&b->ang_mom, &b->axis_y);
     local.z = RR_vec3Dot(&b->ang_mom, &b->axis_z);
-    w.x = local.x * b->inv_inertia.x;
-    w.y = local.y * b->inv_inertia.y;
-    w.z = local.z * b->inv_inertia.z;
+    w.x = local.x * b->params.inv_inertia.x;
+    w.y = local.y * b->params.inv_inertia.y;
+    w.z = local.z * b->params.inv_inertia.z;
     b->ang_vel.x = w.x * b->axis_x.x + w.y * b->axis_y.x + w.z * b->axis_z.x;
     b->ang_vel.y = w.x * b->axis_x.y + w.y * b->axis_y.y + w.z * b->axis_z.y;
     b->ang_vel.z = w.x * b->axis_x.z + w.y * b->axis_y.z + w.z * b->axis_z.z;
@@ -196,9 +196,9 @@ void RR_bodyPredictAngular(Body *b) {
     local.x += RR_vec3Dot(&dmom, &b->axis_x);
     local.y += RR_vec3Dot(&dmom, &b->axis_y);
     local.z += RR_vec3Dot(&dmom, &b->axis_z);
-    w.x = local.x * b->inv_inertia.x;
-    w.y = local.y * b->inv_inertia.y;
-    w.z = local.z * b->inv_inertia.z;
+    w.x = local.x * b->params.inv_inertia.x;
+    w.y = local.y * b->params.inv_inertia.y;
+    w.z = local.z * b->params.inv_inertia.z;
     b->ang_vel_next.x = w.x * b->axis_x.x + w.y * b->axis_y.x + w.z * b->axis_z.x;
     b->ang_vel_next.y = w.x * b->axis_x.y + w.y * b->axis_y.y + w.z * b->axis_z.y;
     b->ang_vel_next.z = w.x * b->axis_x.z + w.y * b->axis_y.z + w.z * b->axis_z.z;

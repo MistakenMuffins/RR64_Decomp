@@ -20,7 +20,7 @@ void func_80043220(Rider *r) {
     RR_vec3Cross(&r->point[0].unk64, &r->unkD0, &c);
     RR_vec3Cross(&r->point[0].unk64, &r->unkB8, &d);
     if (-0.3f < r->unk598[0]) {
-        k = r->unk9C * func_800458F0(r->unk598[0], &r->point[0].unk98, r->body.mass);
+        k = r->unk9C * func_800458F0(r->unk598[0], &r->point[0].unk98, r->body.params.mass);
     } else {
         k = 0.0f;
     }
@@ -30,9 +30,9 @@ void func_80043220(Rider *r) {
     dd = RR_vec3Dot(&r->point[0].unk64, &r->unkD0);
     db = RR_vec3Dot(&r->point[0].unk64, &r->unkB8);
     dp = RR_vec3Dot(&r->point[0].unk64, &r->point[0].unk64);
-    m.z = b->mass / RR_bodyInertiaAbout(b, &a, 1);
-    m.y = b->mass / RR_bodyInertiaAbout(b, &c, 1);
-    m.x = b->mass / RR_bodyInertiaAbout(b, &d, 1);
+    m.z = b->params.mass / RR_bodyInertiaAbout(b, &a, 1);
+    m.y = b->params.mass / RR_bodyInertiaAbout(b, &c, 1);
+    m.x = b->params.mass / RR_bodyInertiaAbout(b, &d, 1);
     i = RR_bodyInertiaAbout(b, &b->torque, 1);
     t = func_80037AC0(r) / r->point[0].unk4;
     zero = 0.0f;
@@ -42,11 +42,11 @@ void func_80043220(Rider *r) {
     e = m.z * (dp - dc * dc) + 1.0f;
     q1 = -m.y * dc * dd;
     q2 = -m.x * dc * db;
-    v = -RR_vec3Dot(&b->force, &r->unkC4) - b->mass / i * RR_vec3Dot(&tc, &r->unkC4) + k + b->mass / i * RR_vec3Dot(&g, &r->unkC4);
+    v = -RR_vec3Dot(&b->force, &r->unkC4) - b->params.mass / i * RR_vec3Dot(&tc, &r->unkC4) + k + b->params.mass / i * RR_vec3Dot(&g, &r->unkC4);
     q4 = -m.z * db * dc;
     q3 = -m.y * db * dd;
     e2 = m.x * (dp - db * db) + 1.0f;
-    w = -RR_vec3Dot(&b->force, &r->unkB8) - b->mass / i * RR_vec3Dot(&tc, &r->unkB8) + b->mass / i * RR_vec3Dot(&g, &r->unkB8);
+    w = -RR_vec3Dot(&b->force, &r->unkB8) - b->params.mass / i * RR_vec3Dot(&tc, &r->unkB8) + b->params.mass / i * RR_vec3Dot(&g, &r->unkB8);
     det = x1 * (q3 * q2 - q1 * e2) + e * (y1 * e2 - q3 * zero) + q4 * (q1 * zero - y1 * q2);
     if (det != 0.0f) {
         tw = w * (q1 * zero - y1 * q2);
