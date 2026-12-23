@@ -265,11 +265,7 @@ void func_80037C90(Rider *r) {
     }
 }
 
-// func_800383A0's:
-
-// Moves *p into [lo, hi] by at most the two step sizes. Not matching yet (float register choice),
-// attempt in nonmatching/rider.c.
-
+// Moves *p into [lo, hi] by at most the two step sizes.
 void func_800383A0(f32 *p, f32 lo, f32 lo_step, f32 hi, f32 hi_step) {
     f32 t;
     f32 v;
@@ -833,19 +829,159 @@ void func_80039FE8(RiderPoint *p) {
 
 // Engine speed, the stall/restart timer, the drive state from the two points. Not matching yet
 // (one jump threaded differently), attempt in nonmatching/rider.c. Its constants:
-const f32 D_8000452C = 2.0f;
-const f32 D_80004530 = 0.1f;
-const f32 D_80004534 = 9.549296f;
-const f32 D_80004538 = 0.05f;
-const f32 D_8000453C = 1.0f;
-const f32 D_80004540 = 1000.0f;
-const f32 D_80004544 = 1.0f;
-const f32 D_80004548 = 1000.0f;
-const f32 D_8000454C = 1.0f;
-const f32 D_80004550 = 1.0f;
-const f32 D_80004554 = 0.2f;
-const f32 D_80004558 = 1.0f;
-INCLUDE_ASM("asm/nonmatchings/rider", func_8003A000);
+
+extern f32 D_800A1818;
+extern f32 D_800A1408;
+extern f32 D_800A140C;
+
+void func_8003A000(Rider *r) {
+    Body *b = &r->body;
+    Vec3f push;
+    f32 a;
+
+    func_80039DFC(r, &r->point[0]);
+    func_80039DFC(r, &r->point[1]);
+    if (!(2.0f < r->point[1].unk28 * r->point[1].unk4) && r->unk81C != 0) {
+        if (0.0f < r->unk490) {
+            r->unk490 = r->unk490 + (r->unk494 - r->unk490) * 0.1f;
+        } else {
+            r->unk490 = 0.0f;
+        }
+    } else {
+        r->unk490 = r->unk4C * r->unk58[r->unk48C] * r->point[1].unk28 * 9.549296f;
+    }
+    if (r->unk490 < 0.0f) {
+        r->unk490 = 0.0f;
+    }
+    if (r->unk490 == 0.0f && r->unk81C != 0) {
+        if (r->unk85C == 0.0f) {
+            if (r->racer->unk26) {
+                a = ((r->racer->unk0 + 3) * 17 + RR_randI(3)) % 20 * 0.05f;
+                if (D_800A1818 > a) {
+                    r->unk85C = g_frame_dt;
+                }
+            } else {
+                if (D_800A1818 >= 1.0f || r->unk494 > 1000.0f) {
+                    r->unk85C = g_frame_dt;
+                }
+            }
+        } else {
+            r->unk85C += g_frame_dt;
+            if (1.0f <= r->unk85C) {
+                r->unk85C = 0.0f;
+                r->unk490 = 1000.0f;
+            }
+        }
+    }
+    if (r->unk100 == 8) {
+        r->unk7F0 = 1.0f;
+    } else {
+        r->unk7F0 = 1.0f - D_8009F2B0[r->unk690].unk0[2];
+        r->unk7F0 *= __sinf(r->unk4AC) * 0.2f + 1.0f;
+    }
+    r->unk498 += D_800A1408 * RR_clampF(r->unk7F0 * r->unk490 - r->unk498, -D_800A140C, D_800A140C);
+    if (r->unk7F6) {
+        if (r->point[0].unk20 != 4) {
+            r->point[0].unk20 = 3;
+        }
+        if (r->point[1].unk20 != 4) {
+            r->point[1].unk20 = 3;
+        }
+        if (r->unk7FC) {
+            r->unk100 = r->unk104;
+            return;
+        }
+    }
+    switch (r->point[0].unk20) {
+        case 1:
+            switch (r->point[1].unk20) {
+                case 1:
+                    r->unk104 = 1;
+                    RR_vec3Zero(&r->body.vel);
+                    RR_vec3Zero(&r->body.vel_next);
+                    RR_vec3Zero(&r->point[0].unk70);
+                    RR_vec3Zero(&r->point[1].unk70);
+                    RR_vec3Zero(&r->point[0].unk7C);
+                    RR_vec3Zero(&r->point[1].unk7C);
+                    r->body.speed = 0.0f;
+                    r->body.speed_next = 0.0f;
+                    r->point[0].unk88 = 0.0f;
+                    r->point[1].unk88 = 0.0f;
+                    break;
+                case 2:
+                    r->unk104 = 2;
+                    break;
+                case 3:
+                    r->unk104 = 6;
+                    break;
+                case 4:
+                    r->unk104 = 10;
+                    break;
+            }
+            break;
+        case 2:
+            switch (r->point[1].unk20) {
+                case 1:
+                    r->unk104 = 2;
+                    break;
+                case 2:
+                    r->unk104 = 2;
+                    break;
+                case 3:
+                    r->unk104 = 3;
+                    break;
+                case 4:
+                    r->unk104 = 10;
+                    break;
+            }
+            break;
+        case 3:
+            switch (r->point[1].unk20) {
+                case 1:
+                    r->unk104 = 4;
+                    break;
+                case 2:
+                    r->unk104 = 4;
+                    break;
+                case 3:
+                    r->unk104 = 5;
+                    break;
+                case 4:
+                    r->unk104 = 12;
+                    break;
+            }
+            break;
+        case 4:
+            switch (r->point[1].unk20) {
+                case 1:
+                    r->unk104 = 9;
+                    break;
+                case 2:
+                    r->unk104 = 9;
+                    break;
+                case 3:
+                    r->unk104 = 11;
+                    break;
+                case 4:
+                    r->unk104 = 8;
+                    break;
+            }
+            break;
+    }
+    r->unk100 = r->unk104;
+    if (r->unk100 == 8) {
+        r->body.flags |= 2;
+    } else {
+        r->body.flags &= ~2;
+    }
+    if (r->unk100 == 2) {
+        if (RR_vec3Dot(&r->unkB8, &b->vel) < 1.0f) {
+            RR_vec3Scale(&r->unkB8, &push, 1.0f);
+            RR_vec3Add(&b->vel, &push, &b->vel);
+            RR_vec3Add(&b->vel_next, &push, &b->vel_next);
+        }
+    }
+}
 
 void func_8003A550(Rider *r) {
     Body *b = &r->body;
