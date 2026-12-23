@@ -1,4 +1,4 @@
-// Quadratic Bezier curves in 2D (0x80017050 - 0x80017414). A curve runs from a to b
+// Quadratic Bezier curves in 2D (0x80017050 - 0x80018018; the end is in bezier2_b.c). A curve runs from a to b
 // with control point c.
 #include "common.h"
 
