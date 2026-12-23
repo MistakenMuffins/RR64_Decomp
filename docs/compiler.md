@@ -150,6 +150,12 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **A variable the ROM keeps in `$s0` across a call:** declare and initialise it before the call
   (`s32 flag = 1;` ahead of the call in `atan2_fast`); the scheduler still puts the `li` after the `jal`.
 
+- **A float if-chain with the wrong branch kind** (likely vs plain, a value set again on the
+  fall-through): write nested "set, then maybe override" steps (`inst_update_lod`).
+- **Loads in the wrong order before a run of stores:** read the values into locals first.
+- **Saved registers permuted in a loop:** use a fresh counter variable declared after the
+  existing ones (`inst_free`).
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`obj_find_cell`): the ROM loads a global as
