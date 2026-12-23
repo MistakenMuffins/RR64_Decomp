@@ -1,4 +1,4 @@
-// 2D and 3D vector helpers (0x80012870 - 0x80013B9C).
+// 2D and 3D vector helpers (0x80012870 - 0x80013E3C).
 // The original file may start earlier or run further; these are the
 // functions matched so far.
 
@@ -492,4 +492,54 @@ f32 vec3_segment_distance(Vec3f *a, Vec3f *b, Vec3f *p) {
         d = 0.0f;
     }
     return sqrtf(d);
+}
+
+// 1 if (x, y) is inside triangle a-b-c (edge-crossing test).
+s32 vec2_in_triangle(Vec2f *a, Vec2f *b, Vec2f *c, f32 x, f32 y) {
+    s32 inside = 0;
+
+    if ((a->y <= y && y < c->y) || (c->y <= y && y < a->y)) {
+        if (x < (c->x - a->x) * (y - a->y) / (c->y - a->y) + a->x) {
+            inside = !inside;
+        }
+    }
+    if ((b->y <= y && y < a->y) || (a->y <= y && y < b->y)) {
+        if (x < (a->x - b->x) * (y - b->y) / (a->y - b->y) + b->x) {
+            inside = !inside;
+        }
+    }
+    if ((c->y <= y && y < b->y) || (b->y <= y && y < c->y)) {
+        if (x < (b->x - c->x) * (y - c->y) / (b->y - c->y) + c->x) {
+            inside = !inside;
+        }
+    }
+    return inside;
+}
+
+// Weights (u, v) of point (x, y) along edges o-p and o-q of a triangle with
+// whole-number corners. Returns 1 and the weights if the point is inside.
+s32 vec3s_triangle_uv(Vec3s *p, Vec3s *o, Vec3s *q, f32 x, f32 y, f32 *u, f32 *v) {
+    f32 px = p->x - o->x;
+    f32 qx = q->x - o->x;
+    f32 py = p->y - o->y;
+    f32 qy = q->y - o->y;
+    f32 det = qy * px - py * qx;
+    f32 dx = (f32)o->x - x;
+    f32 dy = (f32)o->y - y;
+    s32 ret;
+    ret = 1;
+    if (det == 0.0f) {
+        ret = 0;
+    } else {
+        *u = dy * qx - dx * qy;
+        *v = py * dx - px * dy;
+        if (*u >= 0.0f && *v >= 0.0f && *u + *v <= det) {
+            det = 1.0f / det;
+            *u *= det;
+            *v *= det;
+        } else {
+            ret = 0;
+        }
+    }
+    return ret;
 }

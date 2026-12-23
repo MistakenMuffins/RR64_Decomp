@@ -142,3 +142,5 @@ vec3f_to_vec3s = 0x80013930;       // truncates; 0x80013964 is identical
 vtx_copy_pos_color = 0x80013998;   // copies Vtx ob[] and cn[] only
 vec3_line_distance = 0x800139D4;   // (a, b, p): distance from p to the line through a, b
 vec3_segment_distance = 0x80013A94; // (a, b, p): distance from p to segment a-b
+vec2_in_triangle = 0x80013B9C;     // (a, b, c, x, y): edge-crossing test
+vec3s_triangle_uv = 0x80013D0C;    // (p, o, q, x, y, *u, *v): 1 if inside
