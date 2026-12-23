@@ -146,7 +146,11 @@ segments:
       - [0x683C, rodata]    # one stray word ("iceS"): end of the music file's rodata
       - [0x6840, .rodata, sound_util]
       - [0x68D4, rodata]    # three stray words ("eos", 0x96, 0x0D000800): end of the sound helper file's rodata
-      - [0x68E0, rodata]
+      - [0x68E0, .rodata, track_map]
+      - [0x6914, rodata]    # three stray words (0x94080005, 0, "\0\tma"): end of the track map file's rodata
+      - [0x6920, .rodata, track_roads]
+      - [0x693C, rodata]    # one stray word ("ts\x08\0"): end of the track roads file's rodata
+      - [0x6940, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -226,7 +230,11 @@ segments:
       - [0x59670, c, music]
       - [0x59C10, c, sound_util]
       - [0x5A5AC, textbin]    # 4 bytes (a zero word): end of the sound helper file, not code
-      - [0x5A5B0, asm]
+      - [0x5A5B0, c, track_map]
+      - [0x5AF58, textbin]    # 8 bytes, "sound$\0\0": end of the track map file, not code
+      - [0x5AF60, c, track_roads]
+      - [0x5B7F4, textbin]    # 12 bytes (0x96E, "extDelta"): end of the track roads file, not code
+      - [0x5B800, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

@@ -39,7 +39,7 @@ void RR_cpuPickOffset(Racer *r);
 f32 RR_cpuRandOffset(Racer *r);
 void RR_cpuAttack(Racer *r, u16 *held);
 void func_80055660(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle);
-s32 func_8005A9DC(Racer *r);
+s32 RR_racerFindNode(Racer *r);
 void func_80063B7C(Racer *r);
 f32 func_8009C830(f32 x);
 
@@ -108,7 +108,7 @@ void func_8004EB6C(Racer *r) {
         if (g_state_frames % 28 != r->unk0 * 2) {
             return;
         }
-        seg = func_8005A9DC(r);
+        seg = RR_racerFindNode(r);
         if (seg != -1) {
             idx = seg;
             func_80012A30(&rd->unkDC, &f->dir);

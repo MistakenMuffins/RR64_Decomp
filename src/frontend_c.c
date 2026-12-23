@@ -44,10 +44,10 @@ void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 
                    f32 arg15, u16 arg16, u16 arg17);
 void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
 void func_80047A9C(void);
-void func_800599B0(void);
+void RR_trackMapBuild(void);
 void RR_vec3Zero(Vec3f *v);
 f32 RR_angleDiff(f32 a, f32 b);
-void func_80059DEC(Vec3f *v, Vec4f *q);
+void RR_trackMapDraw(Vec3f *v, Vec4f *q);
 
 // The bike preview: with D_8009E224 == 0 the bike's picture (sprite D_8009EB36) on two
 // shadow bars; otherwise the 3D model on the menu background, turning towards
@@ -101,7 +101,7 @@ void RR_bikePreviewDraw(void) {
         return;
     }
     if (D_8009EB28) {
-        func_800599B0();
+        RR_trackMapBuild();
         a = D_800A1460;
         D_8009EB28 = 0;
     }
@@ -136,7 +136,7 @@ void RR_bikePreviewDraw(void) {
     RR_vec3Zero(&pos[0]);
     RR_vec3Copy(&pos[0], &a->model->xform->pos);
     func_8000F9E8(a->model, 0);
-    func_80059DEC(&pos[0], &a->model->xform->rot);
+    RR_trackMapDraw(&pos[0], &a->model->xform->rot);
 }
 
 // The four models of the D_800A1460 list, loaded first if it is still empty: the first in the

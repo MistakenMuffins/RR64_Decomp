@@ -7,9 +7,11 @@
 
 // A racer's standing (Racer.info).
 typedef struct RacerInfo {
-    s32 unk0;
+    s32 unk0;               // track node
     s32 lap;
-    u8 pad8[0xC];
+    f32 unk8;               // t from that node
+    f32 unkC;               // length of the node's curve
+    f32 unk10;
     f32 unk14;              // distance covered along the track while off it
     f32 unk18;              // distance skipped by leaving the track (shortcuts)
     f32 unk1C;              // Rider.unk7EC when it left the track (-1: on it)
@@ -44,7 +46,8 @@ typedef struct RaceState {
     s32 unk0;
     u8 pad4[4];
     s32 end;                // last path node
-    u8 padC[8];
+    f32 unkC;               // length of a lap
+    u8 pad10[4];
     f32 unk14;              // finish distance
     u8 pad18[4];
     s32 start;              // node the start segment begins at (0: none)

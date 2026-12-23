@@ -48,7 +48,7 @@ void func_8004F478(Racer *r);
 void func_8004F494(Racer *r);
 void func_8004F55C(Racer *r);
 f32 RR_cpuRandOffset(Racer *r);
-s32 func_8005A9DC(Racer *r);
+s32 RR_racerFindNode(Racer *r);
 void func_80051150(Racer *r, s32 arg1);
 void func_80051428(Racer *r);
 void func_80051E24(Racer *r);
@@ -539,7 +539,7 @@ void RR_cpuFollowPath(Racer *r) {
     func_8004F494(r);
     if (0.0f <= f->unk0) {
         if (g_state_frames % 28 == r->unk0 * 2) {
-            seg = func_8005A9DC(r);
+            seg = RR_racerFindNode(r);
             if (seg != -1) {
                 idx = seg;
                 func_80012A30(&rd->unkDC, &f->dir);
