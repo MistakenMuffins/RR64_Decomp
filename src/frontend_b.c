@@ -1,6 +1,6 @@
-// Intro and menu screens (0x80021B0C - 0x800224CC), the second half of frontend.c: the boot
-// intro, the menu backdrop and the "Welcome to Level" screen. The original file goes on
-// past 0x800224CC (more screens drawn the same way).
+// Intro and menu screens (0x80021B0C - 0x80022C90), the second half of frontend.c: the boot
+// intro, the menu backdrop, the "Welcome to Level" screen and the per-state backdrops. The
+// original file goes on past 0x80022C90 (bigger menu screens, still asm).
 #include "common.h"
 
 typedef struct SpriteBank SpriteBank;
@@ -155,4 +155,77 @@ void RR_levelWelcomeRender(void) {
     if (g_menu_buttons[0] & 0x9000) {
         RR_stateRequest(0x2F);
     }
+}
+
+// Menu background (sprite 0x23) only.
+void func_800224CC(void) {
+    f32 sx = g_screen_width / 320.0f;
+    f32 sy = g_screen_height / 240.0f;
+
+    RR_spriteDraw(g_ui_sprites, 0x23, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+}
+
+// State screen backdrop: sprite 0x12, header sprite 0x13 at (229, 35).
+void func_80022584(void) {
+    f32 sx = g_screen_width / 320.0f;
+    f32 sy = g_screen_height / 240.0f;
+
+    RR_spriteDraw(g_ui_sprites, 0x12, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+    RR_spriteDraw(g_ui_sprites, 0x13, sx * 229.0f, sy * 35.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+}
+
+// State screen backdrop: sprite 0x19 only.
+void func_800226C8(void) {
+    f32 sx = g_screen_width / 320.0f;
+    f32 sy = g_screen_height / 240.0f;
+
+    RR_spriteDraw(g_ui_sprites, 0x19, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+}
+
+// Same as RR_menuBackdropDraw (0x23 + logo 0x24), used as a state's render function.
+void func_80022780(void) {
+    f32 sx = g_screen_width / 320.0f;
+    f32 sy = g_screen_height / 240.0f;
+
+    RR_spriteDraw(g_ui_sprites, 0x23, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+    RR_spriteDraw(g_ui_sprites, 0x24, sx * 227.5f, sy * 37.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+}
+
+// State screen backdrop: sprite 0x12, header sprite 0x17 at (229, 35).
+void func_800228C4(void) {
+    f32 sx = g_screen_width / 320.0f;
+    f32 sy = g_screen_height / 240.0f;
+
+    RR_spriteDraw(g_ui_sprites, 0x12, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+    RR_spriteDraw(g_ui_sprites, 0x17, sx * 229.0f, sy * 35.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+}
+
+// Menu background 0x23 with header sprite 0x28 at (227.5, 37).
+void func_80022A08(void) {
+    f32 sx = g_screen_width / 320.0f;
+    f32 sy = g_screen_height / 240.0f;
+
+    RR_spriteDraw(g_ui_sprites, 0x23, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+    RR_spriteDraw(g_ui_sprites, 0x28, sx * 227.5f, sy * 37.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+}
+
+// Menu background 0x23 with header sprite 0x29 at (227.5, 37).
+void func_80022B4C(void) {
+    f32 sx = g_screen_width / 320.0f;
+    f32 sy = g_screen_height / 240.0f;
+
+    RR_spriteDraw(g_ui_sprites, 0x23, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+    RR_spriteDraw(g_ui_sprites, 0x29, sx * 227.5f, sy * 37.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
 }
