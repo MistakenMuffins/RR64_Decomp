@@ -125,7 +125,7 @@ void func_80012A30(Vec2f *src, Vec2f *dst);
 void func_8004F478(Racer *r);
 void func_8004F494(Racer *r);
 void func_8004F55C(Racer *r);
-f32 func_80053F58(Racer *r);
+f32 RR_cpuRandOffset(Racer *r);
 s32 func_8005A9DC(Racer *r);
 void func_80051150(Racer *r, s32 arg1);
 void func_80051428(Racer *r);
@@ -203,7 +203,7 @@ void func_800512C8(Racer *r, s32 arg1) {
     D_800A24C6 = D_800A54E2;
     func_80051150(r, arg1);
     func_80051428(r);
-    q->unk8 = func_80053F58(r);
+    q->unk8 = RR_cpuRandOffset(r);
     q->unk8C = g_clock + 15.0f + RR_randF(10.0f);
     q->unk0 = g->unk4;
     q->unkC = D_800A6458[D_800A6418];
