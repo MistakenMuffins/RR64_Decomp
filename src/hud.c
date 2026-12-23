@@ -10,7 +10,7 @@ extern f32 g_hud_smooth[4];
 extern Racer D_800D8570[];
 extern s32 D_800A657C[];        // racer shown in each view
 extern u32 D_800A6578;          // players
-extern s32 D_800A656C;          // racer count
+extern u32 D_800A656C;          // racer count
 extern s32 D_800A4F24;          // view layout (0: one view, 1: two, 2: four)
 extern u16 D_800A2192;
 extern u16 D_8009F3DC[];
