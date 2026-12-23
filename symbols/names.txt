@@ -467,3 +467,13 @@ RR_racerNoControls = 0x80040488;    // (racer, ...): controls of a racer that do
 RR_racerPlayerControls = 0x80040664;// (racer, pressed, held, throttle, brake, steer): a player's controls
 func_80043774 = 0x80043774;  // empty function (splat matched it as libultra __dummy)
 RR_poolsAlloc = 0x80046030;  // allocates and clears the four heap pools (sizes set by RR_memLayoutInit)
+
+// ---- State machine (state.c) --------------------------------------------
+RR_stateSetNext = 0x80048558;      // sets g_state_next (RR_stateRequest without clearing D_8009CC50)
+RR_stateBack = 0x80048900;         // RR_stateRequest(g_state_links[g_state].back)
+RR_stateAlt = 0x8004893C;          // RR_stateRequest(g_state_links[g_state].alt)
+RR_poolsInit = 0x80048978;         // re-chains every object pool's free list and the link pool
+g_state_links = 0x800A1924;        // StateLinks[58]: back, next, alt state of each state
+g_state_fade = 0x800A183C;         // u16[58]: entering this state goes through state 57 (pools reset)
+g_state_fade_keep = 0x800A18B0;    // u16[58]: same, but state 57 keeps the pools (D_800A2154 = 1)
+g_state_back_request = 0x800A183A; // u16: set to go to g_state_links[g_state].back next tick

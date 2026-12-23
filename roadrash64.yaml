@@ -118,7 +118,9 @@ segments:
       - [0x5764, rodata]    # three stray words (0x96, 0x66000000, 0x0C000000): end of the pool file's rodata
       - [0x5770, .rodata, spawn]
       - [0x577C, rodata]    # one stray word (".eos"): end of the spawn file's rodata
-      - [0x5780, rodata]
+      - [0x5780, .rodata, state]
+      - [0x578C, rodata]    # one stray word (8): end of the state file's rodata
+      - [0x5790, rodata]
       - [0x9230, asm]
       - [0x13470, c, vec]
       - [0x14E54, asm]
@@ -174,7 +176,9 @@ segments:
       - [0x47324, textbin]    # 12 bytes, "\0\x11s_ai_sandb": end of the pool file, not code
       - [0x47330, c, spawn]
       - [0x48FF4, textbin]    # 12 bytes (0x470, "rioR", 0x2000): end of the spawn file, not code
-      - [0x49000, asm]
+      - [0x49000, c, state]
+      - [0x495BC, textbin]    # 4 bytes (0x001C0000): end of the state file, not code
+      - [0x495C0, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 
