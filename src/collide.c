@@ -714,7 +714,7 @@ f32 RR_sphereTriSweepTime(Vec3f *p, Vec3f *a, f32 r, Vec3f *v0, Vec3f *v1, Vec3f
     return -37.0f;
 }
 
-// Constants of the asm functions func_8004B2E4 - func_8004C308 (rodata migration is off).
+// Constants of the asm functions func_8004B2E4 - func_8004BF5C (rodata migration is off).
 const f32 D_80004C34 = 1.0f;
 const f32 D_80004C38 = -1.0f;
 const f32 D_80004C3C = 1.0f;
@@ -737,10 +737,6 @@ const f32 D_80004C7C = -1.0f;
 const f32 D_80004C80 = 1.0f;
 const f32 D_80004C84 = 1.0f;
 const f32 D_80004C88 = -1.0f;
-const f32 D_80004C8C = 1.0f;
-const f32 D_80004C90 = -99.0f;
-const f32 D_80004C94 = 99.0f;
-const f32 D_80004C98 = -137.314163f;
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004B2E4);
 
@@ -748,9 +744,173 @@ INCLUDE_ASM("asm/nonmatchings/collide", func_8004B758);
 
 INCLUDE_ASM("asm/nonmatchings/collide", func_8004BF5C);
 
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004C308);
+// Sweeps a sphere (centre p to a, radius r) against an upright box: front face v0 - v1, thickness k
+// behind it, height ignored. Returns the time of the first touch and the touched side's normal in n.
+// Already touching: 0, with the overlap in *depth, or -137.314163 if the centre is inside the box.
+// Never touching: -99.
+f32 func_8004C308(Vec3f *p, Vec3f *a, f32 r, Vec3f *v0, Vec3f *v1, f32 k, Vec3f *n, f32 *depth) {
+    Vec3f dir, up, w;
+    f32 len, d0, d1, e0, e1, t, u;
 
-f32 func_8004C308(Vec3f *p, Vec3f *a, f32 r, Vec3f *v0, Vec3f *v1, f32 k, Vec3f *n, f32 *depth);
+    up.x = up.y = 0.0f;
+    up.z = 1.0f;
+    RR_vec3Sub(v0, v1, &dir);
+    len = RR_vec3Normalize(&dir);
+    RR_vec3Cross(&up, &dir, n);
+    // d: distance in front of the face, e: distance past the v1 end (the v0 end is at -len).
+    RR_vec3Sub(p, v1, &w);
+    d0 = RR_vec3Dot(&w, n);
+    e0 = -RR_vec3Dot(&w, &dir);
+    RR_vec3Sub(a, v1, &w);
+    d1 = RR_vec3Dot(&w, n);
+    e1 = -RR_vec3Dot(&w, &dir);
+    *depth = 0.0f;
+    if (r < d0) {
+        if (r < d1) {
+            return -99.0f;
+        }
+        t = (r - d0) / (d1 - d0);
+        if (r < e0) {
+            if (r < e1) {
+                return -99.0f;
+            }
+            u = (r - e0) / (e1 - e0);
+            if (u < t) {
+                return t;
+            }
+            RR_vec3Cross(&up, n, n);
+            return u;
+        } else if (e0 < -(len + r)) {
+            if (e1 < -(len + r)) {
+                return -99.0f;
+            }
+            u = (-(len + r) - e0) / (e1 - e0);
+            if (u < t) {
+                return t;
+            }
+            RR_vec3Cross(n, &up, n);
+            return u;
+        } else if (r < e1) {
+            u = (r - e0) / (e1 - e0);
+            if (t < u) {
+                return t;
+            }
+            return -99.0f;
+        } else if (e1 < -(len + r)) {
+            u = (-(len + r) - e0) / (e1 - e0);
+            if (t < u) {
+                return t;
+            }
+            return -99.0f;
+        }
+        return t;
+    } else if (d0 < -(r + k)) {
+        if (d1 < -(r + k)) {
+            return -99.0f;
+        }
+        t = (-(r + k) - d0) / (d1 - d0);
+        if (r < e0) {
+            if (r < e1) {
+                return -99.0f;
+            }
+            u = (r - e0) / (e1 - e0);
+            if (u < t) {
+                RR_vec3Scale(n, n, -1.0f);
+                return t;
+            }
+            RR_vec3Cross(&up, n, n);
+            return u;
+        } else if (e0 < -(len + r)) {
+            if (e1 < -(len + r)) {
+                return -99.0f;
+            }
+            u = (-(len + r) - e0) / (e1 - e0);
+            if (u < t) {
+                RR_vec3Scale(n, n, -1.0f);
+                return t;
+            }
+            RR_vec3Cross(n, &up, n);
+            return u;
+        } else if (r < e1) {
+            u = (r - e0) / (e1 - e0);
+            if (t < u) {
+                RR_vec3Scale(n, n, -1.0f);
+                return t;
+            }
+            return -99.0f;
+        } else if (e1 < -(len + r)) {
+            u = (-(len + r) - e0) / (e1 - e0);
+            if (t < u) {
+                RR_vec3Scale(n, n, -1.0f);
+                return t;
+            }
+            return -99.0f;
+        }
+        RR_vec3Scale(n, n, -1.0f);
+        return t;
+    }
+    // In line with the box's thickness: t is when the sphere leaves that band.
+    if (r < d1) {
+        t = (r - d0) / (d1 - d0);
+    } else if (d1 < -(r + k)) {
+        t = (-(r + k) - d0) / (d1 - d0);
+    } else {
+        t = 99.0f;
+    }
+    if (r < e0) {
+        if (r < e1) {
+            return -99.0f;
+        }
+        u = (r - e0) / (e1 - e0);
+        if (u < t) {
+            RR_vec3Cross(&up, n, n);
+            return u;
+        }
+        return -99.0f;
+    } else if (e0 < -(len + r)) {
+        if (e1 < -(len + r)) {
+            return -99.0f;
+        }
+        u = (-(len + r) - e0) / (e1 - e0);
+        if (u < t) {
+            RR_vec3Cross(n, &up, n);
+            return u;
+        }
+        return -99.0f;
+    }
+    // Already touching: push out through the nearest side.
+    if (0.0f < e0) {
+        if (d0 < -k && -(d0 + k) < e0) {
+            *depth = d0 + r + k;
+            RR_vec3Scale(n, n, -1.0f);
+        } else if (0.0f < d0 && d0 < e0) {
+            *depth = r - d0;
+        } else {
+            *depth = r - e0;
+            RR_vec3Cross(&up, n, n);
+        }
+    } else if (e0 < -len) {
+        if (d0 < -k && -(d0 + k) < -(e0 + len)) {
+            *depth = d0 + r + k;
+            RR_vec3Scale(n, n, -1.0f);
+        } else if (0.0f < d0 && d0 < -(e0 + len)) {
+            *depth = r - d0;
+        } else {
+            *depth = e0 + r + len;
+            RR_vec3Cross(n, &up, n);
+        }
+    } else if (d0 < -k) {
+        *depth = d0 + r + k;
+        RR_vec3Scale(n, n, -1.0f);
+    } else if (0.0f < d0) {
+        *depth = r - d0;
+    } else {
+        RR_vec3Zero(n);
+        *depth = 0.0f;
+        return -137.314163f;
+    }
+    return 0.0f;
+}
 
 // A body's spheres against an upright box: face v0 - v1, height hgt, thickness k. Applies an
 // impulse for each sphere that touches it and returns the largest one.
