@@ -301,3 +301,11 @@ heap_alloc_at = 0x8001BF00;        // (heap, size, addr): allocates at a fixed a
 heap_free = 0x8001C084;            // (heap, ptr): frees and merges free neighbours
 g_heap_base = 0x800BBD00;          // HeapBlock *[16], first block of each heap
 g_heap_size = 0x800BBD40;          // s32[16], total bytes given to heap_init
+
+// ---- Link pool (src/link.c) ----------------------------------------------
+link_pool_init = 0x8001C850;       // allocates the link pool (D_800BC9A4 links of 0x30) and chains them into the free list
+link_free = 0x8001CA18;            // clears a link and puts it back on the free list
+link_alloc = 0x8001CA90;           // takes a link off the free list
+link_push = 0x8001CAC0;            // (list, link): makes the link the list's head
+link_remove = 0x8001CAF0;          // unlinks a list's head link and frees it
+mem_layout_init = 0x8001CB60;      // (hires): screen size, pool sizes, framebuffers and work buffers
