@@ -1628,11 +1628,79 @@ f32 func_8004DBCC(Rider *rd, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
     return max;
 }
 
-// Constants of the asm function func_8004E2D8.
-const f32 D_80004CD8 = 1.0f;
-const f32 D_80004CDC = 0.125f;
+f32 func_8004E2D8(Rider *rd, Body *b) {
+    Body *a = &rd->body;
+    s32 *na = &a->params.spheres.count;
+    s32 *nb = &b->params.spheres.count;
+    SphereSet *pa = &a->prev;
+    SphereSet *pb = &b->prev;
+    SphereSet *ca = &a->cur;
+    SphereSet *cb = &b->cur;
+    Hit h;
+    Hit *hp = &h;
+    Vec3f qa, qb, iv;
+    f32 max = 0.0f;
+    s32 i, j;
+    f32 t, d, imp;
 
-INCLUDE_ASM("asm/nonmatchings/collide", func_8004E2D8);
+    if (a->unk188 == 0) {
+        RR_bodySpheresUpdate(a);
+    }
+    if (b->unk188 == 0) {
+        RR_bodySpheresUpdate(b);
+    }
+    for (i = 0; i < *na; i++) {
+        for (j = 0; j < *nb; j++) {
+            if (rd->unk818 != 0) {
+                continue;
+            }
+            d = RR_vec3DistanceSq(&pa->p[i], &pb->p[j]);
+            if (d < (a->params.spheres.r[i] + b->params.spheres.r[j]) * (a->params.spheres.r[i] + b->params.spheres.r[j])) {
+                t = 0.0f;
+            } else {
+                t = RR_sphereSweepTime(&pa->p[i], &ca->p[i], bodyRadii(a)[i], &pb->p[j], &cb->p[j], bodyRadii(b)[j]);
+            }
+            if (0.0f <= t && t < 1.0f) {
+                hp->i = i;
+                hp->j = j;
+                hp->t = t;
+                RR_vec3Lerp(&pa->p[i], &ca->p[i], &qa, t);
+                RR_vec3Lerp(&pb->p[j], &cb->p[j], &qb, t);
+                RR_vec3Lerp(&qa, &qb, &hp->pos, a->params.spheres.r[i] / (a->params.spheres.r[i] + b->params.spheres.r[j]));
+                RR_vec3Sub(&qa, &qb, &hp->normal);
+                RR_vec3Normalize(&hp->normal);
+                if (hp->t == 0.0f) {
+                    d = sqrtf(d);
+                    hp->depth = bodyRadii(a)[i] + bodyRadii(b)[j] - d;
+                } else {
+                    hp->depth = 0.0f;
+                }
+                if (a->pos.z > b->pos.z && func_80048A1C(rd)) {
+                    imp = RR_vec3Dot(&b->vel_next, &hp->normal) - RR_vec3Dot(&a->vel_next, &hp->normal);
+                    if (imp < 0.0f) {
+                        imp = 0.0f;
+                    }
+                    imp += 0.125f;
+                    imp *= 2.0f * D_800A216C;
+                    imp *= a->params.mass;
+                    hp->normal.z = D_800A2168;
+                    RR_vec3Normalize(&hp->normal);
+                    RR_vec3Scale(&hp->normal, &iv, imp);
+                    RR_vec3AddMaxLength(&a->impulse, &iv, &a->impulse);
+                    RR_vec3Scale(&hp->normal, &iv, -imp);
+                    RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
+                    rd->unk818 = 1;
+                } else {
+                    imp = RR_bodyPairImpulse(a, b, hp);
+                }
+                if (max < imp) {
+                    max = imp;
+                }
+            }
+        }
+    }
+    return max;
+}
 
 void RR_bodySpheresUpdate(Body *c) {
     s32 i;
