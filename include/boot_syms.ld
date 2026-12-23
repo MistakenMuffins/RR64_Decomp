@@ -30,6 +30,27 @@ D_80002620 = 0x80002620;
 D_8000262C = 0x8000262C;
 D_80002630 = 0x80002630;
 D_80002644 = 0x80002644;
+/* Strings in src/frontend_c.c's rodata (RR_raceSetupRender, RR_gameSelectRender) that the later screens (still asm) share.
+   Drop these lines once those screens are C in the same file. */
+D_800028F8 = 0x800028F8;
+D_800028FC = 0x800028FC;
+D_80002910 = 0x80002910;
+D_80002920 = 0x80002920;
+D_80002934 = 0x80002934;
+D_80002948 = 0x80002948;
+D_800029C0 = 0x800029C0;
+D_800029FC = 0x800029FC;
+D_80002A0C = 0x80002A0C;
+D_80002A20 = 0x80002A20;
+D_80002A34 = 0x80002A34;
+D_80002A48 = 0x80002A48;
+D_80002BB4 = 0x80002BB4;
+D_80002BC4 = 0x80002BC4;
+D_80002BD0 = 0x80002BD0;
+D_80002BD4 = 0x80002BD4;
+D_80002BE8 = 0x80002BE8;
+D_80002C00 = 0x80002C00;
+D_80002CC0 = 0x80002CC0;
 /* func_80009808 (invalidates the instruction cache) ends at 0x80000000 + 16 KB - 0x20; splat takes that
    constant for an address inside hud.c's rodata. */
 D_80003FE0 = 0x80003FE0;

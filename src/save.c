@@ -4,20 +4,8 @@
 // RR_pakScan reads every file of ours into g_save_slots and works out which slots are free;
 // RR_saveWrite and RR_saveRead use it. func_8000C0C8..func_8000C6A8 wrap the osPfs calls.
 #include "common.h"
+#include "race.h"
 #include "text.h"
-
-typedef struct SaveData {
-    char name[0x30];
-    s32 unk30;
-    s32 unk34;
-    u8 unk38[0xF0 - 0x38];
-} SaveData; // 0xF0
-
-typedef struct SaveSlot {
-    s32 version;        // 4
-    s32 checksum;       // sum of the slot's words with this one 0
-    SaveData data;
-} SaveSlot; // 0xF8
 
 typedef struct PfsState {
     u32 file_size;
@@ -62,7 +50,7 @@ extern volatile u16 D_800B0AA0;
 extern s32 g_save_state[6];     // 0: free, 1: can be saved to, 2: saved game on the pak
 extern s32 D_800C0440;          // pak menu: selected line
 extern s32 D_800C0444;          // delete prompt open (0x8000: A still held from opening it)
-extern s16 D_800C0448;
+extern u16 D_800C0448;     // the pak is full
 extern s32 g_pak_error;
 extern s32 D_800C0460;          // first line shown
 extern s32 g_pak_max_files;
@@ -75,10 +63,10 @@ extern s32 g_pak_our_files;
 extern PfsState g_pak_states[16];
 extern u16 D_800C07C0;          // 1 once the pak's files have been read
 extern s32 D_800C07C4;          // frames left to show "No Controller Pak Found" after a retry
-extern SaveSlot g_save_slots[6];
+extern PlayerInfo g_save_slots[6];
 extern char D_800011B4[];       // "ROAD RASH 64"
 
-s32 RR_saveChecksum(SaveSlot *s) {
+s32 RR_saveChecksum(PlayerInfo *s) {
     s32 *p = (s32 *)s;
     s32 sum = 0;
 
@@ -345,9 +333,9 @@ void func_80020710(void) {
 
 s32 RR_saveSlotInfo(s32 slot, char *name, s32 *a, s32 *b) {
     if (g_save_state[slot] == 2) {
-        sprintf(name, g_save_slots[slot].data.name);
-        *a = g_save_slots[slot].data.unk34;
-        *b = g_save_slots[slot].data.unk30;
+        sprintf(name, g_save_slots[slot].name);
+        *a = g_save_slots[slot].level;
+        *b = g_save_slots[slot].money;
     }
     return g_save_state[slot];
 }
@@ -451,7 +439,7 @@ s32 RR_pakScan(void) {
     return 0;
 }
 
-s32 RR_saveWrite(s32 slot, SaveSlot *data) {
+s32 RR_saveWrite(s32 slot, PlayerInfo *data) {
     u8 game_name[0x20];
     u8 ext[8];
     s32 err;
@@ -513,7 +501,7 @@ fail:
     return err;
 }
 
-s32 RR_saveRead(s32 slot, SaveSlot *data) {
+s32 RR_saveRead(s32 slot, PlayerInfo *data) {
     s32 err;
     s32 ret;
 

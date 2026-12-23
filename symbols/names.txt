@@ -371,7 +371,7 @@ g_pak_errs = 0x800C0570;           // s32[16]: per-file error from the file-stat
 g_pak_free = 0x800C05B4;           // s32: free bytes, then free 256-byte pages after RR_pakScan
 g_pak_our_files = 0x800C05B8;      // s32: files with our game/company code
 g_pak_states = 0x800C05C0;         // OSPfsState[16]
-g_save_slots = 0x800C07C8;         // SaveSlot[6], 0xF8 each
+g_save_slots = 0x800C07C8;         // PlayerInfo[6], 0xF8 each
 
 // ---- Music start-up (src/audio.c) ---------------------------------------------
 RR_audioInit = 0x80020FE0;         // copies the music banks from ROM, starts the music library
@@ -392,8 +392,8 @@ RR_codeRewardRender = 0x80022C90;  // "Congratulations! Try this code:" unlock s
 RR_optionsMenuRender = 0x80023860; // options: control setup, music volume, resolution, credits
 RR_bikePreviewDraw = 0x800247C4;   // bike picture on shadow bars, or the turning 3D model
 RR_bikeStatsDraw = 0x80025350;     // (x, y): bike name and Acceleration/Handling/Durability bars
-RR_raceSetupRender = 0x800256C0;   // (asm) state 33: opponents/cops/traffic/pedestrians, race length, bike, " RACE"
-RR_gameSelectRender = 0x80026F8C;  // (asm) state 34: New Game / Load Game, Controller Pak checks and repair
+RR_raceSetupRender = 0x800256C0;   // state 33: opponents/cops/traffic/pedestrians, race length, bike, " RACE"
+RR_gameSelectRender = 0x80026F8C;  // state 34: New Game / Load Game, Controller Pak checks and repair
 RR_multiSetupRender = 0x80027A90;  // (asm) state 35: multiplayer setup, Player 1-4 bike select, "Get Ready"
 RR_levelMenuRender = 0x80029DB8;   // (asm) state 47: Go Race! / Bike Shop / Save Game / Quit Game, save flow
 RR_nameEntryRender = 0x8002B7A8;   // (asm) state 44: "Enter Name:" letter grid, DONE / DELETE

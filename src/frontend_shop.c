@@ -2,6 +2,7 @@
 // what the gangs say afterwards. The pause menu (RR_screenAdjustRender, still asm) follows.
 #include "common.h"
 #include "frontend.h"
+#include "menu.h"
 #include "sprite.h"
 #include "race.h"
 #include "model.h"
@@ -40,7 +41,7 @@ extern Rider *D_800D1300;
 extern Vec3f D_8009F060;
 extern f32 D_8009F06C;
 extern s32 D_8009E128;          // menu cursor
-extern u16 D_800A77D8;          // more skins to choose from
+extern CheatFlags D_800A77C8;
 extern s32 D_800A6620[][2];
 extern s32 D_800A6680;
 extern s32 D_800A73F8[];        // races per level
@@ -129,7 +130,7 @@ void RR_bikeShopRender(void) {
         if (func_80046F68(D_800D1300, 0, D_800D8510.bike)) {
             func_80024EB8(1, &D_8009F060, D_8009F06C);
         }
-        sprintf(cost, "$%ld", D_800D8510.unk0);
+        sprintf(cost, "$%ld", D_800D8510.price);
         sprintf(money, "$%ld", D_800D6A40.money);
         RR_textDrawEx("Cost", sx * 185.0f, sy * 70.0f, D_8009E208[0], D_8009E208[1], D_8009E208[2],
                       D_8009E208[3], 0, 0, 0, 255, 2, 1, 1, 1.0f);
@@ -139,7 +140,7 @@ void RR_bikeShopRender(void) {
         RR_textDraw(money, 50.0f, 176.0f, D_8009E1EC, 3, 1.0f);
         RR_bikeStatsDraw(40.0f, 56.0f);
         for (i = 0; i < D_800A66B8[level]; i++) {
-            if (D_800D6A40.money >= D_800A6854[level][i].unk0) {
+            if (D_800D6A40.money >= D_800A6854[level][i].price) {
                 break;
             }
         }
@@ -156,8 +157,8 @@ void RR_bikeShopRender(void) {
             D_8009E128 = 0;
             D_8009EAE8 = 0;
         } else if (g_menu_input[0] & 5) {
-            if (D_800D6A40.money >= D_800D8510.unk0) {
-                D_800D6A40.money -= D_800D8510.unk0;
+            if (D_800D6A40.money >= D_800D8510.price) {
+                D_800D6A40.money -= D_800D8510.price;
                 D_800D6A40.bike = D_800D8510.bike;
                 D_800D6A40.skin = D_8009F670[0];
                 if (D_800D6A40.gang == 8 || D_800D6A40.gang == 5 || D_800D6A40.gang == 6) {
@@ -177,14 +178,14 @@ void RR_bikeShopRender(void) {
         }
         if (g_menu_input[0] & 8) {
             D_8009EAE8 = 1;
-            if (D_800A77D8) {
+            if (D_800A77C8.unk10) {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0] + 1, 0, 0x2C);
             } else {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0] + 1, 0, 0x27);
             }
         } else if (g_menu_input[0] & 0x10) {
             D_8009EAE8 = 1;
-            if (D_800A77D8) {
+            if (D_800A77C8.unk10) {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0] - 1, 0, 0x2C);
             } else {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0] - 1, 0, 0x27);
@@ -381,7 +382,7 @@ void RR_gangShopRender(void) {
         if (func_80046F68(D_800D1300, 0, D_800D8510.bike)) {
             func_80024EB8(1, &D_8009F060, D_8009F06C);
         }
-        sprintf(cost, "$%ld", D_800D8510.unk0);
+        sprintf(cost, "$%ld", D_800D8510.price);
         sprintf(money, "$%ld", D_800D6A40.money);
         RR_textDrawEx("Cost", sx * 185.0f, sy * 70.0f, D_8009E208[0], D_8009E208[1], D_8009E208[2],
                       D_8009E208[3], 0, 0, 0, 255, 2, 1, 1, 1.0f);
@@ -396,8 +397,8 @@ void RR_gangShopRender(void) {
             D_8009E128 = 0;
             D_8009EAE8 = 0;
         } else if (g_menu_input[0] & 5) {
-            if (D_800D6A40.money >= D_800D8510.unk0) {
-                D_800D6A40.money -= D_800D8510.unk0;
+            if (D_800D6A40.money >= D_800D8510.price) {
+                D_800D6A40.money -= D_800D8510.price;
                 D_800D6A40.bike = D_800D8510.bike;
                 D_800D6A40.skin = D_8009F670[0];
                 if (RR_bikeIsThrasher(D_800D6A40.bike)) {
@@ -416,7 +417,7 @@ void RR_gangShopRender(void) {
         if (g_menu_input[0] & 8) {
             D_8009EAE8 = 1;
             D_8009F670[0]++;
-            if (D_800A77D8) {
+            if (D_800A77C8.unk10) {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0], 0, 0x2C);
             } else {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0], 0, 0x27);
@@ -424,7 +425,7 @@ void RR_gangShopRender(void) {
         } else if (g_menu_input[0] & 0x10) {
             D_8009EAE8 = 1;
             D_8009F670[0]--;
-            if (D_800A77D8) {
+            if (D_800A77C8.unk10) {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0], 0, 0x2C);
             } else {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0], 0, 0x27);

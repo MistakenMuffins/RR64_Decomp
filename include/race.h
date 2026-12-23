@@ -76,26 +76,36 @@ typedef struct RaceState {
 } RaceState;
 
 typedef struct {
-    s32 unk0;               // price
+    s32 price;
     s32 bike;
 } Unk800D8510;
 
-// How the race about to start is set up (0x50 bytes, D_800D8520).
+// How the race about to start is set up (0x48 bytes, D_800D8520; D_800A740C has the levels' races).
 typedef struct RaceSetup {
     s32 unk0;
     u32 mode;               // 8: tag mode
-    u8 pad8[4];
+    s16 track;              // index in D_800A6524
+    u8 padA[2];
     s16 unkC[8];
     u8 pad1C[0xC];
     s32 type;               // which RacerF4.type the computer riders come from
     s16 count[8];           // racers per group, in the order of D_800A222C's row
-    f32 unk3C;
-    u8 pad40[0x10];
+    f32 unk3C;              // cops, traffic and pedestrians, from the race setup screen
+    f32 unk40;
+    f32 unk44;
 } RaceSetup;
 
-// The player's progress.
+// One track (0x4C bytes, D_800A6524).
+typedef struct TrackInfo {
+    char name[0x18];
+    u8 pad18[0x4C - 0x18];
+} TrackInfo;
+
+// The player's progress, as it is saved on the Controller Pak (0xF8 bytes; save.c).
 typedef struct PlayerInfo {
-    u8 pad0[0x14];
+    s32 version;            // 4
+    s32 checksum;           // sum of the saved words with this one 0
+    char name[12];
     u32 bike;
     s32 skin;               // the rider's outfit, picked in the bike shops
     u32 gang;               // 1, 2: Thrashers, 3, 4: Rumblers, 5, 6, 8: no gang (5, 6 set by the bike's range)
@@ -106,7 +116,12 @@ typedef struct PlayerInfo {
     s32 level;
     s32 wins[5];            // per level, 4 bits a race
     s16 unk54[16];          // steps, up to 4 (at least 13 of them)
+    u8 pad74[0xF8 - 0x74];
 } PlayerInfo;
+
+typedef char RaceSetup_size_check[(sizeof(RaceSetup) == 0x48) ? 1 : -1];
+typedef char TrackInfo_size_check[(sizeof(TrackInfo) == 0x4C) ? 1 : -1];
+typedef char PlayerInfo_size_check[(sizeof(PlayerInfo) == 0xF8) ? 1 : -1];
 
 extern TrackPos D_800D77A0[];
 extern RaceState D_800D7620;

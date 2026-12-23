@@ -1,11 +1,13 @@
-// Code reward, options and bike screens (0x80022C90 - 0x800256C0), the third piece of the original
+// Code reward, options and bike screens (0x80022C90 - 0x80027A90), the third piece of the original
 // front-end file: the "Try this code" screen, the options with the credits, then the bike preview
 // (picture or turning 3D model), the model line-ups and the stats panel. Split off from frontend_b.c
 // because the credits' text, used only from .data (still asm), sits between the two pieces' rodata.
-// The original file goes on past 0x800256C0 (asm).
+// Then the race setup and the New Game / Load Game screens. The original file goes on past
+// 0x80027A90 (asm).
 #include "common.h"
 #include "bike.h"
 #include "frontend.h"
+#include "menu.h"
 #include "model.h"
 #include "race.h"
 #include "racer.h"
@@ -21,20 +23,6 @@ typedef struct {
     u8 big;                 // left column at full size
     s8 gap;                 // extra space below, in 1/127 of a line
 } CreditLine;
-
-// A line of the options settings page (D_8009E954; text NULL ends the table). Positions
-// that aren't above 0 are distances from the line before, or from the text.
-typedef struct {
-    char *text;
-    f32 x;
-    f32 y;
-    f32 value_x;
-    f32 value_y;
-    u8 *color;
-    u8 *cursor_color;       // while the cursor is on it
-    f32 scale;
-    u16 font;
-} OptionLine;
 
 void func_80047BC0(void);
 void func_80047C94(void);
@@ -90,8 +78,8 @@ extern Vec2f g_welcome_pos[24];
 extern f32 D_8009E13C[4];
 extern f32 D_8009E14C[4];
 extern Racer D_800D8570[];
-extern s32 D_800A6574;
-extern s32 D_800A6680;
+extern u32 D_800A6574;     // racers
+extern s32 D_800A6680;     // race, index in the level's list
 extern s32 D_800A6684;
 extern u32 D_8009CC54;     // resolution: 0 normal, 1 wide, 2 letterbox, 3 high
 extern s32 D_8009CD6C;
@@ -102,7 +90,7 @@ extern s32 D_8009E2C4;     // options page: 0 menu, 1 settings, 2 credits, 4 con
 extern CreditLine D_8009E2C8[];
 extern s32 D_8009E94C;     // code reward page
 extern f32 D_8009E950;     // credits scroll position
-extern OptionLine D_8009E954[];
+extern MenuLine D_8009E954[];
 extern char *D_8009EA50[]; // what each control does
 extern u8 *D_8009EA88[];   // and its buttons
 extern char D_800016FC[];  // " CONTINUE" (frontend_b.c)
@@ -433,7 +421,7 @@ void RR_optionsMenuRender(void) {
             D_800D5C68 = RR_wrapI(D_800D5C68, 0, 10);
         }
         for (i = 0; D_8009E954[i].text != NULL; i++) {
-            OptionLine *o = &D_8009E954[i];
+            MenuLine *o = &D_8009E954[i];
 
             if (o->x > 0.0f) {
                 x = o->x;
@@ -929,4 +917,867 @@ void RR_bikeStatsDraw(f32 x, f32 y) {
     w = D_8009DE30[D_800D8510.bike][2] * 0.7f * sx;
     RR_boxQueue(x * sx, (y + 68.0f) * sy, w * sx, 6.0f * sy, D_8009E18C);
     RR_boxQueue((x + 2.0f) * sx, (y + 70.0f) * sy, w * sx, 6.0f * sy, g_legal_bg_color);
+}
+
+extern f32 D_8009E1AC[4];
+extern f32 D_8009E210;     // slide of the lower menu lines, 1 to 0
+extern f32 D_8009E218;
+extern u32 D_8009EABC;     // opponents' skill, 0 - 4
+extern s32 D_8009EAC0;     // opponents, 0 - 2
+extern s32 D_8009EAC4;     // traffic, 0 - 3
+extern s32 D_8009EAC8;     // cops, 0 - 3
+extern s32 D_8009EACC;     // pedestrians, 0 - 3
+extern s32 D_8009EAE4;
+extern u16 D_8009EAE8;     // the skin was picked by hand
+extern MenuLine D_8009EB4C[];
+extern Vec3f D_8009EC90;
+extern f32 D_8009EC9C;
+extern s32 D_8009ECA0;     // page: 0 the options, 1 the bike
+extern s32 D_8009ECA4;     // something changed: 1 stop at the ends of the lists, 2 wrap around
+extern f32 D_8009ECA8;     // slide of the setup lines, 0 to 1
+extern f32 D_8009ECAC;
+extern f32 D_8009ECB0;
+extern f32 D_8009ECB4;
+extern LevelChoice D_8009ECB8[8];
+extern s32 D_8009ED18;     // index in D_8009ECB8
+extern s32 D_8009F400[];
+extern s32 D_8009F5D8[];
+extern s32 D_8009F660[];
+extern u32 D_8009F670[];   // skin per player
+extern u8 D_8009DE90[];    // default skin per bike
+extern u16 D_800A5334[15]; // levels and race lists unlocked
+extern s32 D_800A64D8;     // track
+extern s32 D_800A64DC;
+extern char *D_800A64E8;   // its name
+extern TrackInfo *D_800A6524;
+extern u32 D_800A6570;     // cops
+extern f32 D_800A65F8;
+extern f32 D_800A6688;     // length of the track
+extern s32 D_800A6690;     // level
+extern s32 D_800A66B0;     // bike shown, index in the level's list
+extern s32 D_800A66B8[];   // bikes per level
+extern Unk800D8510 *D_800A6854[]; // the lists
+extern s32 D_800A7378[];   // tracks of the races of levels 5, 6 and 7
+extern s32 D_800A739C[];
+extern s32 D_800A73BC[];
+extern RaceSetup *D_800A740C[]; // races of each level
+extern s32 D_800A7420[];   // and how many
+extern f32 D_800A74B0;
+extern f32 D_800A74B4;
+extern f32 D_800A74B8;
+extern CheatFlags D_800A77C8;
+extern u32 D_800BC9C0;     // Rider and Bike count
+extern Rider *D_800D1300;
+extern Bike *D_800D13C8;
+
+char *RR_strCopyN(char *dst, char *src, s32 n);
+s32 RR_clampI(s32 x, s32 lo, s32 hi);
+void func_8002FF54(void);
+void func_8002FFC0(void);
+s32 func_80046F68(Rider *o, s32 arg1, u32 kind);
+void func_800470F0(Bike *o, s32 arg1, s32 skin, u32 kind);
+s32 func_80047D68(void);
+void func_80048034(void);
+f32 func_800696E0(TrackInfo *t);
+void RR_instListFree(Inst *list);
+
+// State 33: the race's setup (level, race, opponents, cops, traffic, pedestrians) beside a
+// preview of the bike, then the bike and skin to race with; " RACE" starts it (state 0x11).
+void RR_raceSetupRender(void) {
+    f32 sx = g_screen_width / 320.0f;
+    f32 sy = g_screen_height / 240.0f;
+    u8 color[4];
+    u8 buf[32];
+    s32 dir = 1;
+    s32 i;
+    f32 x;
+    f32 y;
+    f32 lx;
+    f32 top;
+    f32 vx;
+    f32 vy;
+    MenuLine *p;
+
+    func_8007D970();
+    RR_spriteDraw(g_ui_sprites, 0x12, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0xC10, 0);
+    RR_spriteDraw(g_ui_sprites, 0x13, sx * 229.0f, sy * 35.0f, D_8009ECB4, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x410, 0);
+    RR_colorPulse(D_8009E13C, D_8009E14C);
+    if (D_800A77C8.all_levels) {
+        for (i = 0; i < 15; i++) {
+            D_800A5334[i] = 1;
+        }
+        D_800A77C8.unk10 = 1;
+    } else if (D_800A77C8.unk10) {
+        func_8005F420(7, 0);
+        func_8005F420(4, 1);
+    } else if (D_800A77C8.unkE) {
+        func_8005F420(6, 0);
+        func_8005F420(4, 1);
+    } else if (D_800A77C8.unkC) {
+        func_8005F420(5, 1);
+    } else if (D_800A77C8.unkA) {
+        func_8005F420(4, 1);
+    } else if (D_800A77C8.unk8) {
+        func_8005F420(3, 1);
+    } else if (D_800A77C8.unk6) {
+        func_8005F420(2, 1);
+    } else if (D_800A77C8.unk4) {
+        func_8005F420(1, 1);
+    }
+    switch (D_8009ECA0) {
+    case 0:
+        switch (D_8009E128) {
+        case 0:
+            if (g_menu_input[0] & 0x40) {
+                D_8009ED18++;
+                dir = 1;
+                D_8009ECA4 = 1;
+            } else if (g_menu_input[0] & 0x20) {
+                D_8009ED18--;
+                dir = -1;
+                D_8009ECA4 = 1;
+            }
+            break;
+        case 1:
+            if (g_menu_input[0] & 0x40) {
+                D_8009ECA4 = 2;
+                D_800A6680++;
+            } else if (g_menu_input[0] & 0x20) {
+                D_8009ECA4 = 2;
+                D_800A6680--;
+            }
+            break;
+        case 2:
+            break;
+        case 3:
+            if (g_menu_input[0] & 0x40) {
+                D_8009ECA4 = 1;
+                D_8009EABC++;
+            } else if (g_menu_input[0] & 0x20) {
+                D_8009ECA4 = 1;
+                D_8009EABC--;
+            }
+            break;
+        case 4:
+            if (g_menu_input[0] & 0x40) {
+                D_8009EAC0++;
+                D_8009ECA4 = 1;
+            } else if (g_menu_input[0] & 0x20) {
+                D_8009EAC0--;
+                D_8009ECA4 = 1;
+            }
+            if (D_8009EAC0 == 2 && D_8009EAC8 == 3) {
+                D_8009EAC8 = 2;
+            }
+            break;
+        case 5:
+            if (g_menu_input[0] & 0x40) {
+                D_8009ECA4 = 1;
+                D_8009EAC8++;
+            } else if (g_menu_input[0] & 0x20) {
+                D_8009ECA4 = 1;
+                D_8009EAC8--;
+            }
+            if (D_8009EAC0 == 2 && D_8009EAC8 == 3) {
+                D_8009EAC0 = 1;
+            }
+            break;
+        case 6:
+            if (g_menu_input[0] & 0x40) {
+                D_8009EAC4++;
+                D_8009ECA4 = 1;
+            } else if (g_menu_input[0] & 0x20) {
+                D_8009EAC4--;
+                D_8009ECA4 = 1;
+            }
+            if (D_8009EAC4 == 3 && D_8009EACC == 3) {
+                D_8009EACC = 2;
+            }
+            break;
+        case 7:
+            if (g_menu_input[0] & 0x40) {
+                D_8009EACC++;
+                D_8009ECA4 = 1;
+            } else if (g_menu_input[0] & 0x20) {
+                D_8009EACC--;
+                D_8009ECA4 = 1;
+            }
+            if (D_8009EACC == 3 && D_8009EAC4 == 3) {
+                D_8009EAC4 = 2;
+            }
+            break;
+        }
+        if (D_8009ECA4 != 0) {
+            if (D_8009ECA4 == 1) {
+                D_8009ED18 = RR_clampI(D_8009ED18, 0, 7);
+                while (D_800A5334[D_8009ECB8[D_8009ED18].level] == 0) {
+                    D_8009ED18 += dir;
+                    D_8009ED18 = RR_wrapI(D_8009ED18, 0, 7);
+                }
+                D_800A6690 = D_8009ECB8[D_8009ED18].level;
+                D_8009EAE4 = D_8009ECB8[D_8009ED18].unk4;
+                D_800A6680 = RR_clampI(D_800A6680, 0, D_800A7420[D_800A6690] - 1);
+                D_8009EABC = RR_clampI(D_8009EABC, 0, 4);
+                if (D_8009ECB8[D_8009ED18].level == 6) {
+                    D_8009EAC0 = RR_clampI(D_8009EAC0, 0, 1);
+                } else if (D_8009ECB8[D_8009ED18].level == 5) {
+                    D_8009EAC0 = RR_clampI(D_8009EAC0, 0, 1);
+                } else {
+                    D_8009EAC0 = RR_clampI(D_8009EAC0, 0, 2);
+                }
+                D_8009EAC8 = RR_clampI(D_8009EAC8, 0, 3);
+                D_8009EAC4 = RR_clampI(D_8009EAC4, 0, 3);
+                D_8009EACC = RR_clampI(D_8009EACC, 0, 3);
+            } else {
+                D_8009ED18 = RR_wrapI(D_8009ED18, 0, 7);
+                while (D_800A5334[D_8009ECB8[D_8009ED18].level] == 0) {
+                    D_8009ED18 += dir;
+                    D_8009ED18 = RR_wrapI(D_8009ED18, 0, 7);
+                }
+                D_800A6690 = D_8009ECB8[D_8009ED18].level;
+                D_8009EAE4 = D_8009ECB8[D_8009ED18].unk4;
+                D_800A6680 = RR_wrapI(D_800A6680, 0, D_800A7420[D_800A6690] - 1);
+                D_8009EABC = RR_wrapI(D_8009EABC, 0, 4);
+                if (D_8009ECB8[D_8009ED18].level == 6) {
+                    D_8009EAC0 = RR_clampI(D_8009EAC0, 0, 1);
+                } else if (D_8009ECB8[D_8009ED18].level == 5) {
+                    D_8009EAC0 = RR_clampI(D_8009EAC0, 0, 1);
+                } else {
+                    D_8009EAC0 = RR_clampI(D_8009EAC0, 0, 2);
+                }
+                D_8009EAC8 = RR_wrapI(D_8009EAC8, 0, 3);
+                D_8009EAC4 = RR_wrapI(D_8009EAC4, 0, 3);
+                D_8009EACC = RR_clampI(D_8009EACC, 0, 3);
+            }
+            switch (D_8009EABC) {
+            case 0:
+                D_800A65F8 = 0.0f;
+                break;
+            case 1:
+                D_800A65F8 = 0.25f;
+                break;
+            case 3:
+                D_800A65F8 = 0.75f;
+                break;
+            case 4:
+                D_800A65F8 = 1.0f;
+                break;
+            case 2:
+            default:
+                D_800A65F8 = 0.5f;
+                break;
+            }
+            switch (D_8009EAC0) {
+            case 0:
+                D_800A6574 = 5;
+                break;
+            case 1:
+                D_800A6574 = 8;
+                break;
+            case 2:
+                if (g_low_memory) {
+                    D_800A6574 = 10;
+                } else {
+                    D_800A6574 = 11;
+                }
+                break;
+            case 3:
+                if (D_800BC9C0 > 12) {
+                    D_800A6574 = 12;
+                } else {
+                    D_8009EAC0 = 2;
+                    D_800A6574 = 2;
+                }
+                break;
+            }
+            switch (D_8009EAC8) {
+            case 0:
+                D_800A6570 = 0;
+                D_800A74B0 = 0.0f;
+                break;
+            case 1:
+                D_800A6570 = 1;
+                D_800A74B0 = 0.2f;
+                break;
+            case 2:
+                D_800A6570 = 2;
+                D_800A74B0 = 0.25f;
+                break;
+            case 3:
+                D_800A6570 = 3;
+                D_800A74B0 = 1.0f;
+                break;
+            }
+            if (D_800A6574 + D_800A6570 > D_800BC9C0) {
+                D_800A6570 = D_800BC9C0 - D_800A6574;
+            }
+            switch (D_8009EACC) {
+            case 0:
+                D_800A74B4 = 0.0f;
+                break;
+            case 1:
+                D_800A74B4 = 1.0f;
+                break;
+            case 2:
+                D_800A74B4 = !g_low_memory ? 2.5f : 1.5f;
+                break;
+            case 3:
+                if (g_low_memory) {
+                    D_800A74B4 = 2.25f;
+                } else {
+                    D_800A74B4 = 3.0f;
+                }
+                break;
+            }
+            switch (D_8009EAC4) {
+            case 0:
+                D_800A74B8 = 0.0f;
+                break;
+            case 1:
+                D_800A74B8 = 1.5f;
+                break;
+            case 2:
+                D_800A74B8 = !g_low_memory ? 5.0f : 2.5f;
+                break;
+            case 3:
+                if (g_low_memory) {
+                    D_800A74B8 = 4.0f;
+                } else {
+                    D_800A74B8 = 9.0f;
+                }
+                break;
+            }
+            if (D_800A6690 >= 5) {
+                if (D_800A6690 == 5) {
+                    D_800D8520.type = 6;
+                    D_800D8520.unk0 = D_800A6690;
+                    D_800D8520.mode = 1;
+                    D_800D8520.track = D_800A7378[D_800A6680];
+                } else if (D_800A6690 == 6) {
+                    D_800D8520.type = 7;
+                    D_800D8520.unk0 = D_800A6690;
+                    D_800D8520.mode = 1;
+                    D_800D8520.track = D_800A739C[D_800A6680];
+                } else if (D_800A6690 == 7) {
+                    D_800D8520.type = 5;
+                    D_800D8520.unk0 = D_800A6690;
+                    D_800D8520.mode = 8;
+                    D_800D8520.track = D_800A73BC[D_800A6680];
+                }
+            } else {
+                D_800D8520 = D_800A740C[D_800A6690][D_800A6680];
+            }
+            D_800A64D8 = D_800A64DC = D_800D8520.track;
+            D_800A6688 = func_800696E0(&D_800A6524[D_800A64D8]);
+            RR_strCopyN(D_800A64E8, D_800A6524[D_800A64D8].name, 0x18);
+            D_8009EB28 = 1;
+            D_8009ECA4 = 0;
+            D_800A6684 = D_800A6680;
+            D_800D8520.unk40 = D_800A74B8;
+            D_800D8520.unk44 = D_800A74B4;
+            D_800D8520.unk3C = D_800A74B0;
+        }
+        if (g_menu_input[0] & 8) {
+            D_8009E128--;
+        } else if (g_menu_input[0] & 0x10) {
+            D_8009E128++;
+        }
+        D_8009E128 = RR_wrapI(D_8009E128, 0, 7);
+        func_8002FF54();
+        if (D_8009E128 >= 2) {
+            D_8009ECA8 -= D_8009ECA8 * D_8009ECAC;
+            if (D_8009ECA8 < 0.001f) {
+                D_8009ECA8 = 0.0f;
+            }
+        } else {
+            D_8009ECA8 += D_8009ECAC;
+            if (D_8009ECA8 > 1.0f) {
+                D_8009ECA8 = 1.0f;
+            }
+        }
+        x = y = top = 0.0f;
+        for (i = 0; D_8009E128 < 2 ? i < 3 : D_8009EB4C[i].text != NULL; i++) {
+            p = &D_8009EB4C[i];
+            if (p->x > 0.0f) {
+                x = p->x;
+            } else {
+                x -= p->x;
+            }
+            if (p->y > 0.0f) {
+                y = p->y;
+            } else {
+                y -= p->y;
+            }
+            if (i >= 3) {
+                lx = x + D_8009ECB0 * D_8009ECA8;
+            } else {
+                lx = x + D_8009E218 * D_8009E210;
+            }
+            buf[0] = 0;
+            switch (i) {
+            case 0:
+                sprintf(buf, "%s", D_8009ECB8[D_8009ED18].name);
+                break;
+            case 1:
+                sprintf(buf, "%d", D_800A6680 + 1);
+                break;
+            case 2:
+                break;
+            case 3:
+                switch (D_8009EABC) {
+                case 0:
+                    RR_strCopy(buf, "Easiest Opponents");
+                    break;
+                case 1:
+                    RR_strCopy(buf, "Easy Opponents");
+                    break;
+                case 2:
+                    RR_strCopy(buf, "Average Opponents");
+                    break;
+                case 3:
+                    RR_strCopy(buf, "Tougher Opponents");
+                    break;
+                case 4:
+                    RR_strCopy(buf, "Toughest Opponents");
+                    break;
+                }
+                break;
+            case 4:
+                switch (D_8009EAC0) {
+                case 0:
+                    RR_strCopy(buf, "A Few Opponents");
+                    break;
+                case 1:
+                    RR_strCopy(buf, "Some Opponents");
+                    break;
+                case 2:
+                    RR_strCopy(buf, "Lots of Opponents");
+                    break;
+                }
+                break;
+            case 5:
+                switch (D_8009EAC8) {
+                case 0:
+                    RR_strCopy(buf, "No Cops");
+                    break;
+                case 1:
+                    RR_strCopy(buf, "A Few Cops");
+                    break;
+                case 2:
+                    RR_strCopy(buf, "Some Cops");
+                    break;
+                case 3:
+                    RR_strCopy(buf, "Too Many Cops");
+                    break;
+                }
+                break;
+            case 6:
+                switch (D_8009EAC4) {
+                case 0:
+                    RR_strCopy(buf, "No Traffic");
+                    break;
+                case 1:
+                    RR_strCopy(buf, "Light Traffic");
+                    break;
+                case 2:
+                    RR_strCopy(buf, "Normal Traffic");
+                    break;
+                case 3:
+                    RR_strCopy(buf, "Heavy Traffic");
+                    break;
+                }
+                break;
+            case 7:
+                switch (D_8009EACC) {
+                case 0:
+                    RR_strCopy(buf, "No Pedestrians");
+                    break;
+                case 1:
+                    RR_strCopy(buf, "A Few Pedestrians");
+                    break;
+                case 2:
+                    RR_strCopy(buf, "Some Pedestrians");
+                    break;
+                case 3:
+                    RR_strCopy(buf, "Lots of Pedestrians");
+                    break;
+                }
+                break;
+            }
+            if (i != D_8009E128) {
+                RR_colorCopy(color, p->color);
+            } else {
+                RR_colorCopy(color, p->cursor_color);
+            }
+            if (p->text[0]) {
+                RR_textDraw(p->text, lx, y, color, p->font, p->scale);
+            }
+            if (buf[0]) {
+                vx = p->value_x > 0.0f ? p->value_x : lx - p->value_x;
+                vy = p->value_y > 0.0f ? p->value_y : y - p->value_y;
+                RR_textDraw(buf, vx, vy, color, p->font, p->scale);
+            }
+        }
+        if (D_8009E128 < 2) {
+            y = 178.0f;
+            RR_textDraw(D_800A64E8, 44.0f, y, D_8009E208, 2, 1.0f);
+            top = y - 3.0f;
+            y += 16.0f;
+            sprintf(buf, "Race length: %.2f km", D_800A6688 * 0.001f);
+            RR_textDraw(buf, 44.0f, y, D_8009E208, 2, 1.0f);
+            y += 16.0f;
+            RR_boxQueue(sx * 40.0f, sy * top, 148.0f, sy * (y - top + 3.0f), D_8009E1AC);
+        }
+        RR_bikePreviewDraw();
+        RR_buttonHintsDraw(0, " BACK", " DONE");
+        if (g_menu_input[0] & 2) {
+            func_80047D68();
+            RR_stateRequest(g_state_links[33].alt);
+            D_8009E128 = 0;
+            D_8009ECA4 = 1;
+            D_8009ECA8 = 1.0f;
+            D_8009E210 = 1.0f;
+        } else if (g_menu_input[0] & 5) {
+            func_80047D68();
+            D_8009ECA0 = 1;
+            D_8009E128 = 0;
+            D_8009EAE8 = 0;
+            D_8009ECA4 = 1;
+            D_8009ECA8 = 1.0f;
+            D_8009E210 = 1.0f;
+        }
+        break;
+    case 1:
+        RR_spriteDraw(g_ui_sprites, 0x16, sx * 195.0f, sy * 143.0f, D_8009ECB4, 0, 0, sx, sy, 1.0f,
+                      1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x410, 0);
+        if (g_menu_input[0] & 0x40) {
+            D_8009ECA4 = 1;
+            D_800A66B0++;
+        } else if (g_menu_input[0] & 0x20) {
+            D_8009ECA4 = 1;
+            D_800A66B0--;
+        }
+        if (g_menu_input[0] & 8) {
+            D_8009EAE8 = 1;
+            D_8009ECA4 = 2;
+            D_8009F670[0]++;
+        } else if (g_menu_input[0] & 0x10) {
+            D_8009EAE8 = 1;
+            D_8009ECA4 = 2;
+            D_8009F670[0]--;
+        }
+        if (D_8009ECA4 != 0) {
+            if (D_8009ECA4 == 1) {
+                D_800A66B0 = RR_clampI(D_800A66B0, 0, D_800A66B8[D_800A6690] - 1);
+                if (D_800A77C8.unk10) {
+                    D_8009F670[0] = RR_clampI(D_8009F670[0], 0, 0x2C);
+                } else {
+                    D_8009F670[0] = RR_clampI(D_8009F670[0], 0, 0x27);
+                }
+            } else {
+                D_800A66B0 = RR_wrapI(D_800A66B0, 0, D_800A66B8[D_800A6690] - 1);
+                if (D_800A77C8.unk10) {
+                    D_8009F670[0] = RR_wrapI(D_8009F670[0], 0, 0x2C);
+                } else {
+                    D_8009F670[0] = RR_wrapI(D_8009F670[0], 0, 0x27);
+                }
+            }
+            D_800D8510 = D_800A6854[D_800A6690][D_800A66B0];
+            D_8009F660[0] = D_800D8510.bike;
+            D_8009F5D8[0] = D_800D8510.bike;
+            if (D_8009EAE8 == 0) {
+                D_8009F670[0] = D_8009DE90[D_800D8510.bike];
+            }
+        }
+        D_800D13C8->unk5BC = NULL;
+        D_8009F400[0] = D_8009F670[0];
+        if (func_80047D68()) {
+            if (D_800A1450 != NULL) {
+                RR_instListFree(D_800A1450);
+                D_800A1450 = NULL;
+            }
+            if (D_800A1454 != NULL) {
+                RR_instListFree(D_800A1454);
+                D_800A1454 = NULL;
+            }
+            func_800470F0(D_800D13C8, 0, D_8009F670[0], D_800D8510.bike);
+            if (func_80046F68(D_800D1300, 0, D_800D8510.bike)) {
+                func_80024EB8(1, &D_8009EC90, D_8009EC9C);
+            }
+        }
+        RR_bikeStatsDraw(40.0f, 56.0f);
+        RR_buttonHintsDraw(0, " BACK", " RACE");
+        if (g_menu_input[0] & 2) {
+            D_8009ECA0 = 0;
+            D_8009E128 = 0;
+            D_8009ECA4 = 1;
+            func_8002FFC0();
+        } else if (g_menu_input[0] & 5) {
+            func_80048034();
+            D_8009ECA0 = 0;
+            RR_stateRequest(0x11);
+            D_8009E128 = 0;
+            D_8009ECA4 = 1;
+            func_8002FFC0();
+        }
+        break;
+    }
+}
+
+extern u8 D_8009E1F4[4];
+extern char *D_8009E2AC;   // "NO CONTROLLER PAK DETECTED"
+extern char *D_8009E2B0;   // "GAME CANNOT BE SAVED"
+extern char *D_8009E2B8;   // "Corrupted Controller Pak Found"
+extern char *D_8009E2BC;   // "New Controller PAK Inserted"
+extern u32 D_8009ED1C;     // Controller Pak repair: 0 none, 1 failed or done, above that frames left of trying
+extern s32 D_8009ED20;     // the pak error on screen
+extern s32 D_8009ED24;     // frames until its message shows
+extern volatile u16 D_800B0AA0;
+extern u16 D_800C0448;     // the pak is full
+extern s32 g_pak_error;
+extern char D_800015C8[];  // "GAME CANNOT BE SAVED" (an earlier piece's rodata)
+
+s32 RR_pakScan(void);
+s32 RR_saveSlotInfo(s32 slot, char *name, s32 *a, s32 *b);
+s32 RR_saveRead(s32 slot, PlayerInfo *data);
+void RR_pakReinit(void);
+void func_8005F480(PlayerInfo *p);
+void func_800561D0(void);
+void func_8000B8BC(void);
+
+// State 34: "New Game" and "Load Game" with the six save slots, or what is wrong with the
+// Controller Pak (missing, changed, or corrupted: A repairs it).
+void RR_gameSelectRender(void) {
+    f32 sx = g_screen_width / 320.0f;
+    f32 sy = g_screen_height / 240.0f;
+    f32 y = 54.0f;
+    s32 err;
+    s32 i;
+    f32 top;
+    u8 color[4];
+    char buf[40];
+    s32 level;
+    s32 money;
+
+    RR_spriteDraw(g_ui_sprites, 0x23, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+    RR_spriteDraw(g_ui_sprites, 0x24, sx * 227.5f, sy * 37.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+    RR_colorPulse(D_8009E13C, D_8009E14C);
+    if (D_8009E128 == 0) {
+        RR_colorCopy(color, g_pulse_color);
+    } else {
+        RR_colorCopy(color, D_8009E208);
+    }
+    RR_textDraw("New Game", 40.0f, y, color, 3, 1.0f);
+    y += 24.0f;
+    err = RR_pakScan();
+    if (err == 0) {
+        s32 full = 1;
+
+        if (D_8009ED1C != 0) {
+            y += 8.0f;
+            RR_textDraw("Repair Successful!", 43.0f, y, D_8009E1F8, 2, 1.0f);
+            y += 16.0f;
+            RR_textDraw("A-Button to Continue", 43.0f, y, D_8009E1F8, 3, 1.0f);
+        } else {
+            D_8009ED1C = 0;
+            RR_colorCopy(color, D_8009E208);
+            RR_textDraw("Load Game", 40.0f, y, color, 3, 1.0f);
+            y += 24.0f;
+            for (i = 0; i < 6; i++) {
+                u32 state = RR_saveSlotInfo(i, buf, &level, &money);
+
+                switch (state) {
+                case 0:
+                    break;
+                case 1:
+                    sprintf(buf, "--- Empty ---");
+                    full = 0;
+                    break;
+                case 2:
+                    full = 0;
+                    break;
+                }
+                if (i == D_8009E128 - 1) {
+                    RR_colorCopy(color, g_pulse_color);
+                } else {
+                    RR_colorCopy(color, D_8009E208);
+                }
+                if (state != 0) {
+                    RR_textDraw(buf, 48.0f, y, color, 2, 1.0f);
+                }
+                if (state == 2) {
+                    sprintf(buf, "Level %d", level + 1);
+                    func_8005F420(level, 1);
+                    RR_textDraw(buf, 150.0f, y, color, 2, 1.0f);
+                    sprintf(buf, "$%d", money);
+                    RR_textDraw(buf, 220.0f, y, color, 2, 1.0f);
+                    y += 16.0f;
+                }
+                if (state == 1) {
+                    y += 16.0f;
+                }
+            }
+            if (full) {
+                sprintf(buf, "CONTROLLER PAK FULL");
+                RR_textDraw(buf, 48.0f, y, D_8009E1F8, 2, 1.0f);
+                y += 16.0f;
+                sprintf(buf, D_800015C8);
+                RR_textDraw(buf, 48.0f, y, D_8009E1F8, 2, 1.0f);
+                y += 16.0f;
+                if (D_800C0448) {
+                    sprintf(buf, "1 PAGE NEEDED TO SAVE");
+                } else {
+                    sprintf(buf, "1 NOTE NEEDED TO SAVE");
+                }
+                RR_textDraw(buf, 48.0f, y, D_8009E1F8, 2, 1.0f);
+            }
+            RR_buttonHintsDraw(0, " BACK", " DONE");
+        }
+    } else {
+        if (D_8009ED24) {
+            D_8009ED24--;
+        }
+        if (g_pak_error != D_8009ED20) {
+            D_8009ED24 = 30;
+            D_8009ED20 = g_pak_error;
+        }
+        RR_colorCopy(color, D_8009E1F4);
+        RR_textDraw("Load Game", 40.0f, y, color, 3, 1.0f);
+        y += 32.0f;
+        RR_colorCopy(color, D_8009E1F8);
+        top = y;
+        if (D_8009ED24 == 0) {
+            switch (err) {
+            case -1:
+            case 1:
+                RR_textDraw(D_8009E2AC, 43.0f, y, color, 2, 1.0f);
+                y += 16.0f;
+                RR_textDraw(D_8009E2B0, 43.0f, y, color, 2, 1.0f);
+                y += 16.0f;
+                RR_textDraw("To Save Insert Controller Pak Now", 43.0f, y, color, 2, 1.0f);
+                y += 16.0f;
+                D_8009ED1C = 0;
+                break;
+            case 2:
+                RR_textDraw(D_8009E2BC, 43.0f, y, color, 2, 1.0f);
+                y += 16.0f;
+                RR_textDraw("A-Button to Continue", 43.0f, y, color, 2, 1.0f);
+                y += 16.0f;
+                D_8009ED1C = 0;
+                break;
+            case 5:
+            case 10:
+            default:
+                RR_textDraw(D_8009E2B8, 43.0f, y, color, 2, 1.0f);
+                y += 16.0f;
+                if (D_8009ED1C == 0) {
+                    RR_textDraw("A-Button Repairs", 43.0f, y, color, 2, 1.0f);
+                    y += 16.0f;
+                    RR_textDraw("(Saved Data May Be Lost!)", 43.0f, y, color, 2, 1.0f);
+                    y += 16.0f;
+                    RR_textDraw("B-Button to Continue", 43.0f, y, color, 2, 1.0f);
+                    y += 16.0f;
+                    RR_textDraw("without saving", 43.0f, y, color, 2, 1.0f);
+                    y += 16.0f;
+                } else if (D_8009ED1C < 2) {
+                    RR_textDraw("Repair Failed!", 43.0f, y, color, 2, 1.0f);
+                    y += 16.0f;
+                    RR_textDraw("B-Button to Continue", 43.0f, y, color, 2, 1.0f);
+                    y += 16.0f;
+                    RR_textDraw("without saving", 43.0f, y, color, 2, 1.0f);
+                    y += 16.0f;
+                } else {
+                    RR_textDraw("Attempting Repair", 43.0f, y, color, 2, 1.0f);
+                    y += 16.0f;
+                }
+                break;
+            }
+            RR_boxQueue(40.0f, top - 3.0f, 233.0f, y - top + 3.0f, D_8009E1AC);
+            if (err != 10 && err != 5) {
+                RR_buttonHintsDraw(0, " BACK", " FWD");
+            }
+        }
+    }
+    if (D_8009ED1C > 1) {
+        D_8009ED1C--;
+    }
+    if (g_menu_input[0] & 5) {
+        if (err == 1) {
+            D_8009ED1C = 0;
+            func_8005F480(&D_800D6A40);
+            RR_strCopy(D_800D6A40.name, "Player 1");
+            D_800D6A40.money = 2000;
+            D_800D6A40.gang = 8;
+            RR_stateRequest(0x2C);
+        } else if (err == 10 || err == 5) {
+            if (D_8009ED1C == 0) {
+                D_8009ED1C = 15;
+                func_800561D0();
+                RR_pakReinit();
+            }
+        } else if (err == 0) {
+            if (D_8009ED1C != 0) {
+                D_8009ED1C = 0;
+            } else if (D_8009E128 == 0) {
+                func_8005F480(&D_800D6A40);
+                RR_strCopy(D_800D6A40.name, "Player 1");
+                D_800D6A40.money = 2000;
+                D_800D6A40.gang = 8;
+                RR_stateRequest(0x2C);
+            } else if (D_8009E128 > 0 && D_800B0AA0) {
+                RR_saveRead(D_8009E128 - 1, &D_800D6A40);
+                RR_stateRequest(0x2F);
+            }
+        } else {
+            func_8000B8BC();
+        }
+        D_8009E128 = 0;
+    } else if (g_menu_input[0] & 2) {
+        if (err == 10 || err == 5) {
+            D_8009ED1C = 0;
+            func_8005F480(&D_800D6A40);
+            RR_strCopy(D_800D6A40.name, "Player 1");
+            D_800D6A40.money = 2000;
+            D_800D6A40.gang = 8;
+            RR_stateRequest(0x2C);
+        } else {
+            RR_stateRequest(g_state_links[34].alt);
+            D_8009E128 = 0;
+        }
+    }
+    if (g_menu_input[0] & 8) {
+        D_8009E128--;
+        D_8009E128 = RR_wrapI(D_8009E128, 0, 6);
+        if (D_8009E128 > 0) {
+            while (1) {
+                if (RR_saveSlotInfo(D_8009E128 - 1, buf, &level, &money) == 2) {
+                    return;
+                }
+                D_8009E128--;
+                D_8009E128 = RR_wrapI(D_8009E128, 0, 6);
+                if (D_8009E128 <= 0) {
+                    return;
+                }
+            }
+        }
+    } else if (g_menu_input[0] & 0x10) {
+        D_8009E128++;
+        D_8009E128 = RR_wrapI(D_8009E128, 0, 6);
+        if (D_8009E128 > 0) {
+            while (1) {
+                if (RR_saveSlotInfo(D_8009E128 - 1, buf, &level, &money) == 2) {
+                    return;
+                }
+                D_8009E128++;
+                D_8009E128 = RR_wrapI(D_8009E128, 0, 6);
+                if (D_8009E128 <= 0) {
+                    return;
+                }
+            }
+        }
+    }
 }

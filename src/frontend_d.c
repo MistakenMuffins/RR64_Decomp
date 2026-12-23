@@ -1,7 +1,7 @@
 // End-of-race screens (0x8002C13C - 0x8002CD60), the fourth piece of the original front-end
 // file: the busted fine, the repair bill, the "Busted" / "Wrecked" / "Game Over" cards, and
-// the two gang bike-range tests. Split off from frontend_c.c because five big asm screens
-// (RR_raceSetupRender .. RR_nameEntryRender) and their rodata sit in between.
+// the two gang bike-range tests. Split off from frontend_c.c because three big asm screens
+// (RR_multiSetupRender .. RR_nameEntryRender) and their rodata sit in between.
 #include "common.h"
 #include "sprite.h"
 #include "race.h"
