@@ -4,7 +4,6 @@
 #include "common.h"
 #include "gfx.h"
 #include "sprite.h"
-#include "include_asm.h"
 
 typedef struct SpriteLoad {
     SpriteBank *bank;
@@ -84,68 +83,279 @@ void RR_spriteViewMatrix(s32 view, s32 i) {
     guMtxCatF(a, b, D_800BC9D8[view]);
 }
 
-// RR_spriteRender's constants and jump table (it's still asm).
-const f32 D_80000F64 = 1.0f;
-const f32 D_80000F68 = 1.0f;
-const f32 D_80000F6C = 1.0f;
-const f32 D_80000F70 = 255.0f;
-const f32 D_80000F74 = 2147483648.0f;
-const f32 D_80000F78 = 255.0f;
-const f32 D_80000F7C = 2147483648.0f;
-const f32 D_80000F80 = 255.0f;
-const f32 D_80000F84 = 2147483648.0f;
-const f32 D_80000F88 = 255.0f;
-const f32 D_80000F8C = 2147483648.0f;
-const f32 D_80000F90 = 255.0f;
-const f32 D_80000F94 = 2147483648.0f;
-const f32 D_80000F98 = 255.0f;
-const f32 D_80000F9C = 2147483648.0f;
-const f32 D_80000FA0 = 255.0f;
-const f32 D_80000FA4 = 2147483648.0f;
-const f32 D_80000FA8 = 255.0f;
-const f32 D_80000FAC = 2147483648.0f;
-const f32 D_80000FB0 = 255.0f;
-const f32 D_80000FB4 = 2147483648.0f;
-const f32 D_80000FB8 = 255.0f;
-const f32 D_80000FBC = 2147483648.0f;
-const f32 D_80000FC0 = 255.0f;
-const f32 D_80000FC4 = 2147483648.0f;
-const f32 D_80000FC8 = 255.0f;
-const f32 D_80000FCC = 2147483648.0f;
-const f32 D_80000FD0 = 255.0f;
-const f32 D_80000FD4 = 2147483648.0f;
-const f32 D_80000FD8 = 255.0f;
-const f32 D_80000FDC = 2147483648.0f;
-const f32 D_80000FE0 = 64.0f;
-const f32 D_80000FE4 = 4.0f;
-const f32 D_80000FE8 = 32.0f;
-const f32 D_80000FEC = 4.0f;
-const f32 D_80000FF0 = 4.0f;
-const f32 D_80000FF4 = 4.0f;
-const f32 D_80000FF8 = 1024.0f;
-const f32 D_80000FFC = 4.0f;
-const f32 D_80001000 = 4.0f;
-const f32 D_80001004 = 64.0f;
-const f32 D_80001008 = 4.0f;
-const f32 D_8000100C = 4.0f;
-const f32 D_80001010 = 4.0f;
-const u32 D_80001014 = 0;  // padding: the jump table is 8-aligned
-extern char L8001E3F8[] asm("$L8001E3F8");
-extern char L8001E450[] asm("$L8001E450");
-extern char L8001E484[] asm("$L8001E484");
-extern char L8001E4EC[] asm("$L8001E4EC");
-extern char L8001E528[] asm("$L8001E528");
-extern char L8001E5B0[] asm("$L8001E5B0");
-extern char L8001E634[] asm("$L8001E634");
-void *const jtbl_80001018[] = { L8001E3F8, L8001E450, L8001E484, L8001E4EC, L8001E528, L8001E5B0, L8001E634 };
-const f32 D_80001034 = 4.0f;
-const f32 D_80001038 = 4.0f;
-const f32 D_8000103C = 4.0f;
-const f32 D_80001040 = 4.0f;
-const f32 D_80001044 = 4.0f;
-const f32 D_80001048 = 4.0f;
-const f32 D_8000104C = 4.0f;
-INCLUDE_ASM("asm/nonmatchings/sprite", RR_spriteRender);
+// Draws one sprite as texture rectangles, in tiles of 64x64 (4-bit) or 64x32 pixels if it's too
+// big for texture memory (flag 2). Render state is only set when it changes.
+// a->unk3C: 4 add the second colour, 0x10 use the depth, 0x20 x/y is the corner (not the centre),
+// 0x40 mirror in x, 0x80 mirror in y. a->unk3E: which part of a split screen to clip to.
+void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry *e, SpriteArgs *a) {
+    Gfx *gfx = g_gfx_head;
+    u32 *tiles = NULL;
+    u8 *tex = pixels;
+    s16 y1;
+    s16 dsdx, dtdy;
+    s16 x, y;
+    u16 tile;
+    u16 tile_h;
+    u16 rows, cols;
+    u16 w, h, draw_w;
+    u16 s, t;
+    s16 x0, x1;
+    s16 ds, dt;
+    f32 fw, fh;
+
+    gDPPipeSync(gfx++);
+    if (D_8009DCB2 == 0) {
+        gCmd(gfx++, 0xF9000000, 0xFFFFFF00);
+        gCmd(gfx++, 0xE3000A01, 0);
+        gCmd(gfx++, 0xE3001001, 0);
+        gCmd(gfx++, 0xE3000F00, 0);
+        gCmd(gfx++, 0xE3000C00, 0);
+        gCmd(gfx++, 0xE2001E01, 1);
+        gCmd(gfx++, 0xE3001201, 0x2000);
+        D_8009DCB2 = 1;
+    }
+
+    if (a->unk3C & 0x10) {
+        if (D_8009DCBC != 1) {
+            gCmd(gfx++, 0xD9FFFFFF, 1);
+            D_8009DCBC = 1;
+        }
+        if (a->unk14[0] == 1.0f) {
+            if (e->flags & 5) {
+                if (D_8009DCB4 != 1) {
+                    gCmd(gfx++, 0xE200001C, 0x553078);
+                    D_8009DCB4 = 1;
+                }
+            } else {
+                if (D_8009DCB4 != 2) {
+                    gCmd(gfx++, 0xE200001C, 0x552230);
+                    D_8009DCB4 = 2;
+                }
+            }
+        } else {
+            if (D_8009DCB4 != 3) {
+                gCmd(gfx++, 0xE200001C, 0x5049D8);
+                D_8009DCB4 = 3;
+            }
+        }
+        gCmd(gfx++, 0xE2001D00, 4);
+        gCmd(gfx++, 0xEE000000, SHIFTL((s32)a->z, 16, 16));
+    } else {
+        if (a->unk14[0] == 1.0f) {
+            if (D_8009DCB4 != 4) {
+                gCmd(gfx++, 0xE200001C, 0x553048);
+                D_8009DCB4 = 4;
+            }
+        } else {
+            if (D_8009DCB4 != 5) {
+                gCmd(gfx++, 0xE200001C, 0x5041C8);
+                D_8009DCB4 = 5;
+            }
+        }
+        if (D_8009DCBC != 0) {
+            gCmd(gfx++, 0xD9FFFFFE, 0);
+            D_8009DCBC = 0;
+        }
+    }
+
+    if (a->unk14[0] == 1.0f) {
+        if (!(e->flags & 1)) {
+            if (D_8009DCB8 != 1) {
+                gCmd(gfx++, 0xFCFFFFFF, 0xFFFCF279);
+                D_8009DCB8 = 1;
+            }
+        } else {
+            if (a->unk3C & 4) {
+                if (D_8009DCB8 != 2) {
+                    gCmd(gfx++, 0xFC30FE61, 0x55FEF379);
+                    D_8009DCB8 = 2;
+                }
+                gDPSetEnvColor(gfx++, a->unk14[4] * 255.0f, a->unk14[5] * 255.0f, a->unk14[6] * 255.0f, 255);
+            } else {
+                if (D_8009DCB8 != 3) {
+                    gCmd(gfx++, 0xFC11FE23, 0xFFFFF3F9);
+                    D_8009DCB8 = 3;
+                }
+            }
+            gDPSetPrimColor(gfx++, a->unk14[1] * 255.0f, a->unk14[2] * 255.0f, a->unk14[3] * 255.0f, 255);
+        }
+    } else {
+        if (e->flags & 1) {
+            if (a->unk3C & 4) {
+                gDPSetEnvColor(gfx++, a->unk14[4] * 255.0f, a->unk14[5] * 255.0f, a->unk14[6] * 255.0f, 255);
+                if (D_8009DCB8 != 4) {
+                    gCmd(gfx++, 0xFC30B261, 0x5566FF7F);
+                    D_8009DCB8 = 4;
+                }
+            } else {
+                if (D_8009DCB8 != 5) {
+                    gCmd(gfx++, 0xFC119623, 0xFF2FFFFF);
+                    D_8009DCB8 = 5;
+                }
+            }
+            gDPSetPrimColor(gfx++, a->unk14[1] * 255.0f, a->unk14[2] * 255.0f, a->unk14[3] * 255.0f,
+                            a->unk14[0] * 255.0f);
+        } else {
+            if (D_8009DCB8 != 6) {
+                gCmd(gfx++, 0xFCFF97FF, 0xFF2CFE7F);
+                D_8009DCB8 = 6;
+            }
+            gDPSetPrimColor(gfx++, 255, 255, 255, a->unk14[0] * 255.0f);
+        }
+    }
+
+    if (e->flags & 2) {
+        tiles = (u32 *)((u8 *)bank + e->unk4);
+        if (e->fmt == 4) {
+            tile_h = 64;
+            fh = (s16)(a->unk10 * 64.0f * 4.0f);
+        } else {
+            tile_h = 32;
+            fh = a->unk10 * 32.0f * 4.0f;
+        }
+    } else {
+        tile_h = e->width;
+        fh = a->unk10 * tile_h * 4.0f;
+    }
+
+    if (!(e->flags & 1)) {
+        if (e->fmt == 4) {
+            gCmd(gfx++, 0xE3001001, 0x8000);
+            gDPLoadTLUT(gfx++, 16, palette);
+        } else {
+            gCmd(gfx++, 0xE3001001, 0x8000);
+            gDPLoadTLUT(gfx++, 256, palette);
+        }
+    } else {
+        gCmd(gfx++, 0xE3001001, 0);
+    }
+
+    x = a->x * 4.0f;
+    y = a->y * 4.0f;
+    if (!(a->unk3C & 0x20)) {
+        x -= (s32)((e->unkA & ~1) * 2 * a->unkC);
+        y -= (s32)((e->width & ~1) * 2 * a->unk10);
+    }
+    tile = 0;
+    dsdx = 1024.0f / a->unkC;
+    dtdy = 1024.0f / a->unk10;
+    rows = e->width;
+    if (a->unk3C & 0x80) {
+        y += (s32)(rows * a->unk10 * 4.0f);
+    }
+
+    while (rows != 0) {
+        h = tile_h;
+        if (rows < h) {
+            h = rows;
+            fh = a->unk10 * rows * 4.0f;
+        }
+        cols = e->height;
+        if (a->unk3C & 0x80) {
+            y -= (s32)fh;
+        }
+        y1 = y + fh;
+        x0 = x;
+        if (a->unk3C & 0x40) {
+            x0 += (s32)(e->unkA * a->unkC * 4.0f);
+        }
+        fw = a->unkC * 64.0f * 4.0f;
+        while (cols != 0) {
+            if (e->flags & 2) {
+                w = 64;
+                draw_w = 64;
+                if (w >= cols) {
+                    w = cols;
+                    draw_w = e->unkA & 0x3F;
+                    if (draw_w == 0) {
+                        draw_w = cols;
+                    }
+                    fw = a->unkC * draw_w * 4.0f;
+                }
+            } else {
+                w = e->height;
+                draw_w = e->unkA;
+                fw = a->unkC * draw_w * 4.0f;
+            }
+            if (a->unk3C & 0x40) {
+                x0 -= (s32)fw;
+            }
+            x1 = x0 + fw;
+            if (e->flags & 2) {
+                tex = (u8 *)pixels + tiles[tile++];
+            }
+
+            if (e->fmt == 4) {
+                if (!(e->flags & 1)) {
+                    gDPLoadTextureBlock(gfx++, tex, 2, (u16)(w >> 1), h);
+                    gDPSetTile(gfx++, 2, 0, w >> 4, 0, 0, 2, 7);
+                    gDPSetTileSize(gfx++, w << 2, h << 2);
+                } else {
+                    gDPLoadTextureBlock(gfx++, tex, 4, (u16)(w >> 1), h);
+                    gDPSetTile(gfx++, 4, 0, w >> 4, 0, 0, 2, 7);
+                    gDPSetTileSize(gfx++, w << 2, h << 2);
+                }
+            } else {
+                if (!(e->flags & 1)) {
+                    gDPLoadTextureBlock(gfx++, tex, 2, w, h);
+                } else {
+                    gDPLoadTextureBlock(gfx++, tex, 4, w, h);
+                }
+            }
+
+            s = 0;
+            t = (h - 1) << 5;
+            ds = dsdx;
+            dt = -dtdy;
+            if (a->unk3C & 0x40) {
+                ds = -ds;
+                s = (draw_w - 1) << 5;
+            }
+            if (a->unk3C & 0x80) {
+                dt = -dt;
+                t = 0;
+            }
+
+            if (D_8009DCB0 != a->unk3E) {
+                D_8009DCB0 = a->unk3E;
+                switch (D_8009DCB0) {
+                case 0:
+                    gDPSetScissor(gfx++, 0, 0, g_screen_width, g_screen_height);
+                    break;
+                case 1:
+                    gDPSetScissor(gfx++, 0, 0, g_screen_width, g_screen_height >> 1);
+                    break;
+                case 2:
+                    gDPSetScissor(gfx++, 0, g_screen_height >> 1, g_screen_width, g_screen_height);
+                    break;
+                case 3:
+                    gDPSetScissor(gfx++, 0, 0, g_screen_width >> 1, g_screen_height >> 1);
+                    break;
+                case 4:
+                    gDPSetScissor(gfx++, g_screen_width >> 1, 0, g_screen_width, g_screen_height >> 1);
+                    break;
+                case 5:
+                    gDPSetScissor(gfx++, 0, g_screen_height >> 1, g_screen_width >> 1, g_screen_height);
+                    break;
+                case 6:
+                    gDPSetScissor(gfx++, g_screen_width >> 1, g_screen_height >> 1, g_screen_width,
+                                  g_screen_height);
+                    break;
+                }
+            }
+            gSPScisTextureRectangle(gfx++, x0, y, x1, y1, s, t, ds, dt);
+            cols -= w;
+            if (!(a->unk3C & 0x40)) {
+                x0 += (s32)fw;
+            }
+        }
+        rows -= h;
+        if (!(a->unk3C & 0x80)) {
+            y += (s32)fh;
+        }
+    }
+    g_gfx_head = gfx;
+}
 
 // Draws sprite id now; a streamed sprite only once it's loaded.
 void RR_spriteDrawNow(SpriteBank *bank, u16 id, SpriteArgs *a) {

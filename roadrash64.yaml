@@ -96,7 +96,7 @@ segments:
       - [0x1B48, rodata]    # "8fake..e"
       - [0x1B50, .rodata, link]
       - [0x1B5C, rodata]    # one zero word: end of the link file's rodata
-      - [0x1B60, .rodata, sprite]    # with RR_spriteRender's (asm), defined in sprite.c
+      - [0x1B60, .rodata, sprite]
       - [0x1C90, rodata]    # the next files'
       - [0x1F34, .rodata, frontend]
       - [0x1F78, rodata]    # legal text and pak messages, used only from .data
