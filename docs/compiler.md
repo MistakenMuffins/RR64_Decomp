@@ -199,6 +199,18 @@ where the ROM keeps `r` in `$f0` but egcs picks `$f2`.
 - **A textbin after a C file starts right after the last `jr ra`'s delay slot**, including a
   zero padding word, or the whole ROM shifts.
 
+- **Global reads in loops aren't always the limitation:** try reading the global directly first
+  (`g_clock` in `RR_menuStickToDpad` was hoisted by egcs); a local copy can be what breaks it.
+- **A float passed to a `u8` parameter:** keep it `f32` and let the call convert; a `u8` local
+  moves the conversion and adds saved FP registers (220 differences to 0).
+- **An index computed at the top of a loop (`i % 24`):** put it in a local and index with it.
+- **One `1.0f - t` used in an if/else chain:** compute it into a local before the chain.
+- **Rodata order:** egcs emits a function's strings before its float constants (as the ROM does).
+- **Pointer-walk loops:** `for (i = 0; tbl[i] != NULL; i++)` rather than `do { } while (*p++)`.
+- **Files are 16-aligned**; functions inside a file usually aren't. A run of non-16-aligned
+  starts means one file continues.
+- **String literals in C** assemble since ecbf080 (sn_fixup turns `.string` into `.byte`).
+
 ## -msplit-addresses
 
 Found with the first function that reads globals (`RR_objFindCell`): the ROM loads a global as
