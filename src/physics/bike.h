@@ -233,7 +233,7 @@ typedef struct BikeWheel {
     u8 padC6[2];
 } BikeWheel;
 
-// What a bike starts from, one entry per kind (s_bike_params[Bike.kind]).
+// What a bike starts from, one entry per kind (g_bike_param_table[Bike.kind]).
 typedef struct BikeParams {
     f32 max_rpm;
     f32 peak_rpm;           // where the torque is highest
@@ -249,13 +249,12 @@ typedef struct BikeParams {
     f32 tail_radius;
     f32 wheelbase;
     f32 rider_x;            // where the rider sits, used by the menus only
-    u8 pad38[4];
+    f32 rider_y;            // always 0, never read
     f32 rider_height;
     f32 reduction;          // engine turns per wheel turn, before the gear's ratio
     s32 min_gear;
     s32 max_gear;
-    f32 gear_ratio[6];
-    u8 pad64[4];
+    f32 gear_ratio[7];      // by gear; 0 is reverse, which nothing uses
     f32 wheelie_spring;     // times the angle still to go: the torque that lifts the front
     f32 wheelie_angle;
     f32 stoppie_spring;     // the same for the rear, back down to stoppie_angle
@@ -263,7 +262,7 @@ typedef struct BikeParams {
     f32 air_roll_spring;    // turns the bike to where the stick wants it in the air
     f32 air_pitch_spring;
     f32 air_yaw_spring;
-    u8 pad84[4];
+    f32 unk84;              // 54 degrees on every bike, never read
     f32 max_slide_time;     // limit of the wheels' slide_timer
 } BikeParams; // 0x8C
 
@@ -421,6 +420,8 @@ typedef char Rider_size_check[(sizeof(Rider) == 0x5F0) ? 1 : -1];
 typedef char BikeParams_size_check[(sizeof(BikeParams) == 0x8C) ? 1 : -1];
 typedef char Bike_size_check[(sizeof(Bike) == 0x868) ? 1 : -1];
 typedef char Racer_size_check[(sizeof(Racer) == 0x118) ? 1 : -1];
+
+extern BikeParams g_bike_param_table[];     // by Bike.kind
 
 // As picked in the menus.
 extern s32 g_racer_bikes[];     // per racer: Bike.kind

@@ -7,8 +7,9 @@
 #include "audio/sound.h"
 #include "core/state.h"
 
-extern SoundEvent s_sound_event_pool[5];
-extern SoundEvent *s_sound_event_free;
+static SoundEvent *s_sound_event_free = NULL;
+SoundEvent *g_sound_events = NULL;
+static SoundEvent s_sound_event_pool[5];
 
 SoundEvent *RR_soundEventAlloc(void);
 SoundEvent *RR_soundEventInsert(SoundEvent *e, SoundEvent *list);

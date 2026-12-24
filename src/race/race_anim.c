@@ -12,6 +12,7 @@
 #include "gfx/node.h"
 #include "gfx/video.h"
 #include "gfx/view.h"
+#include "physics/attack.h"
 #include "race/race_anim.h"
 #include "race/race_frame.h"
 #include "race/race_load.h"
@@ -38,8 +39,11 @@ typedef struct RiderAnims {
 
 typedef char RiderAnims_size_check[(sizeof(RiderAnims) == 0x38) ? 1 : -1];
 
-extern s32 s_weapon_model_ids[];    // model by weapon, -1: none
-extern RiderAnims s_rider_anim_ids[];
+static RiderAnims s_rider_anim_ids[2] = {
+    // lean, slow, brake, wheelie, airborne, pitch, slide, blinded, stunned, fall, finish, finish_b, unk30, start
+    {0, 1, 2, 3, 4, 5, 13, 26, 27, 28, 33, 38, 36, 1},                    // RIDER_KIND_SPORT
+    {41, 42, 43, 44, 45, 46, 65, 67, 68, 69, 74, 79, 77, 81},      // RIDER_KIND_CRUISER
+};
 
 // The squared distance to the nearest view, from an instance's distances.
 static inline f32 nearestView(f32 *dists) {
@@ -205,7 +209,7 @@ void RR_weaponsAnimate(void) {
                     r->weapon_node = NULL;
                 }
             } else {
-                id = s_weapon_model_ids[r->weapon];
+                id = g_weapon_model_ids[r->weapon];
                 if (id != -1) {
                     if (id != r->weapon_model) {
                         r->weapon_model = id;

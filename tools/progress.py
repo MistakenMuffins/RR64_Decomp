@@ -28,7 +28,7 @@ def pieces():
             started = True
         if not started or kind in ("rodata", ".rodata", "hasm"):
             continue
-        if kind == "data":
+        if kind in ("data", ".data"):
             break
         end = int(rows[i + 1][0], 16)
         out.append((int(rom, 16) + MAIN_VRAM, end + MAIN_VRAM, kind, name))

@@ -26,13 +26,13 @@ extern s32 g_view_rows[3];          // rows per layout
 extern s32 g_view_current;
 extern s32 g_view_camera;
 extern f32 g_view_fov;              // field of view (degrees)
-extern f32 g_view_far_scales[];     // far-distance multipliers, by basis
+extern f32 g_view_far_scales[3];    // far-distance multipliers, by basis
 
 // Matrices: by view, basis and frame buffer.
-extern ViewBasis g_view_bases[][3];
-extern Mtx g_view_proj_mtxs[][3][2];
-extern Mtx g_view_look_mtxs[][3][2];
-extern u16 g_persp_norms[][3][2];   // perspective normalisation
+extern ViewBasis g_view_bases[4][3];
+extern Mtx g_view_proj_mtxs[4][3][2];
+extern Mtx g_view_look_mtxs[4][3][2];
+extern u16 g_persp_norms[4][3][2];  // perspective normalisation
 extern s32 g_view_mtx_buffer;       // frame buffer the matrices were built for
 extern s32 g_view_basis_loaded;     // basis whose matrices are loaded
 extern Mtx *g_mtx_pool[2];          // matrix pool per frame buffer

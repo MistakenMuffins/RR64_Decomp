@@ -9,7 +9,24 @@
 #include "race/race_event.h"
 #include "race/race_load.h"
 
-extern char *s_weapon_hit_words[];  // what a weapon does ("Clubbed"), by weapon
+// What a weapon does, by weapon.
+static char *s_weapon_hit_words[WEAPON_COUNT] = {
+    "WT_NULL",     // none
+    "Hit",         // hands
+    "Nailed",      // spiked club
+    "Bonked",      // lead pipe
+    "Beaten",      // baseball bat
+    "Clubbed",     // baton
+    "Pounded",     // hammer
+    "Racked",      // pool cue
+    "Clocked",     // pipe wrench
+    "Embarrassed", // banana
+    "Prodded",     // cattle prod
+    "Zapped",      // tazer
+    "Maced",       // mace spray
+    "Whacked",     // nunchaku
+    "Cracked",     // chain
+};
 
 void RR_eventMessageClear(EventMessage *p) {
     p->is_on = 0;

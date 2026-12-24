@@ -27,7 +27,7 @@ typedef struct DfEnt {
     u8 num_parts;
     u8 unk2;
     u8 model;               // in its group
-    u8 model_group;         // in s_model_group_sizes
+    u8 model_group;         // in g_model_group_sizes
     u8 pad5[3];
     DfSub sub;              // the first
 } DfEnt;
@@ -123,6 +123,11 @@ typedef char Prop_link_check[((u32)&((Prop *)0)->link == 0x328) ? 1 : -1];
 typedef char Traffic_engine_sound_check[((u32)&((Traffic *)0)->engine_sound == 0x350) ? 1 : -1];
 typedef char Obstacle_size_check[(sizeof(Obstacle) == 0x20) ? 1 : -1];
 typedef char Prop_size_check[(sizeof(Prop) == 0x348) ? 1 : -1];
+
+extern DfEnt *g_road_object_defs[];     // the kinds of roadside objects and vehicles (ROAD_OBJECT_...)
+extern s32 g_model_group_sizes[];       // by MODEL_GROUP_...: models in it
+
+void RR_roadObjectDefsLoad(void);   // road_object.c
 
 void RR_propInit(Prop *p, s32 number, s32 kind);
 void RR_propUpdate(Prop *p);        // moves a prop

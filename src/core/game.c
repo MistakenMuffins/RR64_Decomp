@@ -12,10 +12,15 @@
 #include "core/state.h"
 #include "gfx/video.h"
 
-extern u16 s_variable_frame_rate;
-extern f32 s_loop_ticks;
-extern f32 s_sync_ticks;
-extern f32 s_hooks_ticks;
+static u16 s_variable_frame_rate = 1;   // 0: always 1/30 s a frame
+u16 g_paused = 0;
+s32 g_controller_mask = 0xF;
+
+// The last frame's time, in units of 0.1 ms: game logic, the wait for the graphics task, the state's hooks.
+static f32 s_loop_ticks = 0.0f;
+static f32 s_sync_ticks = 0.0f;
+static f32 s_hooks_ticks = 0.0f;
+f32 g_frame_time = 0.0f;                // their sum
 
 void RR_gameFrame(void) {
     f32 t;

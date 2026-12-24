@@ -6,6 +6,7 @@
 // RR_bendSide (called by lane.c only) may be a small file of its own: its code and its rodata
 // both start 16-aligned.
 #include "common.h"
+#include "ai/gang.h"
 #include "ai/fight.h"
 #include "ai/racer.h"
 #include "ai/route.h"
@@ -14,8 +15,7 @@
 #include "core/vec.h"
 #include "physics/attack.h"
 
-extern s32 s_gang_relation[][9];
-extern f32 s_target_keep_gap;
+static f32 s_target_keep_gap = 3.0f;
 
 void RR_cpuTaunt(Racer *r, u16 *held);
 void RR_cpuWinTaunt(Racer *r, u16 *held);
@@ -74,7 +74,7 @@ void RR_cpuAttack(Racer *r, u16 *held) {
             his_status = o->status;
             bit = 1 << r->id;
             gang = 1 << r->gang;
-            chance *= fight->gang_chance[s_gang_relation[r->gang][o->gang]];
+            chance *= fight->gang_chance[g_gang_relation[r->gang][o->gang]];
             chance *= (o->is_cpu != 0) ? fight->cpu_chance : fight->player_chance;
             sum = 0.0f;
             if (his_status->bumped & bit) {

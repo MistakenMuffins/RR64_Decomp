@@ -34,6 +34,7 @@ typedef struct SpawnList {
 extern RouteList *g_route_list;
 extern SpawnList *g_spawn_list;
 extern SkinFile *g_skin_file;
+extern TrackRoads *g_track_roads;  // the road network (track_roads.c)
 
 // The start-up files.
 extern FontImage *g_font_image_medium;
@@ -49,6 +50,7 @@ extern ModelObj *g_speedometer_file;
 // Cartridge addresses (scalar u8: see -G1 in tools/egcs_cc.sh).
 extern u8 g_skins_rom;  // the texture file
 extern u8 g_spawn_points_rom;
+extern u8 g_rider_anims_rom;
 
 // Requests nobody waits for: a message for each one done.
 extern OSMesgQueue g_load_async_done_queue;

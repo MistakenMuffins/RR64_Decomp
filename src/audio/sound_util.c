@@ -10,19 +10,148 @@
 #include "core/vec.h"
 #include "race/race_load.h"
 
-// Sound numbers.
-extern s16 s_busted_sounds[6];
-extern s16 s_busted_cop1_sounds[4];
-extern s16 s_busted_cop2_sounds[5];
-extern s16 s_wrecked_sounds[4];
-extern s16 s_blow_sounds[5];
-extern s16 s_smack_sounds[15];
-extern s16 s_spray_sounds[4];
-extern s16 s_zap_sounds[4];
-extern s16 s_swing_sounds[4];
-extern s16 s_land_sounds[5];
-extern s16 s_crash_sounds[7];
-extern VoiceSounds *s_voice_sounds[];
+// The engines' sounds. Per kind:
+//   sounds: start, idle, accel, coast, unk10, scrape, slide, slide off the road
+//   volumes: start, idle, accel's rpm range, accel max and min, coast
+//   pitches: accel min and max, coast min and max; rpm margin
+static EngineSfx s_engine_sounds[6] = {
+    {   // 0: bikes of the Thrashers' range, by turns
+        255, 254, 253, 253, 253, 102, 214, 219,
+        0.8f, 0.55f, 0.4f, 0.65f, 0.45f, 0.3f,
+        -18.0f, 3.0f, -18.0f, 3.0f, 200.0f,
+    },
+    {   // 1
+        241, 240, 239, 239, 239, 102, 214, 219,
+        0.8f, 0.5f, 0.4f, 0.6f, 0.5f, 0.3f,
+        -18.0f, 3.0f, -18.0f, 3.0f, 200.0f,
+    },
+    {   // 2: of the Rumblers' range, by turns
+        248, 247, 245, 245, 245, 100, 214, 219,
+        0.8f, 0.55f, 0.4f, 0.9f, 0.75f, 0.5f,
+        -18.0f, 3.0f, -18.0f, 3.0f, 200.0f,
+    },
+    {   // 3
+        248, 247, 246, 246, 246, 100, 214, 219,
+        0.8f, 0.55f, 0.4f, 1.0f, 0.8f, 0.6f,
+        -18.0f, 3.0f, -18.0f, 3.0f, 200.0f,
+    },
+    {   // 4: the scooter
+        244, 243, 242, 242, 242, 100, 214, 219,
+        1.0f, -0.4f, 0.4f, 0.9f, 0.75f, 0.5f,
+        -6.0f, 12.0f, -6.0f, 12.0f, 150.0f,
+    },
+    {   // 5: Executioner, Hammerhead
+        252, 251, 250, 250, 250, 100, 214, 219,
+        1.0f, -0.9f, 0.4f, 1.2f, 1.2f, 0.8f,
+        -24.0f, 0.0f, -24.0f, 0.0f, 200.0f,
+    },
+};
+
+EngineSfx *g_engine_sfx[BIKE_KIND_COUNT] = {
+    // The Thrashers' range
+    &s_engine_sounds[0], &s_engine_sounds[1], &s_engine_sounds[0], &s_engine_sounds[1],
+    &s_engine_sounds[0], &s_engine_sounds[1], &s_engine_sounds[0], &s_engine_sounds[1],
+    &s_engine_sounds[0], &s_engine_sounds[1], &s_engine_sounds[0], &s_engine_sounds[1],
+    // The Rumblers' range; 22 is an unused bike, and its sounds are past the end of the table
+    &s_engine_sounds[2], &s_engine_sounds[3], &s_engine_sounds[2], &s_engine_sounds[3],
+    &s_engine_sounds[2], &s_engine_sounds[3], &s_engine_sounds[2], &s_engine_sounds[3],
+    &s_engine_sounds[2], &s_engine_sounds[3],
+    &s_engine_sounds[8],
+    &s_engine_sounds[4],     // the scooter
+    // DMG 750, Executioner, Hammerhead
+    &s_engine_sounds[0], &s_engine_sounds[5], &s_engine_sounds[5],
+    // The police
+    &s_engine_sounds[0], &s_engine_sounds[1], &s_engine_sounds[2], &s_engine_sounds[3],
+    &s_engine_sounds[0],
+};
+
+// The riders' cries, by voice. Sound numbers, as in all the lists below.
+static s16 s_cruiser_male_light[12] = {143, 144, 145, 146, 202, 147, 148, 149, 150, 151, 152, 153};
+static s16 s_cruiser_male_hard[6] = {129, 130, 131, 132, 133, 135};
+static s16 s_cruiser_male_ko[4] = {111, 112, 113, 114};
+static s16 s_cruiser_male_unused[6] = {129, 130, 131, 132, 133, 135};
+
+static s16 s_sport_male_light[5] = {284, 285, 286, 287, 281};
+static s16 s_sport_male_hard[6] = {276, 277, 278, 279, 270, 271};
+static s16 s_sport_male_ko[7] = {258, 259, 264, 265, 266, 267, 268};
+static s16 s_sport_male_unused[6] = {276, 277, 278, 279, 270, 271};
+
+static s16 s_sport_female_light[7] = {136, 137, 138, 139, 140, 141, 142};
+static s16 s_sport_female_hard[10] = {120, 121, 122, 123, 124, 125, 126, 127, 128, 134};
+static s16 s_sport_female_ko[3] = {115, 116, 117};
+static s16 s_sport_female_unused[10] = {120, 121, 122, 123, 124, 125, 126, 127, 128, 134};
+
+static s16 s_cruiser_female_light[3] = {280, 282, 283};
+static s16 s_cruiser_female_hard[5] = {269, 272, 273, 274, 275};
+static s16 s_cruiser_female_ko[6] = {256, 257, 260, 261, 262, 263};
+static s16 s_cruiser_female_unused[6] = {256, 257, 260, 261, 262, 263};
+
+static s16 s_cop_male_shouts[4] = {62, 65, 69, 70};
+static s16 s_cop_female_shouts[4] = {299, 300, 306, 301};
+
+static s16 s_busted_sounds[6] = {61, 63, 66, 68, 302, 304}; // COP_PICTURE_NONE
+static s16 s_busted_cop1_sounds[4] = {61, 63, 66, 68}; // COP_PICTURE_MALE
+static s16 s_busted_cop2_sounds[5] = {302, 302, 304, 304, 305}; // COP_PICTURE_FEMALE
+static s16 s_wrecked_sounds[4] = {191, 192, 193, 293};
+
+// How many there are in each list (light, hard, ko, unused, shouts), then the lists.
+static VoiceSounds s_voice_cruiser_male = {
+    12, 6, 4, 6, 0,
+    s_cruiser_male_light, s_cruiser_male_hard, s_cruiser_male_ko, NULL, s_cruiser_male_unused,
+};
+static VoiceSounds s_voice_sport_male = {
+    5, 6, 7, 6, 0,
+    s_sport_male_light, s_sport_male_hard, s_sport_male_ko, NULL, s_sport_male_unused,
+};
+static VoiceSounds s_voice_sport_female = {
+    7, 10, 3, 10, 0,
+    s_sport_female_light, s_sport_female_hard, s_sport_female_ko, NULL, s_sport_female_unused,
+};
+static VoiceSounds s_voice_cruiser_female = {
+    3, 5, 6, 6, 0,
+    s_cruiser_female_light, s_cruiser_female_hard, s_cruiser_female_ko, NULL, s_cruiser_female_unused,
+};
+static VoiceSounds s_voice_cop_male = {
+    12, 6, 4, 6, 4,
+    s_cruiser_male_light, s_cruiser_male_hard, s_cruiser_male_ko, s_cop_male_shouts, s_cruiser_male_unused,
+};
+static VoiceSounds s_voice_cop_female = {
+    7, 10, 3, 10, 4,
+    s_sport_female_light, s_sport_female_hard, s_sport_female_ko, s_cop_female_shouts, s_sport_female_unused,
+};
+
+// By Rider.character.
+static VoiceSounds *s_voice_sounds[SKIN_COP_LAST + 1] = {
+    // from SKIN_SPORT_MALE_FIRST
+    &s_voice_sport_male, &s_voice_sport_male, &s_voice_sport_male, &s_voice_sport_male,
+    &s_voice_sport_male, &s_voice_sport_male, &s_voice_sport_male, &s_voice_sport_male,
+    &s_voice_sport_male, &s_voice_sport_male,
+    // from SKIN_SPORT_FEMALE_FIRST
+    &s_voice_sport_female, &s_voice_sport_female, &s_voice_sport_female, &s_voice_sport_female,
+    &s_voice_sport_female, &s_voice_sport_female, &s_voice_sport_female, &s_voice_sport_female,
+    &s_voice_sport_female, &s_voice_sport_female,
+    // from SKIN_CRUISER_MALE_FIRST
+    &s_voice_cruiser_male, &s_voice_cruiser_male, &s_voice_cruiser_male, &s_voice_cruiser_male,
+    &s_voice_cruiser_male, &s_voice_cruiser_male, &s_voice_cruiser_male, &s_voice_cruiser_male,
+    &s_voice_cruiser_male, &s_voice_cruiser_male,
+    // from SKIN_CRUISER_FEMALE_FIRST
+    &s_voice_cruiser_female, &s_voice_cruiser_female, &s_voice_cruiser_female, &s_voice_cruiser_female,
+    &s_voice_cruiser_female, &s_voice_cruiser_female, &s_voice_cruiser_female, &s_voice_cruiser_female,
+    &s_voice_cruiser_female, &s_voice_cruiser_female,
+    // from SKIN_COP_FIRST
+    &s_voice_cop_male, &s_voice_cop_male,
+    // from SKIN_COP_FEMALE_FIRST
+    &s_voice_cop_female, &s_voice_cop_female, &s_voice_cop_female,
+};
+static s16 s_blow_sounds[5] = {167, 168, 26, 182, 183};
+static s16 s_smack_sounds[15] = {25, 22, 180, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165};
+static s16 s_spray_sounds[4] = {47, 48, 49, 50};
+static s16 s_zap_sounds[4] = {210, 211, 307, 212};
+static s16 s_swing_sounds[4] = {42, 43, 44, 45};
+static s16 s_land_sounds[5] = {78, 79, 80, 81, 82};
+static s16 s_crash_sounds[7] = {83, 84, 85, 86, 87, SOUND_CRASH_1, SOUND_CRASH_1};
+
+SfxSlot g_sfx_slots[MAX_RACERS][13];
 
 s32 RR_sfxPickLand(void) {
     s32 i = RR_randI(5);

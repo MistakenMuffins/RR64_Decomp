@@ -7,6 +7,7 @@
 #include "world/particle.h"
 
 extern AttackMove g_attack_moves[][24];     // by Rider.kind, then ATTACK_ number
+extern s32 g_weapon_model_ids[];            // the model in the hand, by weapon (-1: none)
 
 // Buttons in a race.
 extern s32 g_buttons_next_weapon;   // picks the next weapon

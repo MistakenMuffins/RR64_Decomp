@@ -1,6 +1,35 @@
-// The player's progress (0x8005F420 - 0x8005F570). Its rodata is only names of things for .data tables.
+// The player's progress (0x8005F420 - 0x8005F570).
 #include "common.h"
 #include "menu/player.h"
+
+char *g_consolation_prizes[21] = {
+    "Road map",
+    "Pine-scented air freshener",
+    "Fruitcake",
+    "Refrigerator magnet",
+    "Keychain",
+    "Souvenir mug",
+    "Breath mint",
+    "Mayonnaise",
+    "Paperweight",
+    "Gift certificate",
+    "Can of soda (warm)",
+    "Lump of coal",
+    "Bar of hotel soap",
+    "Travel toothbrush",
+    "Chicken pot pie (frozen)",
+    "Pet rock",
+    "Hip flask (empty)",
+    "Moist towelette",
+    "Stick of gum (sugarless)",
+    "Drink coaster",
+    "Assortment of fine cheeses",
+};
+u16 g_levels_unlocked[15] = {
+    1, 0, 0, 0, 0, 0, 0, 0,     // LEVEL_1 to LEVEL_COP_MODE
+    1, 0, 0, 0, 0, 0, 0,        // the arenas
+};
+PlayerInfo g_player_info;
 
 // Unlocks entry n of g_levels_unlocked, or all up to n, and the arenas that go with them.
 void RR_levelUnlock(s32 n, u16 all) {

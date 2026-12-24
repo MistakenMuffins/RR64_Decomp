@@ -10,18 +10,37 @@
 #include "core/state.h"
 #include "menu/save.h"
 
-extern OSPfs s_pfs[4];
-extern OSMesgQueue s_si_queue;          // serial interface: one message when a read is done
-extern OSMesg s_si_msgs[8];
-extern OSContStatus s_cont_status[4];
-extern s16 s_motor_on[4];               // 1: motor running
-extern OSContPad s_cont_pads[4];
-extern s16 s_has_rumble_pak[4];         // 1: Rumble Pak in the slot
-extern u16 s_controller_released[4];    // changed and not held: just released
-extern u16 s_controller_last[4];        // held at the last read
-extern u8 s_pak_font_to_ascii[];        // Controller Pak font code to ASCII
-extern u8 s_ascii_to_pak_font[];        // ASCII to Controller Pak font code
-extern char *s_pak_other_game_text;
+u16 g_controller_buttons[4] = {0, 0, 0, 0}; // held now
+u16 g_controller_pressed[4] = {0, 0, 0, 0}; // changed since the last frame
+s8 g_stick_x[4] = {0, 0, 0, 0};
+s8 g_stick_y[4] = {0, 0, 0, 0};
+u16 g_menu_buttons[4] = {0, 0, 0, 0}; // changed and held: just pressed
+static u16 s_controller_released[4] = {0, 0, 0, 0}; // changed and not held: just released
+static u16 s_controller_last[4] = {0, 0, 0, 0}; // held at the last read
+static u8 s_pak_font_to_ascii[96] = {
+    32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 48, 49, 50, 51, 52, 53, 54, 55,
+    56, 57, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86,
+    87, 88, 89, 90, 33, 34, 35, 39, 42, 43, 44, 45, 46, 47, 58, 61, 63, 64, 32, 32, 32, 32, 32, 32,
+    32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32,
+}; // Controller Pak font code to ASCII
+static u8 s_ascii_to_pak_font[96] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    15, 52, 53, 54, 0, 0, 0, 55, 0, 0, 56, 57, 58, 59, 60, 61, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+    25, 62, 0, 0, 63, 0, 64, 65, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41,
+    42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 0, 0, 0, 0, 0,
+}; // ASCII to Controller Pak font code
+static char *s_pak_other_game_text = "Other Game";
+u8 g_cont_pattern = 3; // osContInit's bit pattern (bit n: controller n+1 present)
+static OSPfs s_pfs[4];
+static OSMesgQueue s_si_queue; // serial interface: one message when a read is done
+static OSMesg s_si_msgs[8];
+static OSContStatus s_cont_status[4];
+static s16 s_motor_on[4]; // 1: motor running
+u16 g_has_controller_pak[4]; // 1: Controller Pak in the slot
+s16 g_rumble[4]; // frames left to rumble
+static OSContPad s_cont_pads[4];
+static s16 s_has_rumble_pak[4]; // 1: Rumble Pak in the slot
+
 
 // Splits the changed buttons of the controllers in mask into just pressed and just released.
 #define SPLIT_CHANGED(mask)                                                          \

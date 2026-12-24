@@ -8,6 +8,10 @@
 #include "race/pause.h"
 #include "race/race_frame.h"
 #include "race/race_load.h"
+#include "race/race_over.h"
+
+u16 g_pause_resume = 0;
+s32 g_pause_player = 0;
 
 // Looks for a player pressing Start, or runs the pause menu. Returns whether the race is paused.
 u16 RR_pauseUpdate(void) {

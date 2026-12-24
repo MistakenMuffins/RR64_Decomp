@@ -33,7 +33,7 @@ typedef struct EngineSfx {
     s32 slide;              // a fallen bike sliding on the road
     s32 slide_offroad;      // the same off the road
     f32 start_vol;
-    f32 idle_vol;           // 0: no idle sound
+    f32 idle_vol;           // 0 or less: no idle sound
     f32 accel_range;        // part of the rpm range a pull has to span to be at its loudest
     f32 accel_vol_max;
     f32 accel_vol_min;
@@ -46,6 +46,8 @@ typedef struct EngineSfx {
 } EngineSfx;
 
 typedef char EngineSfx_size_check[(sizeof(EngineSfx) == 0x4C) ? 1 : -1];
+
+extern EngineSfx *g_engine_sfx[BIKE_KIND_COUNT];     // by Bike.kind (sound_util.c)
 
 // Lasting sounds, called as long as they are to go on.
 s32 RR_sfxEngine(Bike *k);

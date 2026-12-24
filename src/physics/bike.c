@@ -25,16 +25,626 @@
 #include "world/obj.h"
 #include "world/particle.h"
 
-extern f32 s_lean_spring_scale[];
-extern f32 s_lean_spring_air[];
+// By g_speed_class, the race's level.
+//                                    level 1       2       3       4       5 scooter  insan.     cop
+static f32 s_bike_max_health[8] =   {  60.0f,  60.0f,  80.0f, 100.0f, 120.0f,  80.0f, 140.0f,  80.0f};
+static f32 s_lean_spring_scale[8] = {  0.78f,  0.86f,  0.94f,  1.02f,   1.1f,   0.8f,  1.14f,   1.1f};
+// the part of the lean spring left in the air
+static f32 s_lean_spring_air[8] =   {   0.0f,  0.05f,   0.1f,  0.15f,   0.2f,   0.0f,  0.25f,   0.2f};
+// times BikeParams.max_slide_time
+static f32 s_slide_time_scale[8] =  {   0.5f,   0.5f,   0.5f,   0.5f,   0.5f,   0.5f,   0.5f,   0.5f};
+// degrees over 45
+static f32 s_extra_slip_angle[8] =  {   1.0f,   2.0f,   3.0f,   4.0f,   5.0f,   1.0f,   6.0f,   5.0f};
+// index in g_physics.grip_friction
+static s32 s_tire_kind[8] =         {      2,      3,      4,      5,      6,      2,      6,      6};
 
-extern f32 s_shift_rpm_kick;
-extern f32 s_bike_max_health[];
-extern f32 s_slide_time_scale[];
-extern f32 s_extra_slip_angle[];
-extern s32 s_tire_kind[];
-extern u16 s_no_air_reset;
-extern Vec3f s_vec3_up;     // straight up
+u16 g_damage_x2_all = 0;
+u16 g_damage_x4_all = 0;
+static u16 s_no_air_reset = 0;
+static f32 s_unused_8009F5C8 = 5.0f;
+static Vec3f s_vec3_up = {0.0f, 0.0f, 1.0f}; // straight up
+
+s32 g_racer_bikes[BIKE_KIND_COUNT] = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+    16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+};
+static s32 s_unused_8009F658[2] = {0, 0};
+s32 g_picked_bikes[4] = {0, 0, 0, 0};
+u32 g_picked_skins[4] = {0, 0, 0, 0};
+
+// The 32 bikes, by BIKE_KIND_. RR_bikeReset multiplies the torques and the wheelie and stoppie springs by 1.8.
+// Lengths are in metres, angles in radians (0.663 is 38 degrees, 0.349 is 20). BikeParams in bike.h explains the members.
+BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
+    { // 0: DuMoto 500
+        8250.0f, 6300.0f,                                          // max_rpm, peak_rpm
+        57.0f, 40.0f, 53.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.3f,                                        // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.57f, 1.772f, 1.38f, 1.17f, 1.0f, 0.8f},          // gear_ratio: reverse, 1st - 6th
+        4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.1f,                                                      // max_slide_time
+    },
+    { // 1: Firecracker 400
+        8250.0f, 6300.0f,                                          // max_rpm, peak_rpm
+        61.0f, 40.0f, 54.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.3f,                                        // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.57f, 1.772f, 1.38f, 1.17f, 1.0f, 0.8f},          // gear_ratio: reverse, 1st - 6th
+        4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.1f,                                                      // max_slide_time
+    },
+    { // 2: Firecracker 650
+        9150.0f, 7000.0f,                                          // max_rpm, peak_rpm
+        62.0f, 46.0f, 55.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.3f,                                        // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.02f, 0.8f},      // gear_ratio: reverse, 1st - 6th
+        4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.05f,                                                     // max_slide_time
+    },
+    { // 3: DuMoto 600
+        9150.0f, 7000.0f,                                          // max_rpm, peak_rpm
+        66.0f, 46.0f, 56.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.3f,                                        // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.02f, 0.8f},      // gear_ratio: reverse, 1st - 6th
+        4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.05f,                                                     // max_slide_time
+    },
+    { // 4: Firecracker 700
+        10000.0f, 8000.0f,                                         // max_rpm, peak_rpm
+        69.0f, 51.0f, 63.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.3f,                                        // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 5: DuMoto 750
+        10000.0f, 8000.0f,                                         // max_rpm, peak_rpm
+        73.0f, 51.0f, 63.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.3f,                                        // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 6: Firecracker 900
+        10800.0f, 8700.0f,                                         // max_rpm, peak_rpm
+        75.0f, 55.0f, 68.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.32f,                                       // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 7: DuMoto 959
+        10800.0f, 8700.0f,                                         // max_rpm, peak_rpm
+        79.0f, 55.0f, 67.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.28f,                                       // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 8: Firecracker 1300
+        11000.0f, 9000.0f,                                         // max_rpm, peak_rpm
+        76.0f, 56.0f, 68.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.3f,                                        // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 6,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.047f, 0.966f},   // gear_ratio: reverse, 1st - 6th
+        4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 9: DuMoto 1100
+        11000.0f, 9000.0f,                                         // max_rpm, peak_rpm
+        81.0f, 56.0f, 69.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.32f,                                       // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 6,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.047f, 0.966f},   // gear_ratio: reverse, 1st - 6th
+        4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 10: Unused
+        10000.0f, 8000.0f,                                         // max_rpm, peak_rpm
+        69.0f, 51.0f, 61.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.3f,                                        // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 11: Unused
+        10000.0f, 8000.0f,                                         // max_rpm, peak_rpm
+        81.0f, 51.0f, 63.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.3f,                                        // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 12: Rattler 600
+        8250.0f, 6300.0f,                                          // max_rpm, peak_rpm
+        76.0f, 46.0f, 64.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.44f,                                       // nose_radius, tail_radius, wheelbase
+        -0.13f, 0.0f, 0.45f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.57f, 1.772f, 1.38f, 1.17f, 1.0f, 0.8f},          // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.2f,                                                      // max_slide_time
+    },
+    { // 13: Razorback 650
+        8250.0f, 6300.0f,                                          // max_rpm, peak_rpm
+        82.0f, 50.0f, 70.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.44f,                                       // nose_radius, tail_radius, wheelbase
+        -0.06f, 0.0f, 0.45f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.57f, 1.772f, 1.38f, 1.17f, 1.0f, 0.8f},          // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.3f,                                                      // max_slide_time
+    },
+    { // 14: Rattler 800
+        9150.0f, 7000.0f,                                          // max_rpm, peak_rpm
+        84.0f, 53.0f, 65.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.54f,                                       // nose_radius, tail_radius, wheelbase
+        -0.06f, 0.0f, 0.45f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.02f, 0.8f},      // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.3f,                                                      // max_slide_time
+    },
+    { // 15: Razorback 750
+        9150.0f, 7000.0f,                                          // max_rpm, peak_rpm
+        91.0f, 57.0f, 71.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.44f,                                       // nose_radius, tail_radius, wheelbase
+        -0.11f, 0.0f, 0.45f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.02f, 0.8f},      // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.2f,                                                      // max_slide_time
+    },
+    { // 16: Rattler 950
+        10000.0f, 8000.0f,                                         // max_rpm, peak_rpm
+        95.0f, 59.0f, 73.0f,                                       // max_torque, idle_torque, redline_torque
+        1550.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.64f,                                       // nose_radius, tail_radius, wheelbase
+        -0.18f, 0.0f, 0.45f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.3f,                                                      // max_slide_time
+    },
+    { // 17: Razorback 900
+        10000.0f, 8000.0f,                                         // max_rpm, peak_rpm
+        104.0f, 65.0f, 81.0f,                                      // max_torque, idle_torque, redline_torque
+        1550.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.42f,                                       // nose_radius, tail_radius, wheelbase
+        -0.09f, 0.0f, 0.45f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.2f,                                                      // max_slide_time
+    },
+    { // 18: Rattler 1100
+        10800.0f, 8700.0f,                                         // max_rpm, peak_rpm
+        101.0f, 63.0f, 78.0f,                                      // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.76f,                                       // nose_radius, tail_radius, wheelbase
+        -0.23f, 0.0f, 0.45f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.2f,                                                      // max_slide_time
+    },
+    { // 19: Razorback 1200
+        10800.0f, 8700.0f,                                         // max_rpm, peak_rpm
+        110.0f, 69.0f, 85.0f,                                      // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.6f,                                        // nose_radius, tail_radius, wheelbase
+        -0.13f, 0.0f, 0.45f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.3f,                                                      // max_slide_time
+    },
+    { // 20: Rattler 1500
+        11000.0f, 9000.0f,                                         // max_rpm, peak_rpm
+        103.0f, 64.0f, 80.0f,                                      // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.9f,                                        // nose_radius, tail_radius, wheelbase
+        -0.25f, 0.0f, 0.45f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 6,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.047f, 0.966f},   // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.25f,                                                     // max_slide_time
+    },
+    { // 21: Razorback 1600
+        11000.0f, 9000.0f,                                         // max_rpm, peak_rpm
+        112.0f, 70.0f, 87.0f,                                      // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.66f,                                       // nose_radius, tail_radius, wheelbase
+        -0.02f, 0.0f, 0.45f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 6,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.047f, 0.966f},   // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.25f,                                                     // max_slide_time
+    },
+    { // 22: Unused
+        10000.0f, 8000.0f,                                         // max_rpm, peak_rpm
+        93.0f, 59.0f, 72.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.4f,                                        // nose_radius, tail_radius, wheelbase
+        -0.13f, 0.0f, 0.45f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.2f,                                                      // max_slide_time
+    },
+    { // 23: Scootster 125
+        6070.0f, 4500.0f,                                          // max_rpm, peak_rpm
+        49.0f, 29.0f, 39.0f,                                       // max_torque, idle_torque, redline_torque
+        800.0f, 0.26f,                                             // max_braking_torque, max_braking_time
+        0.32f, 0.39f, 0.32f,                                       // cg_height, nose_height, tail_height
+        0.33f, 0.22f, 1.2f,                                        // nose_radius, tail_radius, wheelbase
+        -0.06f, 0.0f, 0.55f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 3,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        2500.0f, 0.6632251f, 1500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.2f,                                                      // max_slide_time
+    },
+    { // 24: DMG 750
+        10000.0f, 8000.0f,                                         // max_rpm, peak_rpm
+        81.0f, 51.0f, 63.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.34f,                                       // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        6000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 25: Executioner
+        16000.0f, 12000.0f,                                        // max_rpm, peak_rpm
+        150.0f, 100.0f, 150.0f,                                    // max_torque, idle_torque, redline_torque
+        2600.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 2.04f,                                       // nose_radius, tail_radius, wheelbase
+        0.17f, 0.0f, 0.78f,                                        // rider_x, rider_y, rider_height
+        4.6f, 1, 6,                                                // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        6000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 26: Hammerhead
+        16000.0f, 12000.0f,                                        // max_rpm, peak_rpm
+        150.0f, 100.0f, 150.0f,                                    // max_torque, idle_torque, redline_torque
+        2600.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 2.04f,                                       // nose_radius, tail_radius, wheelbase
+        0.17f, 0.0f, 0.78f,                                        // rider_x, rider_y, rider_height
+        4.6f, 1, 6,                                                // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 27: Police
+        8255.0f, 6400.0f,                                          // max_rpm, peak_rpm
+        66.0f, 40.0f, 56.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.2f,                                        // nose_radius, tail_radius, wheelbase
+        -0.06f, 0.0f, 0.55f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.57f, 1.772f, 1.38f, 1.17f, 1.0f, 0.8f},          // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 28: Police
+        9150.0f, 7000.0f,                                          // max_rpm, peak_rpm
+        73.0f, 46.0f, 57.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.34f,                                       // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.02f, 0.8f},      // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 29: Police
+        10000.0f, 8000.0f,                                         // max_rpm, peak_rpm
+        81.0f, 51.0f, 63.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.34f,                                       // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 30: Police
+        10800.0f, 8700.0f,                                         // max_rpm, peak_rpm
+        88.0f, 55.0f, 68.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.34f,                                       // nose_radius, tail_radius, wheelbase
+        -0.13f, 0.0f, 0.45f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 5,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+    { // 31: Police
+        11000.0f, 9000.0f,                                         // max_rpm, peak_rpm
+        90.0f, 56.0f, 70.0f,                                       // max_torque, idle_torque, redline_torque
+        1500.0f, 0.26f,                                            // max_braking_torque, max_braking_time
+        0.45f, 0.37f, 0.47f,                                       // cg_height, nose_height, tail_height
+        0.29f, 0.21f, 1.34f,                                       // nose_radius, tail_radius, wheelbase
+        -0.17f, 0.0f, 0.78f,                                       // rider_x, rider_y, rider_height
+        4.71f, 1, 6,                                               // reduction, min_gear, max_gear
+        {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.047f, 0.966f},   // gear_ratio: reverse, 1st - 6th
+        5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
+        150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
+        0.94247776f,                                               // unk84
+        1.0f,                                                      // max_slide_time
+    },
+};
+static BikeParams *s_bike_params = g_bike_param_table;
+
+// The bikes' bodies, by BIKE_KIND_. RR_bodyLoadParams multiplies the inertia by 1.4, 1.4 and 1.26 and works out
+// inv_inertia from it, so the ones here are not used. Each bike has two lines:
+//  mass, radius, max_radius, {inertia}, {inv_inertia}, friction_kind, drag_scale,
+//  {number of spheres, {the centres: middle, front, rear}, {their radii}}
+static BodyParams s_body_param_table[BIKE_KIND_COUNT] = {
+    { // 0: DuMoto 500
+        175.0f, 0.28f, 1.0f, {31.0f, 70.0f, 55.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.65f, 0.0f, -0.14f}, {-0.65f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 1: Firecracker 400
+        186.0f, 0.28f, 1.0f, {34.0f, 75.0f, 60.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.65f, 0.0f, -0.14f}, {-0.65f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 2: Firecracker 650
+        175.0f, 0.28f, 1.0f, {31.0f, 70.0f, 55.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.65f, 0.0f, -0.14f}, {-0.65f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 3: DuMoto 600
+        186.0f, 0.28f, 1.0f, {34.0f, 75.0f, 60.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.65f, 0.0f, -0.14f}, {-0.65f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 4: Firecracker 700
+        175.0f, 0.28f, 1.0f, {31.0f, 70.0f, 55.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.65f, 0.0f, -0.14f}, {-0.65f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 5: DuMoto 750
+        186.0f, 0.28f, 1.0f, {34.0f, 75.0f, 60.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.65f, 0.0f, -0.14f}, {-0.65f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 6: Firecracker 900
+        175.0f, 0.28f, 1.0f, {31.0f, 70.0f, 55.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.66f, 0.0f, -0.14f}, {-0.66f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 7: DuMoto 959
+        186.0f, 0.28f, 1.0f, {34.0f, 75.0f, 60.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.64f, 0.0f, -0.14f}, {-0.64f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 8: Firecracker 1300
+        175.0f, 0.28f, 1.0f, {31.0f, 70.0f, 55.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.65f, 0.0f, -0.14f}, {-0.65f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 9: DuMoto 1100
+        186.0f, 0.28f, 1.0f, {34.0f, 75.0f, 60.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.66f, 0.0f, -0.14f}, {-0.66f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 10: Unused
+        175.0f, 0.28f, 1.0f, {31.0f, 70.0f, 55.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.65f, 0.0f, -0.14f}, {-0.65f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 11: Unused
+        186.0f, 0.28f, 1.0f, {34.0f, 75.0f, 60.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.65f, 0.0f, -0.14f}, {-0.65f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 12: Rattler 600
+        227.0f, 0.28f, 1.1f, {38.0f, 92.0f, 74.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.68f, 0.0f, -0.14f}, {-0.68f, 0.0f, -0.16f}}, {0.3f, 0.32f, 0.22f}},
+    },
+    { // 13: Razorback 650
+        237.0f, 0.28f, 1.1f, {40.0f, 94.0f, 92.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.68f, 0.0f, -0.14f}, {-0.68f, 0.0f, -0.16f}}, {0.3f, 0.32f, 0.22f}},
+    },
+    { // 14: Rattler 800
+        227.0f, 0.28f, 1.2f, {38.0f, 92.0f, 74.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.73f, 0.0f, -0.14f}, {-0.73f, 0.0f, -0.16f}}, {0.3f, 0.32f, 0.22f}},
+    },
+    { // 15: Razorback 750
+        237.0f, 0.28f, 1.1f, {40.0f, 94.0f, 92.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.68f, 0.0f, -0.14f}, {-0.68f, 0.0f, -0.16f}}, {0.3f, 0.32f, 0.22f}},
+    },
+    { // 16: Rattler 950
+        227.0f, 0.28f, 1.2f, {38.0f, 92.0f, 74.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.78f, 0.0f, -0.14f}, {-0.78f, 0.0f, -0.16f}}, {0.3f, 0.32f, 0.22f}},
+    },
+    { // 17: Razorback 900
+        237.0f, 0.28f, 1.1f, {40.0f, 94.0f, 92.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.67f, 0.0f, -0.14f}, {-0.67f, 0.0f, -0.16f}}, {0.3f, 0.32f, 0.22f}},
+    },
+    { // 18: Rattler 1100
+        227.0f, 0.28f, 1.25f, {38.0f, 92.0f, 74.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.85f, 0.0f, -0.14f}, {-0.85f, 0.0f, -0.16f}}, {0.3f, 0.32f, 0.22f}},
+    },
+    { // 19: Razorback 1200
+        237.0f, 0.28f, 1.2f, {40.0f, 94.0f, 92.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.77f, 0.0f, -0.14f}, {-0.77f, 0.0f, -0.16f}}, {0.3f, 0.32f, 0.22f}},
+    },
+    { // 20: Rattler 1500
+        227.0f, 0.28f, 1.3f, {38.0f, 92.0f, 74.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.88f, 0.0f, -0.14f}, {-0.88f, 0.0f, -0.16f}}, {0.3f, 0.32f, 0.22f}},
+    },
+    { // 21: Razorback 1600
+        237.0f, 0.28f, 1.15f, {40.0f, 94.0f, 92.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.75f, 0.0f, -0.14f}, {-0.75f, 0.0f, -0.16f}}, {0.3f, 0.32f, 0.22f}},
+    },
+    { // 22: Unused
+        227.0f, 0.28f, 1.1f, {38.0f, 92.0f, 74.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.68f, 0.0f, -0.14f}, {-0.68f, 0.0f, -0.16f}}, {0.3f, 0.32f, 0.22f}},
+    },
+    { // 23: Scootster 125
+        100.0f, 0.24f, 0.9f, {22.0f, 48.0f, 34.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.6f, 0.0f, -0.14f}, {-0.6f, 0.0f, -0.16f}}, {0.25f, 0.27f, 0.22f}},
+    },
+    { // 24: DMG 750
+        206.0f, 0.28f, 1.0f, {36.0f, 79.0f, 63.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.67f, 0.0f, -0.14f}, {-0.67f, 0.0f, -0.16f}}, {0.3f, 0.32f, 0.22f}},
+    },
+    { // 25: Executioner
+        306.0f, 0.32f, 1.5f, {60.0f, 175.0f, 135.0f}, {1.0f, 1.0f, 1.0f}, 7, 0.2f,
+        {3, {{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, -0.14f}, {-1.0f, 0.0f, -0.16f}}, {0.35f, 0.36f, 0.35f}},
+    },
+    { // 26: Hammerhead
+        306.0f, 0.32f, 1.5f, {60.0f, 175.0f, 135.0f}, {1.0f, 1.0f, 1.0f}, 7, 0.2f,
+        {3, {{0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, -0.14f}, {-1.0f, 0.0f, -0.16f}}, {0.35f, 0.36f, 0.35f}},
+    },
+    { // 27: Police
+        206.0f, 0.28f, 1.0f, {36.0f, 79.0f, 63.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.6f, 0.0f, -0.14f}, {-0.6f, 0.0f, -0.16f}}, {0.25f, 0.27f, 0.22f}},
+    },
+    { // 28: Police
+        206.0f, 0.28f, 1.0f, {36.0f, 79.0f, 63.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.67f, 0.0f, -0.14f}, {-0.67f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 29: Police
+        206.0f, 0.28f, 1.0f, {36.0f, 79.0f, 63.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.67f, 0.0f, -0.14f}, {-0.67f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 30: Police
+        206.0f, 0.28f, 1.0f, {36.0f, 79.0f, 63.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.67f, 0.0f, -0.14f}, {-0.67f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+    { // 31: Police
+        206.0f, 0.28f, 1.0f, {36.0f, 79.0f, 63.0f}, {1.0f, 1.0f, 1.0f}, 7, 1.0f,
+        {3, {{0.0f, 0.0f, 0.0f}, {0.67f, 0.0f, -0.14f}, {-0.67f, 0.0f, -0.16f}}, {0.28f, 0.29f, 0.21f}},
+    },
+};
+static BodyParams *s_body_params = s_body_param_table;
+
+static f32 s_rpm_smoothing = 0.35f;
+static f32 s_rpm_max_step = 2000.0f;
+static f32 s_shift_rpm_kick = 1000.0f;
 
 f32 RR_bikeBrakeTorque(Bike *k) {
     f32 ret = 0.0f;
@@ -784,11 +1394,6 @@ void RR_bikeWheelStartSlide(BikeWheel *p) {
 }
 
 // Engine speed, the stall/restart timer, the drive state from the two wheels.
-extern f32 s_rpm_smoothing;
-extern f32 s_rpm_max_step;
-extern BikeParams *s_bike_params;   // s_bike_param_table
-extern BodyParams *s_body_params;   // by kind
-
 void RR_bikeUpdateState(Bike *k) {
     Body *b = &k->body;
     Vec3f push;

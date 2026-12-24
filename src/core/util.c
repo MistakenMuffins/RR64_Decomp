@@ -2,7 +2,7 @@
 #include "common.h"
 #include "core/util.h"
 
-extern u32 s_rand_seed;
+static u32 s_rand_seed = 1;
 
 s32 RR_signInt(s32 x) {
     s32 r = 1;

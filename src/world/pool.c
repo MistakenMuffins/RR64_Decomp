@@ -4,33 +4,33 @@
 #include "common.h"
 #include "ultra.h"
 #include "core/heap.h"
+#include "core/mem_layout.h"
 #include "menu/menu.h"
 #include "world/link.h"
 #include "world/pool.h"
 
-extern Bike *s_bike_pool;
-extern Rider *s_rider_pool;
-extern Prop *s_prop_pool;
-extern Traffic *s_traffic_pool;
 
-extern Bike *s_bike_free;   // the free lists
-extern Rider *s_rider_free;
-extern Prop *s_prop_free;
-extern Traffic *s_traffic_free;
-extern Obstacle *s_obstacle_free;
-extern Emitter *s_emitter_free;
-extern Particle *s_particle_free;
-
-extern s32 s_bike_used;     // entries in use
-extern s32 s_rider_used;
-extern s32 s_prop_used;
-extern s32 s_traffic_used;
-extern s32 s_obstacle_used;
-extern s32 s_emitter_used;
-
-extern Obstacle s_obstacle_pool[192];
-extern Emitter s_emitter_pool[10];
-extern Particle s_particle_pool[35];
+static s32 s_emitter_used = 0;
+s32 g_particle_used = 0;
+static s32 s_obstacle_used = 0;
+static Bike *s_bike_free = NULL; // the free lists
+static Rider *s_rider_free = NULL;
+static Prop *s_prop_free = NULL;
+static Traffic *s_traffic_free = NULL;
+static s32 s_bike_used = 0; // entries in use
+static s32 s_rider_used = 0;
+static s32 s_prop_used = 0;
+static s32 s_traffic_used = 0;
+static Emitter s_emitter_pool[10];
+static Emitter *s_emitter_free;
+static Obstacle s_obstacle_pool[192];
+static Prop *s_prop_pool;
+static Particle s_particle_pool[35];
+static Obstacle *s_obstacle_free;
+static Bike *s_bike_pool;
+static Traffic *s_traffic_pool;
+static Particle *s_particle_free;
+static Rider *s_rider_pool;
 
 void RR_poolsAlloc(void) {
     s_bike_pool = RR_heapAlloc(HEAP_GENERAL, g_bike_pool_size * sizeof(Bike));

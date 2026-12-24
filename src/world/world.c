@@ -70,32 +70,43 @@ extern TrackFile s_track_file_rom;  // cartridge addresses: the track file,
 extern u8 s_models_rom;             // the models (scalar u8: see -G1 in tools/egcs_cc.sh)
 extern u8 s_scenery_rom;            // and the scenery
 
-extern u32 s_world_updates[4];              // per view: updates done
-extern s32 s_model_count;                   // models in g_models
-extern u16 s_cell_loading;                  // set: a cell is being loaded
-extern f32 s_world_view_angle;              // direction the camera looks in
-extern s32 s_cells_behind;
-extern s32 s_cells_beside;
-extern u16 s_draw_collision;                // set: draw the cells from their collision triangles
-extern s32 s_model_group_sizes[];
-extern Mtx *s_cell_mtxs[2][4];              // cell matrices: buffer, view
-extern u16 s_in_cell_mtx;
-extern Gfx *s_cell_lists[CELL_LISTS];
-extern Vec3f s_world_origin;                // middle of the camera's cell
-extern s32 s_view_cell_x;                   // the camera's cell
-extern s32 s_view_cell_y;
-extern s32 s_shared_texture_count;
-extern u16 s_cell_waiting;                  // set while waiting for a cell to load
-extern TrackFile *s_track_file;
-extern SceneryFile *s_scenery_file;
-extern CellList s_view_cells[PHASES][4];
-extern s32 s_cell_mtx_view;                 // view and matrix buffer being drawn
-extern s32 s_cell_mtx_buffer;
-extern TrackFile *s_track_file_base;
-extern ModelFile *s_model_file;
-extern Node *s_model_nodes[];               // the models' node lists
-extern CellList *s_view_cells_now;          // the current view's
-extern Gfx *s_cell_list_ends[CELL_LISTS];   // the end commands of s_cell_lists
+static s32 s_unused_800A7700 = 0;
+static u32 s_world_updates[4] = {0, 0, 0, 0};    // per view: updates done
+static s32 s_model_count = 0;               // models in g_models
+static u16 s_cell_loading = 0;              // set: a cell is being loaded
+static f32 s_world_view_angle = 0.0f;       // direction the camera looks in
+static s32 s_cells_behind = 1;
+static s32 s_cells_beside = 2;
+static s32 s_unused_800A7728 = 4;
+static u16 s_draw_collision = 0;            // set: draw the cells from their collision triangles
+
+static Mtx *s_cell_mtxs[2][4];              // cell matrices: buffer, view
+static u16 s_in_cell_mtx;
+static Gfx *s_cell_lists[CELL_LISTS];
+static Vec3f s_world_origin;                // middle of the camera's cell
+static s32 s_view_cell_x;                   // the camera's cell
+static s32 s_view_cell_y;
+static s32 s_shared_texture_count;
+static u16 s_cell_waiting;                  // set while waiting for a cell to load
+static TrackFile *s_track_file;
+static SceneryFile *s_scenery_file;
+static CellList s_view_cells[PHASES][4];
+static s32 s_cell_mtx_view;                 // view and matrix buffer being drawn
+static s32 s_cell_mtx_buffer;
+static TrackFile *s_track_file_base;
+static ModelFile *s_model_file;
+static Node *s_model_nodes[376];            // the models' node lists
+static CellList *s_view_cells_now;          // the current view's
+static Gfx *s_cell_list_ends[CELL_LISTS];   // the end commands of s_cell_lists
+
+GridCell *g_grid_cells;
+SceneryCell *g_scenery_cells;
+s32 g_grid_width;
+s32 g_grid_sub_shift;
+s32 g_cell_size;
+s32 g_world_size;
+CacheEnt g_models[768];
+SharedTexture *g_shared_textures;
 
 void RR_cellDrawDirect(GridCellData *data);
 void RR_cellPartDraw(GridPart *part, u32 flags);
@@ -414,7 +425,7 @@ s32 RR_modelIndex(s32 group, s32 id) {
     s32 n = 0;
 
     for (i = 0; i < group; i++) {
-        n += s_model_group_sizes[i];
+        n += g_model_group_sizes[i];
     }
     return n + id;
 }

@@ -6,6 +6,7 @@
 
 extern f32 (*g_map_dots)[3];
 extern f32 g_track_map_angle_goal;  // heading that turns the middle of the route to a fixed side
+extern f32 g_track_map_angle;       // the map's heading now
 
 void RR_trackMapBuild(void);
 void RR_trackMapDraw(Vec3f *pos, Vec4f *q);

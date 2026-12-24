@@ -17,12 +17,22 @@
 #include "world/obj.h"
 #include "world/particle.h"
 
-// Struct fields, not plain globals: RR_riderEvent reads them after storing through r.
-typedef struct RiderTune {
-    f32 v;
-} RiderTune;
-extern RiderTune s_damage_x2_time;
-extern RiderTune s_damage_x4_time;
+s32 g_racer_skins[SKIN_COP_LAST + 1] = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+    10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+    20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+    30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
+    40, 41, 42, 43, 44,
+};
+
+// By PICKUP_: the seconds it lasts. Only the two damage ones are read.
+static f32 s_pickup_time[PICKUP_CHAIN + 1] = {
+    0.0f,
+    25.0f, // PICKUP_DOUBLE_DAMAGE
+    25.0f, // PICKUP_QUAD_DAMAGE
+    25.0f, // PICKUP_REPAIR
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // the weapons
+};
 
 void RR_bikeRiderGetOff(Bike *k, Rider *r);
 
@@ -939,11 +949,11 @@ s32 RR_riderEvent(Rider *r, s32 event) {
     switch (event) {
         case PICKUP_DOUBLE_DAMAGE:
             r->power_up = POWER_UP_DOUBLE_DAMAGE;
-            r->power_up_time = s_damage_x2_time.v;
+            r->power_up_time = s_pickup_time[PICKUP_DOUBLE_DAMAGE];
             break;
         case PICKUP_QUAD_DAMAGE:
             r->power_up = POWER_UP_QUAD_DAMAGE;
-            r->power_up_time = s_damage_x4_time.v;
+            r->power_up_time = s_pickup_time[PICKUP_QUAD_DAMAGE];
             break;
         case PICKUP_REPAIR:
             r->bike->health += 38.0f;

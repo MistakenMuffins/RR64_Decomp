@@ -8,10 +8,10 @@
 #include "gfx/view.h"
 #include "world/spawn.h"
 
-extern CullBox s_cull_box;  // the box around the triangle
-extern Vec3f s_cull_eye;
-extern Vec3f s_cull_far_right;
-extern Vec3f s_cull_far_left;
+static CullBox s_cull_box;              // the box around the triangle
+static Vec3f s_cull_eye;                // its corner at the eye
+static Vec3f s_cull_far_right;
+static Vec3f s_cull_far_left;
 
 // Works out the triangle (and the box around it) for basis i of the current view.
 void RR_cullSetup(s32 i) {

@@ -23,11 +23,13 @@
 #include "physics/body.h"
 #include "race/race_event.h"
 
-extern s16 s_stuck_checks[];
-extern f32 s_smooth_speed[];
-extern Vec2f s_smooth_accel[];
-extern f32 s_speed_smooth_time;
-extern f32 s_accel_smooth_time;
+static f32 s_speed_smooth_time = 2.0f;      // seconds
+static f32 s_accel_smooth_time = 0.3f;
+
+// By Racer.id.
+static s16 s_stuck_checks[MAX_RACERS];
+static f32 s_smooth_speed[MAX_RACERS];
+static Vec2f s_smooth_accel[MAX_RACERS];
 
 void RR_racerSmoothAccel(Vec2f *out, Racer *r);
 void RR_racerPredictPos(Racer *r, Vec2f *out, f32 t);

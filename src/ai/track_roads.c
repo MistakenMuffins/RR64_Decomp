@@ -11,20 +11,23 @@
 #include "core/load.h"
 #include "core/vec.h"
 
-extern TrackRoads *s_track_roads;
+static s32 s_road_end_count = 0;
+static s32 s_road_node_count = 0;
+static f32 s_unused_800A4F08[3] = {-3402.0f, 1006.0f, -0.78f};    // perhaps a place and a heading
+
+s16 *g_road_ends;
+PathNode *g_road_nodes;
 extern u8 s_track_roads_rom;    // cartridge address of the road network (scalar u8: see -G1 in tools/egcs_cc.sh)
-extern s32 s_road_end_count;
-extern s32 s_road_node_count;
 
 // Loads the road network.
 void RR_trackRoadsLoad(void) {
     TrackRoads *r;
     s32 *count;             // stepped past each count: only matches that way
 
-    if (s_track_roads == NULL) {
-        RR_loadAlloc(&s_track_roads, HEAP_TEXTURES, 0x10400, (u32)&s_track_roads_rom);
+    if (g_track_roads == NULL) {
+        RR_loadAlloc(&g_track_roads, HEAP_TEXTURES, 0x10400, (u32)&s_track_roads_rom);
     }
-    r = s_track_roads;
+    r = g_track_roads;
     count = &r->end_count;
     s_road_end_count = *count++;
     g_road_ends = r->ends;
@@ -35,9 +38,9 @@ void RR_trackRoadsLoad(void) {
 
 // Frees the road network.
 void RR_trackRoadsFree(void) {
-    if (s_track_roads != NULL) {
-        RR_heapFree(HEAP_TEXTURES, s_track_roads);
-        s_track_roads = NULL;
+    if (g_track_roads != NULL) {
+        RR_heapFree(HEAP_TEXTURES, g_track_roads);
+        g_track_roads = NULL;
     }
     s_road_end_count = 0;
     g_road_ends = NULL;

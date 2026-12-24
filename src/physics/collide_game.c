@@ -51,17 +51,15 @@ typedef struct WallList {
     s16 lists[3];
 } WallList;
 
-extern s32 s_moving_cell_count;     // squares used in s_moving_cells
-extern s32 s_static_cell_count;     // and in s_static_cells
-extern f32 s_jam_push_forward;
-extern f32 s_jam_push_up;
-extern f32 s_jam_pitch;
-extern f32 s_bump_min_impulse;      // weakest hit that counts between racers
-extern f32 s_attack_impulse_scale;
-extern void (*s_collide_handlers[][8])(void *a, void *b);
-extern CollideCell s_moving_cells[];
-extern CollideCell s_static_cells[];
-extern DfSub s_pickup_size;         // for the ones that set off a rider event: 4 across, 12 high
+static s32 s_moving_cell_count = 0; // squares used in s_moving_cells
+static s32 s_static_cell_count = 0; // and in s_static_cells
+static f32 s_jam_push_forward = 0.4f;
+static f32 s_jam_push_up = 0.165f;
+static f32 s_jam_pitch = 0.125f;
+static f32 s_bump_min_impulse = 100.0f; // weakest hit that counts between racers
+static f32 s_attack_impulse_scale = 0.15f;
+static CollideCell s_static_cells[36];
+static CollideCell s_moving_cells[133];
 
 void RR_attackHitRacer(Racer *a, Racer *b, f32 hit);
 void RR_racerRamRider(Racer *a, Racer *b, f32 hit);
@@ -503,6 +501,20 @@ void RR_collideTrafficProp(Traffic *v, Prop *p) {
     RR_collidePropTraffic(p, v);
 }
 
+// [type of a][type of b], by COLLIDE_TYPE_: 1 bike, 2 rider, 3 prop, 4 traffic. 0 and 5 - 7 are not used.
+static void (*s_collide_handlers[8][8])() = {
+    {RR_collideNone, RR_collideNone, RR_collideNone,
+     RR_collideNone, RR_collideNone},
+    {RR_collideNone, RR_collideBikeBike, RR_collideBikeRider,
+     RR_collideBikeProp, RR_collideBikeTraffic},
+    {RR_collideNone, RR_collideRiderBike, RR_collideRiderRider,
+     RR_collideRiderProp, RR_collideRiderTraffic},
+    {RR_collideNone, RR_collidePropBike, RR_collidePropRider,
+     RR_collidePropProp, RR_collidePropTraffic},
+    {RR_collideNone, RR_collideTrafficBike, RR_collideTrafficRider,
+     RR_collideTrafficProp, RR_collideNone},
+};
+
 void RR_collideGridsReset(void) {
     s_static_cell_count = 0;
     s_moving_cell_count = 0;
@@ -821,6 +833,9 @@ void RR_nearestRacersReset(void) {
         }
     }
 }
+
+// The size of the pickups that set off a rider event: 4 across, 12 high.
+static DfSub s_pickup_size = {{0}, 400, 400, 1200, 0, 0xDEAD};
 
 // Everything in the static grid against the placed objects of g_object_insts. One that sets off a rider
 // event (RR_riderTouchPickup) does so once and is removed.

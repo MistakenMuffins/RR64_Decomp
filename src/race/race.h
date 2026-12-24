@@ -113,7 +113,7 @@ typedef struct {
     s32 bike;
 } BikeForSale;
 
-// How the race about to start is set up (0x48 bytes, g_race_setup; s_level_races has the levels' races).
+// How the race about to start is set up (0x48 bytes, g_race_setup; g_level_races has the levels' races).
 typedef struct RaceSetup {
     s32 level;              // 0 - 4, then 5 scooters, 6 insanity, 7 cop mode
     u32 mode;               // 1 Thrash, 2 - 4 laps, 5 Ped Hunt, 6 Deathmatch, 7 Tag, 8 Cop Mode
@@ -122,7 +122,7 @@ typedef struct RaceSetup {
     s16 prize[8];           // money by place
     u8 pad1C[0xC];
     s32 type;               // which RacerProfile.type the computer riders come from
-    s16 count[8];           // racers per group, in the order of s_gang_order's row
+    s16 count[8];           // racers per group, in the order of g_gang_order's row
     f32 cops_per_km;        // how many the race puts on the road
     f32 traffic_per_km;
     f32 peds_per_km;

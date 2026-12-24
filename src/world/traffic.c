@@ -17,8 +17,9 @@
 #include "world/obj.h"
 #include "world/road.h"
 
-extern f32 s_walk_speeds[];         // walking speed, by Prop.walk_kind
-extern f32 s_walk_anim_speeds[];    // animation speed, by Prop.walk_kind
+// By Prop.walk_kind.
+static f32 s_walk_speeds[5] = {0.0f, 5.0f, 2.5f, 1.0f, 0.5f};
+static f32 s_walk_anim_speeds[5] = {1.0f, 1.5f, 1.0f, 1.0f, 1.0f};
 
 void RR_propContactForces(Prop *p) {
     Body *b = &p->body;

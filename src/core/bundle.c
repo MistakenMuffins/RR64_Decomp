@@ -60,11 +60,112 @@ typedef struct OpName {
     char *name;
 } OpName;
 
-extern s32 s_anim_load_bone;    // bones so far in the animation being loaded
-extern s32 s_weapon_anim_load_bone;
-extern OpName s_op_names[98];
-extern s32 s_weapon_anim_last;
-extern s32 s_lod_load_count;    // levels of detail so far
+static s32 s_anim_load_bone = 0;    // bones so far in the animation being loaded
+static s32 s_weapon_anim_load_bone = 0;
+
+// The object types' original names; the files in the ROM use the NODE_TYPE_ ones.
+static OpName s_op_names[] = {
+    {NODE_TYPE_NONE, "op_null"},
+    {0x02, "op_Polyset"},
+    {0x03, "op_Shape"},
+    {0x04, "op_Group"},
+    {0x05, "op_Entity"},
+    {0x06, "op_Group_Anim"},
+    {0x07, "op_Entity_Anim"},
+    {0x08, "op_Texture"},
+    {0x09, "op_Texture_Anim"},
+    {0x0A, "op_TextureBundle"},
+    {0x0B, "op_MingMesh"},
+    {0x0C, "op_PositionInterpolator"},
+    {0x0D, "op_OrientationInterpolator"},
+    {0x0E, "op_CoordinateInterpolator"},
+    {NODE_TYPE_POLYSET, "op_N64Polyset"},
+    {NODE_TYPE_SHAPE, "op_N64Shape"},
+    {NODE_TYPE_GROUP, "op_N64Group"},
+    {NODE_TYPE_ENTITY, "op_N64Entity"},
+    {0x14, "op_N64Group_Anim"},
+    {0x15, "op_N64Entity_Anim"},
+    {0x16, "op_N64Texture"},
+    {0x17, "op_N64Texture_Anim"},
+    {0x18, "op_N64TextureBundle"},
+    {NODE_TYPE_COL_GRID, "op_N64ColGrid"},
+    {0x3C, "op_N64Chunk"},
+    {0x3D, "op_N64TrackPolyset"},
+    {NODE_TYPE_WORLD, "op_N64World"},
+    {NODE_TYPE_WORLD_CHUNK, "op_N64WorldChunk"},
+    {NODE_TYPE_OBJECT_BUNDLE, "op_N64ObjectBundle"},
+    {NODE_TYPE_OBJECT, "op_N64Object"},
+    {NODE_TYPE_LOD_BUNDLE, "op_N64LODBundle"},
+    {NODE_TYPE_LOD, "op_N64LOD"},
+    {NODE_TYPE_ANIMATION_BUNDLE, "op_N64AnimationBundle"},
+    {NODE_TYPE_SPRITE_BUNDLE, "op_N64SpriteBundle"},
+    {0x46, "op_N64Sprite"},
+    {0x4C, "op_vColor"},
+    {0x4D, "op_vColorIndex"},
+    {0x4E, "op_vColorPerVertex"},
+    {0x4F, "op_vCoordinate"},
+    {0x50, "op_vIndexedFaceSet"},
+    {0x51, "op_vNormal"},
+    {0x52, "op_vTextureCoordinate"},
+    {0x53, "op_vAppearance"},
+    {0x54, "op_vTextureTransform"},
+    {0x55, "op_vMaterial"},
+    {0x56, "op_vNormalPerVertex"},
+    {0x57, "op_vBboxCenter"},
+    {0x58, "op_vBboxSize"},
+    {0x5A, "op_SFBool"},
+    {0x5B, "op_SFColor"},
+    {0x5C, "op_SFFloat"},
+    {0x5D, "op_SFImage"},
+    {0x5E, "op_SFInt32"},
+    {0x5F, "op_SFNode"},
+    {0x60, "op_SFRotation"},
+    {0x61, "op_SFString"},
+    {0x62, "op_SFTime"},
+    {0x63, "op_SFVec2f"},
+    {0x64, "op_SFVec3f"},
+    {0x65, "op_MFColor"},
+    {0x66, "op_MFFloat"},
+    {0x67, "op_MFInt32"},
+    {0x68, "op_MFNode"},
+    {0x69, "op_MFRotation"},
+    {0x6A, "op_MFString"},
+    {0x6B, "op_MFVec2f"},
+    {0x6C, "op_MFVec3f"},
+    {0x6D, "op_vcoordIndex"},
+    {0x6E, "op_vtexCoordIndex"},
+    {0x6F, "op_vnormalIndex"},
+    {0x70, "op_vSFVec3fPosition"},
+    {0x71, "op_vSFVec3fTranslation"},
+    {0x72, "op_vSFVec3fScale"},
+    {0x73, "op_vSFVec3fCenter"},
+    {0x74, "op_vSFVec2fTranslation"},
+    {0x75, "op_vSFVec2fScale"},
+    {0x76, "op_vSFVec2fCenter"},
+    {0x78, "op_vfRotation"},
+    {0x77, "op_vRotation"},
+    {0x79, "op_vScaleOrientation"},
+    {0x7A, "op_vUrl"},
+    {0x7B, "op_vDiffuseColor"},
+    {0x7C, "op_vTransparency"},
+    {0x7D, "op_vTimeSensor"},
+    {0x7E, "op_vKey"},
+    {0x7F, "op_vKeyValueCoordinate"},
+    {0x80, "op_vKeyValueRotation"},
+    {0x81, "op_vCycleInterval"},
+    {0x82, "op_vAxisOfRotation"},
+    {0x84, "op_sIndexOffsets"},
+    {0x85, "op_sCoordinate"},
+    {0x86, "op_sCoordOffset"},
+    {0x87, "op_sPsxCoordinate"},
+    {0x89, "op_nShapeNode"},
+    {0x8A, "op_nFaceNode"},
+    {0x8B, "op_nCoordInterpNode"},
+    {0x8C, "op_nPositionInterpNode"},
+    {0x8D, "op_nOrientationInterpNode"},
+};
+
+static s32 s_lod_load_count;        // levels of detail so far
 
 void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
     ObjRef *ref;
@@ -129,14 +230,14 @@ void RR_boneAnimBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
         case NODE_TYPE_ANIMATION:
             s_weapon_anim_load_bone = 0;
             g_anim_set = ((AnimObj *)obj)->set;
-            s_weapon_anim_last++;
+            g_weapon_anim_last++;
             RR_boneAnimBundleLoad((ModelObj *)((AnimObj *)obj)->bones, obj, depth + 1);
             break;
         case NODE_TYPE_BONE:
             cur = (AnimCursor *)obj;
-            g_weapon_anims[s_weapon_anim_last][s_weapon_anim_load_bone].cur = cur;
-            g_weapon_anims[s_weapon_anim_last][s_weapon_anim_load_bone].rot = cur->keys;
-            g_weapon_anims[s_weapon_anim_last][s_weapon_anim_load_bone].pos = (PosKey *)&cur->keys[cur->rot_count];
+            g_weapon_anims[g_weapon_anim_last][s_weapon_anim_load_bone].cur = cur;
+            g_weapon_anims[g_weapon_anim_last][s_weapon_anim_load_bone].rot = cur->keys;
+            g_weapon_anims[g_weapon_anim_last][s_weapon_anim_load_bone].pos = (PosKey *)&cur->keys[cur->rot_count];
             next = (ModelObj *)((u8 *)cur + (sizeof(AnimCursor) + cur->rot_count * sizeof(RotKey)
                                              + cur->pos_count * sizeof(PosKey)));
             s_weapon_anim_load_bone++;

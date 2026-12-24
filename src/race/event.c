@@ -2,8 +2,8 @@
 #include "common.h"
 #include "race/event.h"
 
-extern Event s_event_pool[20];
-extern Event *s_event_free;
+static Event *s_event_free = NULL;
+static Event s_event_pool[20];
 
 void RR_eventPoolReset(void) {
     s32 i;

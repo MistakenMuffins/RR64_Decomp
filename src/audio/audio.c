@@ -14,26 +14,36 @@
 
 void RR_romDma(u32 rom, u8 *ram, s32 size);
 
-extern MusSched s_audio_sched_hooks;    // scheduler hooks
-extern s32 s_audio_heap_used;           // what MusInitialize returned
-extern u8 *s_audio_heap;                // music heap
-extern s32 s_audio_heap_size;
+void RR_audioSchedInit(void);
+void RR_audioWaitRetrace(void);
+void RR_audioRunTask(MusTask *mt);
 
-extern SchedClient s_audio_sched_client;
-extern OSMesgQueue s_audio_retrace_queue;   // retrace messages
-extern OSMesgQueue s_audio_done_queue;      // audio task done
-extern OSMesg s_audio_retrace_msgs[];
-extern OSMesg s_audio_done_msgs[];
+static s32 s_audio_heap_used = 0;           // what MusInitialize returned
+static MusSched s_audio_sched_hooks = {
+    RR_audioSchedInit,
+    RR_audioWaitRetrace,
+    RR_audioRunTask,
+};
 
-extern u8 s_song_data1[];
-extern u8 s_song_data2[];
-extern u8 s_song_data3[];
-extern u8 s_song_data4[];
-extern u8 s_song_data5[];
-extern u8 s_song_data6[];
-extern u8 s_song_data7[];
-extern u8 s_fx_bank[];
-extern u8 s_sample_bank[];
+static SchedClient s_audio_sched_client;
+static s32 s_unused_800C0DA8[2];
+static OSMesgQueue s_audio_retrace_queue;   // retrace messages
+static s32 s_unused_800C0DC8[2];
+static OSMesgQueue s_audio_done_queue;      // audio task done
+static s32 s_unused_800C0DE8[2];
+static OSMesg s_audio_retrace_msgs[4];
+static OSMesg s_audio_done_msgs[4];
+u8 g_song_data1[0x100];
+u8 g_song_data2[0x100];
+u8 g_song_data3[0x100];
+u8 g_song_data4[0x100];
+u8 g_song_data5[0x100];
+u8 g_song_data6[0x100];
+u8 g_song_data7[0x100];
+static u8 s_fx_bank[0x2400];
+static u8 s_sample_bank[0xD800];
+static u8 *s_audio_heap;                    // music heap
+static s32 s_audio_heap_size;
 
 // ROM: the music library's sample pointer bank, its wave bank (passed as a ROM address),
 // the effect bank and seven songs. Each X_rom_end is the end of X_rom: the same
@@ -63,13 +73,13 @@ void RR_audioInit(void) {
     MusConfig config;
 
     RR_romDma((u32)s_sample_bank_rom, s_sample_bank, s_sample_bank_rom_end - s_sample_bank_rom);
-    RR_romDma((u32)s_song1_rom, s_song_data1, s_song1_rom_end - s_song1_rom);
-    RR_romDma((u32)s_song2_rom, s_song_data2, s_song2_rom_end - s_song2_rom);
-    RR_romDma((u32)s_song3_rom, s_song_data3, s_song3_rom_end - s_song3_rom);
-    RR_romDma((u32)s_song4_rom, s_song_data4, s_song4_rom_end - s_song4_rom);
-    RR_romDma((u32)s_song5_rom, s_song_data5, s_song5_rom_end - s_song5_rom);
-    RR_romDma((u32)s_song6_rom, s_song_data6, s_song6_rom_end - s_song6_rom);
-    RR_romDma((u32)s_song7_rom, s_song_data7, s_song7_rom_end - s_song7_rom);
+    RR_romDma((u32)s_song1_rom, g_song_data1, s_song1_rom_end - s_song1_rom);
+    RR_romDma((u32)s_song2_rom, g_song_data2, s_song2_rom_end - s_song2_rom);
+    RR_romDma((u32)s_song3_rom, g_song_data3, s_song3_rom_end - s_song3_rom);
+    RR_romDma((u32)s_song4_rom, g_song_data4, s_song4_rom_end - s_song4_rom);
+    RR_romDma((u32)s_song5_rom, g_song_data5, s_song5_rom_end - s_song5_rom);
+    RR_romDma((u32)s_song6_rom, g_song_data6, s_song6_rom_end - s_song6_rom);
+    RR_romDma((u32)s_song7_rom, g_song_data7, s_song7_rom_end - s_song7_rom);
     RR_romDma((u32)s_fx_bank_rom, s_fx_bank, s_fx_bank_rom_end - s_fx_bank_rom);
 
     if (g_low_memory) {

@@ -2,16 +2,22 @@
 // (0x8001B600 - 0x8001BCF0).
 #include "common.h"
 #include "core/heap.h"
+#include "core/mem_layout.h"
 #include "core/vec.h"
 #include "gfx/inst.h"
 #include "gfx/node.h"
 #include "gfx/view.h"
 #include "world/link.h"
 
-extern Inst *s_inst_pool;
-extern Inst *s_inst_free;
-extern s32 s_inst_used;
-extern Vec4f s_lod_offsets;
+static s32 s_inst_used = 0;
+static Inst *s_inst_pool = NULL;
+LodDists g_lod_dists = {
+    {25.0f, 225.0f, 400.0f, 1600.0f},   // 5, 15, 20 and 40, squared
+    {25.0f, -36.0f, 0.0f, -225.0f},     // riders
+};
+static Vec4f s_lod_offsets = {0.0f, 0.0f, 0.0f, 0.0f};      // added to g_lod_dists
+
+static Inst *s_inst_free;
 
 // Clears the pool and chains every entry onto the free list.
 

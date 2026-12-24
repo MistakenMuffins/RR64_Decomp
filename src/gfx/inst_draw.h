@@ -5,7 +5,7 @@
 #include "common.h"
 #include "gfx/model.h"
 
-extern Gfx g_scratch_gfx[];     // to measure a list
+extern Gfx g_scratch_gfx[2403]; // to measure a list
 
 void RR_instBuildLists(Inst *p, Inst *list);
 void RR_instDrawList(Inst *inst, u16 own_mtx);

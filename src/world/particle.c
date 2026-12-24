@@ -13,7 +13,25 @@
 #include "world/particle.h"
 #include "world/pool.h"
 
-extern ParticleKind s_particle_kinds[];
+Emitter *g_emitters = NULL;
+
+static ParticleKind s_particle_kinds[14] = {
+    // kind, what it turns into on the ground, gravity, drag, bounce
+    {PARTICLE_HIDDEN,    0,                  0.0f,  0.0f,   -1.0f},
+    {PARTICLE_CLOD,      PARTICLE_CLOD_PUFF, 14.0f, 0.99f,  1.5f},
+    {PARTICLE_CLOD_PUFF, PARTICLE_CLOD_PUFF, 0.0f,  0.96f,  -1.0f},
+    {PARTICLE_DUST,      PARTICLE_DUST,      0.0f,  0.96f,  -1.0f},
+    {PARTICLE_SMOKE,     PARTICLE_SMOKE,     0.0f,  0.96f,  -1.0f},
+    {PARTICLE_STONE,     0,                  7.0f,  0.97f,  1.0f},
+    {PARTICLE_WATER,     0,                  10.0f, 0.98f,  1.0f},
+    {PARTICLE_BARK,      PARTICLE_BARK,      14.0f, 0.99f,  1.5f},
+    {8,                  8,                  14.0f, 0.99f,  1.5f},
+    {PARTICLE_WOOD,      PARTICLE_WOOD,      0.0f,  0.99f,  -1.0f},
+    {PARTICLE_GRASS,     PARTICLE_GRASS,     5.0f,  0.97f,  -1.0f},
+    {PARTICLE_SPARK,     PARTICLE_SPARK,     0.0f,  0.99f,  -1.0f},
+    {PARTICLE_SPRAY,     PARTICLE_SPRAY,     0.0f,  0.999f, -1.0f},
+    {PARTICLE_TAZER,     PARTICLE_TAZER,     0.0f,  0.999f, -1.0f},
+};
 
 void RR_particleBounce(Particle *p, Emitter *f);
 

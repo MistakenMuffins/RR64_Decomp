@@ -22,9 +22,6 @@
 #include "race/race_load.h"
 #include "race/race_setup.h"
 
-extern s32 D_800A74C0[4];
-extern s32 D_800A74E0[4];
-
 // A camera mode with its distances ahead and behind swinging, and the C buttons moving g_camera_turn. Nothing calls it.
 void RR_cameraSwingUnused(s32 view) {
     Vec3f eye;
@@ -103,7 +100,7 @@ void RR_mainMenuEnter(void) {
 
 void RR_raceSetupEnter(void) {
     RR_screenReset();
-    D_800A66B4 = -1;
+    g_shop_bike_shown = -1;
     g_race_shown = -1;
     g_menu_up = 1;
 }
@@ -112,17 +109,17 @@ void RR_multiSetupEnter(void) {
     s32 i;
 
     RR_screenReset();
-    D_800A74C0[0] = -1;
-    D_800A74C0[1] = -1;
-    D_800A74C0[2] = -1;
-    D_800A74C0[3] = -1;
+    g_multi_bikes_shown[0] = -1;
+    g_multi_bikes_shown[1] = -1;
+    g_multi_bikes_shown[2] = -1;
+    g_multi_bikes_shown[3] = -1;
     g_race_shown = -1;
     for (i = 0; i < 4; i++) {
         if (i < g_multi_players) {
-            D_800A74E0[i] = 1;
+            g_multi_playing[i] = 1;
             g_pad_playing[i] = 1;
         } else {
-            D_800A74E0[i] = 0;
+            g_multi_playing[i] = 0;
             g_pad_playing[i] = 0;
         }
     }

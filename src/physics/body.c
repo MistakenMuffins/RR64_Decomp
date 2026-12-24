@@ -7,6 +7,55 @@
 #include "gfx/video.h"
 #include "physics/body.h"
 
+PhysTune g_physics = {
+    20.0f, 14.0f,   // gravity, air_gravity
+    3.25f, 0.225f,  // drag, drag_sq
+    // grip_friction and slide_friction. Of the kinds, 1 is riders and props, 2 - 6 are tires (better ones at higher
+    // levels, s_tire_kind in bike.c), 7 is bikes, vehicles and weapons.
+    {0.8f, 1.0f, 1.05f, 1.1f, 1.2f, 1.275f, 1.35f, 0.65f},
+    {0.5f, 0.6f, 0.7f, 0.76f, 0.82f, 0.88f, 0.94f, 0.5f},
+};
+
+// friction {gripping, sliding, rolling drag}, height, bounce
+SurfaceInfo g_surface_props[15] = {
+    {{ 1.0f,  1.0f,  0.0f},   0.0f,  1.0f}, // no triangle
+    {{ 1.0f,  1.0f,  0.0f},   0.0f,  1.0f}, // SURFACE_BUILDING
+    {{ 1.0f,  1.0f,  0.0f},   0.0f,  1.0f}, // SURFACE_FENCE_BRICK
+    {{ 1.0f,  1.0f,  0.0f},   0.0f,  1.0f}, // SURFACE_FENCE_METAL
+    {{ 1.0f,  1.0f,  0.0f},   0.0f,  1.0f}, // SURFACE_FENCE_WOOD
+    {{ 1.0f,  1.0f,  0.0f},   0.0f,  1.0f}, // SURFACE_ROAD
+    {{0.98f, 0.94f, 0.04f},   0.0f, 0.95f}, // SURFACE_SHOULDER_DIRT
+    {{0.98f, 0.94f, 0.04f},   0.0f,  0.9f}, // SURFACE_SHOULDER_GRASS
+    {{ 1.0f,  1.0f, 0.04f},   0.0f,  1.0f}, // SURFACE_SHOULDER_ROCK
+    {{0.67f, 0.62f, 0.15f},   0.0f, 0.85f}, // SURFACE_DIRT
+    {{0.67f, 0.62f, 0.15f},   0.0f,  0.8f}, // SURFACE_GRASS
+    {{0.98f, 0.96f, 0.15f},   0.0f,  1.0f}, // SURFACE_ROCK
+    {{ 1.0f,  1.0f, 0.15f},   0.0f,  1.0f}, // SURFACE_TREES
+    {{1.25f, 1.25f,  0.3f}, -0.25f, 0.75f}, // SURFACE_WATER
+    {{0.82f, 0.78f, 0.04f},   0.0f, 0.85f}, // SURFACE_DIRT_ROAD
+};
+
+// By PICKUP_, in the order of the constants.
+u16 g_item_sprites[PICKUP_CHAIN + 1] = {
+    0xFFFF, // none
+    UI_SPRITE_DOUBLE_DAMAGE,
+    UI_SPRITE_QUAD_DAMAGE,
+    UI_SPRITE_REPAIR,
+    UI_SPRITE_PICKUP_SPIKED_CLUB,
+    UI_SPRITE_PICKUP_LEAD_PIPE,
+    UI_SPRITE_PICKUP_BASEBALL_BAT,
+    UI_SPRITE_PICKUP_BATON,
+    UI_SPRITE_PICKUP_HAMMER,
+    UI_SPRITE_PICKUP_POOL_CUE,
+    UI_SPRITE_PICKUP_PIPE_WRENCH,
+    UI_SPRITE_PICKUP_BANANA,
+    UI_SPRITE_PICKUP_CATTLE_PROD,
+    UI_SPRITE_PICKUP_TAZER,
+    UI_SPRITE_PICKUP_MACE_SPRAY,
+    UI_SPRITE_PICKUP_NUNCHAKU,
+    UI_SPRITE_PICKUP_CHAIN,
+};
+
 void RR_bodyClearForces(Body *b) {
     RR_vec3Zero(&b->force);
     RR_vec3Zero(&b->torque);

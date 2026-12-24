@@ -11,9 +11,9 @@
 #include "world/spawn.h"
 #include "world/world.h"
 
-extern u16 s_profile_started;   // set once the first lap has started
-extern u32 s_profile_end;       // count at the end of the last lap
-extern u32 s_profile_start;     // count at its start
+static u16 s_profile_started = 0;   // set once the first lap has started
+static u32 s_profile_end = 0;       // count at the end of the last lap
+static u32 s_profile_start = 0;     // count at its start
 
 // CPU ticks since the previous call.
 u32 RR_profileLap(void) {

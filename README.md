@@ -16,6 +16,8 @@ with `python -I tools/progress.py`.
 
 - **Compiler found:** egcs 1.1.0 + SN Systems' `asn64` (see
   [docs/compiler.md](docs/compiler.md)).
+- **Data in C:** the game's variables and tables have their values in the C files
+  (see [docs/data.md](docs/data.md)).
 - **All of the game's code matches:** the game itself and its music and audio
   libraries are C in `src/` that compiles to the retail ROM, byte for byte.
 - **98.97% of the code is C**, not counting Nintendo's N64 OS library (libultra),

@@ -27,9 +27,7 @@ enum {
 
 extern u16 g_cheats[CHEAT_COUNT];           // 1: on
 extern u8 g_cheat_codes[CHEAT_COUNT][8];    // the codes, a bit a press
-extern DfEnt *g_road_object_defs[];         // the kinds of roadside objects and vehicles
 
-void RR_roadObjectDefsLoad(void);
 void RR_cheatInput(void);
 void RR_cheatCodeToText(u8 *code, u8 *text);
 

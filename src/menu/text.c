@@ -21,9 +21,10 @@ typedef struct QueuedText {
 
 typedef char QueuedText_size_check[(sizeof(QueuedText) == 0x58) ? 1 : -1];
 
-extern s32 s_text_count;
-extern u32 s_text_highlight_color;
-extern QueuedText s_text_queue[64];
+static s32 s_text_count = 0;
+static u32 s_text_highlight_color = 0;
+static QueuedText s_text_queue[64];
+
 
 // Empties the queue and works out this frame's highlight colour, a pulsing yellow.
 void RR_textQueueReset(void) {

@@ -17,4 +17,26 @@ void RR_statLinesReset(void);
 void RR_statsSoloDraw(f32 *x, f32 *y, s32 *line);
 void RR_statsAwardsDraw(f32 *x, f32 *y, s32 *line);
 
+// Called through g_state_table (core/state.c).
+void RR_raceSetupSingle(void);
+void RR_raceSetupMulti(void);
+void RR_raceKeepWeapons(void);
+void RR_raceStart(void);
+void RR_attractFinishEnter(void);
+void RR_raceFinish(void);
+void RR_raceTick(void);
+void RR_racePost(void);
+void RR_raceIntroPost(void);
+void RR_raceResultsPost(void);
+void RR_statsPost(void);
+void RR_wreckedCardEnter(void);
+void RR_bustedCardEnter(void);
+void RR_wreckedCardPost(void);
+void RR_bustedCardPost(void);
+void RR_attractLoadEnter(void);
+void RR_attractFinishExit(void);
+void RR_attractRacePost(void);
+void RR_titlePost(void);
+void RR_attractRaceEnter(void);
+
 #endif

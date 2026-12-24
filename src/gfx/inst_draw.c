@@ -12,9 +12,11 @@
 #include "gfx/view.h"
 #include "physics/bike.h"
 
-extern u32 s_inst_list_size_max;    // size of the longest list
-extern u16 s_inst_lists_shared;     // set: instances of the same model share their lists
-extern s32 s_inst_texture_count;    // textures in the list so far
+static u32 s_inst_list_size_max = 0;    // size of the longest list, in bytes
+static u16 s_inst_lists_shared = 1;     // set: instances of the same model share their lists
+
+static s32 s_inst_texture_count;        // textures in the list so far
+Gfx g_scratch_gfx[2403];                // to measure a list (2403: up to the next file's variables)
 
 // Loads the texture from segment 7 + slot.
 void RR_textureLoadSegment(Texture *tex, s32 slot, Gfx **gfx, s8 masks, s8 maskt) {

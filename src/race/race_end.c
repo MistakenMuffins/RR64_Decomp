@@ -19,15 +19,21 @@
 #include "race/race_frame.h"
 #include "race/race_load.h"
 #include "race/race_setup.h"
+#include "race/race_tables.h"
 
-extern u8 s_name_letter;            // first letter offered; never read
-extern f32 s_end_line_time;         // time between two lines of the screen
-extern s32 s_prize_money;           // prize money of the last race
-extern s32 s_consolation_prize;
-extern char *s_consolation_prizes[];
-extern s32 s_game_over_sounded;     // the sound has been started
-extern f32 s_opponent_skill_min;    // the least and the most it can be
-extern f32 s_opponent_skill_max;
+s32 g_race_index = 0;
+s32 g_race_shown = -1;
+f32 g_track_length = 0.0f;
+s32 g_name_index = 0;
+s32 g_cur_level = LEVEL_1;
+s32 g_grid_columns = 3;
+static f32 s_end_line_time = 0.8f;          // time between two lines of the screen
+static s32 s_consolation_prize = 0;
+static s32 s_prize_money = 0;               // prize money of the last race
+static s32 s_game_over_sounded = 0;         // the sound has been started
+static f32 s_opponent_skill_min = 0.3f;     // the least and the most it can be
+static f32 s_opponent_skill_max = 0.7f;
+static u8 s_name_letter = 0;                // first letter offered; never read
 
 // The bonus for what the racer did to the others.
 s16 RR_combatBonus(Racer *r) {
@@ -161,7 +167,7 @@ void RR_raceEndRender(void) {
         last = 2;
         if (!RR_lineWaiting(1)) {
             RR_textDraw("Received consolation prize:", 44.0f, 112.0f, g_menu_text_color, FONT_LARGE, 0.75f);
-            RR_textDraw(s_consolation_prizes[s_consolation_prize], 44.0f, 128.0f, g_money_color, FONT_LARGE, 1.0f);
+            RR_textDraw(g_consolation_prizes[s_consolation_prize], 44.0f, 128.0f, g_money_color, FONT_LARGE, 1.0f);
         }
     }
     if (!RR_lineWaiting(last)) {

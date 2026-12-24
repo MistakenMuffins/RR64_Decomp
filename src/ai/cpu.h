@@ -3,10 +3,14 @@
 
 // The computer riders: who takes part, and how they ride the path (cpu.c).
 #include "common.h"
+#include "ai/racer.h"
 #include "race/race.h"
 #include "world/road.h"
 
-extern Obstacle *g_next_obstacle[];     // per racer: the first one not passed yet
+// Per racer (Racer.id).
+extern PathPos g_racer_path_pos[];      // where it is on the path (Racer.path)
+extern RacerStatus g_racer_status[];    // Racer.status
+extern Obstacle *g_next_obstacle[];     // the first one not passed yet
 
 void RR_cpuPickRiders(RaceSetup *s, f32 a, f32 b, f32 c, s32 n);
 void RR_racerPickProfile(Racer *r, s32 type);

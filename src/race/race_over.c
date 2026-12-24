@@ -8,6 +8,8 @@
 #include "race/race_over.h"
 #include "race/race_setup.h"
 
+u16 g_pause_quit = 0;
+
 s32 RR_raceIsOver(void) {
     s32 over = 0;
 

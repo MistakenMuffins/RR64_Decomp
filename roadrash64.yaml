@@ -25,8 +25,8 @@ options:
   asm_inc_header: ".set noat\n.set noreorder\n\n"
   mips_abi_float_regs: o32
 
-  # SN's linker packed objects with 4-byte alignment, not splat's default 16.
-  subalign: 4
+  # Every piece starts right where the last one ends: a file's data can end on an odd half-word, with garbage behind it.
+  subalign: 1
 
   # This game's linker put .rodata before .text.
   section_order: [".rodata", ".text", ".data", ".bss"]
@@ -73,9 +73,10 @@ segments:
       - [0x1040, rodata]    # SN debug stub: jump table and end of the file's rodata ("\x07.40fake")
       - [0x1070, .rodata, gfx/video]
       - [0x11A4, rodata]    # three stray words (0x04000000, "\x07.35fake"): end of the video file's rodata
-      - [0x11B0, rodata]    # "Other Game" (used only from .data)
-      - [0x11BC, .rodata, core/pad]
-      - [0x11C0, rodata]
+      - [0x11B0, .rodata, core/pad]
+      - [0x11BF, rodatabin]    # one zero byte behind the last string
+      - [0x11C0, .rodata, core/bundle]    # the strings of s_op_names
+      - [0x1828, rodata]    # two stray words ("\x04.eos"): end of the bundle file's rodata
       - [0x1830, .rodata, menu/font]
       - [0x186C, rodata]    # one stray word: end of the font file's rodata
       - [0x1870, .rodata, gfx/model_draw]
@@ -108,7 +109,7 @@ segments:
       - [0x1B5C, rodata]    # one zero word: end of the link file's rodata
       - [0x1B60, .rodata, gfx/sprite]
       - [0x1C90, .rodata, menu/save]
-      - [0x1DB4, rodata]    # "ROAD RASH 64" (RR_saveWrite's) and the end of the save file's rodata
+      - [0x1DC1, rodatabin]    # the garbage behind it
       - [0x1DD0, .rodata, menu/frontend]
       - [0x4A0C, rodata]    # one stray word, "lMas": end of the front-end file's rodata; own piece so the next one is 8-aligned
       - [0x4A10, .rodata, race/hud]
@@ -132,7 +133,8 @@ segments:
       - [0x5920, .rodata, ai/racer]
       - [0x5950, .rodata, ai/path]
       - [0x59CC, rodata]    # one stray word ("\x04nod"): end of the path file's rodata
-      - [0x59D0, rodata]    # strings only ("Cop" .. "NUL") and a stray word: names for .data tables
+      - [0x59D0, .rodata, ai/gang]
+      - [0x5A4C, rodata]    # one stray word: end of the gang file's rodata
       - [0x5A50, .rodata, ai/cpu]
       - [0x5AD4, rodata]    # three stray words (0x96, 0x0D000800, 0x14000000): end of the cpu file's rodata
       - [0x5AE0, .rodata, ai/lane]
@@ -140,7 +142,8 @@ segments:
       - [0x5BB0, .rodata, ai/fight]
       - [0x5C50, .rodata, ai/pace]
       - [0x5CA8, rodata]    # two stray words (0x00940A00, 0x08001000): end of the pace file's rodata
-      - [0x5CB0, rodata]    # strings only ("END OF DATA MARKER", then first names): names for .data tables
+      - [0x5CB0, .rodata, ai/racer_profiles]    # the names
+      - [0x653D, rodatabin]    # three stray bytes ("ate"): end of the profile file's rodata
       - [0x6540, .rodata, audio/sfx]
       - [0x67FC, rodata]    # one stray word ("ated"): end of the sfx file's rodata
       - [0x6800, .rodata, audio/sound_event]
@@ -158,18 +161,16 @@ segments:
       - [0x6960, .rodata, race/race_anim]
       - [0x69E0, .rodata, gfx/camera]
       - [0x6BD4, rodata]    # three stray words (0x174, 0x2C000000, 0x96660000): end of the camera file's rodata
-      - [0x6BE0, rodata]
+      - [0x6BE0, .rodata, menu/player]
+      - [0x6D59, rodatabin]    # the garbage behind it
       - [0x6D60, .rodata, physics/collide_game]
-      - [0x6E60, rodata]    # strings only ("Cracked" .. "WT_NULL"): s_weapon_hit_words's, in the race event file's .data
-      - [0x6ED8, .rodata, race/race_event]
-      - [0x71B0, rodata]    # strings only ("Cruiser", "Sport"): names in the attack file's .data (D_800A54E4)
-      - [0x71C0, .rodata, physics/attack]
+      - [0x6E60, .rodata, race/race_event]
+      - [0x71B0, .rodata, physics/attack]
       - [0x73E4, rodata]    # three stray words (0x96, 0x0D00F600, 0x24000000): end of the attack file's rodata
-      - [0x73F0, rodata]
-      - [0x7484, .rodata, ai/route]    # its strings ("race0.nav" ..., used only from .data) are before it
+      - [0x73F0, .rodata, ai/route]
       - [0x7600, .rodata, race/race_frame]
-      - [0x7634, rodata]    # nine stray words: end of the race frame file's rodata
-      - [0x7658, .rodata, race/race_setup]
+      - [0x7634, rodata]    # three stray words: end of the race frame file's rodata
+      - [0x7640, .rodata, race/race_setup]
       - [0x7CAC, rodata]    # one stray word ("\nop_"): end of the race setup file's rodata
       - [0x7CB0, .rodata, menu/state_enter]
       - [0x7CDC, rodata]    # one stray word ("op_v"): end of the state_enter file's rodata
@@ -177,7 +178,7 @@ segments:
       - [0x7ECC, rodata]    # one stray word ("op_S"): end of the race end file's rodata
       - [0x7ED0, .rodata, race/race_load]
       - [0x7F88, rodata]    # two stray words (0, "\0\nop"): end of the race load file's rodata
-      - [0x7F90, rodata]    # strings only ("Cop Mode" .. "MT_NULL"): names for .data tables
+      - [0x7F90, .rodata, race/race_tables]
       - [0x7FE0, .rodata, race/race_over]
       - [0x8004, rodata]    # three stray words (0, "\nop_MFVe"): end of the race over file's rodata
       - [0x8010, .rodata, world/traffic]
@@ -242,6 +243,7 @@ segments:
       - [0x1CDC0, c, core/sched]
       - [0x1D444, textbin]    # 12 bytes, "ake\x04.eos" and a zero word: end of a file, not code
       - [0x1D450, c, world/link]
+      - [0x1D760, c, core/mem_layout]
       - [0x1DA78, textbin]    # 8 bytes, "5\0\0\0" and a word: end of a file, not code
       - [0x1DA80, c, gfx/sprite]
       - [0x202F4, textbin]    # 12 bytes, "aveTable_s\x0bA": end of a file, not code
@@ -322,7 +324,7 @@ segments:
       - [0x74DFC, textbin]    # 4 bytes (a zero word): end of the race over file, not code
       - [0x74E00, c, race/pause]
       - [0x74FB4, textbin]    # 12 bytes (0x00090008, 0, 0x00072E38): end of the pause file, not code
-      - [0x74FC0, c, core/code_74FC0]
+      - [0x74FC0, c, race/density]
       - [0x74FC8, textbin]    # 8 bytes: end of a file, not code
       - [0x74FD0, c, core/state_hooks]
       - [0x74FF4, textbin]    # 12 bytes (1, 0x00040000, 0xB50): end of a file, not code
@@ -339,7 +341,8 @@ segments:
       - [0x7AFD8, textbin]    # 8 bytes (0x000D0000, 5): end of the drafting file, not code
       - [0x7AFE0, c, world/world]
       - [0x7E4C4, textbin]    # 12 bytes (0x001800F0, 0, 0x0010735F): end of the world file, not code
-      - [0x7E4D0, c, menu/cheat]
+      - [0x7E4D0, c, world/road_object]
+      - [0x7E570, c, menu/cheat]
       - [0x7E888, textbin]    # 8 bytes, "\0\x0ce_mark": end of the cheat file, not code
       - [0x7E890, textbin]    # audio microcode for the RSP (used by libmus)
       - [0x7F4F0, textbin]    # rspboot, the RSP's boot code
@@ -375,7 +378,213 @@ segments:
       - [0x8A9D8, textbin]    # 8 bytes: end of a library file, not code (as code it branches into another piece)
       - [0x8A9E0, asm]
       - [0x9D740, data]
-      - { type: bss, vram: 0x800A98C0 }
+      - [0x9D790, .data, core/main]
+      - [0x9D794, data]
+      - [0x9D7A0, .data, gfx/video]
+      - [0x9D98A, databin]    # the garbage behind it
+      - [0x9D990, .data, core/pad]
+      - [0x9DA84, data]
+      - [0x9DA90, .data, core/load]
+      - [0x9DA96, databin]    # the garbage behind it
+      - [0x9DAA0, .data, core/bundle]
+      - [0x9DDB8, data]
+      - [0x9DDC0, .data, menu/font]
+      - [0x9E714, data]
+      - [0x9E720, .data, gfx/model_draw]
+      - [0x9E744, data]
+      - [0x9E750, .data, gfx/inst_draw]
+      - [0x9E756, databin]    # the garbage behind it
+      - [0x9E760, .data, core/profile]
+      - [0x9E76C, data]
+      - [0x9E780, .data, gfx/view]
+      - [0x9E7F0, .data, gfx/anim]
+      - [0x9E830, .data, core/util]
+      - [0x9E834, data]
+      - [0x9E840, .data, gfx/node]
+      - [0x9E84C, data]
+      - [0x9E850, .data, gfx/inst]
+      - [0x9E888, data]
+      - [0x9E8A0, .data, world/link]
+      - [0x9E8A8, data]
+      - [0x9E8B0, .data, gfx/sprite]
+      - [0x9E8C8, data]
+      - [0x9E8D0, .data, gfx/color]
+      - [0x9E8E2, databin]    # the garbage behind it
+      - [0x9E8F0, .data, menu/save]
+      - [0x9EA20, .data, audio/audio]
+      - [0x9EA30, .data, menu/frontend]
+      - [0x9FE58, data]
+      - [0x9FE60, .data, physics/body]
+      - [0x9FFFE, databin]    # the garbage behind it
+      - [0xA0000, .data, physics/rider]
+      - [0xA00F8, data]
+      - [0xA0100, .data, physics/bike]
+      - [0xA2014, data]
+      - [0xA2020, .data, world/pool]
+      - [0xA204C, data]
+      - [0xA2050, .data, world/spawn]
+      - [0xA2408, data]
+      - [0xA2410, .data, core/state]
+      - [0xA2D56, databin]    # the garbage behind it
+      - [0xA2D60, .data, physics/collide]
+      - [0xA2D8C, data]
+      - [0xA2D90, .data, core/game]
+      - [0xA2DA8, data]
+      - [0xA2DB0, .data, ai/racer]
+      - [0xA2DB8, data]
+      - [0xA2DC0, .data, ai/path]
+      - [0xA2DD8, data]
+      - [0xA2DE0, .data, ai/gang]
+      - [0xA30D0, .data, ai/fight]
+      - [0xA30D4, data]
+      - [0xA30E0, .data, ai/pace]
+      - [0xA30E4, data]
+      - [0xA30F0, .data, ai/fight_styles]
+      - [0xA405C, data]
+      - [0xA4060, .data, ai/racer_profiles]
+      - [0xA4980, .data, ai/drive_styles]
+      - [0xA4EC8, data]
+      - [0xA4ED0, .data, ai/pace_styles]
+      - [0xA5420, .data, audio/sfx]
+      - [0xA5428, data]
+      - [0xA5430, .data, audio/sound_event]
+      - [0xA5438, data]
+      - [0xA5440, .data, audio/music]
+      - [0xA5578, data]
+      - [0xA5580, .data, audio/sound_util]
+      - [0xA5AAA, databin]    # the garbage behind it
+      - [0xA5AB0, .data, race/track_map]
+      - [0xA5B00, .data, ai/track_roads]
+      - [0xA5B14, data]
+      - [0xA5B20, .data, core/game_thread]
+      - [0xA5B2A, databin]    # the garbage behind it
+      - [0xA5B30, .data, race/race_anim]
+      - [0xA5BA0, .data, gfx/camera]
+      - [0xA5ED4, data]
+      - [0xA5EE0, .data, menu/player]
+      - [0xA5F52, databin]    # the garbage behind it
+      - [0xA5F60, .data, physics/collide_game]
+      - [0xA608C, data]
+      - [0xA6090, .data, race/race_event]
+      - [0xA60CC, data]
+      - [0xA60D0, .data, physics/attack]
+      - [0xA7000, .data, ai/route]
+      - [0xA7148, data]
+      - [0xA7150, .data, race/race_frame]
+      - [0xA71EC, data]
+      - [0xA71F0, .data, race/race_setup]
+      - [0xA727B, databin]    # the garbage behind it
+      - [0xA7280, .data, race/race_end]
+      - [0xA72B0, .data, menu/shop_enter]
+      - [0xA7490, .data, race/race_load]
+      - [0xA7492, databin]    # the garbage behind it
+      - [0xA74A0, .data, race/race_tables]
+      - [0xA8084, data]
+      - [0xA8090, .data, race/race_over]
+      - [0xA8092, databin]    # the garbage behind it
+      - [0xA80A0, .data, race/pause]
+      - [0xA80A8, data]
+      - [0xA80B0, .data, race/density]
+      - [0xA80BC, data]
+      - [0xA80C0, .data, core/state_hooks]
+      - [0xA8138, data]
+      - [0xA8140, .data, world/traffic]
+      - [0xA8168, data]
+      - [0xA8170, .data, world/particle]
+      - [0xA828C, data]
+      - [0xA8290, .data, race/event]
+      - [0xA8294, data]
+      - [0xA82A0, .data, menu/text]
+      - [0xA82A8, data]
+      - [0xA82B0, .data, world/decal]
+      - [0xA82C0, .data, ai/draft]
+      - [0xA8300, .data, world/world]
+      - [0xA832E, databin]    # the garbage behind it
+      - [0xA8330, .data, world/road_object]
+      - [0xA834C, data]
+      - [0xA8350, .data, menu/cheat]
+      - [0xA83F4, data]
+      - { start: 0xAA490, type: .sdata, name: menu/frontend, linker_section_order: .data }    # its ""
+      - [0xAA491, databin]    # the garbage behind it
+      - { start: 0xAA4A0, type: .sdata, name: core/pad, linker_section_order: .data }    # 1-byte variables with a value
+      - [0xAA4A1, databin]    # the garbage behind it
+      - { start: 0xAA4B0, type: .sdata, name: race/race_end, linker_section_order: .data }    # 1-byte variables with a value
+      - [0xAA4B1, databin]    # the garbage behind it
+      - { start: 0xAA4C0, type: bss, vram: 0x800A98C0, name: bss_800A98C0 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800AA270, name: core/main }
+      - { start: 0xAA4C0, type: bss, vram: 0x800AC608, name: bss_800AC608 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800AC620, name: gfx/video }
+      - { start: 0xAA4C0, type: bss, vram: 0x800B08A8, name: bss_800B08A8 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800B08B0, name: core/pad }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800B0AD0, name: core/load }
+      - { start: 0xAA4C0, type: bss, vram: 0x800B1978, name: bss_800B1978 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800B1980, name: core/bundle }
+      - { start: 0xAA4C0, type: bss, vram: 0x800B1984, name: bss_800B1984 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800B1990, name: gfx/model_draw }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800B1A30, name: gfx/inst_draw }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800B6550, name: gfx/view }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800B74B0, name: gfx/anim }
+      - { start: 0xAA4C0, type: bss, vram: 0x800BAC88, name: bss_800BAC88 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800BAC90, name: gfx/cull }
+      - { start: 0xAA4C0, type: bss, vram: 0x800BACCC, name: bss_800BACCC }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800BACD0, name: gfx/node }
+      - { start: 0xAA4C0, type: bss, vram: 0x800BACDC, name: bss_800BACDC }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800BBCF0, name: gfx/inst }
+      - { start: 0xAA4C0, type: bss, vram: 0x800BBCF4, name: bss_800BBCF4 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800BBD80, name: core/sched }
+      - { start: 0xAA4C0, type: bss, vram: 0x800BBD84, name: bss_800BBD84 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800BBD90, name: world/link }
+      - { start: 0xAA4C0, type: bss, vram: 0x800BC994, name: bss_800BC994 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800BC9A0, name: core/mem_layout }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800BC9D0, name: gfx/sprite }
+      - { start: 0xAA4C0, type: bss, vram: 0x800C0434, name: bss_800C0434 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800C0440, name: menu/save }
+      - { start: 0xAA4C0, type: bss, vram: 0x800C0D98, name: bss_800C0D98 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800C0DA0, name: audio/audio }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D1118, name: bss_800D1118 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D1120, name: menu/frontend }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D13CC, name: bss_800D13CC }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D13D0, name: race/hud }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D13E0, name: bss_800D13E0 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D14D0, name: world/pool }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D37F8, name: bss_800D37F8 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D3800, name: world/spawn }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D4918, name: bss_800D4918 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D4920, name: ai/racer }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D49E8, name: bss_800D49E8 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D4A00, name: ai/cpu }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D5AD8, name: bss_800D5AD8 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D5AE0, name: audio/sfx }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D5AE4, name: bss_800D5AE4 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D5AF0, name: audio/sound_event }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D5BA4, name: bss_800D5BA4 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D5BB0, name: audio/music }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D5C70, name: audio/sound_util }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D67D0, name: race/track_map }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D6834, name: bss_800D6834 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D6840, name: ai/track_roads }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D6848, name: bss_800D6848 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D6880, name: gfx/camera }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D6A34, name: bss_800D6A34 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D6A40, name: menu/player }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D6B38, name: bss_800D6B38 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D6B40, name: physics/collide_game }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D75D0, name: ai/route }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D7DB0, name: race/race_setup }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D8508, name: bss_800D8508 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D8510, name: menu/shop_enter }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D8518, name: bss_800D8518 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D8520, name: race/race_load }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D8568, name: bss_800D8568 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D8570, name: race/race_tables }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D94C0, name: race/event }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D9650, name: menu/text }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800DAC50, name: world/decal }
+      - { start: 0xAA4C0, type: bss, vram: 0x800DACC8, name: bss_800DACC8 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800DACD0, name: world/world }
+      - { start: 0xAA4C0, type: bss, vram: 0x800DF208, name: bss_800DF208 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800DF210, name: world/road_object }
+      - { start: 0xAA4C0, type: bss, vram: 0x800DF6C4, name: bss_800DF6C4 }
 
   - name: assets
     type: bin

@@ -56,7 +56,7 @@ $(BUILD)/src/%.egcs.s: src/%.c $(HEADERS)
 	tools/egcs_cc.sh $< $@
 
 # sn_fixup.py also inlines INCLUDE_ASM functions from asm/nonmatchings/.
-$(BUILD)/src/%.sn.s: $(BUILD)/src/%.egcs.s tools/sn_fixup.py $(wildcard asm/nonmatchings/*/*/*.s)
+$(BUILD)/src/%.sn.s: $(BUILD)/src/%.egcs.s tools/sn_fixup.py symbol_addrs.txt $(wildcard asm/nonmatchings/*/*/*.s)
 	python3 tools/sn_fixup.py $< $@
 
 $(BUILD)/src/%.obj: $(BUILD)/src/%.sn.s

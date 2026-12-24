@@ -35,34 +35,119 @@ typedef struct NodeSet {
 
 void RR_skinFileInit(void);
 
-extern u32 s_sport_bike_roms[];
-extern u32 s_sport_bike_rom_ends[];
-extern u32 s_cop_bike_roms[];
-extern u32 s_cop_bike_rom_ends[];
-extern u32 s_special_bike_roms[];
-extern u32 s_special_bike_rom_ends[];
-extern u32 s_cruiser_bike_roms[];
-extern u32 s_cruiser_bike_rom_ends[];
-extern u16 s_skin_menu_models[];
-extern s32 s_decal_model_count;
-extern s32 s_weapon_model_count;
-extern s32 s_bike_model_index[];
-extern s16 s_menu_textures[4][4];
-extern s32 s_menu_texture_next;
-extern s32 s_menu_model_load_delay;
-extern s32 s_menu_model_free_delay;
-extern ModelObj *s_cruiser_bike_files[];
-extern TexEnt s_skin_textures[];
-extern NodeSet s_sport_bike_lods[];
-extern ModelObj *s_cop_bike_files[];
-extern void *s_skin_models[];
-extern ModelObj *s_sport_bike_files[];
-extern NodeSet s_special_bike_lods[];
-extern ModelObj *s_speedometer_models[];
-extern ModelObj *s_special_bike_files[];
-extern NodeSet s_cruiser_bike_lods[];
-extern SkinFile *s_skin_file_hdr;
-extern NodeSet s_cop_bike_lods[];
+Inst *g_bike_insts = NULL;
+Inst *g_rider_insts = NULL;
+Inst *g_prop_insts = NULL;
+Inst *g_traffic_insts = NULL;
+Inst *g_object_insts = NULL;
+
+// Cartridge addresses of the bikes' models and their ends, by s_bike_model_index.
+static u32 s_sport_bike_roms[10] = {
+    0xB00B7900, 0xB00BCDC0, 0xB00C21C0, 0xB00C72C0, 0xB00CCA40,
+    0xB00D1B40, 0xB00D6FC0, 0xB00DC640, 0xB00E18C0, 0xB00E8240,
+};
+static u32 s_sport_bike_rom_ends[10] = {
+    0xB00BCDC0, 0xB00C21C0, 0xB00C72C0, 0xB00CCA40, 0xB00D1B40,
+    0xB00D6FC0, 0xB00DC640, 0xB00E18C0, 0xB00E8240, 0xB00EF140,
+};
+static u32 s_cop_bike_roms[10] = {
+    0xB00EF140, 0xB00F5680, 0xB00FD2C0, 0xB0104F00, 0xB010CFC0,
+    0xB00FD2C0, 0xB00EF140, 0xB00F5680, 0xB00FD2C0, 0xB00FD2C0,
+};
+static u32 s_cop_bike_rom_ends[10] = {
+    0xB00F5680, 0xB00FD2C0, 0xB0104F00, 0xB010CFC0, 0xB01156C0,
+    0xB0104F00, 0xB00F5680, 0xB00FD2C0, 0xB0104F00, 0xB0104F00,
+};
+static u32 s_special_bike_roms[3] = {0xB01156C0, 0xB011AF80, 0xB0122580};
+static u32 s_special_bike_rom_ends[3] = {0xB011AF80, 0xB0122580, 0xB012A540};
+static u32 s_cruiser_bike_roms[11] = {
+    0xB012A540, 0xB012F980, 0xB0134E00, 0xB013A2C0, 0xB013F940,
+    0xB01448C0, 0xB0149880, 0xB014E8C0, 0xB0153740, 0xB01586C0,
+    0xB015D280,
+};
+static u32 s_cruiser_bike_rom_ends[11] = {
+    0xB012F980, 0xB0134E00, 0xB013A2C0, 0xB013F940, 0xB01448C0,
+    0xB0149880, 0xB014E8C0, 0xB0153740, 0xB01586C0, 0xB015D280,
+    (u32)&g_rider_anims_rom,
+};
+
+SkinRef g_skins[45] = {
+    // is_male, texture_set
+    // SKIN_SPORT_MALE_FIRST
+    {1, 0}, {1, 1}, {1, 2}, {1, 3}, {1, 4},
+    {1, 5}, {1, 6}, {1, 7}, {1, 41}, {1, 42},
+    // SKIN_SPORT_FEMALE_FIRST
+    {0, 33}, {0, 34}, {0, 35}, {0, 36}, {0, 37},
+    {0, 38}, {0, 39}, {0, 40}, {0, 8}, {0, 45},
+    // SKIN_CRUISER_MALE_FIRST
+    {1, 9}, {1, 10}, {1, 11}, {1, 12}, {1, 13},
+    {1, 14}, {1, 15}, {1, 16}, {1, 17}, {1, 46},
+    // SKIN_CRUISER_FEMALE_FIRST
+    {0, 18}, {0, 19}, {0, 20}, {0, 21}, {0, 22},
+    {0, 23}, {0, 24}, {0, 25}, {0, 26}, {0, 27},
+    // SKIN_COP_FIRST
+    {1, 28}, {1, 29}, {0, 30}, {0, 31}, {0, 32},
+};
+
+// By skin: which of the two sport riders the menus show (the cruiser ones have one each).
+static u16 s_skin_menu_models[45] = {
+    1, 0, 0, 1, 1, 1, 0, 0, 0, 1,    // SKIN_SPORT_MALE_FIRST
+    0, 1, 1, 0, 0, 0, 0, 1, 0, 0,    // SKIN_SPORT_FEMALE_FIRST
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1,    // SKIN_CRUISER_MALE_FIRST
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,    // SKIN_CRUISER_FEMALE_FIRST
+    0, 0, 0, 0, 0,                   // SKIN_COP_FIRST
+};
+
+static s32 s_decal_model_count = 0;
+static s32 s_unused_800A173C = 0;
+static s32 s_weapon_model_count = 0;    // then the speedometer's
+static s32 s_unused_800A1744 = 0;
+static s32 s_unused_800A1748 = 0;
+
+// By Bike.kind: which model of its range.
+static s32 s_bike_model_index[BIKE_KIND_COUNT + 1] = {
+    4, 5, 6, 7, 1, 2, 0, 3, 8, 9, 8, 9,     // BIKE_KIND_SPORT_FIRST
+    7, 4, 0, 8, 5, 6, 1, 3, 2, 9, 10, 10,   // BIKE_KIND_CRUISER_FIRST
+    0, 1, 2,                                // BIKE_KIND_SPECIAL_FIRST
+    4, 2, 1, 3, 0,                          // BIKE_KIND_POLICE_FIRST
+    0,
+};
+
+// The last textures (in s_skin_textures) loaded for each player's rider in the menus, -1: none.
+static s16 s_menu_textures[4][4] = {
+    {-1, -1, -1, -1},
+    {-1, -1, -1, -1},
+    {-1, -1, -1, -1},
+    {-1, -1, -1, -1},
+};
+static s32 s_menu_texture_next = 0;
+s32 g_skin_count = 0;
+static s32 s_menu_model_load_delay = 0;     // frames
+static s32 s_menu_model_free_delay = 5;
+
+SpawnPoint *g_spawn_points = NULL;
+s32 g_spawn_point_count = 0;
+
+// The files of the bikes in the race, and the models in them.
+static ModelObj *s_sport_bike_files[14];
+static ModelObj *s_cruiser_bike_files[14];
+static ModelObj *s_special_bike_files[14];
+static ModelObj *s_cop_bike_files[14];
+static NodeSet s_sport_bike_lods[14];
+static NodeSet s_cruiser_bike_lods[14];
+static NodeSet s_special_bike_lods[14];
+static NodeSet s_cop_bike_lods[14];
+
+static SkinFile *s_skin_file_hdr;
+static TexEnt s_skin_textures[272];
+static void *s_skin_models[18];     // the riders' bodies
+
+ModelObj *g_decal_model_file;
+ModelObj *g_decal_models[10];
+ModelObj *g_weapon_models[288];
+static ModelObj *s_speedometer_models[2];   // dial, needle
+Node *g_speedometer_dial;
+Node *g_speedometer_needle;
 
 void RR_mathInit(void) {
     RR_atanTableInit();

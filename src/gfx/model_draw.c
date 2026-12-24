@@ -28,13 +28,32 @@ typedef struct ModelLink {
     struct ModelLink *next; // 0x44
 } ModelLink;
 
-extern f32 s_ortho_near;
-extern f32 s_ortho_far;
-extern f32 s_item_glow_red;     // colour of the pickups
-extern f32 s_item_glow_green;
-extern f32 s_item_glow_blue;
-extern u16 s_in_skin_mtx;
-extern u16 s_in_model_mtx;
+u16 g_untextured_hidden = 0;            // set: parts without a texture get alpha 0; always 0 (inferred)
+static u16 s_unused_8009DB22 = 1;
+static s32 s_unused_8009DB24 = 128;
+static s32 s_unused_8009DB28 = 128;
+u8 *g_texture_loaded = NULL;            // texels loaded last
+static f32 s_ortho_near = 200.0f;
+static f32 s_ortho_far = -200.0f;
+static f32 s_item_glow_red = 0.0f;      // colour of the pickups, always changing
+static f32 s_item_glow_green = 0.0f;
+static f32 s_item_glow_blue = 0.0f;
+
+Mtx g_ortho_look_mtx;                   // identity
+Mtx g_ortho_proj_mtx;
+s32 g_tris_drawn;
+s32 g_combine_mode;                     // set last (0: none)
+static s32 s_unused_800B1A14;
+static s32 s_unused_800B1A24;
+static s16 s_unused_800B1A2C;
+
+// 1 while that is being done; never read.
+static u16 s_in_skin_mtx;
+static u16 s_in_model_mtx;
+static u16 s_in_bike_shadow_far;
+static u16 s_in_rider_shadow_far;
+static u16 s_in_bike_shadow;
+static u16 s_in_rider_shadow;
 
 void RR_mtxF2L(f32 mf[4][4], Mtx *m) {
     guMtxF2L(mf, m);
@@ -546,11 +565,6 @@ void RR_modelListDraw(ModelLink *p) {
         RR_modelDraw(p->model, 0);
     }
 }
-
-extern u16 s_in_bike_shadow_far;
-extern u16 s_in_rider_shadow_far;
-extern u16 s_in_bike_shadow;
-extern u16 s_in_rider_shadow;
 
 // Draws the shadows of each bike that is near and of its rider, but not on water. The second branch, for bikes with airborne_timer set, can never run: past base.z (400), the distance
 // is never below rider.x (25). Perhaps base.w (1600) was meant.

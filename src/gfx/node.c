@@ -1,6 +1,7 @@
 // Node pool and the node list built from a model's object tree (0x8001A610 - 0x8001B278).
 #include "common.h"
 #include "core/heap.h"
+#include "core/mem_layout.h"
 #include "core/vec.h"
 #include "gfx/node.h"
 #include "world/link.h"
@@ -19,12 +20,13 @@ void RR_xformBufInit(Xform *buf, s32 count);
 void RR_xformBufFill(ModelObj *obj, s32 depth, Xform *buf);
 void RR_nodeAssignXforms(Node *n, Xform *buf);
 
-extern Node *s_node_pool;
-extern s32 s_node_used;
-extern s32 s_xform_fill_count;
-extern Node *s_node_free;
-extern Node *s_node_list_last;
-extern Node *s_node_list_first;
+static Node *s_node_pool = NULL;
+static s32 s_node_used = 0;
+static s32 s_xform_fill_count = 0;
+
+static Node *s_node_free;
+static Node *s_node_list_last;
+static Node *s_node_list_first;
 
 s16 RR_nodeLink(Node *from, Node *to) {
     if (to != NULL) {

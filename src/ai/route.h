@@ -8,7 +8,10 @@
 #include "world/road.h"
 
 extern RaceState g_race;
+extern Route g_race_route;          // the race's own copy; g_race.route points to it
+extern RacerInfo g_racer_info[];    // per racer (Racer.info)
 extern s32 g_speed_class;
+extern s32 g_level_speed_class[];   // by level
 extern f32 g_class_top_speed[];     // by speed class
 extern u16 g_can_put_back;          // a racer may be put back on the road (one a frame)
 extern char g_place_names[][5];     // "1st" ... "13th" by place, then "Last"
@@ -17,6 +20,7 @@ extern char g_place_names[][5];     // "1st" ... "13th" by place, then "Last"
 extern Route *g_routes;
 extern s32 g_track_index;
 extern s32 g_race_track;
+extern char *g_track_name;          // as the menus show it
 extern PathNode *g_path_nodes;
 extern s32 g_path_node_count;
 
@@ -32,10 +36,6 @@ extern Obstacle *g_obstacles;
 extern s32 g_pickup_count;  // things to pick up (RR_instAddPickup): how many are left
 extern s32 g_pickup_max;    // most of them on the road at once
 extern s32 g_pickup_extra;  // how many may be put up during the race
-
-// Per view: loading track cells when a racer is put back on the road.
-extern u16 g_cells_load_skip[];     // leave out the next RR_worldUpdate
-extern u16 g_cells_load_ran[];      // the last one wasn't left out
 
 void RR_routesInit(RouteList *p);
 f32 RR_routeLength(Route *r);

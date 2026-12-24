@@ -5,6 +5,7 @@
 #include "ultra.h"
 #include "core/heap.h"
 #include "core/load.h"
+#include "core/main.h"
 #include "gfx/sprite.h"
 #include "gfx/video.h"
 #include "gfx/view.h"
@@ -40,19 +41,25 @@ typedef struct SpriteQueued {
     u16 screen_part;
 } SpriteQueued; // 0x4C
 
-extern f32 s_sprite_view_mtxs[][4][4];  // view * projection per view
-extern u16 s_sprite_counts[2];
-extern SpriteQueued s_sprite_queue[2][96];
-extern f32 s_sprite_viewport[4];
-extern SpriteLoad *s_sprite_loads;      // pending streamed loads
-extern u16 s_sprite_screen_part;        // RR_spriteRender's current render state
-extern u16 s_sprite_state_set;
-extern s32 s_sprite_render_mode;
-extern s32 s_sprite_combine_mode;
-extern s16 s_sprite_zbuffer;
-extern f32 s_sprite_depth_scale;        // depth scale of 3D sprites
-extern f32 s_sprite_shrink_rate;        // how fast SPRITE_FLAG_SHRINK sprites shrink with depth
-extern u16 s_sprite_mtx_ready[4];       // which of s_sprite_view_mtxs are set up this frame
+// RR_spriteRender's current render state.
+static u16 s_sprite_screen_part = 0;    // the scissor now set (SCREEN_PART_...)
+static u16 s_sprite_state_set = 0;      // 1: the state common to all sprites is set
+static s32 s_sprite_render_mode = 0;    // 1 - 5, 0: none
+static s32 s_sprite_combine_mode = 0;   // 1 - 6, 0: none
+static s16 s_sprite_zbuffer = -1;       // 1: on, 0: off, -1: not known
+
+static f32 s_sprite_depth_scale = 1.0f; // depth scale of 3D sprites
+static f32 s_sprite_shrink_rate = 0.98f;    // how fast SPRITE_FLAG_SHRINK sprites shrink with depth
+
+// The sprites of a frame, by frame buffer.
+static u16 s_sprite_counts[2];
+static SpriteQueued s_sprite_queue[2][96];
+
+static f32 s_sprite_view_mtxs[4][4][4]; // view * projection per view
+static u16 s_sprite_mtx_ready[4];       // which of s_sprite_view_mtxs are set up this frame
+static f32 s_unused_800C03E0[4][4];     // the size of one more matrix
+static f32 s_sprite_viewport[4];        // scale x/y, translation x/y in pixels
+static SpriteLoad *s_sprite_loads;      // pending streamed loads
 
 // The current view's viewport (scale x/y, translation x/y) in pixels.
 void RR_spriteLoadViewport(void) {

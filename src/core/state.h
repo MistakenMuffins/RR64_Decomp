@@ -39,4 +39,7 @@ void RR_stateRequest(s32 state);
 void RR_stateSetNext(s32 state);
 void RR_stateAdvance(void);
 
+// Called through g_state_table (core/state.c).
+void RR_stateTransitionPost(void);
+
 #endif

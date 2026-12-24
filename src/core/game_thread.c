@@ -9,6 +9,7 @@
 #include "core/game_thread.h"
 #include "core/heap.h"
 #include "core/load.h"
+#include "core/mem_layout.h"
 #include "core/pad.h"
 #include "gfx/camera.h"
 #include "gfx/inst.h"
@@ -21,9 +22,9 @@
 #include "world/spawn.h"
 #include "world/world.h"
 
-extern OSMesg s_pi_dma_msgs[1];
-extern Music s_music;
-extern Song s_songs[];
+static s32 s_unused_800A4F20 = 0;
+s32 g_split_screen = SPLIT_SCREEN_1_VIEW;
+u16 g_low_memory = 0;
 
 // ROM addresses of the UI sprite bank: header, then pixels and palettes.
 extern u8 s_ui_sprites_rom[];
@@ -39,7 +40,7 @@ void RR_gameThreadEntry(void *arg) {
     } else {
         g_low_memory = 0;
     }
-    osCreateMesgQueue(&g_pi_dma_queue, s_pi_dma_msgs, 1);
+    osCreateMesgQueue(&g_pi_dma_queue, g_pi_dma_msgs, 1);
     RR_heapResetAll();
     if (LOW_MEMORY) {
         RR_heapInit(HEAP_GENERAL, (HeapBlock *)0x800EA000, 0x1E8000, 64);
@@ -82,7 +83,7 @@ void RR_gameThreadEntry(void *arg) {
     RR_instPoolInit();
     RR_soundEventPoolInit();
     g_sound_events = RR_soundEventListInit();
-    RR_musicInit(&s_music, s_songs);
+    RR_musicInit(&g_music, g_songs);
     RR_musicPlay();
     RR_orthoInit(1.0f);
     while (1) {

@@ -11,32 +11,40 @@
 #include "menu/save.h"
 #include "menu/text.h"
 
-extern char s_str_pak_erase_note[];
-extern char s_str_pak_note_name[];
-extern char s_str_pak_not_found[];
-extern char s_str_pak_insert[];     // "Please insert Controller Pak"
-extern char s_str_pak_a_retry[];
-extern char s_str_pak_b_continue[];
-extern char s_str_pak_new_found[];
-extern char s_str_pak_is_corrupted[];
-extern char s_str_pak_a_repair[];
-extern s32 s_pak_repair_timer;      // frames left to show the repair's result
-extern s32 s_save_state[6];         // SAVE_SLOT_...
-extern s32 s_pak_menu_cursor;
-extern s32 s_pak_menu_deleting;     // delete prompt open (0x8000: A still held from opening it)
-extern s32 s_pak_menu_top;          // first line shown
-extern s32 s_pak_max_files;
-extern s32 s_pak_menu_wait;         // 1 until the menu has seen a frame without input
-extern u8 s_pak_buffer[0x100];
-extern s32 s_pak_errs[16];
-extern s32 s_pak_file_count;
-extern s32 s_pak_free;
-extern s32 s_pak_our_files;
-extern PfsState s_pak_states[16];
-extern u16 s_pak_scanned;           // 1 once the pak's files have been read
-extern s32 s_pak_missing_timer;     // frames left to show "No Controller Pak Found" after a retry
-extern PlayerInfo s_save_slots[6];
-extern char s_str_pak_game_name[];  // "ROAD RASH 64"
+static char s_str_pak_erase_note[] = "Erase Game Note";
+static char s_str_pak_note_name[] = "Game Note Name";
+static char s_str_pak_not_found[] = "No Controller Pak Found";
+static char s_str_pak_insert[] = "Please insert Controller Pak";
+static char s_str_pak_a_retry[] = "A-Button to Retry";
+static char s_str_pak_b_continue[] = "B-Button to continue";
+static char s_str_pak_new_found[] = "New Controller Pak Found";
+static char s_str_pak_a_refresh[] = "A-Button to Refresh";           // not used
+static char s_str_pak_erase_error[] = "Error Erasing Game Note";     // not used
+static char s_str_pak_is_corrupted[] = "Controller Pak is Corrupted";
+static char s_str_pak_a_repair[] = "A-Button to Repair";
+static char s_str_pak_a_continue[] = "A-Button to continue";         // not used
+
+static s32 s_pak_repair_timer = 0;  // frames left to show the repair's result
+static s32 s_save_state[6] = {
+    SAVE_SLOT_FREE, SAVE_SLOT_FREE, SAVE_SLOT_FREE, SAVE_SLOT_FREE, SAVE_SLOT_FREE, SAVE_SLOT_FREE,
+};
+
+static s32 s_pak_menu_cursor;
+static s32 s_pak_menu_deleting;     // delete prompt open (0x8000: A still held from opening it)
+u16 g_pak_pages_full;
+s32 g_pak_error[4];
+static s32 s_pak_menu_top;          // first line shown
+static s32 s_pak_max_files;
+static s32 s_pak_menu_wait;         // 1 until the menu has seen a frame without input
+static u8 s_pak_buffer[0x100];
+static s32 s_pak_errs[16];
+static s32 s_pak_file_count;
+static s32 s_pak_free;
+static s32 s_pak_our_files;
+static PfsState s_pak_states[16];
+static u16 s_pak_scanned;           // 1 once the pak's files have been read
+static s32 s_pak_missing_timer;     // frames left to show "No Controller Pak Found" after a retry
+static PlayerInfo s_save_slots[6];
 
 s32 RR_saveChecksum(PlayerInfo *s) {
     s32 *p = (s32 *)s;
@@ -439,7 +447,7 @@ s32 RR_saveWrite(s32 slot, PlayerInfo *data) {
         } else {
             s_pak_scanned = 1;
             s_pak_our_files = 0;
-            RR_pakNameFromAscii((u8 *)s_str_pak_game_name, game_name, 0xD);
+            RR_pakNameFromAscii((u8 *)"ROAD RASH 64", game_name, 0xD);
             ext[0] = slot + 0x1A;
             for (i = 0; i < s_pak_max_files; i++) {
                 if (s_pak_errs[i] == PAK_OK && s_pak_states[i].company_code == COMPANY_CODE &&

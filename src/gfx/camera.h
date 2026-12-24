@@ -5,22 +5,24 @@
 #include "common.h"
 #include "gfx/model.h"
 
-extern s32 g_camera_mode[];     // per view: CAMERA_MODE_ number
+extern s32 g_camera_mode[4];    // per view: CAMERA_MODE_ number
 extern s32 g_attract_camera;    // index in g_attract_camera_modes
-extern s32 g_attract_camera_modes[];
+extern s32 g_attract_camera_modes[2];
 extern Vec3f g_pack_center;     // middle of the racers
+extern f32 g_pack_center_weight;    // weight of g_pack_center so far
 extern Vec3f g_scene_origin;    // origin the scene is drawn from
 extern f32 g_draw_distance;
 extern f32 g_draw_distance_min;
+extern void (*g_state_camera_setups[GAME_STATE_COUNT])(void);   // sets up the cameras when a state starts
 
 // The chase camera, mostly per view: where it is and where it looks.
 extern Vec3f g_camera_at;               // looked at
-extern Vec3f g_camera_eye_dirs[];       // direction to the eye
-extern Vec3f g_camera_look_dirs[];      // direction looked in
-extern Vec4f g_camera_eye_rots[];
-extern Vec4f g_camera_look_rots[];
+extern Vec3f g_camera_eye_dirs[4];      // direction to the eye
+extern Vec3f g_camera_look_dirs[4];     // direction looked in
+extern Vec4f g_camera_eye_rots[4];
+extern Vec4f g_camera_look_rots[4];
 extern Vec3f g_camera_turn;
-extern f32 g_camera_follow_rates[];     // how fast it follows (0 - 1)
+extern f32 g_camera_follow_rates[4];    // how fast it follows (0 - 1)
 extern f32 g_camera_yaw_per_lean;
 extern f32 g_camera_pitch_per_slope;
 
@@ -33,8 +35,8 @@ extern f32 g_camera_raise[4];           // raised to clear the ground
 extern f32 g_camera_back_scales[4];     // pulled in to clear the ground (1: not)
 
 // Set with the C buttons.
-extern f32 g_camera_pitches[];
-extern u16 g_camera_adjusted[];
+extern f32 g_camera_pitches[4];
+extern u16 g_camera_adjusted[4];
 
 void RR_cameraUpdate(s32 view);
 void RR_cameraUpdateDirs(s32 view);

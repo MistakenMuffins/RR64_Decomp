@@ -11,10 +11,9 @@
 #include "core/vec.h"
 #include "race/race_load.h"
 
-extern f32 s_player_shout_time;     // when RR_sfxPlayerCopShout last played
-extern f32 s_engine_start_length;   // how long an engine's starting sound lasts
-extern f32 s_siren_volume;
-extern EngineSfx *s_engine_sfx[];   // by Bike.kind
+static f32 s_player_shout_time = 0.0f;      // when RR_sfxPlayerCopShout last played
+static f32 s_engine_start_length = 1.2f;    // how long an engine's starting sound lasts
+static f32 s_siren_volume;
 
 void RR_sfxCopShoutStop(Rider *a, Rider *r);
 
@@ -416,7 +415,7 @@ s32 RR_sfxCrashScenery(Bike *k, f32 hit) {
 // The tyres of a rolling bike, by surface. 1 while it's to be heard.
 s32 RR_sfxRoll(Bike *k) {
     SfxSlot *slot = &g_sfx_slots[k->racer->id][SFX_ROLL];
-    EngineSfx *e = s_engine_sfx[k->kind];
+    EngineSfx *e = g_engine_sfx[k->kind];
     u16 surface = k->obj[BIKE_POINT_BODY].surface;
     f32 pitch;
     f32 vol;
@@ -501,7 +500,7 @@ s32 RR_sfxRoll(Bike *k) {
 // The engine of a player's bike: the starting sound, then idling, pulling or coasting.
 s32 RR_sfxEngine(Bike *k) {
     SfxSlot *slot = &g_sfx_slots[k->racer->id][SFX_ENGINE];
-    EngineSfx *e = s_engine_sfx[k->kind];
+    EngineSfx *e = g_engine_sfx[k->kind];
     f32 vol;
     f32 pan;
     s32 priority;
@@ -671,7 +670,7 @@ void RR_sfxCopShoutStop(Rider *a, Rider *r) {
 
 s32 RR_sfxScrape(Bike *k) {
     SfxSlot *slot = &g_sfx_slots[k->racer->id][SFX_SCRAPE];
-    EngineSfx *e = s_engine_sfx[k->kind];
+    EngineSfx *e = g_engine_sfx[k->kind];
     f32 vol;
     f32 pan;
     s32 priority;

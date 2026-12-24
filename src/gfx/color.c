@@ -4,13 +4,17 @@
 #include "gfx/color.h"
 #include "gfx/video.h"
 
-extern s16 s_env_r;
-extern s16 s_env_g;
-extern s16 s_env_b;
-extern s16 s_prim_r;
-extern s16 s_prim_g;
-extern s16 s_prim_b;
-extern s16 s_prim_a;
+u16 g_geom_lighting = 0;                // geometry mode bit
+static s16 s_unused_8009DCD2 = 0;
+
+// The env and prim colours set last.
+static s16 s_env_r = 255;
+static s16 s_env_g = 255;
+static s16 s_env_b = 255;
+static s16 s_prim_r = 0;
+static s16 s_prim_g = 0;
+static s16 s_prim_b = 0;
+static s16 s_prim_a = 0;
 
 void RR_envColorSet(u8 *c) {
     Gfx *g;

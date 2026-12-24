@@ -2,19 +2,93 @@
 // other, and moves the volume towards the level the current game state wants.
 #include "common.h"
 #include "libmus.h"
+#include "audio/audio.h"
 #include "audio/sound.h"
 #include "core/state.h"
 #include "core/util.h"
 #include "gfx/video.h"
 
-extern StateVolume s_music_state_levels[];
+// In the order before the shuffle. The second number is never read.
+Song g_songs[] = {
+    {g_song_data1, 20.0f},
+    {g_song_data2, 20.0f},
+    {g_song_data4, 20.0f},
+    {g_song_data3, 20.0f},
+    {g_song_data5, 20.0f},
+    {g_song_data6, 20.0f},
+    {g_song_data7, 20.0f},
+    {NULL, -1.0f},
+};
 
 // What the target volume was last worked out for.
-extern s32 s_music_last_state;      // g_state
-extern s32 s_music_last_in_game;    // g_music_volume_race
-extern s32 s_music_last_elsewhere;  // g_music_volume_menu
-extern s32 s_music_last_muted;      // Music.muted
-extern Music *s_music_ptr;
+static StateVolume s_music_state_levels[58] = {
+    {0, 4},
+    {GAME_STATE_TITLE, MUSIC_LEVEL_INTRO},
+    {2, 4},
+    {3, 4},
+    {4, 4},
+    {5, 4},
+    {6, 4},
+    {7, 4},
+    {GAME_STATE_ATTRACT_LOAD, MUSIC_LEVEL_INTRO},
+    {GAME_STATE_ATTRACT_RACE, MUSIC_LEVEL_INTRO},
+    {GAME_STATE_ATTRACT_COUNTDOWN, MUSIC_LEVEL_INTRO},
+    {GAME_STATE_ATTRACT_FINISH, MUSIC_LEVEL_INTRO},
+    {12, MUSIC_LEVEL_MENU},
+    {13, MUSIC_LEVEL_RACE},
+    {14, MUSIC_LEVEL_RACE},
+    {15, MUSIC_LEVEL_MENU},
+    {16, 4},
+    {GAME_STATE_SINGLE_LOAD, MUSIC_LEVEL_MENU},
+    {GAME_STATE_SINGLE_RACE, MUSIC_LEVEL_RACE},
+    {GAME_STATE_SINGLE_COUNTDOWN, MUSIC_LEVEL_RACE},
+    {GAME_STATE_SINGLE_FINISH, MUSIC_LEVEL_MENU},
+    {GAME_STATE_SINGLE_STATS, 4},
+    {GAME_STATE_LEVEL_LOAD, MUSIC_LEVEL_MENU},
+    {GAME_STATE_LEVEL_RACE, MUSIC_LEVEL_RACE},
+    {GAME_STATE_LEVEL_COUNTDOWN, MUSIC_LEVEL_RACE},
+    {GAME_STATE_LEVEL_FINISH, MUSIC_LEVEL_MENU},
+    {GAME_STATE_LEVEL_STATS, 4},
+    {GAME_STATE_MULTI_LOAD, MUSIC_LEVEL_MENU},
+    {GAME_STATE_MULTI_RACE, MUSIC_LEVEL_RACE},
+    {GAME_STATE_MULTI_COUNTDOWN, MUSIC_LEVEL_RACE},
+    {GAME_STATE_MULTI_FINISH, MUSIC_LEVEL_MENU},
+    {GAME_STATE_MULTI_STATS, 4},
+    {GAME_STATE_MAIN_MENU, MUSIC_LEVEL_INTRO},
+    {GAME_STATE_RACE_SETUP, MUSIC_LEVEL_MENU},
+    {GAME_STATE_GAME_SELECT, MUSIC_LEVEL_MENU},
+    {GAME_STATE_MULTI_SETUP, MUSIC_LEVEL_MENU},
+    {36, 4},
+    {37, 4},
+    {38, 4},
+    {39, 4},
+    {40, 4},
+    {41, 4},
+    {42, 4},
+    {43, 4},
+    {GAME_STATE_NAME_ENTRY, MUSIC_LEVEL_MENU},
+    {GAME_STATE_GANG_SHOP, MUSIC_LEVEL_MENU},
+    {GAME_STATE_BIKE_SHOP, MUSIC_LEVEL_MENU},
+    {GAME_STATE_RACE_SELECT, MUSIC_LEVEL_MENU},
+    {GAME_STATE_WRECKED_BILL, 4},
+    {GAME_STATE_WRECKED_CARD, 4},
+    {GAME_STATE_BUSTED_FINE, 4},
+    {GAME_STATE_BUSTED_CARD, 4},
+    {GAME_STATE_NOT_QUALIFIED, MUSIC_LEVEL_MENU},
+    {GAME_STATE_QUALIFIED, MUSIC_LEVEL_MENU},
+    {GAME_STATE_GAME_OVER, 4},
+    {GAME_STATE_LEVEL_WELCOME, MUSIC_LEVEL_MENU},
+    {GAME_STATE_CODE_REWARD, MUSIC_LEVEL_MENU},
+    {GAME_STATE_COUNT, 4},
+};
+static s32 s_music_last_state = 58; // g_state
+static s32 s_music_last_in_game = -1; // g_music_volume_race
+static s32 s_music_last_elsewhere = -1; // g_music_volume_menu
+static s32 s_music_last_muted = -1; // Music.muted
+static Music *s_music_ptr;
+Music g_music;
+s32 g_music_volume_menu;
+s32 g_music_volume_race;
 
 void RR_musicSetTarget(Music *m);
 

@@ -20,6 +20,7 @@ typedef char Decal_size_check[(sizeof(Decal) == 0x34) ? 1 : -1];
 
 extern Decal *g_decals;         // the list, newest first
 extern Decal *g_decal_oldest;   // its oldest entry
+extern Decal *g_decal_drawn;    // the one being drawn
 extern Node *g_bike_shadows[];  // per racer
 extern Node *g_rider_shadows[];
 

@@ -8,7 +8,7 @@
 #include "core/sched.h"
 #include "gfx/video.h"
 
-extern s32 s_retrace_count;
+static s32 s_retrace_count;
 
 void RR_schedRetraceThread(void *arg);
 void RR_schedAudioThread(void *arg);

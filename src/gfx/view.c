@@ -2,6 +2,7 @@
 #include "common.h"
 #include "ultra.h"
 #include "core/game_thread.h"
+#include "core/main.h"
 #include "core/quat.h"
 #include "core/state.h"
 #include "core/vec.h"
@@ -14,26 +15,50 @@ typedef struct ViewCamera {
     Vec3f up;
 } ViewCamera; // 0x24
 
-extern u16 s_view_dirty;    // set to force a re-layout
-extern s32 s_view_width;
-extern s32 s_view_height;
-extern f32 s_view_scale_x;  // x scale of the current view
-extern f32 s_view_scale_y;
-extern s32 s_view_x;        // x offset
-extern s32 s_view_y;        // y offset
-extern f32 s_view_near;
-extern f32 s_view_far;
-extern f32 s_view_aspect;
-extern ViewCamera s_view_cameras[];
+s32 g_view_layout = -1;                 // SPLIT_SCREEN_ number; two views are two rows
+s32 g_view_current = -1;
+s32 g_view_count = -1;
+s32 g_view_cols[3] = {1, 1, 2};         // by layout
+s32 g_view_rows[3] = {1, 2, 2};
+static u16 s_view_dirty = 1;            // set to force a re-layout
+s32 g_view_camera = 0;                  // view whose camera is being set up or culled against
 
-extern f32 s_persp_norm_scale;
-extern u32 s_mtx_count_max;     // most matrices used in any frame
+// By basis: VIEW_BASIS_TRACK, NEAR, FAR.
+f32 g_view_far_scales[3] = {4.0f, 100.0f, 10.0f};           // the scale it is drawn in
+static f32 s_view_far_scales_inverse[3] = {0.25f, 0.01f, 0.1f};     // 1 / that; unused
 
-extern f32 s_view_fov_scales[];
-extern u16 s_in_look_at;
-extern u16 s_in_perspective;
-extern s32 s_view_right;    // right edge of the current view
-extern s32 s_view_bottom;
+f32 g_view_fov = 70.0f;                 // field of view (degrees)
+static f32 s_view_near = 1.0f;
+static f32 s_view_far = 500.0f;
+static f32 s_view_aspect = 4.0f / 3.0f;
+s32 g_view_mtx_buffer = 0;              // frame buffer the matrices were built for
+static f32 s_view_fov_scales[3] = {1.0f, 1.0f, 1.0f};       // by basis
+static f32 s_persp_norm_scale = 1.0f;
+static u32 s_mtx_count_max = 0;         // most matrices used in any frame
+s32 g_view_basis_loaded = -1;           // basis whose matrices are loaded, -1: none
+
+Mtx *g_mtx_pool[2];                     // matrix pool per frame buffer
+
+// Matrices: by view, basis and frame buffer.
+Mtx g_view_proj_mtxs[4][3][2];
+Mtx g_view_look_mtxs[4][3][2];
+u16 g_persp_norms[4][3][2];             // perspective normalisation
+
+ViewBasis g_view_bases[4][3];           // by view and basis
+static ViewCamera s_view_cameras[4];
+static s32 s_view_width;                // of every view
+static s32 s_view_height;
+
+// The current view.
+static f32 s_view_scale_x;              // 1 / columns
+static f32 s_view_scale_y;
+static s32 s_view_x;                    // its edges
+static s32 s_view_y;
+static s32 s_view_right;
+static s32 s_view_bottom;
+
+static u16 s_in_look_at;                // 1 during guLookAt; never read
+static u16 s_in_perspective;            // 1 during guPerspective; never read
 
 void RR_viewSetLayout(s32 layout) {
     s32 w;

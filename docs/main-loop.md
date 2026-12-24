@@ -61,7 +61,7 @@ frame's logic. In the port, the render thread can become an ordinary function ca
 1. Calls `from.exit()`.
 2. Resets the state timers.
 3. Sets `g_state = to`.
-4. Calls `s_state_camera_setups[to]()`.
+4. Calls `g_state_camera_setups[to]()`.
 5. Calls `to.enter()`.
 
 A state asks for a change by writing `s_state_next`. Some targets detour through
@@ -99,7 +99,7 @@ the card), 52 not qualified, 53 qualified, 54 game over, 55 level welcome, 56 ch
 Every race state draws with `RR_raceRender` and moves everything with `RR_raceUpdate`. Those two are the core of the
 game.
 
-### Camera set-up (`s_state_camera_setups`)
+### Camera set-up (`g_state_camera_setups`)
 
 | Function | States |
 | --- | --- |

@@ -13,7 +13,7 @@
 #include "physics/body.h"
 #include "race/race_frame.h"
 
-extern f32 s_pack_gap_factor;
+static f32 s_pack_gap_factor = 0.45f;
 
 f32 RR_cpuAheadThrottle(Racer *r);
 f32 RR_cpuPackSpeed(Racer *r);

@@ -4,8 +4,7 @@
 egcs writes a few GNU-as/ELF-only directives that asn64 rejects:
   .version / .type / .size / .ident     dropped
   duplicate `func:` label (before .ent)  second copy dropped
-  .local X + .comm X,n,a                 -> .lcomm X,n   (what SN's own cc1n64 writes)
-  .comm X,n,a                            -> .comm X,n
+  .lcomm X,n / .comm X,n                 -> a label in .bss, in the ROM's order (see bss_section)
   .include "asm/nonmatchings/..."       inlined, converted from splat's GNU syntax
                                          (INCLUDE_ASM; see convert_splat below)
   .include "include/labels.inc"          dropped (GNU-as macros)
@@ -94,9 +93,38 @@ def string_bytes(body: str) -> list[int]:
     return out
 
 
+def bss_section(variables: list[tuple[str, int, bool]]) -> list[str]:
+    """The uninitialised variables, sorted by their address in symbol_addrs.txt.
+
+    The order in the C file can't give the ROM's: SN's linker placed them by a hash, and egcs writes them in
+    order of first declaration, headers' `extern`s included. A name with an address in it (s_unused_800D1234)
+    needs no entry; one without an address stays behind the variable before it.
+    asn64's .lcomm aligns 9 bytes and up to 16; the ROM aligns 2 bytes to 2, up to 4 to 4, larger to 8.
+    """
+    if not variables:
+        return []
+    addrs = {}
+    with open(os.path.join(ROOT, "symbol_addrs.txt"), encoding="utf-8") as f:
+        for m in re.finditer(r"^(\w+) = 0x(\w+);", f.read(), re.M):
+            addrs[m.group(1)] = int(m.group(2), 16)
+    keyed, last = [], 0
+    for name, size, is_global in variables:
+        base = re.sub(r"\.\d+$", "", name)                  # a function's own static: name.12
+        m = re.search(r"_(80[0-9A-F]{6})$", base)
+        last = addrs.get(base) or (int(m.group(1), 16) if m else last)
+        keyed.append((last, name, size, is_global))
+    out = ["\t.section\t.bss"]
+    for _, name, size, is_global in sorted(keyed, key=lambda k: k[0]):
+        align = 0 if size < 2 else 1 if size == 2 else 2 if size <= 4 else 3
+        out += [f"\t.align\t{align}"] + ([f"\t.globl\t{name}"] if is_global else [])
+        out += [f"{name}:", f"\t.space\t{size}"]
+    return out
+
+
 def fixup(text: str) -> str:
     seen_labels: set[str] = set()
     local_syms: set[str] = set()
+    bss: list[tuple[str, int, bool]] = []
     out: list[str] = []
     for line in text.splitlines():
         s = line.strip()
@@ -123,18 +151,17 @@ def fixup(text: str) -> str:
         if m:
             local_syms.add(m.group(1))
             continue
-        m = re.match(r"\.comm\s+(\w+)\s*,\s*(\d+)(?:\s*,\s*\d+)?$", s)
+        m = re.match(r"\.(l?comm)\s+([\w.]+)\s*,\s*(\d+)(?:\s*,\s*\d+)?$", s)
         if m:
-            name, size = m.groups()
-            directive = ".lcomm" if name in local_syms else ".comm"
-            out.append(f"\t{directive}\t{name},{size}")
+            kind, name, size = m.groups()
+            bss.append((name, int(size), kind == "comm" and name not in local_syms))
             continue
         if re.match(r"^[A-Za-z_]\w*:$", s):
             if s in seen_labels:
                 continue
             seen_labels.add(s)
         out.append(line)
-    return "\n".join(out) + "\n"
+    return "\n".join(out + bss_section(bss)) + "\n"
 
 
 if __name__ == "__main__":

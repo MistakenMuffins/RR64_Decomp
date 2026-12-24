@@ -13,16 +13,19 @@
 #include "world/obj.h"
 #include "world/world.h"
 
-extern s32 s_map_dot_total;         // dots on the whole map
-extern s32 s_map_dot_count;
-extern Vec3f s_map_start;
-extern Vec3f s_map_finish;
-extern f32 s_map_pos_scale;         // how much of the model's position is added
-extern f32 s_map_units_xy;          // track units per map unit, x and y
-extern f32 s_map_units_z;           // and height
-extern Vec3f s_map_offset;          // offset before turning
-extern Vec3f s_map_offset_turned;   // offset after turning
-extern RacerInfo s_map_walker;      // walks along the path
+static s32 s_map_dot_total = 0;             // dots on the whole map
+static s32 s_map_dot_count = 0;
+f32 (*g_map_dots)[3] = NULL;
+static Vec3f s_map_start = {0.0f, 0.0f, 0.0f};
+static Vec3f s_map_finish = {0.0f, 0.0f, 0.0f};
+static f32 s_map_pos_scale = 0.04f;         // how much of the model's position is added
+static f32 s_map_units_xy = 890.0f;         // track units per map unit, x and y
+static f32 s_map_units_z = 220.0f;          // and height
+static Vec3f s_map_offset = {2.0f, -3.0f, 0.0f};        // offset before turning
+static Vec3f s_map_offset_turned = {0.0f, 0.0f, 2.0f};  // offset after turning
+f32 g_track_map_angle_goal = 0.0f;
+f32 g_track_map_angle = 0.0f;
+static RacerInfo s_map_walker;              // walks along the path
 
 // Builds the race's path and starts the map: the first dot, start and finish.
 void RR_trackMapBuild(void) {

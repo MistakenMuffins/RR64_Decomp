@@ -6,8 +6,10 @@
 
 extern s32 g_pause_player;
 extern u16 g_pause_resume;  // carry on
-extern u16 g_pause_quit;    // quit the race
 
 u16 RR_pauseUpdate(void);   // returns whether the race is paused
+
+// Called through g_state_table (core/state.c).
+void RR_raceSetupPost(void);
 
 #endif

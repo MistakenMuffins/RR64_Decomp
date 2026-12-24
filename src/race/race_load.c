@@ -15,8 +15,8 @@
 #include "race/track_map.h"
 #include "world/world.h"
 
-extern u16 s_race_loaded;
-extern Route s_race_route;
+static u16 s_race_loaded = 0;
+RaceSetup g_race_setup;
 
 void RR_raceLoadUpdate(void) {
     if (g_state_frames == 9) {
@@ -76,10 +76,10 @@ void RR_raceLoadEnter(void) {
     RR_trackRoadsLoad();
     s_race_loaded = 0;
     g_track_index = g_race_track;
-    s_race_route = g_routes[g_race_track];
-    g_race.route = &s_race_route;
+    g_race_route = g_routes[g_race_track];
+    g_race.route = &g_race_route;
     g_race.reverse = 0;
-    g_race.end = RR_roadNodeNearest(&s_race_route.finish, &g_race.finish_dir);
+    g_race.end = RR_roadNodeNearest(&g_race_route.finish, &g_race.finish_dir);
     g_race.finish_t = RR_roadNodeT(&g_race.route->finish, g_race.end, g_race.finish_dir);
     g_race.time = 0.0f;
     g_race.over_time = 0.0f;

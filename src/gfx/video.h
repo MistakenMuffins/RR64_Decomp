@@ -24,7 +24,6 @@ extern s32 g_black_frames;          // frames left to stay black
 // The frame's display list.
 extern void *g_gfx_lists[2];    // per frame buffer
 extern s32 g_gfx_buffer;        // the one in use
-extern ViewportList *g_frame_gfx;
 extern Gfx *g_gfx_head;         // next free command
 extern u32 g_mtx_count;         // matrices used this frame
 extern s32 g_frames_to_skip;    // frames whose display list isn't sent
@@ -39,6 +38,7 @@ extern f32 g_frame_vblanks;
 extern OSMesgQueue g_render_go_queue;       // game thread to render thread: go
 extern OSMesgQueue g_render_done_queue;     // render thread to game thread: done
 extern OSMesgQueue g_pi_dma_queue;          // PI DMA done
+extern OSMesg g_pi_dma_msgs[1];
 
 void RR_videoInit(void);
 void RR_renderThreadStart(void);

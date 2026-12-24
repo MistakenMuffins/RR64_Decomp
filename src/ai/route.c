@@ -30,17 +30,57 @@
 #include "world/spawn.h"
 #include "world/world.h"
 
-extern f32 s_put_back_speed_step;
-extern s32 s_turn_count;            // turns noted
-extern f32 s_turn_dist[];           // per junction: distance along the route
-extern f32 s_turn_angle[];          // how far the route turns there
-extern s32 s_turn_kind[];           // and which kind of turn that is
-extern f32 s_put_back_finish_gap;   // stay this far short of the finish
-extern f32 s_put_back_racer_gap;    // and this far behind the racer ahead
-extern s32 s_obstacle_count;
-extern s32 s_obstacles_wanted;
-extern f32 s_way_angle[];           // per view: which way the course goes from the rider's heading
-extern s32 s_route_count;
+Obstacle *g_obstacles = NULL;
+static s32 s_obstacle_count = 0;
+static s32 s_obstacles_wanted = 0;
+s32 g_pickup_count = 0;
+s32 g_pickup_max = 0;
+s32 g_pickup_extra = 0;
+s32 g_speed_class = 0;
+s32 g_level_speed_class[15] = {
+    0, 1, 2, 3, 4, 5, 6, 7,     // LEVEL_1 to LEVEL_COP_MODE
+    0, 1, 2, 3, 4, 5, 6,        // the arenas
+};
+f32 g_class_top_speed[8] = {57.0f, 62.0f, 67.0f, 72.0f, 77.0f, 30.0f, 100.0f, 77.0f};
+u16 g_can_put_back = 0;
+static s32 s_turn_count = 0;                // turns noted
+static f32 s_way_angle[4] = {0.0f, 0.0f, 0.0f, 0.0f};   // per view: which way the course goes from the rider's heading
+char g_place_names[14][5] = {
+    "1st ", "2nd ", "3rd ", "4th ", "5th ", "6th ", "7th ", "8th ", "9th ", "10th", "11th", "12th", "13th", "Last",
+};
+s32 g_track_index = 0;
+s32 g_race_track = 0;
+static s32 s_unused_800A64E0 = 0;
+static s32 s_unused_800A64E4 = 0;
+char *g_track_name = "foobarfoobarfoobarfoobar";    // the front end writes the name over these letters
+static s32 s_unused_800A64EC = 0;
+static s32 s_unused_800A64F0 = 1;
+static s32 s_unused_800A64F4 = 0;
+// Nothing uses these.
+static char *s_route_file_names[10] = {
+    "race0.nav", "race1.nav", "race2.nav", "race3.nav", "race4.nav",
+    "race5.nav", "race6.nav", "race7.nav", "race8.nav", "race9.nav",
+};
+static s32 s_route_count = -1;
+Route *g_routes = NULL;
+s32 g_traffic_count = 0;
+s32 g_police_car_count = 0;
+static f32 s_put_back_speed_step = 3.5f;
+static f32 s_unused_800A6534 = 200.0f;
+static f32 s_put_back_finish_gap = 20.0f;   // stay this far short of the finish
+static f32 s_put_back_racer_gap = 10.0f;    // and this far behind the racer ahead
+s32 g_path_node_count = 0;
+PathNode *g_path_nodes = NULL;
+
+static s32 s_turn_kind[10];                 // per junction: TURN_KIND_ number
+static f32 s_turn_dist[10];                 // its distance along the route
+static f32 s_turn_angle[10];                // and how far the route turns there
+RaceState g_race;
+Route g_race_route;
+Traffic *g_traffic_order[20];
+ScorePos g_score_order[14];
+TrackPos g_race_order[14];
+RacerInfo g_racer_info[14];
 
 s32 RR_roadNodeNext(s32 road, s32 node, s32 dir, s32 *step, s32 *road_out, s32 *dir_out);
 f32 RR_pathDistance(PathNode *nodes, s32 node, f32 t);

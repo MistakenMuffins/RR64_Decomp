@@ -23,27 +23,178 @@
 
 typedef void (*CameraMode)(s32 view, Bike *k, Vec3f *at, Vec3f *eye);
 
-extern f32 s_camera_aspect;
-extern Vec3f s_world_up;
-extern f32 s_camera_fov;
-extern f32 s_camera_near;
-extern f32 s_camera_far;
-extern f32 s_camera_pitch_changes[];    // pitch, from the normal one
-extern f32 s_camera_pitches_normal[];
-extern f32 s_camera_zooms[];
-extern CameraMode s_camera_modes[];
-extern f32 s_sky_y_per_pitch;
-extern f32 s_sky_y;
-extern f32 s_sky_z;
-extern f32 s_camera_back_scale_min;
-extern f32 s_camera_pull_in_step;
-extern f32 s_camera_let_out_step;
-extern Vec3f s_bike_scene_pos[];
-extern Vec3f s_rider_scene_pos[];
-extern Vec3f s_camera_dir;              // at - eye
-extern Vec3f s_camera_up_leaning;
-extern Vec3f s_camera_up;
-extern Vec3f s_camera_eye;
+void RR_cameraSetupSingle(void);
+void RR_cameraSetupPlayers(void);
+void RR_cameraSetupClose(void);
+void RR_cameraModeFollow(s32 view, Bike *k, Vec3f *at, Vec3f *eye);
+void RR_cameraModeAuto(s32 view, Bike *k, Vec3f *at, Vec3f *eye);
+void RR_cameraModeNearest(s32 view, Bike *k, Vec3f *at, Vec3f *eye);
+void RR_cameraModePoint(s32 view, Bike *k, Vec3f *at, Vec3f *eye);
+void RR_cameraModeOrbit(s32 view, Bike *k, Vec3f *at, Vec3f *eye);
+void RR_cameraModeOrbitSlow(s32 view, Bike *k, Vec3f *at, Vec3f *eye);
+void RR_cameraModeBikeToRider(s32 view, Bike *k, Vec3f *at, Vec3f *eye);
+void RR_cameraModeRiderToBike(s32 view, Bike *k, Vec3f *at, Vec3f *eye);
+void RR_cameraModeOrbitFast(s32 view, Bike *k, Vec3f *at, Vec3f *eye);
+
+// By view.
+s32 g_camera_mode[4] = {CAMERA_MODE_FOLLOW, CAMERA_MODE_FOLLOW, CAMERA_MODE_FOLLOW, CAMERA_MODE_FOLLOW};
+
+Vec3f g_pack_center = {0.0f, 0.0f, 0.0f};       // middle of the racers
+f32 g_pack_center_weight = 0.0f;        // weight of g_pack_center so far
+s32 g_attract_camera = -1;              // index in g_attract_camera_modes, -1: not the attract mode's cameras
+s32 g_attract_camera_modes[2] = {CAMERA_MODE_AUTO, CAMERA_MODE_POINT};
+static f32 s_camera_aspect = 1.4f;
+static Vec3f s_world_up = {0.0f, 0.0f, 1.0f};
+Vec3f g_scene_origin = {0.0f, 0.0f, 0.0f};      // origin the scene is drawn from: the middle of the camera's track cell
+f32 g_draw_distance_min = 450.0f;
+f32 g_draw_distance = 700.0f;
+
+// Sets up the cameras when a state starts; by GAME_STATE_.
+void (*g_state_camera_setups[GAME_STATE_COUNT])(void) = {
+    NULL,                      // 0
+    RR_cameraSetupClose,       // GAME_STATE_TITLE
+    RR_cameraSetupSingle,      // 2
+    RR_cameraSetupSingle,      // 3
+    RR_cameraSetupSingle,      // 4
+    RR_cameraSetupSingle,      // 5
+    RR_cameraSetupSingle,      // 6
+    RR_cameraSetupSingle,      // 7
+    RR_cameraSetupClose,       // GAME_STATE_ATTRACT_LOAD
+    RR_stateNop,               // GAME_STATE_ATTRACT_RACE
+    RR_cameraSetupSingle,      // GAME_STATE_ATTRACT_COUNTDOWN
+    RR_cameraSetupSingle,      // GAME_STATE_ATTRACT_FINISH
+    RR_cameraSetupClose,       // 12
+    RR_stateNop,               // 13
+    RR_cameraSetupSingle,      // 14
+    RR_cameraSetupSingle,      // 15
+    RR_cameraSetupSingle,      // 16
+    RR_cameraSetupClose,       // GAME_STATE_SINGLE_LOAD
+    RR_stateNop,               // GAME_STATE_SINGLE_RACE
+    RR_cameraSetupSingle,      // GAME_STATE_SINGLE_COUNTDOWN
+    RR_cameraSetupSingle,      // GAME_STATE_SINGLE_FINISH
+    RR_cameraSetupSingle,      // GAME_STATE_SINGLE_STATS
+    RR_cameraSetupClose,       // GAME_STATE_LEVEL_LOAD
+    RR_stateNop,               // GAME_STATE_LEVEL_RACE
+    RR_cameraSetupSingle,      // GAME_STATE_LEVEL_COUNTDOWN
+    RR_cameraSetupSingle,      // GAME_STATE_LEVEL_FINISH
+    RR_cameraSetupSingle,      // GAME_STATE_LEVEL_STATS
+    RR_cameraSetupClose,       // GAME_STATE_MULTI_LOAD
+    RR_stateNop,               // GAME_STATE_MULTI_RACE
+    RR_cameraSetupPlayers,     // GAME_STATE_MULTI_COUNTDOWN
+    RR_cameraSetupPlayers,     // GAME_STATE_MULTI_FINISH
+    RR_cameraSetupSingle,      // GAME_STATE_MULTI_STATS
+    RR_cameraSetupClose,       // GAME_STATE_MAIN_MENU
+    RR_cameraSetupClose,       // GAME_STATE_RACE_SETUP
+    RR_cameraSetupClose,       // GAME_STATE_GAME_SELECT
+    RR_cameraSetupClose,       // GAME_STATE_MULTI_SETUP
+    RR_cameraSetupClose,       // 36
+    RR_cameraSetupSingle,      // 37
+    RR_cameraSetupSingle,      // 38
+    RR_cameraSetupSingle,      // 39
+    RR_cameraSetupClose,       // 40
+    RR_cameraSetupClose,       // 41
+    RR_cameraSetupClose,       // 42
+    RR_cameraSetupClose,       // 43
+    RR_cameraSetupClose,       // GAME_STATE_NAME_ENTRY
+    RR_cameraSetupClose,       // GAME_STATE_GANG_SHOP
+    RR_cameraSetupClose,       // GAME_STATE_BIKE_SHOP
+    RR_cameraSetupClose,       // GAME_STATE_RACE_SELECT
+    RR_cameraSetupClose,       // GAME_STATE_WRECKED_BILL
+    RR_cameraSetupClose,       // GAME_STATE_WRECKED_CARD
+    RR_cameraSetupClose,       // GAME_STATE_BUSTED_FINE
+    RR_cameraSetupClose,       // GAME_STATE_BUSTED_CARD
+    RR_cameraSetupClose,       // GAME_STATE_NOT_QUALIFIED
+    RR_cameraSetupClose,       // GAME_STATE_QUALIFIED
+    RR_cameraSetupClose,       // GAME_STATE_GAME_OVER
+    RR_cameraSetupClose,       // GAME_STATE_LEVEL_WELCOME
+    RR_cameraSetupClose,       // GAME_STATE_CODE_REWARD
+    RR_cameraSetupClose,       // GAME_STATE_TRANSITION
+};
+
+static f32 s_camera_fov = 40.0f;        // degrees
+static f32 s_camera_near = 3.0f;
+static f32 s_camera_far = 700.0f;       // moves between g_draw_distance_min and g_draw_distance with the frame time
+Vec3f g_camera_turn = {0.0f, 0.0f, 0.0f};       // extra angles for all views: y pitch, z yaw
+
+// The chase camera, by view: directions from the bike to the eye, and looked in.
+Vec3f g_camera_eye_dirs[4] = {
+    {-0.65f, 0.0f, 0.65f},
+    {-0.65f, 0.0f, 0.65f},
+    {-0.65f, 0.0f, 0.65f},
+    {-0.65f, 0.0f, 0.65f},
+};
+Vec3f g_camera_look_dirs[4] = {
+    {1.0f, 0.0f, 0.0f},
+    {1.0f, 0.0f, 0.0f},
+    {1.0f, 0.0f, 0.0f},
+    {1.0f, 0.0f, 0.0f},
+};
+f32 g_camera_yaw_per_lean = 0.2f;
+f32 g_camera_pitch_per_slope = 0.15f;
+
+// By view: how far behind the bike the eye is and how far ahead it looks: normally, and now.
+f32 g_camera_back_normal[4] = {9.0f, 9.0f, 9.0f, 9.0f};
+f32 g_camera_back[4] = {9.0f, 9.0f, 9.0f, 9.0f};
+f32 g_camera_ahead_normal[4] = {9.0f, 9.0f, 9.0f, 9.0f};
+f32 g_camera_ahead[4] = {9.0f, 9.0f, 9.0f, 9.0f};
+
+// By view: the two directions as quaternions, smoothed.
+Vec4f g_camera_eye_rots[4] = {
+    {0.0f, 0.616f, 0.16f, 0.595f},
+    {0.0f, 0.616f, 0.16f, 0.595f},
+    {0.0f, 0.616f, 0.16f, 0.595f},
+    {0.0f, 0.616f, 0.16f, 0.595f},
+};
+Vec4f g_camera_look_rots[4] = {
+    {0.0f, 0.0f, 0.0f, 1.0f},
+    {0.0f, 0.0f, 0.0f, 1.0f},
+    {0.0f, 0.0f, 0.0f, 1.0f},
+    {0.0f, 0.0f, 0.0f, 1.0f},
+};
+
+// By view: set with the C buttons.
+static f32 s_camera_pitch_changes[4] = {0.0f, 0.0f, 0.0f, 0.0f};    // pitch, from the normal one
+f32 g_camera_pitches[4] = {0.3f, 0.3f, 0.3f, 0.3f};                 // of the eye above the bike
+static f32 s_camera_pitches_normal[4] = {0.3f, 0.3f, 0.3f, 0.3f};
+static f32 s_camera_zooms[4] = {1.0f, 1.0f, 1.0f, 1.0f};            // 0.5 - 1.5
+f32 g_camera_follow_rates[4] = {0.1f, 0.1f, 0.1f, 0.1f};            // how fast it follows (0 - 1)
+u16 g_camera_adjusted[4] = {0, 0, 0, 0};        // being tilted in the pause menu, so it moves although paused
+
+static CameraMode s_camera_modes[10] = {
+    NULL,                       // CAMERA_MODE_NONE
+    RR_cameraModeFollow,        // CAMERA_MODE_FOLLOW
+    RR_cameraModeAuto,          // CAMERA_MODE_AUTO
+    RR_cameraModeNearest,       // CAMERA_MODE_NEAREST
+    RR_cameraModePoint,         // CAMERA_MODE_POINT
+    RR_cameraModeOrbit,         // CAMERA_MODE_ORBIT
+    RR_cameraModeOrbitSlow,     // CAMERA_MODE_ORBIT_SLOW
+    RR_cameraModeBikeToRider,   // CAMERA_MODE_BIKE_TO_RIDER
+    RR_cameraModeRiderToBike,   // CAMERA_MODE_RIDER_TO_BIKE
+    RR_cameraModeOrbitFast,     // CAMERA_MODE_ORBIT_FAST
+};
+
+static f32 s_sky_y_per_pitch = 200.0f;
+static f32 s_sky_y = 20.0f;
+static f32 s_sky_z = 2799.0f;
+static s32 s_unused_800A52A4 = 0;
+
+// Keeping the eye above the ground, by view.
+f32 g_camera_raise[4] = {0.0f, 0.0f, 0.0f, 0.0f};           // raised to clear it
+f32 g_camera_back_scales[4] = {1.0f, 1.0f, 1.0f, 1.0f};     // pulled in to clear it (1: not)
+static f32 s_camera_back_scale_min = 0.5f;
+static f32 s_camera_pull_in_step = 0.02f;       // half of it a time
+static f32 s_camera_let_out_step = 0.01f;
+
+// By racer: from the point looked at, scaled.
+static Vec3f s_bike_scene_pos[MAX_RACERS];
+static s32 s_unused_800D6928[6];
+static Vec3f s_rider_scene_pos[MAX_RACERS];
+
+static Vec3f s_camera_dir;              // at - eye
+Vec3f g_camera_at;                      // looked at
+static Vec3f s_camera_up_leaning;       // up, leaning a little with the bike
+static Vec3f s_camera_up;
+static Vec3f s_camera_eye;
 
 void RR_cameraResetZoom(s32 i) {
     s32 view = g_racers[i].view;

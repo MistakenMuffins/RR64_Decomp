@@ -16,17 +16,17 @@ static inline f32 *bodyRadii(Body *c) {
     return c->params.spheres.r;
 }
 
-extern f32 s_hit_min_impulse;
-extern f32 s_hit_depth_impulse;
-extern f32 s_hop_up;
-extern f32 s_hop_speed_factor;
-extern f32 s_hop_min_speed;
-extern f32 s_hop_reach;
-extern f32 s_hop_vehicle_speed_factor;
-extern f32 s_hop_vehicle_min_speed;
-extern f32 s_hop_vehicle_reach;
-extern f32 s_hop_vehicle_max_height;
-extern f32 s_hop_max_facing;
+static f32 s_hit_min_impulse = 0.55f;
+static f32 s_hit_depth_impulse = 4.0f;
+static f32 s_hop_up = 11.43f;
+static f32 s_hop_speed_factor = 0.125f;
+static f32 s_hop_min_speed = 2.0f;
+static f32 s_hop_reach = 1.6f;
+static f32 s_hop_vehicle_speed_factor = 0.125f;
+static f32 s_hop_vehicle_min_speed = 2.0f;
+static f32 s_hop_vehicle_reach = 1.6f;
+static f32 s_hop_vehicle_max_height = 2.05f;
+static f32 s_hop_max_facing = -0.5f;
 
 void RR_bodySpheresUpdate(Body *c);
 

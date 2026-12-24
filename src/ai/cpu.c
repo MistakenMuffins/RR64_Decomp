@@ -1,8 +1,9 @@
 // Computer riders (0x80051150 - 0x800526D8): setting up a racer's driving state, its tables
-// (s_racer_profiles / s_drive_styles / s_fight_styles / s_pace_styles entries by id), the control hook
+// (g_racer_profiles / g_drive_styles / g_fight_styles / g_pace_styles entries by id), the control hook
 // for the wait on the grid (RR_cpuWaitControls), picking the riders (RR_cpuPickRiders) and following the track
 // path (RR_racerFollowPath).
 #include "common.h"
+#include "ai/gang.h"
 #include "ai/cpu.h"
 #include "ai/fight.h"
 #include "ai/lane.h"
@@ -22,12 +23,11 @@
 #include "race/race_frame.h"
 #include "race/race_load.h"
 
-extern s32 s_gang_order[][8];   // each group's order for RaceSetup.count
-extern RacerProfile s_racer_profiles[];
-extern DriveStyle s_drive_styles[];
-extern FightStyle s_fight_styles[];
-extern PaceStyle s_pace_styles[];
-extern CpuState s_cpu_states[];
+// By Racer.id.
+static CpuState s_cpu_states[MAX_RACERS];
+PathPos g_racer_path_pos[MAX_RACERS];
+RacerStatus g_racer_status[MAX_RACERS];
+Obstacle *g_next_obstacle[MAX_RACERS];
 
 void RR_racerFindStyles(Racer *r);
 f32 RR_cpuEasyRadius(Racer *r);
@@ -190,7 +190,7 @@ void RR_cpuWaitControls(Racer *r, u16 *a, u16 *b, f32 *c, f32 *d, Vec3f *v) {
     RR_vec3Zero(v);
 }
 
-// Casts the computer riders: gives every racer slot not held by a player a s_racer_profiles entry of
+// Casts the computer riders: gives every racer slot not held by a player a g_racer_profiles entry of
 // type s->type. s->count says how many racers each group gets; each player takes one place in his
 // own group (or, when that's full, in one of two others), and the cops are picked at random. In the
 // other groups a value from 0.01 to 0.99 picks the entry, higher ones nearer the start of the
@@ -223,7 +223,7 @@ void RR_cpuPickRiders(RaceSetup *s, f32 a, f32 b, f32 c, s32 n) {
         }
     }
     for (i = 0; i < 8; i++) {
-        s32 g = s_gang_order[g_racers[0].gang][i];
+        s32 g = g_gang_order[g_racers[0].gang][i];
 
         left[g] = s->count[i];
         total += s->count[i];
@@ -278,10 +278,10 @@ void RR_cpuPickRiders(RaceSetup *s, f32 a, f32 b, f32 c, s32 n) {
             }
         }
     }
-    for (i = 0; s_racer_profiles[i].type != PROFILE_TYPE_END; i++) {
-        if (s_racer_profiles[i].type == s->type) {
-            table[s_racer_profiles[i].gang][count[s_racer_profiles[i].gang]] = &s_racer_profiles[i];
-            count[s_racer_profiles[i].gang]++;
+    for (i = 0; g_racer_profiles[i].type != PROFILE_TYPE_END; i++) {
+        if (g_racer_profiles[i].type == s->type) {
+            table[g_racer_profiles[i].gang][count[g_racer_profiles[i].gang]] = &g_racer_profiles[i];
+            count[g_racer_profiles[i].gang]++;
         }
     }
     a = RR_clampF(a, 0.01f, 0.99f);
@@ -344,32 +344,32 @@ void RR_cpuPickRiders(RaceSetup *s, f32 a, f32 b, f32 c, s32 n) {
     }
 }
 
-// Looks up the racer's three tables by the ids in its s_racer_profiles entry, and its s_cpu_states slot.
+// Looks up the racer's three tables by the ids in its g_racer_profiles entry, and its s_cpu_states slot.
 void RR_racerFindStyles(Racer *r) {
     s32 i;
 
     for (i = 0;; i++) {
-        if (s_drive_styles[i].id == r->profile->drive_id) {
-            r->drive_style = &s_drive_styles[i];
+        if (g_drive_styles[i].id == r->profile->drive_id) {
+            r->drive_style = &g_drive_styles[i];
             break;
         }
     }
     for (i = 0;; i++) {
-        if (s_fight_styles[i].id == r->profile->fight_id) {
-            r->fight_style = &s_fight_styles[i];
+        if (g_fight_styles[i].id == r->profile->fight_id) {
+            r->fight_style = &g_fight_styles[i];
             break;
         }
     }
     for (i = 0;; i++) {
-        if (s_pace_styles[i].id == r->profile->pace_id) {
-            r->pace_style = &s_pace_styles[i];
+        if (g_pace_styles[i].id == r->profile->pace_id) {
+            r->pace_style = &g_pace_styles[i];
             break;
         }
     }
     r->cpu = &s_cpu_states[r->id];
 }
 
-// Picks the racer's s_racer_profiles entry, the r->id'th one of this type (the table wraps at
+// Picks the racer's g_racer_profiles entry, the r->id'th one of this type (the table wraps at
 // its end), then the same lookups as RR_racerFindStyles.
 void RR_racerPickProfile(Racer *r, s32 type) {
     s32 i;
@@ -380,11 +380,11 @@ void RR_racerPickProfile(Racer *r, s32 type) {
     n = 0;
     r->profile = NULL;
     for (i = 0;; i++) {
-        q = &s_racer_profiles[i];
+        q = &g_racer_profiles[i];
         if (q->type == PROFILE_TYPE_END) {
             i = 0;
         }
-        p = &s_racer_profiles[i];
+        p = &g_racer_profiles[i];
         if (p->type == type) {
             if (n == r->id) {
                 r->profile = p;
@@ -394,20 +394,20 @@ void RR_racerPickProfile(Racer *r, s32 type) {
         }
     }
     for (i = 0;; i++) {
-        if (s_drive_styles[i].id == r->profile->drive_id) {
-            r->drive_style = &s_drive_styles[i];
+        if (g_drive_styles[i].id == r->profile->drive_id) {
+            r->drive_style = &g_drive_styles[i];
             break;
         }
     }
     for (i = 0;; i++) {
-        if (s_fight_styles[i].id == r->profile->fight_id) {
-            r->fight_style = &s_fight_styles[i];
+        if (g_fight_styles[i].id == r->profile->fight_id) {
+            r->fight_style = &g_fight_styles[i];
             break;
         }
     }
     for (i = 0;; i++) {
-        if (s_pace_styles[i].id == r->profile->pace_id) {
-            r->pace_style = &s_pace_styles[i];
+        if (g_pace_styles[i].id == r->profile->pace_id) {
+            r->pace_style = &g_pace_styles[i];
             break;
         }
     }

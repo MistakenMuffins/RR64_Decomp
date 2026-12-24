@@ -26,7 +26,7 @@ typedef struct RacerStatus {
     u8 gang_knockouts[9];   // per gang: times one of them was knocked out
 } RacerStatus;
 
-// s_racer_profiles[] (0x10 bytes).
+// g_racer_profiles[] (0x10 bytes).
 typedef struct RacerProfile {
     char *name[2];
     u8 type;                // 12 ends the table
@@ -39,7 +39,7 @@ typedef struct RacerProfile {
     s8 pace_id;
 } RacerProfile;
 
-// s_drive_styles[] (0x34 bytes).
+// g_drive_styles[] (0x34 bytes).
 typedef struct DriveStyle {
     s32 id;
     f32 steer_stiffness;    // how hard it steers back to the wanted offset
@@ -56,7 +56,7 @@ typedef struct DriveStyle {
     s32 ignored_traffic;    // one vehicle in this many isn't avoided
 } DriveStyle;
 
-// s_fight_styles[] (0xBC bytes).
+// g_fight_styles[] (0xBC bytes).
 typedef struct FightStyle {
     s32 id;
     f32 target_time;        // how long to keep the targets
@@ -74,7 +74,7 @@ typedef struct FightStyle {
     f32 close_in;           // it moves in by this much
     f32 behind_chance;      // factor for the others while the lead player is ahead of it
     f32 usual_chance;       // factor in every other case
-    f32 gang_chance[8];     // by s_gang_relation
+    f32 gang_chance[8];     // by g_gang_relation
     f32 player_chance;      // factor if the target is a player
     f32 cpu_chance;         // or a computer rider
     f32 react_delay;        // after a bump or a blow: time to the next decision about that racer
@@ -100,7 +100,7 @@ typedef struct FightStyle {
     f32 taunt_gap;          // not with a racer it wants to hit closer than this
 } FightStyle;
 
-// s_pace_styles[] (0x30 bytes).
+// g_pace_styles[] (0x30 bytes).
 typedef struct PaceStyle {
     s32 id;
     f32 ahead_throttle;     // throttle factor when ahead of the lead player (top gear only)
@@ -163,6 +163,12 @@ typedef char DriveStyle_size_check[(sizeof(DriveStyle) == 0x34) ? 1 : -1];
 typedef char FightStyle_size_check[(sizeof(FightStyle) == 0xBC) ? 1 : -1];
 typedef char PaceStyle_size_check[(sizeof(PaceStyle) == 0x30) ? 1 : -1];
 typedef char CpuState_size_check[(sizeof(CpuState) == 0xBC) ? 1 : -1];
+
+// The tables, each in a file of its own.
+extern RacerProfile g_racer_profiles[];     // PROFILE_TYPE_END ends it
+extern DriveStyle g_drive_styles[];
+extern FightStyle g_fight_styles[];
+extern PaceStyle g_pace_styles[];
 
 void RR_racerRunControls(Racer *r);     // Racer.update of a racer that is driven
 void RR_cpuDrive(Racer *r);

@@ -1,13 +1,20 @@
 // Decals (0x80079950 - 0x80079D08): their pool and the list of those shown (decal.h).
 #include "common.h"
 #include "core/heap.h"
+#include "core/mem_layout.h"
 #include "gfx/node.h"
 #include "world/decal.h"
 #include "world/link.h"
 
-extern Decal *s_decal_pool;     // all of them
-extern s32 s_decal_used;        // in use
-extern Decal *s_decal_free;
+Decal *g_decals = NULL;
+Decal *g_decal_drawn = NULL;
+static Decal *s_decal_pool = NULL;      // all of them
+static s32 s_decal_used = 0;            // in use
+static Decal *s_decal_free;
+Decal *g_decal_oldest;
+
+Node *g_bike_shadows[MAX_RACERS];
+Node *g_rider_shadows[MAX_RACERS];
 
 void RR_decalPoolInit(void) {
     s16 i;

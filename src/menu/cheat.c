@@ -1,32 +1,46 @@
-// Button codes (0x8007D8D0 - 0x8007DC90). RR_cheatInput follows the buttons the first controller presses in
+// Button codes (0x8007D970 - 0x8007DC90). RR_cheatInput follows the buttons the first controller presses in
 // the menus and switches on the cheat whose code they complete; RR_cheatCodeToText turns a code into text for the
-// front end's button-glyph drawer. RR_roadObjectDefsLoad loads the file of how each kind of roadside object collides
-// and lists its records.
+// front end's button-glyph drawer.
 #include "common.h"
 #include "audio/sfx.h"
-#include "core/load.h"
 #include "core/pad.h"
 #include "menu/cheat.h"
 
-extern u8 s_road_object_file_rom;
-extern u8 s_cheat_buttons[8];       // the last buttons, as code bits
-extern s32 s_cheat_button_count;    // number of buttons so far
-extern DfFile *s_road_object_file;
-extern s32 s_road_object_def_count;
+// Short names for the code table.
+#define C_UP CHEAT_BUTTON_C_UP
+#define C_DOWN CHEAT_BUTTON_C_DOWN
+#define C_LEFT CHEAT_BUTTON_C_LEFT
+#define C_RIGHT CHEAT_BUTTON_C_RIGHT
+#define L CHEAT_BUTTON_L
+#define R CHEAT_BUTTON_R
+#define Z CHEAT_BUTTON_Z
 
-void RR_roadObjectDefsLoad(void) {
-    s32 i;
-    DfEnt *ent;
+u8 g_cheat_codes[CHEAT_COUNT][8] = {
+    {C_UP, C_DOWN, C_LEFT, C_RIGHT, Z, R, L, R},                     // CHEAT_SHOW_POSITION
+    {C_UP, C_UP, L, C_DOWN, Z, L, Z, C_UP},                          // CHEAT_ALL_LEVELS
+    {R, C_RIGHT, Z, R, L, C_UP, C_LEFT, C_UP},                       // CHEAT_LEVEL_2
+    {R, C_RIGHT, C_RIGHT, C_RIGHT, R, C_LEFT, C_DOWN, Z},            // CHEAT_LEVEL_3
+    {R, C_LEFT, C_RIGHT, C_DOWN, C_RIGHT, C_RIGHT, C_LEFT, C_LEFT},  // CHEAT_LEVEL_4
+    {Z, C_RIGHT, C_DOWN, C_LEFT, C_RIGHT, C_RIGHT, Z, L},            // CHEAT_LEVEL_5
+    {C_DOWN, C_RIGHT, C_UP, C_LEFT, Z, Z, L, C_LEFT},                // CHEAT_SCOOTER
+    {C_UP, C_LEFT, C_LEFT, C_RIGHT, L, R, C_DOWN, Z},                // CHEAT_INSANITY
+    {Z, C_LEFT, C_DOWN, C_LEFT, Z, L, R, C_DOWN},                    // CHEAT_COP_MODE
+    {C_UP, C_UP, C_UP, C_UP, C_DOWN, L, C_LEFT, Z},                  // CHEAT_ALL_WEAPONS
+    {L, L, L, L, R, R, R, R},                                        // CHEAT_DOUBLE_DAMAGE
+    {L, L, R, R, L, C_UP, C_RIGHT, Z},                               // CHEAT_QUAD_DAMAGE
+    {R, C_RIGHT, R, C_RIGHT, L, C_LEFT, L, C_LEFT},                  // CHEAT_MOSTLY_COPS
+    {C_RIGHT, C_RIGHT, C_LEFT, C_LEFT, L, Z, C_LEFT, C_UP},          // CHEAT_DEBUG_BARS
+    {Z, Z, L, L, L, L, Z, Z},                                        // CHEAT_NO_PRESS_START
+};
 
-    RR_loadAlloc(&s_road_object_file, HEAP_GENERAL, &g_spawn_points_rom - &s_road_object_file_rom,
-                 (u32)&s_road_object_file_rom);
-    ent = &s_road_object_file->first;
-    s_road_object_def_count = s_road_object_file->count;
-    for (i = 0; i < s_road_object_def_count; i++) {
-        g_road_object_defs[i] = ent;
-        ent = (DfEnt *)((DfPart *)(&ent->sub + ent->num_subs) + ent->num_parts);
-    }
-}
+u16 g_cheats[CHEAT_COUNT] = {0};
+
+// The last buttons, as code bits.
+static u8 s_cheat_buttons[8] = {
+    CHEAT_BUTTON_NONE, CHEAT_BUTTON_NONE, CHEAT_BUTTON_NONE, CHEAT_BUTTON_NONE,
+    CHEAT_BUTTON_NONE, CHEAT_BUTTON_NONE, CHEAT_BUTTON_NONE, CHEAT_BUTTON_NONE,
+};
+static s32 s_cheat_button_count = 0;    // number of buttons so far
 
 void RR_cheatInput(void) {
     s32 i, j, k, n;

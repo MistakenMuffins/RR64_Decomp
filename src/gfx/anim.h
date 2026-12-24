@@ -36,10 +36,11 @@ typedef struct AnimTrack {
     PosKey *pos;
 } AnimTrack; // 0xC
 
-extern AnimTrack g_anims[][85][11];     // by set, animation and bone
-extern AnimTrack g_weapon_anims[][4];   // by animation and bone
+extern AnimTrack g_anims[1][85][11];    // by set, animation and bone
+extern AnimTrack g_weapon_anims[64][4]; // by animation and bone
 extern s32 g_anim_set;                  // the current set
 extern s32 g_anim_last;                 // animations of the current set
+extern s32 g_weapon_anim_last;          // the same for the weapons'
 
 void RR_animCursorsReset(void);
 

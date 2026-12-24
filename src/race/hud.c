@@ -18,7 +18,7 @@
 #include "race/race_frame.h"
 #include "race/race_load.h"
 
-extern f32 s_hud_smooth[4];
+static f32 s_hud_smooth[4]; // the speed shown, by view
 
 void RR_hudReset(void) {
     s_hud_smooth[0] = s_hud_smooth[1] = s_hud_smooth[2] = s_hud_smooth[3] = 0.0f;

@@ -19,13 +19,13 @@ typedef struct SoundEvent {
     f32 freq;               // frequency offset, 0: none
 } SoundEvent;
 
-// A song in the ROM (s_songs[], ends with a NULL).
+// A song in the ROM (g_songs[], ends with a NULL).
 typedef struct Song {
     void *data;
     f32 unk4;
 } Song;
 
-// The music player (s_music).
+// The music player (g_music).
 typedef struct Music {
     Song *songs[16];        // in playing order, ends with a NULL
     Song *unk40[16];        // a second list, shuffled too but always empty
@@ -74,7 +74,7 @@ typedef char VoiceSounds_size_check[(sizeof(VoiceSounds) == 0x20) ? 1 : -1];
 
 // The sounds waiting to be played, and the ones that racers keep going.
 extern SoundEvent *g_sound_events;
-extern SfxSlot g_sfx_slots[][13];   // per racer, then SFX_ slot
+extern SfxSlot g_sfx_slots[MAX_RACERS][13];   // per racer, then SFX_ slot
 
 // Playing a sound, now or later (sound_event.c).
 s32 RR_soundPlay(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority);
@@ -88,6 +88,9 @@ SoundEvent *RR_soundEventsUpdate(f32 now, SoundEvent *list);
 // The music (music.c). The volumes are the options, 0 - 10.
 extern s32 g_music_volume_menu;     // "Elsewhere": MUSIC_LEVEL_MENU and _INTRO
 extern s32 g_music_volume_race;     // "In Game": MUSIC_LEVEL_RACE
+
+extern Music g_music;
+extern Song g_songs[];
 
 void RR_musicInit(Music *m, Song *song);
 void RR_musicPlay(void);

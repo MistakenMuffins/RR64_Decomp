@@ -10,8 +10,9 @@
 #include "race/race_frame.h"
 #include "race/race_load.h"
 
-extern f32 s_rubber_band_gap[];     // gap for the full effect, by class
-extern f32 s_class_grip[];          // Bike.gravity_scale at normal speed, by class
+// By speed class (LEVEL_1 - LEVEL_COP_MODE): the gap for the full effect, and Bike.gravity_scale at normal speed.
+static f32 s_rubber_band_gap[8] = {40.0f, 70.0f, 80.0f, 110.0f, 170.0f, 30.0f, 250.0f, 80.0f};
+static f32 s_class_grip[8] = {0.96f, 1.04f, 1.11f, 1.22f, 1.33f, 1.0f, 1.44f, 1.33f};
 
 // Two riders within 25 of each other, n from b to a: one that rides straight away from the other gets less drag.
 void RR_racersDraft(Racer *a, Racer *b, Vec3f *n, f32 d) {

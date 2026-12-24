@@ -500,7 +500,7 @@ original was either 1.1.2 with this flag or a build with the rule on, like 1.1.1
 told those apart.
 
 With the flag, 376 of the 377 functions matched before still matched, and 11 parked ones match. The
-odd one out, `RR_riderEvent`, matches once `s_damage_x2_time` / `s_damage_x4_time` are struct fields.
+odd one out, `RR_riderEvent`, matches once the two times are elements of an array, `s_pickup_time`.
 
 - **Read globals directly, inside the loop.** egcs now hoists them as the ROM does (`RR_animCursorsReset`).
   Local copies made to dodge the old behaviour can now be what breaks the match. A loop bound may

@@ -5,15 +5,18 @@
 #include "ultra.h"
 #include "core/game_thread.h"
 #include "core/load.h"
+#include "core/main.h"
 #include "core/sched.h"
 #include "gfx/video.h"
 
-extern u64 s_idle_stack[0x200];
-extern u64 s_game_stack[0x200];
-extern OSThread s_idle_thread;
-extern OSThread s_game_thread;
-extern OSMesg s_pi_msgs[8];
-extern OSMesgQueue s_pi_queue;  // PI manager's queue
+ViewportList *g_frame_gfx = NULL;
+
+static OSThread s_idle_thread;
+static u64 s_idle_stack[0x200];
+static OSThread s_game_thread;
+static u64 s_game_stack[0x200];
+static OSMesg s_pi_msgs[8];
+static OSMesgQueue s_pi_queue;  // PI manager's queue
 
 void RR_idleThread(void *arg);
 

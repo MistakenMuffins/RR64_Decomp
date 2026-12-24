@@ -1,7 +1,7 @@
 #ifndef LINK_H
 #define LINK_H
 
-// Links: pool entries with a place, chained into lists; and how much memory each pool gets (link.c).
+// Links: pool entries with a place, chained into lists (link.c).
 #include "common.h"
 
 typedef struct Link {
@@ -18,17 +18,6 @@ typedef struct Link {
 void RR_linkPoolInit(void);
 Link *RR_linkAlloc(void);
 
-// How much RR_memLayoutInit makes room for: entries in the pools, the largest screen.
-extern u32 g_bike_pool_size;    // bikes and riders
-extern u32 g_prop_pool_size;
-extern u32 g_traffic_pool_size;
-extern u32 g_inst_pool_size;
-extern u32 g_node_pool_size;
-extern u32 g_decal_pool_size;
-extern u32 g_gfx_list_size;
-extern u32 g_screen_width_max;
-extern u32 g_screen_height_max;
-
-void RR_memLayoutInit(u16 hires);
+extern u64 g_rsp_yield_data[0x180];     // where the RSP saves a graphics task that yields
 
 #endif

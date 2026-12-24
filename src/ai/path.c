@@ -13,10 +13,12 @@
 #include "world/obj.h"
 #include "world/world.h"
 
-extern s32 s_path_start_seg;    // start segment
-extern f32 s_path_join_t;       // t where the joins start
-extern f32 s_path_bend_radius;  // a wider bend counts as straight
-extern f32 s_path_nudge_max;    // how far to move the control points
+static s32 s_path_start_seg = -1;           // start segment
+s32 g_path_seg_count = 0;
+PathSeg *g_path_segs = NULL;
+static f32 s_path_join_t = 0.24f;           // t where the joins start
+static f32 s_path_bend_radius = 500.0f;     // a wider bend counts as straight
+static f32 s_path_nudge_max = 4.5f;         // how far to move the control points
 
 f32 RR_vec2SegmentNearest(Vec2f *a, Vec2f *b, Vec2f *p, Vec2f *out, f32 *side);
 

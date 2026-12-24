@@ -101,6 +101,9 @@ def parse(data: bytes):
         elif t == 0x02:                              # bytes
             n = r.u16()
             sec = sections[cur]
+            if sec.name in (".bss", ".sbss"):        # .align writes its zeros as bytes
+                sec.bss_size += n; r.i += n
+                continue
             chunk_start = len(sec.data)
             sec.data += data[r.i:r.i + n]; r.i += n
         elif t == 0x06:                              # switch section
@@ -179,6 +182,23 @@ def write_elf(sections, symbols, locals_, path):
     for s in locals_:
         if s.section in lnk_to_elf:
             syms.append((add_str(s.name), s.value, 0, 0, 0, lnk_to_elf[s.section]))
+    # One local symbol per variable that %hi/%lo reach by section + offset. With the offset in the
+    # instructions instead, ld pairs a %hi with the next %lo of the same section, which after
+    # scheduling can be another variable's, and gets the carry wrong.
+    local_sym = {}
+    for sec in out:
+        for pos, rtype, (kind, tid), addend in sec.relocs:
+            if rtype not in (R_MIPS_HI16, R_MIPS_LO16):
+                continue
+            if kind == "sym":
+                if symbols[tid].section is None:
+                    continue
+                key = (symbols[tid].section, symbols[tid].value + addend)
+            else:
+                key = (tid, addend)
+            if key not in local_sym:
+                local_sym[key] = len(syms)
+                syms.append((0, key[1], 0, 0, 0, lnk_to_elf[key[0]]))
     first_global = len(syms)
     sym_index = {}
     for sid, s in sorted(symbols.items()):
@@ -207,6 +227,10 @@ def write_elf(sections, symbols, locals_, path):
                     sym = sym_index[tid]
             else:
                 sym = sect_sym[lnk_to_elf[tid]]
+            if rtype in (R_MIPS_HI16, R_MIPS_LO16):
+                key = (tid, addend) if kind == "sect" else (symbols[tid].section, addend)
+                if key in local_sym:
+                    sym, addend = local_sym[key], 0
             apply_addend(sec.data, pos, rtype, addend)
             rel += struct.pack(">II", pos, (sym << 8) | rtype)
         rel_sections.append((sec, rel))

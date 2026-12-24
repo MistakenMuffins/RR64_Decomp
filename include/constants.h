@@ -49,7 +49,7 @@ enum {
     PROFILE_TYPE_PLAYER_2 = 9,
     PROFILE_TYPE_PLAYER_3 = 10,
     PROFILE_TYPE_PLAYER_4 = 11,
-    PROFILE_TYPE_END = 12           // ends s_racer_profiles
+    PROFILE_TYPE_END = 12           // ends g_racer_profiles
 };
 
 // g_state, StateLinks members, RR_stateRequest and RR_stateSetNext. 0, 2 - 7, 12 - 16 and 36 - 43 are unused.
@@ -160,7 +160,7 @@ enum {
 #define MAX_RACERS 14           // g_racers, g_score_order, CpuState.wants_hit ...
 #define MAX_PLAYERS 4           // controllers and views
 
-// Racer.gang, PlayerInfo.gang and first_gang, RacerProfile.gang, s_gang_order, s_gang_relation.
+// Racer.gang, PlayerInfo.gang and first_gang, RacerProfile.gang, g_gang_order, g_gang_relation.
 // The shops join GANG_THRASHERS and GANG_RUMBLERS; the _2 ones are treated the same and hold the riders of every other
 // bike kind of the range.
 enum {
@@ -179,8 +179,28 @@ enum {
 // the last) are for the ranges. s_bike_names calls 10, 11 and 22 "Unused", 27 - 31 "Police".
 enum {
     BIKE_KIND_SPORT_FIRST = 0,          // the Thrashers' range
+    BIKE_KIND_DUMOTO_500 = 0,
+    BIKE_KIND_FIRECRACKER_400 = 1,
+    BIKE_KIND_FIRECRACKER_650 = 2,
+    BIKE_KIND_DUMOTO_600 = 3,
+    BIKE_KIND_FIRECRACKER_700 = 4,
+    BIKE_KIND_DUMOTO_750 = 5,
+    BIKE_KIND_FIRECRACKER_900 = 6,
+    BIKE_KIND_DUMOTO_959 = 7,
+    BIKE_KIND_FIRECRACKER_1300 = 8,
+    BIKE_KIND_DUMOTO_1100 = 9,
     BIKE_KIND_SPORT_END = 12,
     BIKE_KIND_CRUISER_FIRST = 12,       // the Rumblers' range
+    BIKE_KIND_RATTLER_600 = 12,
+    BIKE_KIND_RAZORBACK_650 = 13,
+    BIKE_KIND_RATTLER_800 = 14,
+    BIKE_KIND_RAZORBACK_750 = 15,
+    BIKE_KIND_RATTLER_950 = 16,
+    BIKE_KIND_RAZORBACK_900 = 17,
+    BIKE_KIND_RATTLER_1100 = 18,
+    BIKE_KIND_RAZORBACK_1200 = 19,
+    BIKE_KIND_RATTLER_1500 = 20,
+    BIKE_KIND_RAZORBACK_1600 = 21,
     BIKE_KIND_SCOOTSTER_125 = 23,       // the scooter
     BIKE_KIND_CRUISER_END = 24,
     BIKE_KIND_SPECIAL_FIRST = 24,
@@ -630,7 +650,7 @@ enum {
 
 #define DECAL_TYPE_SKID_MARK 2              // Decal.type
 
-// Group of a roadside model (DfEnt.model_group, RR_modelIndex, s_model_group_sizes).
+// Group of a roadside model (DfEnt.model_group, RR_modelIndex, g_model_group_sizes).
 enum {
     MODEL_GROUP_ANIMALS = 0,
     MODEL_GROUP_TREES = 1,
@@ -741,6 +761,20 @@ enum {
     UI_SPRITE_CLOD_FIRST = 72,          // 72 - 110: particles
     UI_SPRITE_SMOKE_FIRST = 95,
     UI_SPRITE_WEAPON_BASE = 163,        // + WEAPON_...: its picture in the HUD
+    // The things to pick up (g_item_sprites).
+    UI_SPRITE_PICKUP_BASEBALL_BAT = 178,
+    UI_SPRITE_PICKUP_BANANA = 179,
+    UI_SPRITE_PICKUP_BATON = 180,
+    UI_SPRITE_PICKUP_CATTLE_PROD = 181,
+    UI_SPRITE_PICKUP_CHAIN = 182,
+    UI_SPRITE_PICKUP_HAMMER = 183,
+    UI_SPRITE_PICKUP_LEAD_PIPE = 184,
+    UI_SPRITE_PICKUP_NUNCHAKU = 185,
+    UI_SPRITE_PICKUP_PIPE_WRENCH = 186,
+    UI_SPRITE_PICKUP_POOL_CUE = 187,
+    UI_SPRITE_PICKUP_MACE_SPRAY = 188,
+    UI_SPRITE_PICKUP_TAZER = 189,
+    UI_SPRITE_PICKUP_SPIKED_CLUB = 190,
     UI_SPRITE_DOUBLE_DAMAGE = 191,
     UI_SPRITE_QUAD_DAMAGE = 192,
     UI_SPRITE_REPAIR = 193,

@@ -36,12 +36,33 @@
 #include "world/spawn.h"
 #include "world/world.h"
 
-extern s32 s_countdown_sprites[3];  // sprites of the countdown, by g_countdown
-extern u16 s_shadows_on;
-extern u16 s_racer_was_cpu[];       // per racer: is_cpu of the last step
-extern u32 s_traffic_freed_frame;   // frame a vehicle was last taken away
-extern u32 s_prop_freed_frame;      // and a prop
-extern Decal *s_decal_drawn;
+u16 g_cells_load_skip[4] = {0, 0, 0, 0};
+u16 g_cells_load_ran[4] = {0, 0, 0, 0};
+static s32 s_countdown_sprites[3] = {UI_SPRITE_COUNTDOWN_3, UI_SPRITE_COUNTDOWN_2, UI_SPRITE_COUNTDOWN_1}; // by g_countdown
+u32 g_racer_count = 0;
+u32 g_cop_count = 0;
+u32 g_noncop_count = 11;
+u32 g_player_count = 0;
+s32 g_view_racer[4] = {0, 1, 2, 3};
+Event *g_time_events = NULL;
+static s32 s_unused_800A6590 = 1;
+u16 g_press_start_shown = 1;
+static u16 s_unused_800A6596 = 0;
+static u16 s_unused_800A6598 = 0;
+u16 g_race_half_steps = 0;
+static s32 s_unused_800A659C = 1;
+static s32 s_unused_800A65A0 = 0;
+static s32 s_unused_800A65A4 = 0;
+u16 g_menu_up = 0;
+static s32 s_unused_800A65AC[4] = {0, 0, 0, 0};
+u16 g_skid_marks_on = 1;
+static u16 s_shadows_on = 1;
+static u16 s_unused_800A65C0 = 0;
+u16 g_scene_ready = 0;
+u16 g_use_inst_lists = 1;
+static u16 s_racer_was_cpu[14] = {0};       // per racer: is_cpu of the last step
+static u32 s_traffic_freed_frame = 0;       // frame a vehicle was last taken away
+static u32 s_prop_freed_frame = 0;          // and a prop
 
 // Clock hook of the states whose events run on the clock: does what is due.
 void RR_raceEventsRun(void) {
@@ -60,25 +81,25 @@ void RR_raceEventsRun(void) {
     }
 
 #define DRAW_DECALS()                                                                                      \
-    s_decal_drawn = g_decals;                                                                              \
-    while (s_decal_drawn != NULL) {                                                                        \
-        RR_vec4Copy(&s_decal_drawn->rot, &s_decal_drawn->model->xform->rot);                               \
-        RR_vec3Sub(&s_decal_drawn->pos, &g_camera_at, &s_decal_drawn->model->xform->pos);                  \
-        RR_vec3Sub(&s_decal_drawn->model->xform->pos, &g_scene_origin, &s_decal_drawn->model->xform->pos); \
-        RR_vec3Scale(&s_decal_drawn->model->xform->pos, &s_decal_drawn->model->xform->pos, 100.0f);        \
-        if (RR_vec3Length(&s_decal_drawn->model->xform->pos) < 6500.0f) {                                  \
-            RR_modelDraw(s_decal_drawn->model, TEXTURE_AS_SHADOW);                                         \
+    g_decal_drawn = g_decals;                                                                              \
+    while (g_decal_drawn != NULL) {                                                                        \
+        RR_vec4Copy(&g_decal_drawn->rot, &g_decal_drawn->model->xform->rot);                               \
+        RR_vec3Sub(&g_decal_drawn->pos, &g_camera_at, &g_decal_drawn->model->xform->pos);                  \
+        RR_vec3Sub(&g_decal_drawn->model->xform->pos, &g_scene_origin, &g_decal_drawn->model->xform->pos); \
+        RR_vec3Scale(&g_decal_drawn->model->xform->pos, &g_decal_drawn->model->xform->pos, 100.0f);        \
+        if (RR_vec3Length(&g_decal_drawn->model->xform->pos) < 6500.0f) {                                  \
+            RR_modelDraw(g_decal_drawn->model, TEXTURE_AS_SHADOW);                                         \
         }                                                                                                  \
-        if (--s_decal_drawn->frames_left == 0) {                                                           \
-            next = s_decal_drawn->next;                                                                    \
-            if (s_decal_drawn->prev != NULL) {                                                             \
-                RR_decalRemove(&s_decal_drawn);                                                            \
+        if (--g_decal_drawn->frames_left == 0) {                                                           \
+            next = g_decal_drawn->next;                                                                    \
+            if (g_decal_drawn->prev != NULL) {                                                             \
+                RR_decalRemove(&g_decal_drawn);                                                            \
             } else {                                                                                       \
                 RR_decalRemove(&g_decals);                                                                 \
             }                                                                                              \
-            s_decal_drawn = next;                                                                          \
+            g_decal_drawn = next;                                                                          \
         } else {                                                                                           \
-            s_decal_drawn = s_decal_drawn->next;                                                           \
+            g_decal_drawn = g_decal_drawn->next;                                                           \
         }                                                                                                  \
     }
 

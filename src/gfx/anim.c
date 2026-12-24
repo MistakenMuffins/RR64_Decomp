@@ -12,9 +12,15 @@
 #include "gfx/anim.h"
 #include "gfx/node.h"
 
-extern s32 s_mirror_bones[11];  // each bone's mirror image
-extern f32 s_anim_frame_ms;
-extern f32 s_anim_frame_ms_avg;
+static f32 s_anim_frame_ms = 0.0f;
+static f32 s_anim_frame_ms_avg = 0.0f;
+s32 g_anim_last = -1;                   // animations of the current set
+s32 g_weapon_anim_last = -1;            // the same for the weapons'
+static s32 s_mirror_bones[11] = {0, 3, 4, 1, 2, 5, 6, 9, 10, 7, 8};     // each bone's mirror image
+s32 g_anim_set = 0;                     // the current set
+
+AnimTrack g_anims[1][85][11];           // by set, animation and bone
+AnimTrack g_weapon_anims[64][4];        // by animation and bone
 
 void RR_animSetSelect(s32 x) {
     g_anim_set = x;

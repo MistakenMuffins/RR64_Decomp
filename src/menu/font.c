@@ -10,7 +10,7 @@ typedef struct FontGlyph {
     u16 used;               // 0: nothing to draw, only move on
     s16 col;                // cell in the sheet
     s16 row;
-    s16 unk6;
+    s16 x;                  // 0 in all, never read (inferred from y)
     s16 y;                  // offset down
     s8 width;
     s8 sheet;               // large font: which image
@@ -18,22 +18,239 @@ typedef struct FontGlyph {
 
 #define GLYPH_TAB 'c'       // what a tab becomes
 
-extern s32 s_font_loaded;       // font in texture memory (FONT_...), -1 none
-extern s32 s_font_sheet;        // the large font's image that is loaded
-extern FontGlyph s_font_glyphs_medium[];
-extern FontGlyph s_font_glyphs_small[];
-extern FontGlyph s_font_glyphs_large[];
-extern Gfx s_text_setup_dl[];   // render state for text
-extern s16 s_text_color;        // red, then green, blue, alpha
-extern s16 s_text_color_g;
-extern s16 s_text_color_b;
-extern s16 s_text_color_a;
-extern s16 s_text_box_color;    // the same for the box
-extern s16 s_text_box_color_g;
-extern s16 s_text_box_color_b;
-extern s16 s_text_box_color_a;
-extern f32 s_text_scale_tall_screen;
-extern f32 s_text_scale_short_screen;
+// The glyphs of each font, from character 0x1F on; the drawing turns small letters into capitals first.
+// This one ends after the digits.
+static FontGlyph s_font_glyphs_medium[] = {
+    // used, col, row, x, y, width, sheet
+    {0, 0, 0, 0, 0, 0, 0},      // none
+    {0, 0, 0, 0, 0, 8, 0},      // space
+    {0, 0, 0, 0, 0, 0, 0},      // !
+    {0, 0, 0, 0, 0, 0, 0},      // "
+    {0, 0, 0, 0, 0, 0, 0},      // #
+    {0, 0, 0, 0, 0, 0, 0},      // $
+    {0, 0, 0, 0, 0, 0, 0},      // %
+    {0, 0, 0, 0, 0, 0, 0},      // &
+    {0, 0, 0, 0, 0, 0, 0},      // '
+    {0, 0, 0, 0, 0, 0, 0},      // (
+    {0, 0, 0, 0, 0, 0, 0},      // )
+    {0, 0, 0, 0, 0, 0, 0},      // *
+    {1, 0, 0, 0, 0, 12, 0},     // +
+    {0, 0, 0, 0, 0, 0, 0},      // ,
+    {1, 1, 0, 0, 0, 12, 0},     // -
+    {1, 2, 0, 0, 0, 8, 0},      // .
+    {0, 0, 0, 0, 0, 0, 0},      // /
+    {1, 3, 0, 0, 0, 15, 0},     // 0
+    {1, 4, 0, 0, 0, 15, 0},     // 1
+    {1, 5, 0, 0, 0, 15, 0},     // 2
+    {1, 6, 0, 0, 0, 15, 0},     // 3
+    {1, 7, 0, 0, 0, 15, 0},     // 4
+    {1, 0, 1, 0, 0, 15, 0},     // 5
+    {1, 1, 1, 0, 0, 15, 0},     // 6
+    {1, 2, 1, 0, 0, 15, 0},     // 7
+    {1, 3, 1, 0, 0, 15, 0},     // 8
+    {1, 4, 1, 0, 0, 15, 0},     // 9
+};
+
+static FontGlyph s_font_glyphs_small[] = {
+    // used, col, row, x, y, width, sheet
+    {0, 0, 0, 0, 0, 0, 0},      // none
+    {0, 0, 0, 0, 0, 6, 0},      // space
+    {1, 0, 0, 0, 1, 4, 0},      // !
+    {0, 0, 0, 0, 0, 0, 0},      // "
+    {0, 0, 0, 0, 0, 0, 0},      // #
+    {1, 1, 0, 0, 0, 7, 0},      // $
+    {0, 0, 0, 0, 0, 0, 0},      // %
+    {0, 7, 4, 0, 0, 8, 0},      // &
+    {1, 7, 4, 0, 0, 3, 0},      // '
+    {1, 8, 4, 0, 0, 6, 0},      // (
+    {1, 9, 4, 0, 0, 6, 0},      // )
+    {0, 0, 0, 0, 0, 0, 0},      // *
+    {1, 2, 0, 0, 0, 9, 0},      // +
+    {1, 4, 0, 0, 0, 3, 0},      // ,
+    {1, 5, 0, 0, 0, 6, 0},      // -
+    {1, 6, 0, 0, 0, 3, 0},      // .
+    {0, 0, 0, 0, 0, 0, 0},      // /
+    {1, 8, 0, 0, 0, 7, 0},      // 0
+    {1, 9, 0, 0, 0, 6, 0},      // 1
+    {1, 0, 1, 0, 0, 7, 0},      // 2
+    {1, 1, 1, 0, 0, 7, 0},      // 3
+    {1, 2, 1, 0, 0, 7, 0},      // 4
+    {1, 3, 1, 0, 0, 7, 0},      // 5
+    {1, 4, 1, 0, 0, 7, 0},      // 6
+    {1, 5, 1, 0, 0, 7, 0},      // 7
+    {1, 6, 1, 0, 0, 7, 0},      // 8
+    {1, 7, 1, 0, 0, 7, 0},      // 9
+    {1, 8, 1, 0, 0, 4, 0},      // :
+    {0, 0, 0, 0, 0, 0, 0},      // ;
+    {0, 0, 0, 0, 0, 0, 0},      // <
+    {1, 9, 1, 0, 0, 7, 0},      // =
+    {0, 0, 0, 0, 0, 0, 0},      // >
+    {1, 0, 2, 0, 0, 7, 0},      // ?
+    {0, 0, 0, 0, 0, 0, 0},      // @
+    {1, 1, 2, 0, 0, 7, 0},      // A
+    {1, 2, 2, 0, 0, 7, 0},      // B
+    {1, 3, 2, 0, 0, 7, 0},      // C
+    {1, 4, 2, 0, 0, 7, 0},      // D
+    {1, 5, 2, 0, 0, 7, 0},      // E
+    {1, 6, 2, 0, 0, 7, 0},      // F
+    {1, 7, 2, 0, 0, 7, 0},      // G
+    {1, 8, 2, 0, 0, 7, 0},      // H
+    {1, 9, 2, 0, 0, 5, 0},      // I
+    {1, 0, 3, 0, 0, 5, 0},      // J
+    {1, 1, 3, 0, 0, 7, 0},      // K
+    {1, 2, 3, 0, 0, 7, 0},      // L
+    {1, 3, 3, 0, 0, 8, 0},      // M
+    {1, 4, 3, 0, 0, 7, 0},      // N
+    {1, 5, 3, 0, 0, 7, 0},      // O
+    {1, 6, 3, 0, 0, 7, 0},      // P
+    {1, 7, 3, 0, 0, 7, 0},      // Q
+    {1, 8, 3, 0, 0, 7, 0},      // R
+    {1, 9, 3, 0, 0, 7, 0},      // S
+    {1, 0, 4, 0, 0, 7, 0},      // T
+    {1, 1, 4, 0, 0, 7, 0},      // U
+    {1, 2, 4, 0, 0, 7, 0},      // V
+    {1, 3, 4, 0, 0, 8, 0},      // W
+    {1, 4, 4, 0, 0, 7, 0},      // X
+    {1, 5, 4, 0, 0, 7, 0},      // Y
+    {1, 6, 4, 0, 0, 7, 0},      // Z
+    {1, 2, 0, 0, 0, 6, 0},      // [
+    {0, 0, 0, 0, 0, 0, 0},      // backslash
+    {1, 3, 0, 0, 0, 6, 0},      // ]
+};
+
+// Three images (sheet). The small letters are in none of them.
+static FontGlyph s_font_glyphs_large[] = {
+    // used, col, row, x, y, width, sheet
+    {0, 0, 0, 0, 0, 0, 0},      // none
+    {0, 0, 0, 0, 0, 6, 0},      // space
+    {1, 0, 0, 0, 0, 8, 0},      // !
+    {1, 1, 1, 0, 0, 9, 2},      // "
+    {1, 3, 1, 0, 0, 8, 2},      // #
+    {1, 1, 0, 0, 0, 10, 0},     // $
+    {1, 1, 2, 0, 0, 8, 2},      // %
+    {1, 7, 2, 0, 0, 9, 1},      // &
+    {1, 4, 1, 0, 0, 8, 2},      // '
+    {1, 0, 0, 0, 0, 8, 2},      // (
+    {1, 1, 0, 0, 0, 8, 2},      // )
+    {1, 5, 1, 0, 0, 8, 2},      // *
+    {1, 0, 1, 0, 0, 8, 2},      // +
+    {1, 4, 0, 0, 0, 5, 0},      // ,
+    {1, 5, 0, 0, 0, 12, 0},     // -
+    {1, 6, 0, 0, 0, 5, 0},      // .
+    {1, 6, 1, 0, 0, 8, 2},      // /
+    {1, 0, 1, 0, 0, 9, 0},      // 0
+    {1, 1, 1, 0, 0, 8, 0},      // 1
+    {1, 2, 1, 0, 0, 12, 0},     // 2
+    {1, 3, 1, 0, 0, 9, 0},      // 3
+    {1, 4, 1, 0, 0, 9, 0},      // 4
+    {1, 5, 1, 0, 0, 10, 0},     // 5
+    {1, 6, 1, 0, 0, 11, 0},     // 6
+    {1, 7, 1, 0, 0, 10, 0},     // 7
+    {1, 0, 2, 0, 0, 9, 0},      // 8
+    {1, 1, 2, 0, 0, 10, 0},     // 9
+    {1, 2, 2, 0, 0, 5, 0},      // :
+    {1, 2, 2, 0, 0, 5, 2},      // ;
+    {1, 3, 2, 0, 0, 8, 2},      // <
+    {1, 3, 2, 0, 0, 9, 0},      // =
+    {1, 4, 2, 0, 0, 8, 2},      // >
+    {1, 4, 2, 0, 0, 10, 0},     // ?
+    {1, 0, 2, 0, 0, 15, 2},     // @
+    {1, 5, 2, 0, 0, 9, 0},      // A
+    {1, 6, 2, 0, 0, 9, 0},      // B
+    {1, 7, 2, 0, 0, 9, 0},      // C
+    {1, 0, 0, 0, 0, 9, 1},      // D
+    {1, 1, 0, 0, 0, 9, 1},      // E
+    {1, 2, 0, 0, 0, 9, 1},      // F
+    {1, 3, 0, 0, 0, 9, 1},      // G
+    {1, 4, 0, 0, 0, 9, 1},      // H
+    {1, 5, 0, 0, 0, 5, 1},      // I
+    {1, 6, 0, 0, 0, 7, 1},      // J
+    {1, 7, 0, 0, 0, 9, 1},      // K
+    {1, 0, 1, 0, 0, 9, 1},      // L
+    {1, 1, 1, 0, 0, 10, 1},     // M
+    {1, 2, 1, 0, 0, 9, 1},      // N
+    {1, 3, 1, 0, 0, 9, 1},      // O
+    {1, 4, 1, 0, 0, 9, 1},      // P
+    {1, 5, 1, 0, 0, 9, 1},      // Q
+    {1, 6, 1, 0, 0, 9, 1},      // R
+    {1, 7, 1, 0, 0, 9, 1},      // S
+    {1, 0, 2, 0, 0, 8, 1},      // T
+    {1, 1, 2, 0, 0, 8, 1},      // U
+    {1, 2, 2, 0, 0, 10, 1},     // V
+    {1, 3, 2, 0, 0, 10, 1},     // W
+    {1, 4, 2, 0, 0, 9, 1},      // X
+    {1, 5, 2, 0, 0, 7, 1},      // Y
+    {1, 6, 2, 0, 0, 9, 1},      // Z
+    {1, 2, 0, 0, 0, 9, 0},      // [
+    {1, 6, 0, 0, 0, 9, 2},      // backslash
+    {1, 3, 0, 0, 0, 9, 0},      // ]
+    {1, 7, 1, 0, 0, 9, 2},      // ^
+    {1, 7, 0, 0, 0, 15, 0},     // _
+    {1, 4, 1, 0, 0, 6, 2},      // `
+    {0, 1, 2, 0, 4, 8, 0},      // a
+    {0, 2, 2, 0, 4, 8, 0},      // b
+    {0, 3, 2, 0, 4, 9, 0},      // c
+    {0, 4, 2, 0, 4, 9, 0},      // d
+    {0, 5, 2, 0, 4, 8, 0},      // e
+    {0, 6, 2, 0, 4, 7, 0},      // f
+    {0, 7, 2, 0, 4, 7, 0},      // g
+    {0, 8, 2, 0, 4, 8, 0},      // h
+    {0, 9, 2, 0, 4, 5, 0},      // i
+    {0, 0, 3, 0, 4, 7, 0},      // j
+    {0, 1, 3, 0, 4, 8, 0},      // k
+    {0, 2, 3, 0, 4, 7, 0},      // l
+    {0, 3, 3, 0, 4, 11, 0},     // m
+    {0, 4, 3, 0, 4, 8, 0},      // n
+    {0, 5, 3, 0, 4, 7, 0},      // o
+    {0, 6, 3, 0, 4, 8, 0},      // p
+    {0, 7, 3, 0, 4, 7, 0},      // q
+    {0, 8, 3, 0, 4, 8, 0},      // r
+    {0, 9, 3, 0, 4, 7, 0},      // s
+    {0, 0, 4, 0, 4, 7, 0},      // t
+    {0, 1, 4, 0, 4, 8, 0},      // u
+    {0, 2, 4, 0, 4, 8, 0},      // v
+    {0, 3, 4, 0, 4, 11, 0},     // w
+    {0, 4, 4, 0, 4, 8, 0},      // x
+    {0, 5, 4, 0, 4, 8, 0},      // y
+    {0, 6, 4, 0, 4, 8, 0},      // z
+    {1, 5, 2, 0, 0, 12, 2},     // {
+    {1, 7, 2, 0, 0, 12, 2},     // |
+    {1, 6, 2, 0, 0, 12, 2},     // }
+    {1, 7, 2, 0, 0, 12, 2},     // ~
+    {0, 0, 0, 0, 0, 0, 0},      // 0x7F
+};
+
+static s32 s_font_loaded = FONT_SMALL;  // font in texture memory (FONT_...), -1 none
+
+// Render state for text.
+static Gfx s_text_setup_dl[] = {
+    {0xE7000000, 0x00000000},       // gsDPPipeSync()
+    {0xD7000002, 0x80008000},       // gsSPTexture(0x8000, 0x8000, 0, G_TX_RENDERTILE, G_ON)
+    {0xE3000A01, 0x00000000},       // gsDPSetCycleType(G_CYC_1CYCLE)
+    {0xE3000C00, 0x00000000},       // gsDPSetTexturePersp(G_TP_NONE)
+    {0xE3001001, 0x00000000},       // gsDPSetTextureLUT(G_TT_NONE)
+    {0xE3000F00, 0x00000000},       // gsDPSetTextureLOD(G_TL_TILE)
+    {0xE2001E01, 0x00000001},       // gsDPSetAlphaCompare(G_AC_THRESHOLD)
+    {0xE3001201, 0x00002000},       // gsDPSetTextureFilter(G_TF_BILERP)
+    {0xE200001C, 0x00504240},       // gsDPSetRenderMode(G_RM_XLU_SURF, G_RM_XLU_SURF2)
+    {0xE2001D00, 0x00000004},       // gsDPSetDepthSource(G_ZS_PRIM)
+    {0xFCFFB3FF, 0xFF65FEFF},       // gsDPSetCombine, as RR_textDrawString's for the letters
+    {0xFA000000, 0xFFFFFFFF},       // gsDPSetPrimColor(0, 0, 255, 255, 255, 255)
+    {0xF9000000, 0xFFFFFF00},       // gsDPSetBlendColor(255, 255, 255, 0)
+    {0xDF000000, 0x00000000},       // gsSPEndDisplayList()
+};
+
+static s32 s_font_sheet = -1;           // the large font's image that is loaded
+static s16 s_text_color = 255;          // red, then green, blue, alpha
+static s16 s_text_color_g = 255;
+static s16 s_text_color_b = 255;
+static s16 s_text_color_a = 255;
+static s16 s_text_box_color = 255;      // the same for the box
+static s16 s_text_box_color_g = 255;
+static s16 s_text_box_color_b = 255;
+static s16 s_text_box_color_a = 255;
+static f32 s_text_scale_tall_screen = 1.4f;
+static f32 s_text_scale_short_screen = 1.2f;
 
 // Starts the text: render state and the small font.
 void RR_fontLoadSmall(void) {

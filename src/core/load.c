@@ -21,25 +21,41 @@ typedef struct LoadRequest {
     u16 done_value;
 } LoadRequest; // 0x1C
 
-extern u16 s_load_free_count;               // number of free requests
-extern u16 s_load_late_read;                // put-off requests: next to read
-extern u16 s_load_late_write;               // and next to write
-extern u64 s_load_stack[0x100];
-extern OSMesg s_load_dma_buf[1];
-extern OSMesg s_load_request_buf[8];
-extern OSThread s_load_thread;
-extern OSMesg s_load_async_done_buf[8];
-extern OSMesgQueue s_load_done_queue;       // loads done that the caller waits for
-extern u16 s_load_late_requests[32];        // put-off requests
-extern OSMesg s_load_done_buf[1];
-extern u16 s_load_free_requests[32];
-extern LoadRequest s_load_requests[32];
-extern OSMesgQueue s_load_dma_queue;        // DMA done
-extern OSMesgQueue s_load_request_queue;    // requests for the loader thread
+static u16 s_load_free_count = 32;              // number of free requests
+static u16 s_load_late_read = 0;                // put-off requests: next to read
+static u16 s_load_late_write = 0;               // and next to write
+
+ModelObj *g_weapon_anim_file;
+static u64 s_load_stack[0x100];
+RouteList *g_route_list;
+static OSMesg s_load_dma_buf[1];
+TrackRoads *g_track_roads;
+static OSMesg s_load_request_buf[8];
+SpawnList *g_spawn_list;
+static OSThread s_load_thread;
+OSMesgQueue g_load_async_done_queue;
+ModelObj *g_speedometer_file;
+ModelObj *g_rider_anim_file;
+FontImage *g_font_image_medium;
+FontImage *g_font_image_small;
+FontImage *g_font_image_large;
+FontImage *g_font_image_large_2;
+FontImage *g_font_image_large_3;
+static OSMesg s_load_async_done_buf[8];
+static OSMesgQueue s_load_done_queue;           // loads done that the caller waits for
+static u16 s_load_late_requests[32];            // put-off requests
+static s32 s_unused_800B1570;
+SkinFile *g_skin_file;
+static s32 s_unused_800B1578;
+static OSMesg s_load_done_buf[1];
+static u16 s_load_free_requests[32];
+static LoadRequest s_load_requests[32];
+static OSMesgQueue s_load_dma_queue;            // DMA done
+ModelObj *g_weapon_model_file;
+static OSMesgQueue s_load_request_queue;        // requests for the loader thread
 
 // Cartridge addresses of the start-up files (scalar u8: see -G1 in tools/egcs_cc.sh).
 extern u8 s_routes_rom;
-extern u8 s_rider_anims_rom;
 extern u8 s_rider_anims_rom_end;
 extern u8 s_decal_models_rom;
 extern u8 s_decal_models_rom_end;
@@ -233,8 +249,8 @@ void RR_loadAllocAsync(void *dst, s32 heap, s32 size, u32 rom) {
 // Loads the files that stay in memory all the time.
 void RR_loadStartupFiles(void) {
     RR_loadAlloc(&g_route_list, HEAP_GENERAL, 0x1E00, (u32)&s_routes_rom);
-    RR_loadAlloc(&g_rider_anim_file, HEAP_GENERAL, &s_rider_anims_rom_end - &s_rider_anims_rom,
-                  (u32)&s_rider_anims_rom);
+    RR_loadAlloc(&g_rider_anim_file, HEAP_GENERAL, &s_rider_anims_rom_end - &g_rider_anims_rom,
+                  (u32)&g_rider_anims_rom);
     RR_loadAlloc(&g_decal_model_file, HEAP_GENERAL, &s_decal_models_rom_end - &s_decal_models_rom,
                   (u32)&s_decal_models_rom);
     RR_loadAlloc(&g_skin_file, HEAP_GENERAL, 0x10, (u32)&g_skins_rom);
