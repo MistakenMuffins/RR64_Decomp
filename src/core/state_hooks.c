@@ -14,5 +14,6 @@ void RR_multiLoadRequest(void) {
     RR_stateRequest(GAME_STATE_MULTI_LOAD);
 }
 
+// Nothing left to do after a frame of the multiplayer set-up.
 void RR_multiSetupPost(void) {
 }

@@ -14,102 +14,104 @@
 static f32 s_rubber_band_gap[8] = {40.0f, 70.0f, 80.0f, 110.0f, 170.0f, 30.0f, 250.0f, 80.0f};
 static f32 s_class_grip[8] = {0.96f, 1.04f, 1.11f, 1.22f, 1.33f, 1.0f, 1.44f, 1.33f};
 
-// Two riders within 25 of each other, n from b to a: one that rides straight away from the other gets less drag.
-void RR_racersDraft(Racer *a, Racer *b, Vec3f *n, f32 d) {
-    Bike *ka = a->bike;
-    Bike *kb = b->bike;
-    f32 k;
+// Two riders within 25 of each other, dir from b to a: one that rides straight away from the other gets less drag.
+void RR_racersDraft(Racer *a, Racer *b, Vec3f *dir, f32 dist) {
+    Bike *bike_a = a->bike;
+    Bike *bike_b = b->bike;
+    f32 closeness;
 
-    if (ka->tumbling || kb->tumbling) {
+    if (bike_a->tumbling || bike_b->tumbling) {
         return;
     }
-    if (ka->body.speed < 15.0f || kb->body.speed < 15.0f) {
+    if (bike_a->body.speed < 15.0f || bike_b->body.speed < 15.0f) {
         return;
     }
-    k = 1.0f - d / 25.0f;
-    if (RR_vec3Dot(&ka->body.vel, n) / ka->body.speed > 0.707f) {
-        ka->drag_factor = 1.0f - k * 0.1f;
+    closeness = 1.0f - dist / 25.0f;
+    if (RR_vec3Dot(&bike_a->body.vel, dir) / bike_a->body.speed > 0.707f) {
+        bike_a->drag_factor = 1.0f - closeness * 0.1f;
     }
-    if (-RR_vec3Dot(&kb->body.vel, n) / kb->body.speed > 0.707f) {
-        kb->drag_factor = 1.0f - k * 0.1f;
+    if (-RR_vec3Dot(&bike_b->body.vel, dir) / bike_b->body.speed > 0.707f) {
+        bike_b->drag_factor = 1.0f - closeness * 0.1f;
     }
 }
 
 // The one further back is pushed away from the other, stronger the closer they are.
-void RR_racersRepel(Racer *a, Racer *b, Vec3f *n, f32 d) {
-    Bike *ka = a->bike;
-    Bike *kb = b->bike;
-    Vec3f v;
+void RR_racersRepel(Racer *a, Racer *b, Vec3f *dir, f32 dist) {
+    Bike *bike_a = a->bike;
+    Bike *bike_b = b->bike;
+    Vec3f push;
 
-    if (ka->tumbling || kb->tumbling) {
+    if (bike_a->tumbling || bike_b->tumbling) {
         return;
     }
-    if (ka->body.speed < 15.0f || kb->body.speed < 15.0f) {
+    if (bike_a->body.speed < 15.0f || bike_b->body.speed < 15.0f) {
         return;
     }
-    if (d < 4.0f) {
-        d = 4.0f;
+    if (dist < 4.0f) {
+        dist = 4.0f;
     }
-    RR_vec3Scale(n, &v, 480.0f / d);
+    RR_vec3Scale(dir, &push, 480.0f / dist);
     if (a->info->order > b->info->order) {
-        RR_vec3Add(&ka->body.force, &v, &ka->body.force);
+        RR_vec3Add(&bike_a->body.force, &push, &bike_a->body.force);
     } else {
-        RR_vec3Sub(&kb->body.force, &v, &kb->body.force);
+        RR_vec3Sub(&bike_b->body.force, &push, &bike_b->body.force);
     }
 }
 
 // The same between two players, and stronger.
-void RR_playersRepel(Racer *a, Racer *b, Vec3f *n, f32 d) {
-    Bike *ka = a->bike;
-    Bike *kb = b->bike;
-    Vec3f v;
+void RR_playersRepel(Racer *a, Racer *b, Vec3f *dir, f32 dist) {
+    Bike *bike_a = a->bike;
+    Bike *bike_b = b->bike;
+    Vec3f push;
 
-    if (ka->tumbling || kb->tumbling) {
+    if (bike_a->tumbling || bike_b->tumbling) {
         return;
     }
-    if (ka->body.speed < 15.0f || kb->body.speed < 15.0f) {
+    if (bike_a->body.speed < 15.0f || bike_b->body.speed < 15.0f) {
         return;
     }
-    if (d < 4.0f) {
-        d = 4.0f;
+    if (dist < 4.0f) {
+        dist = 4.0f;
     }
-    RR_vec3Scale(n, &v, 800.0f / d);
+    RR_vec3Scale(dir, &push, 800.0f / dist);
     if (a->info->order > b->info->order) {
-        RR_vec3Add(&ka->body.force, &v, &ka->body.force);
+        RR_vec3Add(&bike_a->body.force, &push, &bike_a->body.force);
     } else {
-        RR_vec3Sub(&kb->body.force, &v, &kb->body.force);
+        RR_vec3Sub(&bike_b->body.force, &push, &bike_b->body.force);
     }
 }
 
 // Rubber band: sets how fast a racer's bike can go, by how far behind or ahead it is.
-void RR_racerRubberBand(Racer *r) {
-    Bike *bk = r->bike;
-    TrackPos *pos = g_race_order;
-    f32 f;
+void RR_racerRubberBand(Racer *racer) {
+    Bike *bike = racer->bike;
+    TrackPos *order = g_race_order;
+    f32 scale;
     f32 gap;
-    s32 ref = g_race.front;
-    f32 mean = g_race.mean_player;
+    s32 front = g_race.front;
+    f32 mean_order = g_race.mean_player;
 
-    if (g_player_count == 1 && r->info->order <= (s32)mean
+    // ROM quirk: the player's speed can't be below 13/16 and above 7/8 of the top speed, so this never happens
+    if (g_player_count == 1 && racer->info->order <= (s32)mean_order
         && g_racers[0].bike->body.speed < g_class_top_speed[g_speed_class] * 0.8125f
         && g_racers[0].bike->body.speed > g_class_top_speed[g_speed_class] * 0.875f) {
-        f = 1.0f - g_surface_props[bk->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_ROLL];
-        bk->speed_scale = f;
-        bk->gravity_scale = s_class_grip[g_speed_class] * f * f;
+        scale = 1.0f - g_surface_props[bike->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_ROLL];
+        bike->speed_scale = scale;
+        bike->gravity_scale = s_class_grip[g_speed_class] * scale * scale;
         return;
     }
+    // how far it is behind; in a race without a finish the shorter way round
     if (g_race.has_finish) {
-        if (r->path->off_since >= 0.0f) {
-            if (r->info->order != ref) {
-                gap = pos[ref].dist - (pos[r->info->order].dist + (bk->odometer - r->path->off_ridden));
+        if (racer->path->off_since >= 0.0f) {
+            if (racer->info->order != front) {
+                gap = order[front].dist - (order[racer->info->order].dist + (bike->odometer - racer->path->off_ridden));
             } else {
                 gap = 0.0f;
             }
         } else {
-            gap = pos[(s32)mean].dist - pos[r->info->order].dist;
+            gap = order[(s32)mean_order].dist - order[racer->info->order].dist;
         }
     } else {
-        gap = pos[g_race.leader].dist - pos[r->info->order].dist;
+        gap = order[g_race.leader].dist - order[racer->info->order].dist;
         if (gap < g_race.path_length * -0.23f) {
             gap += g_race.path_length;
         }
@@ -117,29 +119,32 @@ void RR_racerRubberBand(Racer *r) {
             gap -= g_race.path_length;
         }
     }
-    f = 1.0f;
+    // the help for it (or the brake, if gap is negative): by its order in the race, and by the gap
+    scale = 1.0f;
     if (g_race.has_finish) {
         if (g_race.racers_left > 0) {
-            f += 8.0f / g_race.racers_left * 0.012f * (r->info->order - mean);
+            scale += 8.0f / g_race.racers_left * 0.012f * (racer->info->order - mean_order);
         }
     } else {
         gap *= 2.0f;
     }
     if (gap > 0.0f) {
-        if (r->is_cpu) {
-            f += RR_clampF(gap / (s_rubber_band_gap[g_speed_class] * r->pace_style->rubber_band_scale), 0.0f, 1.0f) * 0.15f;
+        if (racer->is_cpu) {
+            scale += RR_clampF(gap / (s_rubber_band_gap[g_speed_class] * racer->pace_style->rubber_band_scale),
+                               0.0f, 1.0f) * 0.15f;
         } else {
-            f += RR_clampF(gap / s_rubber_band_gap[g_speed_class], 0.0f, 1.0f) * 0.15f;
+            scale += RR_clampF(gap / s_rubber_band_gap[g_speed_class], 0.0f, 1.0f) * 0.15f;
         }
     } else {
-        if (r->is_cpu) {
-            f += RR_clampF(gap / (s_rubber_band_gap[g_speed_class] * r->pace_style->rubber_band_scale), -1.0f, 0.0f) * 0.15f;
+        if (racer->is_cpu) {
+            scale += RR_clampF(gap / (s_rubber_band_gap[g_speed_class] * racer->pace_style->rubber_band_scale),
+                               -1.0f, 0.0f) * 0.15f;
         } else {
-            f += RR_clampF(gap / s_rubber_band_gap[g_speed_class], -1.0f, 0.0f) * 0.15f;
+            scale += RR_clampF(gap / s_rubber_band_gap[g_speed_class], -1.0f, 0.0f) * 0.15f;
         }
     }
-    f = RR_clampF(f, 0.75f, 1.25f)
-        * (1.0f - g_surface_props[bk->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_ROLL]);
-    bk->speed_scale = f;
-    bk->gravity_scale = s_class_grip[g_speed_class] * f * f;
+    scale = RR_clampF(scale, 0.75f, 1.25f)
+        * (1.0f - g_surface_props[bike->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_ROLL]);
+    bike->speed_scale = scale;
+    bike->gravity_scale = s_class_grip[g_speed_class] * scale * scale;
 }

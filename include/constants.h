@@ -35,7 +35,8 @@ enum {
     LEVEL_INSANITY = 6,
     LEVEL_COP_MODE = 7,
     LEVEL_ARENA_1 = 8,      // 8 - 14: the arenas, with the speed of levels 0 - 6
-    LEVEL_ARENA_LAST = 14
+    LEVEL_ARENA_LAST = 14,
+    LEVEL_COUNT = 15
 };
 
 // RacerProfile.type, RaceSetup.type: which computer riders take part.
@@ -100,7 +101,7 @@ enum {
 
 // ---------------------------------------------------------------- input
 
-// Controller bits: g_controller_buttons, g_controller_pressed, g_menu_buttons, s_menu_*; held and pressed of the
+// Controller bits: g_controller_buttons, g_controller_changed, g_menu_buttons, s_menu_*; held and pressed of the
 // control functions, Rider.attack_button, CpuState.held_buttons and flip_buttons, AttackPick.buttons.
 #define CONTROLLER_BUTTON_A 0x8000          // race: wheelie
 #define CONTROLLER_BUTTON_B 0x4000          // race: brake
@@ -363,8 +364,8 @@ enum {
 #define WEAPON_SWUNG_LAST 9
 #define WEAPON_MAX_CARRIED 4            // of each kind (Bike.weapon_count)
 
-// RiderAttack.move, AttackMove.id, AttackPick.move, index in g_attack_moves[Rider.kind]. A TAP is what the move before it
-// turns into when the button is let go at once; the BACK ones go to the other side.
+// RiderAttack.move, AttackMove.id, AttackPick.move, index in g_attack_moves[Rider.kind]. A TAP is what the move
+// before it turns into when the button is let go at once; the BACK ones go to the other side.
 enum {
     ATTACK_MOVE_NONE = 0,
     ATTACK_MOVE_PUNCH_TAP = 1,          // this and PUNCH take the other's weapon away
@@ -487,7 +488,8 @@ enum {
 
 // ---------------------------------------------------------------- the road, vehicles, people
 
-// PathNode.type (g_path_nodes and g_road_nodes), Junction.type. A road is a chain of curves: point, control point, point.
+// PathNode.type (g_path_nodes and g_road_nodes), Junction.type.
+// A road is a chain of curves: point, control point, point.
 enum {
     PATH_NODE_POINT = 1,                // where two curves meet
     PATH_NODE_ROAD_START = 2,           // a road's first point
@@ -496,10 +498,13 @@ enum {
     PATH_NODE_JUNCTION = 5              // a Junction
 };
 
-// PathNode.flags. 0x20 and 0x40 are another right / left pair whose use isn't known.
+// PathNode.flags.
 #define PATH_NODE_FLAG_NO_PLACING 0x2       // nobody is put back or placed here
 #define PATH_NODE_FLAG_BLOCKED_RIGHT 0x8    // something to ride round at the right shoulder's outer edge
 #define PATH_NODE_FLAG_BLOCKED_LEFT 0x10    // the same at the left shoulder's
+#define PATH_NODE_FLAG_UNKNOWN_RIGHT 0x20   // swapped with the next when a road is ridden backwards, else never read
+#define PATH_NODE_FLAG_UNKNOWN_LEFT 0x40    // (which of the two is the right one is inferred)
+#define PATH_NODE_FLAGS_NO_SIDE 0xFF87      // all but those four
 
 // PathNode.lanes, left_shoulder and right_shoulder.
 #define PATH_LANES_EXTRA 0x80               // one more lane
@@ -688,6 +693,7 @@ enum {
     PARTICLE_STONE = 5,                 // nothing makes it
     PARTICLE_WATER = 6,
     PARTICLE_BARK = 7,                  // from SURFACE_TREES (inferred)
+    PARTICLE_UNUSED = 8,                // nothing makes it
     PARTICLE_WOOD = 9,                  // from SURFACE_FENCE_WOOD
     PARTICLE_GRASS = 10,
     PARTICLE_SPARK = 11,
@@ -775,7 +781,10 @@ enum {
     UI_SPRITE_COUNTDOWN_1 = 68,
     UI_SPRITE_COUNTDOWN_2 = 69,
     UI_SPRITE_COUNTDOWN_3 = 70,
+    UI_SPRITE_SPARK = 71,               // also wood and grass
     UI_SPRITE_CLOD_FIRST = 72,          // 72 - 110: particles
+    UI_SPRITE_BARK = 80,
+    UI_SPRITE_WATER = 87,               // also stones
     UI_SPRITE_SMOKE_FIRST = 95,
     UI_SPRITE_WEAPON_BASE = 163,        // + WEAPON_...: its picture in the HUD
     // The things to pick up (g_item_sprites).
@@ -909,6 +918,8 @@ enum {
     SOUND_HORSE_2 = 0x28,
     SOUND_HORSE_3 = 0x29,
     SOUND_CHAIN_SWING = 0x2E,           // nunchaku and chain
+    SOUND_RESISTED_2 = 0x45,            // statistics, resisting arrest: also one of a policeman's shouts
+    SOUND_MOST_WANTED_2 = 0x47,         // statistics, most wanted
     SOUND_BODY_HIT_MEDIUM = 0x38,       // a fallen rider, by how hard
     SOUND_BODY_HIT_HARD = 0x39,
     SOUND_BODY_HIT_LIGHT = 0x3A,
@@ -920,10 +931,14 @@ enum {
     SOUND_CRASH_3 = 0x5D,
     SOUND_WATER_CRASH = 0x61,
     SOUND_CRASH_2 = 0x63,
+    SOUND_CAGE_RATTLER = 0xB1,          // statistics
+    SOUND_CAR_PASS_1 = 0xC3,            // PASS: a vehicle comes near; pickup trucks have this one too
     SOUND_CAR_ENGINE_1 = 0xC6,          // the police car has this one too
     SOUND_CAR_ENGINE_2 = 0xC7,
     SOUND_CAR_ENGINE_3 = 0xC8,
     SOUND_ROLL_WATER = 0xC9,
+    SOUND_PICKUP_PASS = 0xCB,
+    SOUND_CAR_PASS_2 = 0xCC,
     SOUND_WHEEL_JAM_2 = 0xCE,
     SOUND_TRUCK_PASS = 0xD0,
     SOUND_TRUCK_ENGINE = 0xD1,
@@ -942,7 +957,10 @@ enum {
     SOUND_SELECT_CHAIN = 0xEC,          // nunchaku, chain
     SOUND_SELECT_HEAVY = 0xED,          // hammer, pipe wrench, banana
     SOUND_PICKUP_ENGINE = 0xEE,         // the ambulance has this one too
+    SOUND_ENGINE_1_START = 0xF1,        // s_engine_sounds[1].start
     SOUND_GAME_OVER = 0x124,
+    SOUND_RESISTED_1 = 0x12B,           // also one of a policewoman's shouts, as the next
+    SOUND_MOST_WANTED_1 = 0x132,
     SOUND_SWING_HEAVY = 0x134,          // hammer, pipe wrench
     SOUND_SWING_SPIKED_CLUB = 0x135,
     SOUND_CRASH_1 = 0x136,              // the lightest; a bike struck
@@ -962,7 +980,9 @@ enum {
 enum {
     MUSIC_LEVEL_RACE = 1,               // the option "In Game"
     MUSIC_LEVEL_MENU = 2,               // the option "Elsewhere", as the next
-    MUSIC_LEVEL_INTRO = 3
+    MUSIC_LEVEL_INTRO = 3,
+    MUSIC_LEVEL_OFF = 4,
+    MUSIC_LEVEL_COUNT = 5               // 0 is unused
 };
 
 // ---------------------------------------------------------------- menus

@@ -21,869 +21,891 @@
 static f32 s_walk_speeds[5] = {0.0f, 5.0f, 2.5f, 1.0f, 0.5f};
 static f32 s_walk_anim_speeds[5] = {1.0f, 1.5f, 1.0f, 1.0f, 1.0f};
 
-void RR_propContactForces(Prop *p) {
-    Body *b = &p->body;
-    Vec3f n;
-    Vec3f r;
-    Vec3f v;
-    Vec3f w;
-    Vec3f rxv;
-    Vec3f c;
+// The ground's forces on a prop that has been knocked over: what holds the deeper end up and the friction there, then
+// for each end a spring and its friction.
+void RR_propContactForces(Prop *prop) {
+    Body *body = &prop->body;
+    Vec3f normal;
+    Vec3f arm;
+    Vec3f slide_vel;
+    Vec3f torque_x_arm;
+    Vec3f arm_x_vel;
+    Vec3f spin_vel;
     Vec3f push;
     Vec3f drag;
     Vec3f push_torque;
     Vec3f drag_torque;
-    f32 mu;
-    f32 im;
-    f32 rr;
-    f32 nr;
-    f32 vr;
-    f32 den;
-    f32 f;
-    f32 fric;
-    f32 d;
+    f32 friction;
+    f32 mass_over_inertia;
+    f32 arm_sq_ratio;
+    f32 normal_dot_arm;
+    f32 slide_dot_arm;
+    f32 divisor;
+    f32 push_size;          // along the normal
+    f32 drag_size;          // against slide_vel
+    f32 normal_speed;
 
-    if (p->depth[0] > p->depth[1]) {
-        RR_vec3Copy(&p->obj[0].normal, &n);
-        mu = g_surface_props[p->obj[0].surface].friction[FRICTION_SLIDE]
-            * g_physics.slide_friction[b->params.friction_kind];
-        r.x = p->obj[0].x * 0.25f - b->pos_next.x;
-        r.y = p->obj[0].y * 0.25f - b->pos_next.y;
-        r.z = p->obj[0].z * 0.25f - b->pos_next.z;
-        RR_vec3Copy(&p->body.vel_next, &v);
+    // The deeper end: normal, friction, arm to it and its speed over the ground.
+    if (prop->depth[0] > prop->depth[1]) {
+        RR_vec3Copy(&prop->obj[0].normal, &normal);
+        friction = g_surface_props[prop->obj[0].surface].friction[FRICTION_SLIDE]
+            * g_physics.slide_friction[body->params.friction_kind];
+        arm.x = prop->obj[0].x * 0.25f - body->pos_next.x;
+        arm.y = prop->obj[0].y * 0.25f - body->pos_next.y;
+        arm.z = prop->obj[0].z * 0.25f - body->pos_next.z;
+        RR_vec3Copy(&prop->body.vel_next, &slide_vel);
     } else {
-        RR_vec3Copy(&p->obj[1].normal, &n);
-        mu = g_surface_props[p->obj[1].surface].friction[FRICTION_SLIDE]
-            * g_physics.slide_friction[b->params.friction_kind];
-        r.x = p->obj[1].x * 0.25f - b->pos_next.x;
-        r.y = p->obj[1].y * 0.25f - b->pos_next.y;
-        r.z = p->obj[1].z * 0.25f - b->pos_next.z;
-        RR_vec3Copy(&p->body.vel_next, &v);
+        RR_vec3Copy(&prop->obj[1].normal, &normal);
+        friction = g_surface_props[prop->obj[1].surface].friction[FRICTION_SLIDE]
+            * g_physics.slide_friction[body->params.friction_kind];
+        arm.x = prop->obj[1].x * 0.25f - body->pos_next.x;
+        arm.y = prop->obj[1].y * 0.25f - body->pos_next.y;
+        arm.z = prop->obj[1].z * 0.25f - body->pos_next.z;
+        RR_vec3Copy(&prop->body.vel_next, &slide_vel);
     }
-    RR_vec3Cross(&b->ang_vel_next, &r, &c);
-    v.x += c.x;
-    v.y += c.y;
-    v.z += c.z;
-    RR_vec3Cross(&b->torque, &r, &w);
-    d = RR_vec3Dot(&v, &n);
-    v.x -= d * n.x;
-    v.y -= d * n.y;
-    v.z -= d * n.z;
-    RR_vec3Cross(&r, &v, &rxv); // not used, in the ROM too
-    im = b->params.mass * b->params.inv_inertia.y;
-    rr = im * RR_vec3Dot(&r, &r);
-    RR_vec3Normalize(&v);
-    nr = RR_vec3Dot(&n, &r);
-    vr = RR_vec3Dot(&v, &r);
-    den = n.z - mu * v.z + rr * n.z - im * nr * r.z - rr * mu * v.z + im * mu * vr * r.z;
-    f = -b->force.z - im * w.z;
-    if (den != 0.0f) {
-        f /= den;
+    RR_vec3Cross(&body->ang_vel_next, &arm, &spin_vel);
+    slide_vel.x += spin_vel.x;
+    slide_vel.y += spin_vel.y;
+    slide_vel.z += spin_vel.z;
+    RR_vec3Cross(&body->torque, &arm, &torque_x_arm);
+    normal_speed = RR_vec3Dot(&slide_vel, &normal);
+    slide_vel.x -= normal_speed * normal.x;
+    slide_vel.y -= normal_speed * normal.y;
+    slide_vel.z -= normal_speed * normal.z;
+    RR_vec3Cross(&arm, &slide_vel, &arm_x_vel); // not used, in the ROM too
+    // The push that keeps this end from getting any deeper, together with the friction it causes.
+    mass_over_inertia = body->params.mass * body->params.inv_inertia.y;
+    arm_sq_ratio = mass_over_inertia * RR_vec3Dot(&arm, &arm);
+    RR_vec3Normalize(&slide_vel);
+    normal_dot_arm = RR_vec3Dot(&normal, &arm);
+    slide_dot_arm = RR_vec3Dot(&slide_vel, &arm);
+    divisor = normal.z - friction * slide_vel.z + arm_sq_ratio * normal.z
+        - mass_over_inertia * normal_dot_arm * arm.z - arm_sq_ratio * friction * slide_vel.z
+        + mass_over_inertia * friction * slide_dot_arm * arm.z;
+    push_size = -body->force.z - mass_over_inertia * torque_x_arm.z;
+    if (divisor != 0.0f) {
+        push_size /= divisor;
     }
-    if (f < 0.0f) {
-        f = 0.0f;
+    if (push_size < 0.0f) {
+        push_size = 0.0f;
     }
-    fric = mu * f;
-    push.x = f * n.x;
-    push.y = f * n.y;
-    push.z = f * n.z;
-    b->force.x += push.x;
-    b->force.y += push.y;
-    b->force.z += push.z;
-    RR_vec3Cross(&r, &push, &push_torque);
-    b->torque.x += push_torque.x;
-    b->torque.y += push_torque.y;
-    b->torque.z += push_torque.z;
-    drag.x = -fric * v.x;
-    drag.y = -fric * v.y;
-    drag.z = -fric * v.z;
-    b->force.x += drag.x;
-    b->force.y += drag.y;
-    b->force.z += drag.z;
-    RR_vec3Cross(&r, &drag, &drag_torque);
-    b->torque.x += drag_torque.x;
-    b->torque.y += drag_torque.y;
-    b->torque.z += drag_torque.z;
-    if (p->depth[0] > -0.3f) {
-        if (p->depth[0] > 0.15f) {
-            p->depth[0] = 0.15f;
+    drag_size = friction * push_size;
+    push.x = push_size * normal.x;
+    push.y = push_size * normal.y;
+    push.z = push_size * normal.z;
+    body->force.x += push.x;
+    body->force.y += push.y;
+    body->force.z += push.z;
+    RR_vec3Cross(&arm, &push, &push_torque);
+    body->torque.x += push_torque.x;
+    body->torque.y += push_torque.y;
+    body->torque.z += push_torque.z;
+    drag.x = -drag_size * slide_vel.x;
+    drag.y = -drag_size * slide_vel.y;
+    drag.z = -drag_size * slide_vel.z;
+    body->force.x += drag.x;
+    body->force.y += drag.y;
+    body->force.z += drag.z;
+    RR_vec3Cross(&arm, &drag, &drag_torque);
+    body->torque.x += drag_torque.x;
+    body->torque.y += drag_torque.y;
+    body->torque.z += drag_torque.z;
+    // The feet: a spring, as deep as they are in the ground.
+    if (prop->depth[0] > -0.3f) {
+        if (prop->depth[0] > 0.15f) {
+            prop->depth[0] = 0.15f;
         }
-        r.x = p->obj[0].x * 0.25f - p->body.pos_next.x;
-        r.y = p->obj[0].y * 0.25f - p->body.pos_next.y;
-        r.z = p->obj[0].z * 0.25f - p->body.pos_next.z;
-        f = RR_groundSpringForce(p->depth[0], &p->obj[0].normal, b->params.mass);
-        RR_vec3Scale(&p->obj[0].normal, &push, f);
-        RR_vec3Cross(&r, &push, &push_torque);
-        RR_vec3Add(&b->force, &push, &b->force);
-        RR_vec3Add(&b->torque, &push_torque, &b->torque);
-        if (f > 0.0f) {
-            RR_vec3Copy(&b->vel_next, &v);
-            RR_vec3Copy(&p->obj[0].normal, &n);
-            RR_vec3Cross(&b->ang_vel_next, &r, &c);
-            v.x += c.x;
-            v.y += c.y;
-            v.z += c.z;
-            d = RR_vec3Dot(&v, &n);
-            v.x -= d * n.x;
-            v.y -= d * n.y;
-            v.z -= d * n.z;
-            RR_vec3Normalize(&v);
-            fric = g_surface_props[p->obj[0].surface].friction[FRICTION_SLIDE]
-                * g_physics.slide_friction[b->params.friction_kind] * f;
-            RR_vec3Scale(&v, &drag, -fric);
-            RR_vec3Add(&b->force, &drag, &b->force);
-            RR_vec3Cross(&r, &drag, &drag_torque);
-            RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+        arm.x = prop->obj[0].x * 0.25f - prop->body.pos_next.x;
+        arm.y = prop->obj[0].y * 0.25f - prop->body.pos_next.y;
+        arm.z = prop->obj[0].z * 0.25f - prop->body.pos_next.z;
+        push_size = RR_groundSpringForce(prop->depth[0], &prop->obj[0].normal, body->params.mass);
+        RR_vec3Scale(&prop->obj[0].normal, &push, push_size);
+        RR_vec3Cross(&arm, &push, &push_torque);
+        RR_vec3Add(&body->force, &push, &body->force);
+        RR_vec3Add(&body->torque, &push_torque, &body->torque);
+        if (push_size > 0.0f) {
+            RR_vec3Copy(&body->vel_next, &slide_vel);
+            RR_vec3Copy(&prop->obj[0].normal, &normal);
+            RR_vec3Cross(&body->ang_vel_next, &arm, &spin_vel);
+            slide_vel.x += spin_vel.x;
+            slide_vel.y += spin_vel.y;
+            slide_vel.z += spin_vel.z;
+            normal_speed = RR_vec3Dot(&slide_vel, &normal);
+            slide_vel.x -= normal_speed * normal.x;
+            slide_vel.y -= normal_speed * normal.y;
+            slide_vel.z -= normal_speed * normal.z;
+            RR_vec3Normalize(&slide_vel);
+            drag_size = g_surface_props[prop->obj[0].surface].friction[FRICTION_SLIDE]
+                * g_physics.slide_friction[body->params.friction_kind] * push_size;
+            RR_vec3Scale(&slide_vel, &drag, -drag_size);
+            RR_vec3Add(&body->force, &drag, &body->force);
+            RR_vec3Cross(&arm, &drag, &drag_torque);
+            RR_vec3Add(&body->torque, &drag_torque, &body->torque);
         }
     }
-    if (p->depth[1] > -0.3f) {
-        if (p->depth[1] > 0.15f) {
-            p->depth[1] = 0.15f;
+    // The head, the same way.
+    if (prop->depth[1] > -0.3f) {
+        if (prop->depth[1] > 0.15f) {
+            prop->depth[1] = 0.15f;
         }
-        r.x = p->obj[1].x * 0.25f - p->body.pos_next.x;
-        r.y = p->obj[1].y * 0.25f - p->body.pos_next.y;
-        r.z = p->obj[1].z * 0.25f - p->body.pos_next.z;
-        f = RR_groundSpringForce(p->depth[1], &p->obj[1].normal, b->params.mass);
-        RR_vec3Scale(&p->obj[1].normal, &push, f);
-        RR_vec3Cross(&r, &push, &push_torque);
-        RR_vec3Add(&b->force, &push, &b->force);
-        RR_vec3Add(&b->torque, &push_torque, &b->torque);
-        if (f > 0.0f) {
-            RR_vec3Copy(&r, &r);
-            RR_vec3Copy(&b->vel_next, &v);
-            RR_vec3Copy(&p->obj[1].normal, &n);
-            RR_vec3Cross(&b->ang_vel_next, &r, &c);
-            v.x += c.x;
-            v.y += c.y;
-            v.z += c.z;
-            d = RR_vec3Dot(&v, &n);
-            v.x -= d * n.x;
-            v.y -= d * n.y;
-            v.z -= d * n.z;
-            RR_vec3Normalize(&v);
-            fric = g_surface_props[p->obj[1].surface].friction[FRICTION_SLIDE]
-                * g_physics.slide_friction[b->params.friction_kind] * f;
-            RR_vec3Scale(&v, &drag, -fric);
-            RR_vec3Add(&b->force, &drag, &b->force);
-            RR_vec3Cross(&r, &drag, &drag_torque);
-            RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+        arm.x = prop->obj[1].x * 0.25f - prop->body.pos_next.x;
+        arm.y = prop->obj[1].y * 0.25f - prop->body.pos_next.y;
+        arm.z = prop->obj[1].z * 0.25f - prop->body.pos_next.z;
+        push_size = RR_groundSpringForce(prop->depth[1], &prop->obj[1].normal, body->params.mass);
+        RR_vec3Scale(&prop->obj[1].normal, &push, push_size);
+        RR_vec3Cross(&arm, &push, &push_torque);
+        RR_vec3Add(&body->force, &push, &body->force);
+        RR_vec3Add(&body->torque, &push_torque, &body->torque);
+        if (push_size > 0.0f) {
+            RR_vec3Copy(&arm, &arm);    // does nothing, in the ROM too
+            RR_vec3Copy(&body->vel_next, &slide_vel);
+            RR_vec3Copy(&prop->obj[1].normal, &normal);
+            RR_vec3Cross(&body->ang_vel_next, &arm, &spin_vel);
+            slide_vel.x += spin_vel.x;
+            slide_vel.y += spin_vel.y;
+            slide_vel.z += spin_vel.z;
+            normal_speed = RR_vec3Dot(&slide_vel, &normal);
+            slide_vel.x -= normal_speed * normal.x;
+            slide_vel.y -= normal_speed * normal.y;
+            slide_vel.z -= normal_speed * normal.z;
+            RR_vec3Normalize(&slide_vel);
+            drag_size = g_surface_props[prop->obj[1].surface].friction[FRICTION_SLIDE]
+                * g_physics.slide_friction[body->params.friction_kind] * push_size;
+            RR_vec3Scale(&slide_vel, &drag, -drag_size);
+            RR_vec3Add(&body->force, &drag, &body->force);
+            RR_vec3Cross(&arm, &drag, &drag_torque);
+            RR_vec3Add(&body->torque, &drag_torque, &body->torque);
         }
     }
 }
 
 // Gravity and, for a prop that has been knocked over, drag and the ground's forces.
-void RR_propForces(Prop *p) {
-    Body *b = &p->body;
-    Vec3f v;
-    f32 len;
-    f32 f;
+void RR_propForces(Prop *prop) {
+    Body *body = &prop->body;
+    Vec3f dir;
+    f32 speed;
+    f32 drag;
 
-    if (p->state == PROP_STATE_AIR) {
-        b->force.z -= p->body.params.mass * g_physics.air_gravity;
+    if (prop->state == PROP_STATE_AIR) {
+        body->force.z -= prop->body.params.mass * g_physics.air_gravity;
     } else {
-        b->force.z -= p->body.params.mass * g_physics.gravity;
+        body->force.z -= prop->body.params.mass * g_physics.gravity;
     }
-    if (p->state == PROP_STATE_STANDING || p->state == PROP_STATE_WALKING || p->state == PROP_STATE_AIR) {
+    if (prop->state == PROP_STATE_STANDING || prop->state == PROP_STATE_WALKING || prop->state == PROP_STATE_AIR) {
         return;
     }
-    v.x = b->vel_next.x;
-    v.y = b->vel_next.y;
-    v.z = b->vel_next.z;
-    len = RR_vec3Normalize(&v);
-    f = g_physics.drag * len + g_physics.drag_sq * len * len;
-    f *= b->params.drag_scale;
-    b->force.x -= f * v.x;
-    b->force.y -= f * v.y;
-    b->force.z -= f * v.z;
-    v.x = b->ang_vel_next.x;
-    v.y = b->ang_vel_next.y;
-    v.z = b->ang_vel_next.z;
-    len = RR_vec3Normalize(&v);
-    f = g_physics.drag * len + g_physics.drag_sq * len * len;
-    f *= b->params.drag_scale;
-    b->torque.x -= f * v.x;
-    b->torque.y -= f * v.y;
-    b->torque.z -= f * v.z;
-    if (p->state != PROP_STATE_AIR) {
-        RR_propContactForces(p);
+    dir.x = body->vel_next.x;
+    dir.y = body->vel_next.y;
+    dir.z = body->vel_next.z;
+    speed = RR_vec3Normalize(&dir);
+    drag = g_physics.drag * speed + g_physics.drag_sq * speed * speed;
+    drag *= body->params.drag_scale;
+    body->force.x -= drag * dir.x;
+    body->force.y -= drag * dir.y;
+    body->force.z -= drag * dir.z;
+    dir.x = body->ang_vel_next.x;
+    dir.y = body->ang_vel_next.y;
+    dir.z = body->ang_vel_next.z;
+    speed = RR_vec3Normalize(&dir);
+    drag = g_physics.drag * speed + g_physics.drag_sq * speed * speed;
+    drag *= body->params.drag_scale;
+    body->torque.x -= drag * dir.x;
+    body->torque.y -= drag * dir.y;
+    body->torque.z -= drag * dir.z;
+    if (prop->state != PROP_STATE_AIR) {
+        RR_propContactForces(prop);
     }
 }
 
 // Lifts a prop out of the ground and bounces it off when it is more than 0.15 deep; also finds out
 // whether it left the ground or came back to it.
-void RR_propKeepOnGround(Prop *p) {
-    Body *b = &p->body;
-    Vec3f a;
-    Vec3f q;
+void RR_propKeepOnGround(Prop *prop) {
+    Body *body = &prop->body;
+    Vec3f feet;
+    Vec3f head;
     Vec3f push;
-    Vec3f n;
-    Vec3f c;
-    Vec3f r;
-    f32 h0;
-    f32 h1;
+    Vec3f normal;
+    Vec3f twist;
+    Vec3f arm;
+    f32 feet_depth;
+    f32 head_depth;
     f32 depth;
-    u16 was = p->off_world;
+    u16 was_off_world = prop->off_world;
 
-    p->off_world = 0;
-    RR_vec3Copy(&b->pos, &a);
-    a.x += b->axis_z.x * -0.6f;
-    a.y += b->axis_z.y * -0.6f;
-    a.z += b->axis_z.z * -0.6f;
-    p->obj[0].x = a.x * 4.0f;
-    p->obj[0].y = a.y * 4.0f;
-    p->obj[0].z = (a.z + b->params.max_radius) * 4.0f;
-    if (RR_objUpdateGround(&p->obj[0])) {
-        h0 = p->obj[0].z * 0.25f - (a.z - 0.3f);
+    prop->off_world = 0;
+    RR_vec3Copy(&body->pos, &feet);
+    feet.x += body->axis_z.x * -0.6f;
+    feet.y += body->axis_z.y * -0.6f;
+    feet.z += body->axis_z.z * -0.6f;
+    prop->obj[0].x = feet.x * 4.0f;
+    prop->obj[0].y = feet.y * 4.0f;
+    prop->obj[0].z = (feet.z + body->params.max_radius) * 4.0f;
+    if (RR_objUpdateGround(&prop->obj[0])) {
+        feet_depth = prop->obj[0].z * 0.25f - (feet.z - 0.3f);
     } else {
-        p->off_world = 1;
-        h0 = 0.0f - a.z;
+        prop->off_world = 1;
+        feet_depth = 0.0f - feet.z;
     }
-    if (p->state == PROP_STATE_STANDING || p->state == PROP_STATE_WALKING) {
-        if (p->off_world != was) {
-            b->pos.z += h0;
+    if (prop->state == PROP_STATE_STANDING || prop->state == PROP_STATE_WALKING) {
+        if (prop->off_world != was_off_world) {
+            body->pos.z += feet_depth;
         } else {
-            if (h0 < -0.3f) {
-                h0 = 0.0f;
-                p->new_state = PROP_STATE_AIR;
-                p->health = 0.0f;
+            if (feet_depth < -0.3f) {
+                feet_depth = 0.0f;
+                prop->new_state = PROP_STATE_AIR;
+                prop->health = 0.0f;
             }
-            if (h0 > 0.15f) {
-                f32 imp;
+            if (feet_depth > 0.15f) {
+                f32 push_size;
 
-                RR_vec3Sub(&a, &b->pos, &r);
-                RR_vec3Copy(&p->obj[0].normal, &n);
-                imp = RR_bodyContactImpulse(b, &n, &r, 0.85f, 0);
-                RR_vec3Scale(&n, &push, imp);
-                RR_vec3AddMaxLength(&b->impulse, &push, &b->impulse);
-                RR_vec3Cross(&r, &push, &c);
-                RR_vec3Scale(&c, &c, 0.25f);
-                RR_vec3AddMaxLength(&b->ang_impulse, &c, &b->ang_impulse);
+                RR_vec3Sub(&feet, &body->pos, &arm);
+                RR_vec3Copy(&prop->obj[0].normal, &normal);
+                push_size = RR_bodyContactImpulse(body, &normal, &arm, 0.85f, 0);
+                RR_vec3Scale(&normal, &push, push_size);
+                RR_vec3AddMaxLength(&body->impulse, &push, &body->impulse);
+                RR_vec3Cross(&arm, &push, &twist);
+                RR_vec3Scale(&twist, &twist, 0.25f);
+                RR_vec3AddMaxLength(&body->ang_impulse, &twist, &body->ang_impulse);
             }
-            b->pos.z += h0;
+            body->pos.z += feet_depth;
         }
         return;
     }
-    RR_vec3Copy(&b->pos, &q);
-    q.x += b->axis_z.x * 0.6f;
-    q.y += b->axis_z.y * 0.6f;
-    q.z += b->axis_z.z * 0.6f;
-    p->obj[1].x = q.x * 4.0f;
-    p->obj[1].y = q.y * 4.0f;
-    p->obj[1].z = (q.z + b->params.max_radius) * 4.0f;
-    if (RR_objUpdateGround(&p->obj[1])) {
-        h1 = p->obj[1].z * 0.25f - (q.z - 0.3f);
+    RR_vec3Copy(&body->pos, &head);
+    head.x += body->axis_z.x * 0.6f;
+    head.y += body->axis_z.y * 0.6f;
+    head.z += body->axis_z.z * 0.6f;
+    prop->obj[1].x = head.x * 4.0f;
+    prop->obj[1].y = head.y * 4.0f;
+    prop->obj[1].z = (head.z + body->params.max_radius) * 4.0f;
+    if (RR_objUpdateGround(&prop->obj[1])) {
+        head_depth = prop->obj[1].z * 0.25f - (head.z - 0.3f);
     } else {
-        p->off_world = 1;
-        h1 = 0.0f - q.z;
+        prop->off_world = 1;
+        head_depth = 0.0f - head.z;
     }
-    if (h0 > 0.15f) {
-        f32 imp;
+    if (feet_depth > 0.15f) {
+        f32 push_size;
 
-        RR_vec3Sub(&a, &b->pos, &r);
-        RR_vec3Copy(&p->obj[0].normal, &n);
-        imp = RR_bodyContactImpulse(b, &n, &r, 0.85f, 0);
-        RR_vec3Scale(&n, &push, imp);
-        RR_vec3AddMaxLength(&b->impulse, &push, &b->impulse);
-        RR_vec3Cross(&r, &push, &c);
-        RR_vec3Scale(&c, &c, 0.25f);
-        RR_vec3AddMaxLength(&b->ang_impulse, &c, &b->ang_impulse);
+        RR_vec3Sub(&feet, &body->pos, &arm);
+        RR_vec3Copy(&prop->obj[0].normal, &normal);
+        push_size = RR_bodyContactImpulse(body, &normal, &arm, 0.85f, 0);
+        RR_vec3Scale(&normal, &push, push_size);
+        RR_vec3AddMaxLength(&body->impulse, &push, &body->impulse);
+        RR_vec3Cross(&arm, &push, &twist);
+        RR_vec3Scale(&twist, &twist, 0.25f);
+        RR_vec3AddMaxLength(&body->ang_impulse, &twist, &body->ang_impulse);
     }
-    if (h1 > 0.15f) {
-        f32 imp;
+    if (head_depth > 0.15f) {
+        f32 push_size;
 
-        RR_vec3Sub(&q, &b->pos, &r);
-        RR_vec3Copy(&p->obj[1].normal, &n);
-        imp = RR_bodyContactImpulse(b, &n, &r, 0.85f, 0);
-        RR_vec3Scale(&n, &push, imp);
-        RR_vec3AddMaxLength(&b->impulse, &push, &b->impulse);
-        RR_vec3Cross(&r, &push, &c);
-        RR_vec3Scale(&c, &c, 0.25f);
-        RR_vec3AddMaxLength(&b->ang_impulse, &c, &b->ang_impulse);
+        RR_vec3Sub(&head, &body->pos, &arm);
+        RR_vec3Copy(&prop->obj[1].normal, &normal);
+        push_size = RR_bodyContactImpulse(body, &normal, &arm, 0.85f, 0);
+        RR_vec3Scale(&normal, &push, push_size);
+        RR_vec3AddMaxLength(&body->impulse, &push, &body->impulse);
+        RR_vec3Cross(&arm, &push, &twist);
+        RR_vec3Scale(&twist, &twist, 0.25f);
+        RR_vec3AddMaxLength(&body->ang_impulse, &twist, &body->ang_impulse);
     }
-    depth = (h0 > h1) ? h0 : h1;
+    depth = (feet_depth > head_depth) ? feet_depth : head_depth;
     if (depth < -0.3f) {
-        p->health = 0.0f;
-        depth = p->health;
-        p->new_state = PROP_STATE_AIR;
-    } else if (p->state == PROP_STATE_AIR && depth > 0.0f) {
-        p->new_state = PROP_STATE_DOWN;
-        p->health = 0.0f;
+        prop->health = 0.0f;
+        depth = prop->health;
+        prop->new_state = PROP_STATE_AIR;
+    } else if (prop->state == PROP_STATE_AIR && depth > 0.0f) {
+        prop->new_state = PROP_STATE_DOWN;
+        prop->health = 0.0f;
     }
     if (depth < 0.15f) {
         depth *= 0.5f;
-        b->pos.z += depth;
+        body->pos.z += depth;
     } else {
         depth -= 0.15f;
-        b->pos.z += depth;
+        body->pos.z += depth;
     }
 }
 
 // Finds the ground under both ends of a prop (a standing one: only the lower end).
-void RR_propFindGround(Prop *p) {
-    Body *b = &p->body;
-    Vec3f a;
-    Vec3f q;
+void RR_propFindGround(Prop *prop) {
+    Body *body = &prop->body;
+    Vec3f feet;
+    Vec3f head;
     s32 i;
 
-    RR_vec3Copy(&p->body.pos_next, &a);
-    a.x += b->axis_z_next.x * -0.6f;
-    a.y += b->axis_z_next.y * -0.6f;
-    a.z += b->axis_z_next.z * -0.6f;
-    p->obj[0].x = a.x * 4.0f;
-    p->obj[0].y = a.y * 4.0f;
-    p->obj[0].z = (a.z + b->params.max_radius) * 4.0f;
-    RR_objUpdateGround(&p->obj[0]);
-    p->depth[0] = p->obj[0].z * 0.25f - (a.z - 0.3f);
-    if (p->state == PROP_STATE_STANDING || p->state == PROP_STATE_WALKING) {
-        p->depth[1] = 0.0f;
-        RR_objInit(&p->obj[1]);
+    RR_vec3Copy(&prop->body.pos_next, &feet);
+    feet.x += body->axis_z_next.x * -0.6f;
+    feet.y += body->axis_z_next.y * -0.6f;
+    feet.z += body->axis_z_next.z * -0.6f;
+    prop->obj[0].x = feet.x * 4.0f;
+    prop->obj[0].y = feet.y * 4.0f;
+    prop->obj[0].z = (feet.z + body->params.max_radius) * 4.0f;
+    RR_objUpdateGround(&prop->obj[0]);
+    prop->depth[0] = prop->obj[0].z * 0.25f - (feet.z - 0.3f);
+    if (prop->state == PROP_STATE_STANDING || prop->state == PROP_STATE_WALKING) {
+        prop->depth[1] = 0.0f;
+        RR_objInit(&prop->obj[1]);
     } else {
-        RR_vec3Copy(&p->body.pos_next, &q);
-        q.x += b->axis_z_next.x * 0.6f;
-        q.y += b->axis_z_next.y * 0.6f;
-        q.z += b->axis_z_next.z * 0.6f;
-        p->obj[1].x = q.x * 4.0f;
-        p->obj[1].y = q.y * 4.0f;
-        p->obj[1].z = (q.z + b->params.max_radius) * 4.0f;
-        RR_objUpdateGround(&p->obj[1]);
-        p->depth[1] = p->obj[1].z * 0.25f - (q.z - 0.3f);
+        RR_vec3Copy(&prop->body.pos_next, &head);
+        head.x += body->axis_z_next.x * 0.6f;
+        head.y += body->axis_z_next.y * 0.6f;
+        head.z += body->axis_z_next.z * 0.6f;
+        prop->obj[1].x = head.x * 4.0f;
+        prop->obj[1].y = head.y * 4.0f;
+        prop->obj[1].z = (head.z + body->params.max_radius) * 4.0f;
+        RR_objUpdateGround(&prop->obj[1]);
+        prop->depth[1] = prop->obj[1].z * 0.25f - (head.z - 0.3f);
     }
     for (i = 0; i < 2; i++) {
-        if (fabsf(p->depth[i]) > 4.0f) {
-            p->depth[i] = 0.0f;
-            p->obj[i].same_cell = 0;
-            p->obj[i].prev_tri[0] = NULL;
+        if (fabsf(prop->depth[i]) > 4.0f) {
+            prop->depth[i] = 0.0f;
+            prop->obj[i].same_cell = 0;
+            prop->obj[i].prev_tri[0] = NULL;
         }
     }
 }
 
 // A standing or walking prop only gets a small part of a knock.
-void RR_propStandUpright(Prop *p) {
-    Body *b = &p->body;
-    Vec3f a;
-    Vec3f v;
-    Vec3f c;
-    f32 f;
-    f32 m;
+void RR_propStandUpright(Prop *prop) {
+    Body *body = &prop->body;
+    Vec3f along_normal;
+    Vec3f across;
+    Vec3f twist;
+    f32 size;
+    f32 tilt_factor;
 
-    if (p->state == PROP_STATE_STANDING || p->state == PROP_STATE_WALKING) {
-        RR_vec3Scale(&p->obj[0].normal, &a, RR_vec3Dot(&b->impulse, &p->obj[0].normal));
-        RR_vec3Sub(&b->impulse, &a, &v);
-        f = RR_vec3Normalize(&v);
-        m = p->body.params.mass * 0.25f * p->height * p->height * b->params.inv_inertia.z;
-        f = -f * 0.15f / (m + 1.0f);
-        RR_vec3Scale(&v, &v, f);
-        RR_vec3AddMaxLength(&b->impulse, &v, &b->impulse);
-        RR_vec3Cross(&v, &b->axis_z, &c);
-        RR_vec3Scale(&c, &c, p->height * 0.5f);
-        RR_vec3AddMaxLength(&b->ang_impulse, &c, &b->ang_impulse);
+    if (prop->state == PROP_STATE_STANDING || prop->state == PROP_STATE_WALKING) {
+        RR_vec3Scale(&prop->obj[0].normal, &along_normal, RR_vec3Dot(&body->impulse, &prop->obj[0].normal));
+        RR_vec3Sub(&body->impulse, &along_normal, &across);
+        size = RR_vec3Normalize(&across);
+        tilt_factor = prop->body.params.mass * 0.25f * prop->height * prop->height * body->params.inv_inertia.z;
+        size = -size * 0.15f / (tilt_factor + 1.0f);
+        RR_vec3Scale(&across, &across, size);
+        RR_vec3AddMaxLength(&body->impulse, &across, &body->impulse);
+        RR_vec3Cross(&across, &body->axis_z, &twist);
+        RR_vec3Scale(&twist, &twist, prop->height * 0.5f);
+        RR_vec3AddMaxLength(&body->ang_impulse, &twist, &body->ang_impulse);
     }
 }
 
 // One step of a prop: standing or walking about until it is knocked over, then as a rigid body.
-void RR_propUpdate(Prop *p) {
-    Body *b = &p->body;
-    Vec3f c;
-    f32 d;
+void RR_propUpdate(Prop *prop) {
+    Body *body = &prop->body;
+    Vec3f twist;
+    f32 face_up;
     s32 state;
 
-    RR_propForces(p);
-    RR_propStandUpright(p);
-    if (p->state == PROP_STATE_WALKING) {
-        p->walk_timer += g_frame_dt;
-        p->anim_time += g_frame_dt * s_walk_anim_speeds[p->walk_kind];
-        if (p->anim_time > 1.0f) {
-            p->anim_time -= 1.0f;
+    RR_propForces(prop);
+    RR_propStandUpright(prop);
+    // Walks for state_time seconds, then stands.
+    if (prop->state == PROP_STATE_WALKING) {
+        prop->walk_timer += g_frame_dt;
+        prop->anim_time += g_frame_dt * s_walk_anim_speeds[prop->walk_kind];
+        if (prop->anim_time > 1.0f) {
+            prop->anim_time -= 1.0f;
         }
-        b->vel.x = b->axis_x.x * s_walk_speeds[p->walk_kind];
-        b->vel.y = b->axis_x.y * s_walk_speeds[p->walk_kind];
-        b->vel.z = b->axis_x.z * s_walk_speeds[p->walk_kind];
-        RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.5f);
-        RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.5f);
-        b->euler.x *= 0.5f;
-        b->euler.y *= 0.5f;
-        RR_eulerToQuat(&b->euler, &b->quat);
-        if (p->walk_timer > p->state_time) {
-            RR_vec3Scale(&b->vel, &b->vel, 0.25f);
-            p->anim_time = 0.0f;
-            p->new_state = PROP_STATE_STANDING;
-            p->state_time = RR_randF(2.0f) + 2.0f;
-            b->flags |= BODY_FLAG_AT_REST;
+        body->vel.x = body->axis_x.x * s_walk_speeds[prop->walk_kind];
+        body->vel.y = body->axis_x.y * s_walk_speeds[prop->walk_kind];
+        body->vel.z = body->axis_x.z * s_walk_speeds[prop->walk_kind];
+        RR_vec3Scale(&body->ang_vel, &body->ang_vel, 0.5f);
+        RR_vec3Scale(&body->ang_mom, &body->ang_mom, 0.5f);
+        body->euler.x *= 0.5f;
+        body->euler.y *= 0.5f;
+        RR_eulerToQuat(&body->euler, &body->quat);
+        if (prop->walk_timer > prop->state_time) {
+            RR_vec3Scale(&body->vel, &body->vel, 0.25f);
+            prop->anim_time = 0.0f;
+            prop->new_state = PROP_STATE_STANDING;
+            prop->state_time = RR_randF(2.0f) + 2.0f;
+            body->flags |= BODY_FLAG_AT_REST;
         }
     } else {
-        p->walk_timer = 0.0f;
+        prop->walk_timer = 0.0f;
     }
-    if (p->state == PROP_STATE_STANDING) {
-        p->stand_timer += g_frame_dt;
-        p->anim_time += g_frame_dt * 0.4f;
-        if (p->anim_time > 1.0f) {
-            p->anim_time -= 1.0f;
+    // Stands for state_time seconds, then walks: back if it began by walking, else in any direction.
+    if (prop->state == PROP_STATE_STANDING) {
+        prop->stand_timer += g_frame_dt;
+        prop->anim_time += g_frame_dt * 0.4f;
+        if (prop->anim_time > 1.0f) {
+            prop->anim_time -= 1.0f;
         }
-        RR_vec3Scale(&b->vel, &b->vel, 0.5f);
-        RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.5f);
-        RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.5f);
-        if (p->stand_timer > p->state_time) {
+        RR_vec3Scale(&body->vel, &body->vel, 0.5f);
+        RR_vec3Scale(&body->ang_vel, &body->ang_vel, 0.5f);
+        RR_vec3Scale(&body->ang_mom, &body->ang_mom, 0.5f);
+        if (prop->stand_timer > prop->state_time) {
             if (RR_randI(50) < 3) {
-                p->walk_kind = 1;
+                prop->walk_kind = WALK_KIND_RUN;
             } else {
-                p->walk_kind = 2;
+                prop->walk_kind = WALK_KIND_WALK;
             }
-            b->flags &= ~BODY_FLAG_AT_REST;
-            p->new_state = PROP_STATE_WALKING;
-            p->anim_time = 0.0f;
-            b->euler.x *= 0.5f;
-            b->euler.y *= 0.5f;
-            if (p->start_state == PROP_STATE_WALKING) {
-                p->state_time = RR_randF(1.0f) + 2.0f;
-                b->euler.z = RR_angleWrap(b->euler.z + 3.1415927f);
+            body->flags &= ~BODY_FLAG_AT_REST;
+            prop->new_state = PROP_STATE_WALKING;
+            prop->anim_time = 0.0f;
+            body->euler.x *= 0.5f;
+            body->euler.y *= 0.5f;
+            if (prop->start_state == PROP_STATE_WALKING) {
+                prop->state_time = RR_randF(1.0f) + 2.0f;
+                body->euler.z = RR_angleWrap(body->euler.z + 3.1415927f);
             } else {
-                p->state_time = RR_randF(2.0f) + 2.0f;
-                b->euler.z = RR_randF(6.2831855f);
+                prop->state_time = RR_randF(2.0f) + 2.0f;
+                body->euler.z = RR_randF(6.2831855f);
             }
-            RR_eulerToQuat(&b->euler, &b->quat);
+            RR_eulerToQuat(&body->euler, &body->quat);
         }
     } else {
-        p->stand_timer = 0.0f;
+        prop->stand_timer = 0.0f;
     }
-    RR_bodyIntegrateLinear(b);
-    RR_bodyIntegrateAngular(b);
-    if (p->state != PROP_STATE_AIR) {
-        RR_vec3Scale(&b->vel, &b->vel, 0.99f);
+    // Moves the body and slows it down.
+    RR_bodyIntegrateLinear(body);
+    RR_bodyIntegrateAngular(body);
+    if (prop->state != PROP_STATE_AIR) {
+        RR_vec3Scale(&body->vel, &body->vel, 0.99f);
     }
-    state = p->state;
+    state = prop->state;
     if (state == PROP_STATE_AIR) {
-        RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.99f);
-        RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.99f);
-        RR_vec3Scale(&b->ang_vel_next, &b->ang_vel_next, 0.99f);
+        RR_vec3Scale(&body->ang_vel, &body->ang_vel, 0.99f);
+        RR_vec3Scale(&body->ang_mom, &body->ang_mom, 0.99f);
+        RR_vec3Scale(&body->ang_vel_next, &body->ang_vel_next, 0.99f);
     } else if (state == PROP_STATE_DOWN) {
-        RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.96f);
-        RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.96f);
-        RR_vec3Scale(&b->ang_vel_next, &b->ang_vel_next, 0.96f);
+        RR_vec3Scale(&body->ang_vel, &body->ang_vel, 0.96f);
+        RR_vec3Scale(&body->ang_mom, &body->ang_mom, 0.96f);
+        RR_vec3Scale(&body->ang_vel_next, &body->ang_vel_next, 0.96f);
     }
-    RR_bodyClearImpulses(b);
-    if (b->flags & BODY_FLAG_AT_REST) {
-        RR_vec3Scale(&b->vel, &b->vel, 0.25f);
-        RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.25f);
-        RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.25f);
+    RR_bodyClearImpulses(body);
+    if (body->flags & BODY_FLAG_AT_REST) {
+        RR_vec3Scale(&body->vel, &body->vel, 0.25f);
+        RR_vec3Scale(&body->ang_vel, &body->ang_vel, 0.25f);
+        RR_vec3Scale(&body->ang_mom, &body->ang_mom, 0.25f);
     }
-    RR_propKeepOnGround(p);
-    p->state = p->new_state;
-    if (p->state == PROP_STATE_WALKING) {
-        b->flags &= ~BODY_FLAG_AT_REST;
-    } else if (p->state == PROP_STATE_STANDING) {
-        b->flags |= BODY_FLAG_AT_REST;
+    RR_propKeepOnGround(prop);
+    prop->state = prop->new_state;
+    if (prop->state == PROP_STATE_WALKING) {
+        body->flags &= ~BODY_FLAG_AT_REST;
+    } else if (prop->state == PROP_STATE_STANDING) {
+        body->flags |= BODY_FLAG_AT_REST;
     }
-    RR_bodyPredictLinear(b);
-    RR_bodyPredictAngular(b);
-    RR_bodyStepDelta(b);
-    RR_bodyClearForces(b);
-    RR_propFindGround(p);
-    if (p->state == PROP_STATE_DOWN) {
-        d = RR_vec3Dot(&p->obj[1].normal, &b->axis_x_next);
-        if (d > 0.0f) {
-            if (d < 0.985f) {
-                b->flags &= ~BODY_FLAG_AT_REST;
+    // Where it will be next, and the ground there. One lying down is turned flat on its back or its face.
+    RR_bodyPredictLinear(body);
+    RR_bodyPredictAngular(body);
+    RR_bodyStepDelta(body);
+    RR_bodyClearForces(body);
+    RR_propFindGround(prop);
+    if (prop->state == PROP_STATE_DOWN) {
+        face_up = RR_vec3Dot(&prop->obj[1].normal, &body->axis_x_next);
+        if (face_up > 0.0f) {
+            if (face_up < 0.985f) {
+                body->flags &= ~BODY_FLAG_AT_REST;
             }
-            RR_vec3Cross(&b->axis_x_next, &p->obj[1].normal, &c);
-            RR_vec3Scale(&c, &c, 64.0f);
-            RR_vec3Add(&b->torque, &c, &b->torque);
-        } else if (d < -0.0f) {
-            if (d > -0.985f) {
-                b->flags &= ~BODY_FLAG_AT_REST;
+            RR_vec3Cross(&body->axis_x_next, &prop->obj[1].normal, &twist);
+            RR_vec3Scale(&twist, &twist, 64.0f);
+            RR_vec3Add(&body->torque, &twist, &body->torque);
+        } else if (face_up < -0.0f) {
+            if (face_up > -0.985f) {
+                body->flags &= ~BODY_FLAG_AT_REST;
             }
-            RR_vec3Cross(&b->axis_x_next, &p->obj[1].normal, &c);
-            RR_vec3Scale(&c, &c, -48.0f);
-            RR_vec3Add(&b->torque, &c, &b->torque);
+            RR_vec3Cross(&body->axis_x_next, &prop->obj[1].normal, &twist);
+            RR_vec3Scale(&twist, &twist, -48.0f);
+            RR_vec3Add(&body->torque, &twist, &body->torque);
         }
     }
-    if (p->off_world) {
-        p->can_be_hit = 0;
+    if (prop->off_world) {
+        prop->can_be_hit = 0;
     }
 }
 
 // Sets up a prop's rigid body, at rest at the origin.
-void RR_propBodyInit(Body *b) {
-    b->params.mass = 50.0f;
-    b->params.radius = 0.3f;
-    b->params.max_radius = 0.9f;
-    b->params.inertia.x = 28.0f;
-    b->params.inertia.y = 28.0f;
-    b->params.inertia.z = 7.0f;
-    b->params.inv_inertia.x = 0.035714287f;
-    b->params.inv_inertia.y = 0.035714287f;
-    b->params.inv_inertia.z = 0.14285715f;
-    b->params.friction_kind = 1;
-    b->params.drag_scale = 0.25f;
-    b->params.spheres.count = 3;
-    b->params.spheres.p[0].x = 0.0f;
-    b->params.spheres.p[0].y = 0.0f;
-    b->params.spheres.p[0].z = 0.0f;
-    b->params.spheres.r[0] = 0.3f;
-    b->params.spheres.p[1].x = 0.0f;
-    b->params.spheres.p[1].y = 0.0f;
-    b->params.spheres.p[1].z = -0.6f;
-    b->params.spheres.r[1] = 0.3f;
-    b->params.spheres.p[2].x = 0.0f;
-    b->params.spheres.p[2].y = 0.0f;
-    b->params.spheres.p[2].z = 0.6f;
-    b->params.spheres.r[2] = 0.3f;
-    b->flags = 0;
-    RR_vec3Zero(&b->pos);
-    RR_vec3Zero(&b->vel);
-    b->speed = 0.0f;
-    RR_vec3Zero(&b->accel);
-    RR_vec3Zero(&b->pos_next);
-    RR_vec3Zero(&b->vel_next);
-    b->speed_next = 0.0f;
-    RR_vec3Zero(&b->ang_vel_next);
-    RR_vec3Zero(&b->euler_next);
-    b->axis_x_next.x = 1.0f;
-    b->axis_x_next.y = 0.0f;
-    b->axis_x_next.z = 0.0f;
-    b->axis_z_next.x = 0.0f;
-    b->axis_z_next.y = 0.0f;
-    b->axis_z_next.z = 1.0f;
-    b->axis_y_next.x = 0.0f;
-    b->axis_y_next.y = 1.0f;
-    b->axis_y_next.z = 0.0f;
-    b->quat_next.x = 0.0f;
-    b->quat_next.y = 0.0f;
-    b->quat_next.z = 0.0f;
-    b->quat_next.w = 1.0f;
-    RR_vec3Zero(&b->force);
-    RR_vec3Zero(&b->impulse);
-    RR_vec3Zero(&b->euler);
-    b->axis_x.x = 1.0f;
-    b->axis_x.y = 0.0f;
-    b->axis_x.z = 0.0f;
-    b->axis_z.x = 0.0f;
-    b->axis_z.y = 0.0f;
-    b->axis_z.z = 1.0f;
-    b->axis_y.x = 0.0f;
-    b->axis_y.y = 1.0f;
-    b->axis_y.z = 0.0f;
-    b->quat.x = 0.0f;
-    b->quat.y = 0.0f;
-    b->quat.z = 0.0f;
-    b->quat.w = 1.0f;
-    RR_vec3Zero(&b->ang_vel);
-    RR_vec3Zero(&b->ang_mom);
-    RR_vec3Zero(&b->torque);
-    RR_vec3Zero(&b->ang_impulse);
-    RR_vec3Zero(&b->step);
-    b->spheres_ready = 0;
+void RR_propBodyInit(Body *body) {
+    body->params.mass = 50.0f;
+    body->params.radius = 0.3f;
+    body->params.max_radius = 0.9f;
+    body->params.inertia.x = 28.0f;
+    body->params.inertia.y = 28.0f;
+    body->params.inertia.z = 7.0f;
+    body->params.inv_inertia.x = 0.035714287f;
+    body->params.inv_inertia.y = 0.035714287f;
+    body->params.inv_inertia.z = 0.14285715f;
+    body->params.friction_kind = FRICTION_KIND_PERSON;
+    body->params.drag_scale = 0.25f;
+    body->params.spheres.count = 3;
+    body->params.spheres.p[0].x = 0.0f;
+    body->params.spheres.p[0].y = 0.0f;
+    body->params.spheres.p[0].z = 0.0f;
+    body->params.spheres.r[0] = 0.3f;
+    body->params.spheres.p[1].x = 0.0f;
+    body->params.spheres.p[1].y = 0.0f;
+    body->params.spheres.p[1].z = -0.6f;
+    body->params.spheres.r[1] = 0.3f;
+    body->params.spheres.p[2].x = 0.0f;
+    body->params.spheres.p[2].y = 0.0f;
+    body->params.spheres.p[2].z = 0.6f;
+    body->params.spheres.r[2] = 0.3f;
+    body->flags = 0;
+    RR_vec3Zero(&body->pos);
+    RR_vec3Zero(&body->vel);
+    body->speed = 0.0f;
+    RR_vec3Zero(&body->accel);
+    RR_vec3Zero(&body->pos_next);
+    RR_vec3Zero(&body->vel_next);
+    body->speed_next = 0.0f;
+    RR_vec3Zero(&body->ang_vel_next);
+    RR_vec3Zero(&body->euler_next);
+    body->axis_x_next.x = 1.0f;
+    body->axis_x_next.y = 0.0f;
+    body->axis_x_next.z = 0.0f;
+    body->axis_z_next.x = 0.0f;
+    body->axis_z_next.y = 0.0f;
+    body->axis_z_next.z = 1.0f;
+    body->axis_y_next.x = 0.0f;
+    body->axis_y_next.y = 1.0f;
+    body->axis_y_next.z = 0.0f;
+    body->quat_next.x = 0.0f;
+    body->quat_next.y = 0.0f;
+    body->quat_next.z = 0.0f;
+    body->quat_next.w = 1.0f;
+    RR_vec3Zero(&body->force);
+    RR_vec3Zero(&body->impulse);
+    RR_vec3Zero(&body->euler);
+    body->axis_x.x = 1.0f;
+    body->axis_x.y = 0.0f;
+    body->axis_x.z = 0.0f;
+    body->axis_z.x = 0.0f;
+    body->axis_z.y = 0.0f;
+    body->axis_z.z = 1.0f;
+    body->axis_y.x = 0.0f;
+    body->axis_y.y = 1.0f;
+    body->axis_y.z = 0.0f;
+    body->quat.x = 0.0f;
+    body->quat.y = 0.0f;
+    body->quat.z = 0.0f;
+    body->quat.w = 1.0f;
+    RR_vec3Zero(&body->ang_vel);
+    RR_vec3Zero(&body->ang_mom);
+    RR_vec3Zero(&body->torque);
+    RR_vec3Zero(&body->ang_impulse);
+    RR_vec3Zero(&body->step);
+    body->spheres_ready = 0;
 }
 
 // Sets up a prop, standing at the origin.
-void RR_propInit(Prop *p, s32 arg1, s32 arg2) {
-    p->kind = arg2;
-    p->number = arg1;
-    p->state = PROP_STATE_STANDING;
-    p->new_state = PROP_STATE_STANDING;
-    p->start_state = PROP_STATE_STANDING;
-    RR_propBodyInit(&p->body);
-    p->depth[0] = 0.0f;
-    p->depth[1] = 0.0f;
-    RR_objInit(&p->obj[0]);
-    RR_objInit(&p->obj[1]);
-    RR_vec3Zero(&p->home_pos);
-    RR_vec3Zero(&p->road_dir);
-    p->walk_kind = 0;
-    p->walk_timer = 0.0f;
-    p->stand_timer = 0.0f;
-    p->anim_time = 0.0f;
-    p->state_time = 1.0f;
-    p->off_world = 0;
-    p->max_health = 100.0f;
-    p->health = 100.0f;
-    p->height = 1.8f;
-    p->link[0].type = COLLIDE_TYPE_PROP;
-    p->link[0].owner = p;
-    p->link[0].next = NULL;
-    p->link[1].type = COLLIDE_TYPE_PROP;
-    p->link[1].owner = p;
-    p->link[1].next = NULL;
+void RR_propInit(Prop *prop, s32 number, s32 kind) {
+    prop->kind = kind;
+    prop->number = number;
+    prop->state = PROP_STATE_STANDING;
+    prop->new_state = PROP_STATE_STANDING;
+    prop->start_state = PROP_STATE_STANDING;
+    RR_propBodyInit(&prop->body);
+    prop->depth[0] = 0.0f;
+    prop->depth[1] = 0.0f;
+    RR_objInit(&prop->obj[0]);
+    RR_objInit(&prop->obj[1]);
+    RR_vec3Zero(&prop->home_pos);
+    RR_vec3Zero(&prop->road_dir);
+    prop->walk_kind = WALK_KIND_NONE;
+    prop->walk_timer = 0.0f;
+    prop->stand_timer = 0.0f;
+    prop->anim_time = 0.0f;
+    prop->state_time = 1.0f;
+    prop->off_world = 0;
+    prop->max_health = 100.0f;
+    prop->health = 100.0f;
+    prop->height = 1.8f;
+    prop->link[0].type = COLLIDE_TYPE_PROP;
+    prop->link[0].owner = prop;
+    prop->link[0].next = NULL;
+    prop->link[1].type = COLLIDE_TYPE_PROP;
+    prop->link[1].owner = prop;
+    prop->link[1].next = NULL;
 }
 
 // Puts a vehicle on the ground under its front and back and turns it to match.
-void RR_trafficFollowGround(Traffic *v) {
-    Body *b = &v->body;
+void RR_trafficFollowGround(Traffic *car) {
+    Body *body = &car->body;
     Vec4f rot;
-    Vec3f a;
-    Vec3f q;
-    Vec3f n;
-    Vec3f d;                // height of the ground over the front and the back, the greater of the two
-    f32 h0;
-    f32 h1;
-    f32 nz;
+    Vec3f front;
+    Vec3f back;
+    Vec3f normal;
+    Vec3f gap;              // height of the ground over the front (x) and the back (y), z: the greater of the two
+    f32 front_z;
+    f32 back_z;
+    f32 normal_z;
 
-    v->off_world = 0;
-    RR_vec3Copy(&v->body.pos_next, &a);
-    a.x += v->wheelbase * 0.5f * b->axis_x_next.x;
-    a.y += v->wheelbase * 0.5f * b->axis_x_next.y;
-    a.z += v->wheelbase * 0.5f * b->axis_x_next.z;
-    RR_vec3Copy(&v->body.pos_next, &q);
-    q.x += v->wheelbase * -0.5f * b->axis_x_next.x;
-    q.y += v->wheelbase * -0.5f * b->axis_x_next.y;
-    q.z += v->wheelbase * -0.5f * b->axis_x_next.z;
-    v->obj[0].x = a.x * 4.0f;
-    v->obj[0].y = a.y * 4.0f;
-    v->obj[0].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
-    if (RR_objUpdateGround(&v->obj[0])) {
-        h0 = v->obj[0].z * 0.25f;
-        d.x = h0 - a.z;
+    car->off_world = 0;
+    RR_vec3Copy(&car->body.pos_next, &front);
+    front.x += car->wheelbase * 0.5f * body->axis_x_next.x;
+    front.y += car->wheelbase * 0.5f * body->axis_x_next.y;
+    front.z += car->wheelbase * 0.5f * body->axis_x_next.z;
+    RR_vec3Copy(&car->body.pos_next, &back);
+    back.x += car->wheelbase * -0.5f * body->axis_x_next.x;
+    back.y += car->wheelbase * -0.5f * body->axis_x_next.y;
+    back.z += car->wheelbase * -0.5f * body->axis_x_next.z;
+    car->obj[0].x = front.x * 4.0f;
+    car->obj[0].y = front.y * 4.0f;
+    car->obj[0].z = (body->pos_next.z + body->params.max_radius) * 4.0f;
+    if (RR_objUpdateGround(&car->obj[0])) {
+        front_z = car->obj[0].z * 0.25f;
+        gap.x = front_z - front.z;
     } else {
-        h0 = 0.0f;
-        d.x = h0 - a.z;
-        v->off_world = 1;
+        front_z = 0.0f;
+        gap.x = front_z - front.z;
+        car->off_world = 1;
     }
-    if (v->off_world) {
-        v->obj[1].prev_tri[0] = NULL;
+    if (car->off_world) {
+        car->obj[1].prev_tri[0] = NULL;
     } else {
-        v->obj[1].prev_block = v->obj[0].block;
-        v->obj[1].prev_cell = v->obj[0].cell;
-        v->obj[1].prev_key = v->obj[0].key;
-        v->obj[1].prev_item = v->obj[0].item;
-        v->obj[1].prev_surface = v->obj[0].surface;
-        v->obj[1].prev_tri[0] = v->obj[0].tri[0];
-        v->obj[1].prev_tri[1] = v->obj[0].tri[1];
-        v->obj[1].prev_tri[2] = v->obj[0].tri[2];
-        RR_vec3Copy(&v->obj[0].normal, &v->obj[1].prev_normal);
+        car->obj[1].prev_block = car->obj[0].block;
+        car->obj[1].prev_cell = car->obj[0].cell;
+        car->obj[1].prev_key = car->obj[0].key;
+        car->obj[1].prev_item = car->obj[0].item;
+        car->obj[1].prev_surface = car->obj[0].surface;
+        car->obj[1].prev_tri[0] = car->obj[0].tri[0];
+        car->obj[1].prev_tri[1] = car->obj[0].tri[1];
+        car->obj[1].prev_tri[2] = car->obj[0].tri[2];
+        RR_vec3Copy(&car->obj[0].normal, &car->obj[1].prev_normal);
     }
-    v->obj[1].x = q.x * 4.0f;
-    v->obj[1].y = q.y * 4.0f;
-    v->obj[1].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
-    if (!v->off_world && RR_objUpdateGround(&v->obj[1])) {
-        h1 = v->obj[1].z * 0.25f;
-        d.y = h1 - q.z;
+    car->obj[1].x = back.x * 4.0f;
+    car->obj[1].y = back.y * 4.0f;
+    car->obj[1].z = (body->pos_next.z + body->params.max_radius) * 4.0f;
+    if (!car->off_world && RR_objUpdateGround(&car->obj[1])) {
+        back_z = car->obj[1].z * 0.25f;
+        gap.y = back_z - back.z;
     } else {
-        h0 = 0.0f;
-        h1 = 0.0f;
-        d.y = h1 - q.z;
-        d.x = h0 - a.z;
-        v->off_world = 1;
+        front_z = 0.0f;
+        back_z = 0.0f;
+        gap.y = back_z - back.z;
+        gap.x = front_z - front.z;
+        car->off_world = 1;
     }
-    b->euler_next.y = -RR_angleWrap(RR_atan2Fast(h0 - h1, sqrtf((a.x - q.x) * (a.x - q.x) + (a.y - q.y) * (a.y - q.y))));
-    d.z = RR_maxF(d.x, d.y);
-    if (d.z < 0.15f) {
-        d.z *= 0.5f;
-        b->pos_next.z += d.z;
-        a.z += d.z;
-        q.z += d.z;
+    body->euler_next.y = -RR_angleWrap(RR_atan2Fast(
+        front_z - back_z, sqrtf((front.x - back.x) * (front.x - back.x) + (front.y - back.y) * (front.y - back.y))));
+    gap.z = RR_maxF(gap.x, gap.y);
+    if (gap.z < 0.15f) {
+        gap.z *= 0.5f;
+        body->pos_next.z += gap.z;
+        front.z += gap.z;
+        back.z += gap.z;
     } else {
-        d.z -= 0.15f;
-        b->pos_next.z += d.z;
-        a.z += d.z;
-        q.z += d.z;
+        gap.z -= 0.15f;
+        body->pos_next.z += gap.z;
+        front.z += gap.z;
+        back.z += gap.z;
     }
-    n.x = v->obj[0].normal.x + v->obj[1].normal.x;
-    n.y = v->obj[0].normal.y + v->obj[1].normal.y;
-    n.z = v->obj[0].normal.z + v->obj[1].normal.z;
-    RR_vec3Normalize(&n);
-    nz = n.z;
-    b->euler_next.x = -RR_angleWrap(RR_atan2Fast(RR_vec3Dot(&n, &v->level_side), nz));
-    RR_vec3Copy(&n, &v->ground_normal);
-    RR_eulerToQuat(&b->euler_next, &rot);
-    RR_quatSlerp(0.2f, &b->quat, &rot, &b->quat_next);
-    RR_quatToAxes(&b->quat_next, &b->axis_x_next, &b->axis_y_next, &b->axis_z_next);
+    normal.x = car->obj[0].normal.x + car->obj[1].normal.x;
+    normal.y = car->obj[0].normal.y + car->obj[1].normal.y;
+    normal.z = car->obj[0].normal.z + car->obj[1].normal.z;
+    RR_vec3Normalize(&normal);
+    normal_z = normal.z;
+    body->euler_next.x = -RR_angleWrap(RR_atan2Fast(RR_vec3Dot(&normal, &car->level_side), normal_z));
+    RR_vec3Copy(&normal, &car->ground_normal);
+    RR_eulerToQuat(&body->euler_next, &rot);
+    RR_quatSlerp(0.2f, &body->quat, &rot, &body->quat_next);
+    RR_quatToAxes(&body->quat_next, &body->axis_x_next, &body->axis_y_next, &body->axis_z_next);
 }
 
 // One step of a vehicle: keeps its distance to those ahead of it, drives along the path in its lane
 // and turns its body to the road. The police car speeds up to the leader while it is chasing.
-void RR_trafficUpdate(Traffic *v) {
-    Body *b = &v->body;
+void RR_trafficUpdate(Traffic *car) {
+    Body *body = &car->body;
     RacerInfo info;
     Vec3f pos;
     Vec2f point;
     Vec2f tangent;
     Vec2f normal;
-    Vec2f p2;
-    Vec2f p1;
-    Vec2f p0;
-    Vec2f out;
-    Vec2f side;
+    Vec2f to;
+    Vec2f control;
+    Vec2f from;
+    Vec2f crossing;
+    Vec2f across;
     s32 node;
-    f32 dist;
+    f32 offset;
     f32 t;
-    f32 right;
-    f32 left;
+    f32 right_limit;
+    f32 left_limit;
     f32 turn = 0.0f;
-    f32 brake;
-    f32 x;                  // distance to another vehicle, later the new place across the road
-    f32 wl;
-    f32 wr;
-    f32 lane;
+    f32 brake_dist;
+    f32 gap;                // distance to another vehicle
+    f32 new_offset;         // the place across the road it is going to
+    f32 left_width;
+    f32 right_width;
+    f32 lane_width;
     s32 lanes;
     s32 i;
-    Traffic *o;
-    f32 o_dist;
+    Traffic *other;
+    f32 other_dist;
     s32 lanes_left;
     s32 lanes_right;
-    left = -8.0f;
-    right = 8.0f;
-    if (!v->is_driving) {
+
+    left_limit = -8.0f;
+    right_limit = 8.0f;
+    if (!car->is_driving) {
         return;
     }
-    RR_vec3Copy(&v->body.pos_next, &v->body.pos);
-    RR_vec3Copy(&v->body.euler_next, &v->body.euler);
-    RR_vec3Copy(&v->body.axis_x_next, &v->body.axis_x);
-    RR_vec3Copy(&v->body.axis_y_next, &v->body.axis_y);
-    RR_vec3Copy(&v->body.axis_z_next, &v->body.axis_z);
-    RR_vec4Copy(&v->body.quat_next, &v->body.quat);
-    RR_vec3Scale(&v->body.axis_x, &v->body.vel, b->speed);
-    RR_vec3Copy(&v->body.vel, &v->body.vel_next);
-    b->speed_next = b->speed;
-    v->drive_mode = v->new_drive_mode;
+    // The last step's result is where it is now.
+    RR_vec3Copy(&car->body.pos_next, &car->body.pos);
+    RR_vec3Copy(&car->body.euler_next, &car->body.euler);
+    RR_vec3Copy(&car->body.axis_x_next, &car->body.axis_x);
+    RR_vec3Copy(&car->body.axis_y_next, &car->body.axis_y);
+    RR_vec3Copy(&car->body.axis_z_next, &car->body.axis_z);
+    RR_vec4Copy(&car->body.quat_next, &car->body.quat);
+    RR_vec3Scale(&car->body.axis_x, &car->body.vel, body->speed);
+    RR_vec3Copy(&car->body.vel, &car->body.vel_next);
+    body->speed_next = body->speed;
+    car->drive_mode = car->new_drive_mode;
     RR_racerInfoReset(&info);
-    info.node = v->node;
-    info.t = v->t;
-    info.node_length = v->node_length;
-    info.node_dist = v->node_dist;
-    switch (v->drive_mode) {
+    info.node = car->node;
+    info.t = car->t;
+    info.node_length = car->node_length;
+    info.node_dist = car->node_dist;
+    // The speed it would like to have.
+    switch (car->drive_mode) {
         case DRIVE_MODE_EDGE:
-            v->target_speed = 15.0f;
+            car->target_speed = 15.0f;
             break;
         case DRIVE_MODE_OVERTAKE:
-            v->target_speed = 50.0f;
+            car->target_speed = 50.0f;
             break;
         case DRIVE_MODE_LANE:
         default:
-            v->target_speed = 30.0f;
+            car->target_speed = 30.0f;
             break;
     }
-    if (v->target_speed > b->speed) {
-        brake = v->target_speed * 0.65f * v->target_speed / v->accel;
+    if (car->target_speed > body->speed) {
+        brake_dist = car->target_speed * 0.65f * car->target_speed / car->accel;
     } else {
-        brake = b->speed * 0.65f * b->speed / v->accel;
+        brake_dist = body->speed * 0.65f * body->speed / car->accel;
     }
-    if (v->dir > 0.0f) {
-        left = -5.5f;
-        right = 5.5f;
-        for (i = v->index - 1; i >= 0; i--) {
-            o = g_traffic_order[i];
-            o_dist = o->dist;
-            x = o_dist - v->dist;
-            if (x < 2.0f * brake + v->length * 0.5f + o->length * 0.5f + 3.0f) {
-                if (x < brake + v->length * 0.5f + o->length * 0.5f + 2.0f) {
-                    if (v->drive_mode == DRIVE_MODE_OVERTAKE && o->drive_mode == DRIVE_MODE_OVERTAKE) {
-                        v->target_speed = o->body.speed * 0.5f;
-                        if (x < v->length * 0.5f + o->length * 0.5f + 10.0f) {
-                            f32 d = v->body.speed - o->dir * o->body.speed;
+    // Those ahead of it: too near and in the way, it stops, and closer still the two share their speeds. One that
+    // overtakes sends the others to the edge. left_limit and right_limit are the room between the others.
+    if (car->dir > 0.0f) {
+        left_limit = -5.5f;
+        right_limit = 5.5f;
+        for (i = car->index - 1; i >= 0; i--) {
+            other = g_traffic_order[i];
+            other_dist = other->dist;
+            gap = other_dist - car->dist;
+            if (gap < 2.0f * brake_dist + car->length * 0.5f + other->length * 0.5f + 3.0f) {
+                if (gap < brake_dist + car->length * 0.5f + other->length * 0.5f + 2.0f) {
+                    if (car->drive_mode == DRIVE_MODE_OVERTAKE && other->drive_mode == DRIVE_MODE_OVERTAKE) {
+                        car->target_speed = other->body.speed * 0.5f;
+                        if (gap < car->length * 0.5f + other->length * 0.5f + 10.0f) {
+                            f32 closing_speed = car->body.speed - other->dir * other->body.speed;
 
-                            if (d > 0.0f) {
-                                o->body.speed += o->dir * 0.5f * d;
-                                v->body.speed -= d * 0.5f;
-                                if (o->body.speed < 0.0f) {
-                                    o->body.speed = 0.0f;
+                            if (closing_speed > 0.0f) {
+                                other->body.speed += other->dir * 0.5f * closing_speed;
+                                car->body.speed -= closing_speed * 0.5f;
+                                if (other->body.speed < 0.0f) {
+                                    other->body.speed = 0.0f;
                                 }
-                                if (v->body.speed < 0.0f) {
-                                    v->body.speed = 0.0f;
+                                if (car->body.speed < 0.0f) {
+                                    car->body.speed = 0.0f;
                                 }
                             } else {
-                                o->body.speed += g_frame_dt * o->dir * o->accel;
-                                v->body.speed -= g_frame_dt * v->accel;
-                                if (o->body.speed < 0.0f) {
-                                    o->body.speed = 0.0f;
+                                other->body.speed += g_frame_dt * other->dir * other->accel;
+                                car->body.speed -= g_frame_dt * car->accel;
+                                if (other->body.speed < 0.0f) {
+                                    other->body.speed = 0.0f;
                                 }
-                                if (v->body.speed < 0.0f) {
-                                    v->body.speed = 0.0f;
+                                if (car->body.speed < 0.0f) {
+                                    car->body.speed = 0.0f;
                                 }
                             }
                         }
                     }
-                    if (!(o->offset + o->width * 0.5f < v->offset - (v->width * 0.5f + 0.5f))
-                        && !(o->offset - o->width * 0.5f > v->offset + (v->width * 0.5f + 0.5f))) {
-                        v->target_speed = 0.0f;
-                        if (x < v->length * 0.5f + o->length * 0.5f + 1.0f) {
-                            f32 d = v->body.speed - o->dir * o->body.speed;
+                    if (!(other->offset + other->width * 0.5f < car->offset - (car->width * 0.5f + 0.5f))
+                        && !(other->offset - other->width * 0.5f > car->offset + (car->width * 0.5f + 0.5f))) {
+                        car->target_speed = 0.0f;
+                        if (gap < car->length * 0.5f + other->length * 0.5f + 1.0f) {
+                            f32 closing_speed = car->body.speed - other->dir * other->body.speed;
 
-                            if (d > 0.0f) {
-                                o->body.speed += o->dir * 0.5f * d;
-                                v->body.speed -= d * 0.5f;
-                                if (o->body.speed < 0.0f) {
-                                    o->body.speed = 0.0f;
+                            if (closing_speed > 0.0f) {
+                                other->body.speed += other->dir * 0.5f * closing_speed;
+                                car->body.speed -= closing_speed * 0.5f;
+                                if (other->body.speed < 0.0f) {
+                                    other->body.speed = 0.0f;
                                 }
-                                if (v->body.speed < 0.0f) {
-                                    v->body.speed = 0.0f;
+                                if (car->body.speed < 0.0f) {
+                                    car->body.speed = 0.0f;
                                 }
                             } else {
-                                o->body.speed += g_frame_dt * o->dir * o->accel;
-                                v->body.speed -= g_frame_dt * v->accel;
-                                if (o->body.speed < 0.0f) {
-                                    o->body.speed = 0.0f;
+                                other->body.speed += g_frame_dt * other->dir * other->accel;
+                                car->body.speed -= g_frame_dt * car->accel;
+                                if (other->body.speed < 0.0f) {
+                                    other->body.speed = 0.0f;
                                 }
-                                if (v->body.speed < 0.0f) {
-                                    v->body.speed = 0.0f;
+                                if (car->body.speed < 0.0f) {
+                                    car->body.speed = 0.0f;
                                 }
                             }
                         }
                     }
                 }
-                if (v->drive_mode == DRIVE_MODE_OVERTAKE && (o->kind != TRAFFIC_KIND_POLICE_CAR || !(o->dir > 0.0f))) {
-                    o->new_drive_mode = DRIVE_MODE_EDGE;
+                if (car->drive_mode == DRIVE_MODE_OVERTAKE &&
+                    (other->kind != TRAFFIC_KIND_POLICE_CAR || !(other->dir > 0.0f))) {
+                    other->new_drive_mode = DRIVE_MODE_EDGE;
                 }
-                if (o->offset < v->offset) {
-                    left = RR_maxF(left, o->offset + 1.0f + (v->width + o->width) * 0.5f);
+                if (other->offset < car->offset) {
+                    left_limit = RR_maxF(left_limit, other->offset + 1.0f + (car->width + other->width) * 0.5f);
                 }
-                if (v->offset < o->offset) {
-                    right = RR_minF(right, o->offset - ((v->width + o->width) * 0.5f + 1.0f));
+                if (car->offset < other->offset) {
+                    right_limit = RR_minF(right_limit, other->offset - ((car->width + other->width) * 0.5f + 1.0f));
                 }
             }
         }
-        if (v->kind == TRAFFIC_KIND_POLICE_CAR && v->chase_time > 0.0f) {
-            if (v->dist - 10.0f < g_race_order[g_race.front].dist) {
-                if (v->new_drive_mode != DRIVE_MODE_OVERTAKE) {
-                    v->new_drive_mode = DRIVE_MODE_OVERTAKE;
+        // The police car chases the first racer until it is 30 ahead of him or its time is up.
+        if (car->kind == TRAFFIC_KIND_POLICE_CAR && car->chase_time > 0.0f) {
+            if (car->dist - 10.0f < g_race_order[g_race.front].dist) {
+                if (car->new_drive_mode != DRIVE_MODE_OVERTAKE) {
+                    car->new_drive_mode = DRIVE_MODE_OVERTAKE;
                 }
-            } else if (g_race_order[g_race.front].dist < v->dist - 30.0f) {
-                v->new_drive_mode = DRIVE_MODE_LANE;
+            } else if (g_race_order[g_race.front].dist < car->dist - 30.0f) {
+                car->new_drive_mode = DRIVE_MODE_LANE;
             }
-            if (v->new_drive_mode == DRIVE_MODE_OVERTAKE) {
-                v->target_speed = g_race_order[g_race.front].racer->bike->body.speed + 5.0f;
-                if (v->target_speed > g_class_top_speed[g_speed_class] + 10.0f) {
-                    v->target_speed = g_class_top_speed[g_speed_class] + 10.0f;
+            if (car->new_drive_mode == DRIVE_MODE_OVERTAKE) {
+                car->target_speed = g_race_order[g_race.front].racer->bike->body.speed + 5.0f;
+                if (car->target_speed > g_class_top_speed[g_speed_class] + 10.0f) {
+                    car->target_speed = g_class_top_speed[g_speed_class] + 10.0f;
                 }
-                if (v->target_speed < 30.0f) {
-                    v->target_speed = 30.0f;
+                if (car->target_speed < 30.0f) {
+                    car->target_speed = 30.0f;
                 }
-                v->chase_time -= g_frame_dt;
-                if (v->chase_time < 0.0f) {
-                    v->chase_time = 0.0f;
+                car->chase_time -= g_frame_dt;
+                if (car->chase_time < 0.0f) {
+                    car->chase_time = 0.0f;
                 }
             }
         }
     } else {
-        for (i = v->index + 1; i <= g_traffic_count - 1; i++) {
-            o = g_traffic_order[i];
-            o_dist = o->dist;
-            x = v->dist - o_dist;
-            if (x < brake + v->length * 0.5f + o->length * 0.5f + 2.0f) {
-                if (!(o->offset + (o->width * 0.5f + 0.5f) < v->offset - (v->width * 0.5f + 0.5f))
-                    && !(o->offset - (o->width * 0.5f + 0.5f) > v->offset + (v->width * 0.5f + 0.5f))) {
-                    v->target_speed = 0.0f;
-                    if (x < v->length * 0.5f + o->length * 0.5f + 1.0f) {
-                        f32 d = v->body.speed + o->dir * o->body.speed;
+        // Coming the other way: only keeps its distance.
+        for (i = car->index + 1; i <= g_traffic_count - 1; i++) {
+            other = g_traffic_order[i];
+            other_dist = other->dist;
+            gap = car->dist - other_dist;
+            if (gap < brake_dist + car->length * 0.5f + other->length * 0.5f + 2.0f) {
+                if (!(other->offset + (other->width * 0.5f + 0.5f) < car->offset - (car->width * 0.5f + 0.5f))
+                    && !(other->offset - (other->width * 0.5f + 0.5f) > car->offset + (car->width * 0.5f + 0.5f))) {
+                    car->target_speed = 0.0f;
+                    if (gap < car->length * 0.5f + other->length * 0.5f + 1.0f) {
+                        f32 closing_speed = car->body.speed + other->dir * other->body.speed;
 
-                        if (d > 0.0f) {
-                            o->body.speed -= o->dir * 0.5f * d;
-                            v->body.speed -= d * 0.5f;
-                            if (o->body.speed < 0.0f) {
-                                o->body.speed = 0.0f;
+                        if (closing_speed > 0.0f) {
+                            other->body.speed -= other->dir * 0.5f * closing_speed;
+                            car->body.speed -= closing_speed * 0.5f;
+                            if (other->body.speed < 0.0f) {
+                                other->body.speed = 0.0f;
                             }
-                            if (v->body.speed < 0.0f) {
-                                v->body.speed = 0.0f;
+                            if (car->body.speed < 0.0f) {
+                                car->body.speed = 0.0f;
                             }
                         } else {
-                            o->body.speed -= g_frame_dt * o->dir * o->accel;
-                            if (o->body.speed < 0.0f) {
-                                o->body.speed = 0.0f;
+                            other->body.speed -= g_frame_dt * other->dir * other->accel;
+                            if (other->body.speed < 0.0f) {
+                                other->body.speed = 0.0f;
                             }
-                            v->body.speed -= g_frame_dt * v->accel;
-                            if (o->body.speed < 0.0f) {
-                                o->body.speed = 0.0f;
+                            car->body.speed -= g_frame_dt * car->accel;
+                            if (other->body.speed < 0.0f) {
+                                other->body.speed = 0.0f;
                             }
-                            if (v->body.speed < 0.0f) {
-                                v->body.speed = 0.0f;
+                            if (car->body.speed < 0.0f) {
+                                car->body.speed = 0.0f;
                             }
                         }
                     }
@@ -891,321 +913,328 @@ void RR_trafficUpdate(Traffic *v) {
             }
         }
     }
-    if (v->dir > 0.0f) {
+    // Slows down at the path's crossings and stops at both of its ends.
+    if (car->dir > 0.0f) {
         if (g_path_nodes[info.node].type != PATH_NODE_POINT) {
-            if (v->drive_mode == DRIVE_MODE_OVERTAKE) {
-                v->target_speed = 30.0f;
+            if (car->drive_mode == DRIVE_MODE_OVERTAKE) {
+                car->target_speed = 30.0f;
             } else {
-                v->target_speed = 0.0f;
+                car->target_speed = 0.0f;
             }
         }
     } else {
         if (g_path_nodes[info.node].type != PATH_NODE_POINT && g_path_nodes[info.node + 2].type != PATH_NODE_POINT) {
-            v->target_speed = 0.0f;
+            car->target_speed = 0.0f;
         }
     }
     if (info.node < 3) {
-        v->target_speed = 0.0f;
+        car->target_speed = 0.0f;
     }
     if (info.node >= g_path_node_count - 5) {
-        v->target_speed = 0.0f;
+        car->target_speed = 0.0f;
         if (info.node >= g_path_node_count - 3) {
-            v->target_speed = 0.0f;
-            b->speed = 0.0f;
+            car->target_speed = 0.0f;
+            body->speed = 0.0f;
         }
     }
-    if (b->speed < v->target_speed) {
-        b->speed += g_frame_dt * 0.25f * v->accel;
-        if (b->speed > v->target_speed) {
-            b->speed = v->target_speed;
+    // Speeds up or, four times as fast, brakes.
+    if (body->speed < car->target_speed) {
+        body->speed += g_frame_dt * 0.25f * car->accel;
+        if (body->speed > car->target_speed) {
+            body->speed = car->target_speed;
         }
-    } else if (b->speed > v->target_speed) {
-        b->speed -= g_frame_dt * v->accel;
-        if (b->speed < v->target_speed) {
-            b->speed = v->target_speed;
+    } else if (body->speed > car->target_speed) {
+        body->speed -= g_frame_dt * car->accel;
+        if (body->speed < car->target_speed) {
+            body->speed = car->target_speed;
         }
     }
-    if (b->speed < 0.0f) {
-        b->speed = 0.0f;
+    if (body->speed < 0.0f) {
+        body->speed = 0.0f;
     }
-    if (b->speed > 0.0f) {
-        pos.x = v->body.pos.x + g_frame_dt * v->body.vel.x;
-        pos.y = v->body.pos.y + g_frame_dt * v->body.vel.y;
-        pos.z = v->body.pos.z + g_frame_dt * v->body.vel.z;
-        RR_vec3ToVec2(&v->level_side, &side);
-        if (v->dir < 0.0f) {
-            side.x = -side.x;
-            side.y = -side.y;
+    if (body->speed > 0.0f) {
+        pos.x = car->body.pos.x + g_frame_dt * car->body.vel.x;
+        pos.y = car->body.pos.y + g_frame_dt * car->body.vel.y;
+        pos.z = car->body.pos.z + g_frame_dt * car->body.vel.z;
+        RR_vec3ToVec2(&car->level_side, &across);
+        if (car->dir < 0.0f) {
+            across.x = -across.x;
+            across.y = -across.y;
         }
-        node = v->node;
-        dist = v->offset;
-        t = v->t;
-        if (v->dir > 0.0f) {
-            if (RR_pathNodesCrossAhead((Vec2f *)&pos, &node, &dist, &t, &out, &side)) {
+        // Its new place along the path.
+        node = car->node;
+        offset = car->offset;
+        t = car->t;
+        if (car->dir > 0.0f) {
+            if (RR_pathNodesCrossAhead((Vec2f *)&pos, &node, &offset, &t, &crossing, &across)) {
                 RR_racerInfoMove(g_path_nodes, &info, node, t);
             } else {
-                RR_racerInfoPlaceAt(info.t * info.node_length + g_frame_dt * b->speed * v->dir, g_path_nodes, &info, &node, &t);
-                dist = v->offset;
+                RR_racerInfoPlaceAt(info.t * info.node_length + g_frame_dt * body->speed * car->dir, g_path_nodes,
+                                    &info, &node, &t);
+                offset = car->offset;
             }
         } else {
-            if (RR_pathNodesCrossBothWays((Vec2f *)&pos, &node, &dist, &t, &out, &side)) {
+            if (RR_pathNodesCrossBothWays((Vec2f *)&pos, &node, &offset, &t, &crossing, &across)) {
                 RR_racerInfoMove(g_path_nodes, &info, node, t);
             } else {
-                RR_racerInfoPlaceAt(info.t * info.node_length + g_frame_dt * b->speed * v->dir, g_path_nodes, &info, &node, &t);
-                dist = v->offset;
+                RR_racerInfoPlaceAt(info.t * info.node_length + g_frame_dt * body->speed * car->dir, g_path_nodes,
+                                    &info, &node, &t);
+                offset = car->offset;
             }
         }
-        v->node = info.node;
-        v->t = info.t;
-        v->node_length = info.node_length;
-        v->node_dist = info.node_dist;
-        v->dist = v->node_dist + RR_clampF(v->t, 0.0f, 1.0f) * v->node_length;
-        RR_vec2Copy(&g_path_nodes[node].pos, &p0);
-        RR_vec2Copy(&g_path_nodes[node + 1].pos, &p1);
-        RR_vec2Copy(&g_path_nodes[node + 2].pos, &p2);
-        RR_bezier2Point(&p0, &p2, &p1, &point, t);
-        RR_bezier2Normal(&p0, &p2, &p1, &normal, t);
+        car->node = info.node;
+        car->t = info.t;
+        car->node_length = info.node_length;
+        car->node_dist = info.node_dist;
+        car->dist = car->node_dist + RR_clampF(car->t, 0.0f, 1.0f) * car->node_length;
+        RR_vec2Copy(&g_path_nodes[node].pos, &from);
+        RR_vec2Copy(&g_path_nodes[node + 1].pos, &control);
+        RR_vec2Copy(&g_path_nodes[node + 2].pos, &to);
+        RR_bezier2Point(&from, &to, &control, &point, t);
+        RR_bezier2Normal(&from, &to, &control, &normal, t);
+        // Its new place across the road, by the way it drives.
         lanes_left = (g_path_nodes[node].lanes >> PATH_LANES_LEFT_SHIFT) & PATH_LANES_MASK;
         lanes_right = (g_path_nodes[node].lanes & PATH_LANES_MASK) + 2;
         lanes = lanes_left + lanes_right;
         if (g_path_nodes[node].lanes & PATH_LANES_EXTRA) {
             lanes++;
         }
-        wl = g_path_nodes[node].left_width * 0.15f;
-        wr = g_path_nodes[node].right_width * 0.15f;
-        lane = wl + wr;
-        lane /= lanes;
-        if (v->drive_mode == DRIVE_MODE_LANE) {
-            if (v->dir > 0.0f) {
-                v->lane_side = 1.0f;
+        left_width = g_path_nodes[node].left_width * 0.15f;
+        right_width = g_path_nodes[node].right_width * 0.15f;
+        lane_width = left_width + right_width;
+        lane_width /= lanes;
+        if (car->drive_mode == DRIVE_MODE_LANE) {
+            if (car->dir > 0.0f) {
+                car->lane_side = 1.0f;
             } else {
-                v->lane_side = -1.0f;
+                car->lane_side = -1.0f;
             }
-            x = lane * v->lane_side;
+            new_offset = lane_width * car->lane_side;
             if (g_path_nodes[node].lanes & PATH_LANES_EXTRA) {
-                x += lane * 0.5f * v->dir;
+                new_offset += lane_width * 0.5f * car->dir;
             }
-            x -= lane * 0.5f * v->dir;
-        } else if (v->drive_mode == DRIVE_MODE_OVERTAKE) {
-            x = (left + right - 1.5f + (v->number % 3) * 1.5f) * 0.1f + dist * 0.5f;
-            if (x > wr - (v->width * 0.5f + 0.5f)) {
-                x = wr - (v->width * 0.5f + 0.5f);
-            } else if (x < -wl + (v->width * 0.5f + 0.5f)) {
-                x = -wl + (v->width * 0.5f + 0.5f);
+            new_offset -= lane_width * 0.5f * car->dir;
+        } else if (car->drive_mode == DRIVE_MODE_OVERTAKE) {
+            new_offset = (left_limit + right_limit - 1.5f + (car->number % 3) * 1.5f) * 0.1f + offset * 0.5f;
+            if (new_offset > right_width - (car->width * 0.5f + 0.5f)) {
+                new_offset = right_width - (car->width * 0.5f + 0.5f);
+            } else if (new_offset < -left_width + (car->width * 0.5f + 0.5f)) {
+                new_offset = -left_width + (car->width * 0.5f + 0.5f);
             }
-        } else if (v->drive_mode == DRIVE_MODE_MIDDLE) {
-            x = 0.0f;
-        } else if (v->drive_mode == DRIVE_MODE_EDGE) {
-            if (v->dir > 0.0f) {
-                x = wr - (v->width * 0.5f + 0.5f);
+        } else if (car->drive_mode == DRIVE_MODE_MIDDLE) {
+            new_offset = 0.0f;
+        } else if (car->drive_mode == DRIVE_MODE_EDGE) {
+            if (car->dir > 0.0f) {
+                new_offset = right_width - (car->width * 0.5f + 0.5f);
             } else {
-                x = -wl + (v->width * 0.5f + 0.5f);
+                new_offset = -left_width + (car->width * 0.5f + 0.5f);
             }
         } else {
-            x = v->offset;
+            new_offset = car->offset;
         }
-        if (x > dist) {
-            turn = x - dist;
+        // Goes there a little each step, and turns a little towards it.
+        if (new_offset > offset) {
+            turn = new_offset - offset;
             if (turn > 0.32f) {
-                x = dist + 0.32f;
+                new_offset = offset + 0.32f;
             }
             if (turn > 0.16f) {
                 turn = 0.16f;
             }
-        } else if (x < dist) {
-            turn = x - dist;
+        } else if (new_offset < offset) {
+            turn = new_offset - offset;
             if (turn < -0.32f) {
-                x = dist - 0.32f;
+                new_offset = offset - 0.32f;
             }
             if (turn < -0.16f) {
                 turn = -0.16f;
             }
         } else {
-            v->offset = x;
+            car->offset = new_offset;
         }
-        if (v->body.speed > 0.0f) {
-            v->offset = dist * 0.97f + x * 0.03f;
+        if (car->body.speed > 0.0f) {
+            car->offset = offset * 0.97f + new_offset * 0.03f;
         } else {
-            v->offset = dist;
+            car->offset = offset;
         }
-        b->pos_next.x = point.x - v->offset * normal.x;
-        b->pos_next.y = point.y - v->offset * normal.y;
-        RR_bezier2Tangent(&p0, &p2, &p1, &tangent, t);
-        tangent.x *= v->dir;
-        tangent.y *= v->dir;
+        body->pos_next.x = point.x - car->offset * normal.x;
+        body->pos_next.y = point.y - car->offset * normal.y;
+        RR_bezier2Tangent(&from, &to, &control, &tangent, t);
+        tangent.x *= car->dir;
+        tangent.y *= car->dir;
         tangent.x -= normal.x * turn * 0.36f;
         tangent.y -= normal.y * turn * 0.36f;
-        b->euler_next.x = 0.0f;
-        b->euler_next.y = 0.0f;
-        b->euler_next.z = RR_angleWrap(RR_atan2Fast(tangent.y, tangent.x));
+        body->euler_next.x = 0.0f;
+        body->euler_next.y = 0.0f;
+        body->euler_next.z = RR_angleWrap(RR_atan2Fast(tangent.y, tangent.x));
     }
-    RR_trafficFollowGround(v);
-    RR_bodyStepDelta(b);
-    RR_bodyClearForces(b);
-    RR_vec3Copy(&v->body.axis_y, &v->level_side);
-    v->level_side.z = 0.0f;
-    RR_vec3Normalize(&v->level_side);
-    RR_sfxTraffic(v);
-    if (v->off_world) {
-        if (v->is_driving && v->kind == TRAFFIC_KIND_POLICE_CAR) {
+    RR_trafficFollowGround(car);
+    RR_bodyStepDelta(body);
+    RR_bodyClearForces(body);
+    RR_vec3Copy(&car->body.axis_y, &car->level_side);
+    car->level_side.z = 0.0f;
+    RR_vec3Normalize(&car->level_side);
+    RR_sfxTraffic(car);
+    if (car->off_world) {
+        if (car->is_driving && car->kind == TRAFFIC_KIND_POLICE_CAR) {
             g_police_car_count--;
             if (g_police_car_count < 0) {
                 g_police_car_count = 0;
             }
         }
-        v->is_driving = 0;
+        car->is_driving = 0;
     }
 }
 
 // Sets up a vehicle's rigid body, at rest at the origin.
-void RR_trafficBodyInit(Body *b) {
-    b->params.mass = 2000.0f;
-    b->params.radius = 1.0f;
-    b->params.max_radius = 4.0f;
-    b->params.inertia.x = 1400.0f;
-    b->params.inertia.y = 1400.0f;
-    b->params.inertia.z = 1400.0f;
-    b->params.inv_inertia.x = 0.0007142857f;
-    b->params.inv_inertia.y = 0.0007142857f;
-    b->params.inv_inertia.z = 0.0007142857f;
-    b->params.friction_kind = 7;
-    b->params.drag_scale = 5.0f;
-    b->params.spheres.count = 0;
-    b->flags = 0;
-    RR_vec3Zero(&b->pos);
-    RR_vec3Zero(&b->vel);
-    b->speed = 0.0f;
-    RR_vec3Zero(&b->accel);
-    RR_vec3Zero(&b->pos_next);
-    RR_vec3Zero(&b->vel_next);
-    b->speed_next = 0.0f;
-    RR_vec3Zero(&b->ang_vel_next);
-    RR_vec3Zero(&b->euler_next);
-    b->axis_x_next.x = 1.0f;
-    b->axis_x_next.y = 0.0f;
-    b->axis_x_next.z = 0.0f;
-    b->axis_z_next.x = 0.0f;
-    b->axis_z_next.y = 0.0f;
-    b->axis_z_next.z = 1.0f;
-    b->axis_y_next.x = 0.0f;
-    b->axis_y_next.y = 1.0f;
-    b->axis_y_next.z = 0.0f;
-    b->quat_next.x = 0.0f;
-    b->quat_next.y = 0.0f;
-    b->quat_next.z = 0.0f;
-    b->quat_next.w = 1.0f;
-    RR_vec3Zero(&b->force);
-    RR_vec3Zero(&b->impulse);
-    RR_vec3Zero(&b->euler);
-    b->axis_x.x = 1.0f;
-    b->axis_x.y = 0.0f;
-    b->axis_x.z = 0.0f;
-    b->axis_z.x = 0.0f;
-    b->axis_z.y = 0.0f;
-    b->axis_z.z = 1.0f;
-    b->axis_y.x = 0.0f;
-    b->axis_y.y = 1.0f;
-    b->axis_y.z = 0.0f;
-    b->quat.x = 0.0f;
-    b->quat.y = 0.0f;
-    b->quat.z = 0.0f;
-    b->quat.w = 1.0f;
-    RR_vec3Zero(&b->ang_vel);
-    RR_vec3Zero(&b->ang_mom);
-    RR_vec3Zero(&b->torque);
-    RR_vec3Zero(&b->ang_impulse);
-    RR_vec3Zero(&b->step);
-    b->spheres_ready = 0;
+void RR_trafficBodyInit(Body *body) {
+    body->params.mass = 2000.0f;
+    body->params.radius = 1.0f;
+    body->params.max_radius = 4.0f;
+    body->params.inertia.x = 1400.0f;
+    body->params.inertia.y = 1400.0f;
+    body->params.inertia.z = 1400.0f;
+    body->params.inv_inertia.x = 0.0007142857f;
+    body->params.inv_inertia.y = 0.0007142857f;
+    body->params.inv_inertia.z = 0.0007142857f;
+    body->params.friction_kind = FRICTION_KIND_MACHINE;
+    body->params.drag_scale = 5.0f;
+    body->params.spheres.count = 0;
+    body->flags = 0;
+    RR_vec3Zero(&body->pos);
+    RR_vec3Zero(&body->vel);
+    body->speed = 0.0f;
+    RR_vec3Zero(&body->accel);
+    RR_vec3Zero(&body->pos_next);
+    RR_vec3Zero(&body->vel_next);
+    body->speed_next = 0.0f;
+    RR_vec3Zero(&body->ang_vel_next);
+    RR_vec3Zero(&body->euler_next);
+    body->axis_x_next.x = 1.0f;
+    body->axis_x_next.y = 0.0f;
+    body->axis_x_next.z = 0.0f;
+    body->axis_z_next.x = 0.0f;
+    body->axis_z_next.y = 0.0f;
+    body->axis_z_next.z = 1.0f;
+    body->axis_y_next.x = 0.0f;
+    body->axis_y_next.y = 1.0f;
+    body->axis_y_next.z = 0.0f;
+    body->quat_next.x = 0.0f;
+    body->quat_next.y = 0.0f;
+    body->quat_next.z = 0.0f;
+    body->quat_next.w = 1.0f;
+    RR_vec3Zero(&body->force);
+    RR_vec3Zero(&body->impulse);
+    RR_vec3Zero(&body->euler);
+    body->axis_x.x = 1.0f;
+    body->axis_x.y = 0.0f;
+    body->axis_x.z = 0.0f;
+    body->axis_z.x = 0.0f;
+    body->axis_z.y = 0.0f;
+    body->axis_z.z = 1.0f;
+    body->axis_y.x = 0.0f;
+    body->axis_y.y = 1.0f;
+    body->axis_y.z = 0.0f;
+    body->quat.x = 0.0f;
+    body->quat.y = 0.0f;
+    body->quat.z = 0.0f;
+    body->quat.w = 1.0f;
+    RR_vec3Zero(&body->ang_vel);
+    RR_vec3Zero(&body->ang_mom);
+    RR_vec3Zero(&body->torque);
+    RR_vec3Zero(&body->ang_impulse);
+    RR_vec3Zero(&body->step);
+    body->spheres_ready = 0;
 }
 
 // Sets up a vehicle of a kind.
-void RR_trafficInit(Traffic *v, s32 arg1, s32 kind) {
-    f32 d;
+void RR_trafficInit(Traffic *car, s32 number, s32 kind) {
+    f32 dist;
 
-    v->kind = kind;
-    v->number = arg1;
-    v->offset = 0.0f;
-    v->dir = 1.0f;
-    v->lane_side = 0.0f;
-    v->node = 0;
-    v->t = 0.0f;
-    v->node_length = 0.0f;
-    v->node_dist = 0.0f;
-    v->dist = 0.0f;
-    v->index = 0;
-    v->wheelbase = 3.0f;
-    v->height = 1.0f;
-    v->width = 3.0f;
-    v->length = 6.0f;
-    v->drive_mode = DRIVE_MODE_LANE;
-    v->new_drive_mode = DRIVE_MODE_LANE;
-    RR_trafficBodyInit(&v->body);
-    v->ground_normal.x = 0.0f;
-    v->ground_normal.y = 0.0f;
-    v->ground_normal.z = 1.0f;
-    v->level_side.x = 0.0f;
-    v->level_side.y = 1.0f;
-    v->level_side.z = 0.0f;
-    v->target_speed = 0.0f;
-    v->accel = 0.0f;
+    car->kind = kind;
+    car->number = number;
+    car->offset = 0.0f;
+    car->dir = 1.0f;
+    car->lane_side = 0.0f;
+    car->node = 0;
+    car->t = 0.0f;
+    car->node_length = 0.0f;
+    car->node_dist = 0.0f;
+    car->dist = 0.0f;
+    car->index = 0;
+    car->wheelbase = 3.0f;
+    car->height = 1.0f;
+    car->width = 3.0f;
+    car->length = 6.0f;
+    car->drive_mode = DRIVE_MODE_LANE;
+    car->new_drive_mode = DRIVE_MODE_LANE;
+    RR_trafficBodyInit(&car->body);
+    car->ground_normal.x = 0.0f;
+    car->ground_normal.y = 0.0f;
+    car->ground_normal.z = 1.0f;
+    car->level_side.x = 0.0f;
+    car->level_side.y = 1.0f;
+    car->level_side.z = 0.0f;
+    car->target_speed = 0.0f;
+    car->accel = 0.0f;
     if (kind == TRAFFIC_KIND_POLICE_CAR) {
-        v->chase_time = 60.0f;
+        car->chase_time = 60.0f;
     } else {
-        v->chase_time = 0.0f;
+        car->chase_time = 0.0f;
     }
-    v->off_world = 0;
-    RR_objInit(&v->obj[0]);
-    RR_objInit(&v->obj[1]);
-    v->link[0].type = COLLIDE_TYPE_TRAFFIC;
-    v->link[0].owner = v;
-    v->link[0].next = NULL;
-    v->link[1].type = COLLIDE_TYPE_TRAFFIC;
-    v->link[1].owner = v;
-    v->link[1].next = NULL;
-    v->engine_sound = -1;
-    v->engine_sound_id = SOUND_NONE;
+    car->off_world = 0;
+    RR_objInit(&car->obj[0]);
+    RR_objInit(&car->obj[1]);
+    car->link[0].type = COLLIDE_TYPE_TRAFFIC;
+    car->link[0].owner = car;
+    car->link[0].next = NULL;
+    car->link[1].type = COLLIDE_TYPE_TRAFFIC;
+    car->link[1].owner = car;
+    car->link[1].next = NULL;
+    car->engine_sound = -1;
+    car->engine_sound_id = SOUND_NONE;
     if (RR_randI(100) < 30) {
-        d = RR_randF(100.0f);
-        v->pass_dist_sq = d * d;
+        dist = RR_randF(100.0f);
+        car->pass_dist_sq = dist * dist;
     } else {
-        v->pass_dist_sq = -100.0f;
+        car->pass_dist_sq = -100.0f;
     }
 }
 
 // Puts a vehicle on the road at pos, driving along dir.
-void RR_trafficPlaceAt(Traffic *v, Vec2f *pos, Vec2f *dir) {
-    Body *b = &v->body;
+void RR_trafficPlaceAt(Traffic *car, Vec2f *pos, Vec2f *dir) {
+    Body *body = &car->body;
 
-    v->drive_mode = DRIVE_MODE_LANE;
-    v->new_drive_mode = DRIVE_MODE_LANE;
-    b->speed = 30.0f;
-    b->speed_next = 30.0f;
-    b->vel.x = dir->x * 30.0f;
-    b->vel.y = dir->y * 30.0f;
-    b->vel.z = 0.0f;
-    RR_vec3Copy(&v->body.vel, &v->body.vel_next);
-    RR_vec3SetXy(pos, (Vec2f *)&v->body.pos);
-    b->pos.z = 0.0f;
-    RR_vec3SetXy(pos, (Vec2f *)&v->body.pos_next);
-    b->pos_next.z = 0.0f;
-    v->lane_side = v->dir;
-    v->offset = v->dir * 2.75f;
-    v->level_side.x = -dir->y;
-    v->level_side.y = dir->x;
-    v->level_side.z = 0.0f;
-    b->axis_x.x = dir->x;
-    b->axis_x.y = dir->y;
-    b->axis_x.z = 0.0f;
-    RR_vec3Copy(&v->level_side, &v->body.axis_y);
-    RR_vec3Copy(&v->ground_normal, &v->body.axis_z);
-    RR_vec3Copy(&v->body.axis_x, &v->body.axis_x_next);
-    RR_vec3Copy(&v->body.axis_y, &v->body.axis_y_next);
-    RR_vec3Copy(&v->body.axis_z, &v->body.axis_z_next);
-    b->euler.x = 0.0f;
-    b->euler.y = 0.0f;
-    b->euler.z = RR_angleWrap(RR_atan2Fast(dir->y, dir->x));
-    RR_vec3Copy(&v->body.euler, &v->body.euler_next);
-    RR_eulerToQuat(&v->body.euler, &v->body.quat);
-    RR_eulerToQuat(&v->body.euler_next, &v->body.quat_next);
-    v->accel = g_physics.gravity;
+    car->drive_mode = DRIVE_MODE_LANE;
+    car->new_drive_mode = DRIVE_MODE_LANE;
+    body->speed = 30.0f;
+    body->speed_next = 30.0f;
+    body->vel.x = dir->x * 30.0f;
+    body->vel.y = dir->y * 30.0f;
+    body->vel.z = 0.0f;
+    RR_vec3Copy(&car->body.vel, &car->body.vel_next);
+    RR_vec3SetXy(pos, (Vec2f *)&car->body.pos);
+    body->pos.z = 0.0f;
+    RR_vec3SetXy(pos, (Vec2f *)&car->body.pos_next);
+    body->pos_next.z = 0.0f;
+    car->lane_side = car->dir;
+    car->offset = car->dir * 2.75f;
+    car->level_side.x = -dir->y;
+    car->level_side.y = dir->x;
+    car->level_side.z = 0.0f;
+    body->axis_x.x = dir->x;
+    body->axis_x.y = dir->y;
+    body->axis_x.z = 0.0f;
+    RR_vec3Copy(&car->level_side, &car->body.axis_y);
+    RR_vec3Copy(&car->ground_normal, &car->body.axis_z);
+    RR_vec3Copy(&car->body.axis_x, &car->body.axis_x_next);
+    RR_vec3Copy(&car->body.axis_y, &car->body.axis_y_next);
+    RR_vec3Copy(&car->body.axis_z, &car->body.axis_z_next);
+    body->euler.x = 0.0f;
+    body->euler.y = 0.0f;
+    body->euler.z = RR_angleWrap(RR_atan2Fast(dir->y, dir->x));
+    RR_vec3Copy(&car->body.euler, &car->body.euler_next);
+    RR_eulerToQuat(&car->body.euler, &car->body.quat);
+    RR_eulerToQuat(&car->body.euler_next, &car->body.quat_next);
+    car->accel = g_physics.gravity;
 }

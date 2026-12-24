@@ -32,8 +32,9 @@ extern u8 s_ui_sprites_rom_header_end[];
 extern u8 s_ui_sprites_rom_data[];
 extern u8 s_ui_sprites_rom_end[];
 
-#define LOW_MEMORY (osMemSize <= 0x400000)
+#define LOW_MEMORY (osMemSize <= 0x400000)     // 4 MB: no expansion pak
 
+// The game thread. The heaps are at fixed addresses, one after the other up to the end of the memory.
 void RR_gameThreadEntry(void *arg) {
     if (LOW_MEMORY) {
         g_low_memory = 1;
@@ -73,7 +74,8 @@ void RR_gameThreadEntry(void *arg) {
     RR_worldInit();
     RR_sceneryInit();
     RR_loadStartupFiles();
-    g_ui_sprites = RR_spriteBankLoad((u32)s_ui_sprites_rom, (u32)s_ui_sprites_rom_header_end, (u32)s_ui_sprites_rom_data, (u32)s_ui_sprites_rom_end, 1);
+    g_ui_sprites = RR_spriteBankLoad((u32)s_ui_sprites_rom, (u32)s_ui_sprites_rom_header_end,
+                                     (u32)s_ui_sprites_rom_data, (u32)s_ui_sprites_rom_end, 1);
     RR_padInit();
     RR_routesInit(g_route_list);
     RR_nodePoolInit();

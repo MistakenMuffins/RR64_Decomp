@@ -2,7 +2,7 @@
 // extension 'A'..'F' of game "ROAD RASH 64"), each 0xF8 bytes with a checksum, the pak
 // menu, and the last pak error.
 // RR_pakScan reads every file of ours into s_save_slots and works out which slots are free;
-// RR_saveWrite and RR_saveRead use it. RR_pakNameFromAscii..RR_pakRepairId wrap the osPfs calls.
+// RR_saveWrite and RR_saveRead use it. The RR_pak functions of core/pad.c wrap the osPfs calls.
 #include "common.h"
 #include "ultra.h"
 #include "core/pad.h"
@@ -24,38 +24,48 @@ static char s_str_pak_is_corrupted[] = "Controller Pak is Corrupted";
 static char s_str_pak_a_repair[] = "A-Button to Repair";
 static char s_str_pak_a_continue[] = "A-Button to continue";         // not used
 
+#define SAVE_FILE_SIZE 0x100        // PlayerInfo filled up to a whole page
+#define PAK_MAX_FILES 16
+#define PAK_LINES_SHOWN 11
+
+// s_pak_menu_deleting.
+#define PAK_DELETE_ASKED 0x1
+#define PAK_DELETE_A_HELD 0x8000    // A is still held from asking
+
 static s32 s_pak_repair_timer = 0;  // frames left to show the repair's result
-static s32 s_save_state[6] = {
+static s32 s_save_state[SAVE_SLOT_COUNT] = {
     SAVE_SLOT_FREE, SAVE_SLOT_FREE, SAVE_SLOT_FREE, SAVE_SLOT_FREE, SAVE_SLOT_FREE, SAVE_SLOT_FREE,
 };
 
 static s32 s_pak_menu_cursor;
-static s32 s_pak_menu_deleting;     // delete prompt open (0x8000: A still held from opening it)
+static s32 s_pak_menu_deleting;     // PAK_DELETE_ bits; 0: not deleting
 u16 g_pak_pages_full;
 s32 g_pak_error[4];
 static s32 s_pak_menu_top;          // first line shown
 static s32 s_pak_max_files;
 static s32 s_pak_menu_wait;         // 1 until the menu has seen a frame without input
-static u8 s_pak_buffer[0x100];
-static s32 s_pak_errs[16];
-static s32 s_pak_file_count;
-static s32 s_pak_free;
+static u8 s_pak_buffer[SAVE_FILE_SIZE];
+static s32 s_pak_errs[PAK_MAX_FILES];   // per place for a file (a note): PAK_OK, or an error when it is empty
+static s32 s_pak_file_count;        // files on the pak
+static s32 s_pak_free;              // free bytes; after RR_pakScan: pages left over by the slots
 static s32 s_pak_our_files;
-static PfsState s_pak_states[16];
+static PfsState s_pak_states[PAK_MAX_FILES];
 static u16 s_pak_scanned;           // 1 once the pak's files have been read
 static s32 s_pak_missing_timer;     // frames left to show "No Controller Pak Found" after a retry
-static PlayerInfo s_save_slots[6];
+static PlayerInfo s_save_slots[SAVE_SLOT_COUNT];
 
-s32 RR_saveChecksum(PlayerInfo *s) {
-    s32 *p = (s32 *)s;
+// The sum of the words. The checksum in the data has to be 0 for this.
+s32 RR_saveChecksum(PlayerInfo *data) {
+    s32 *word = (s32 *)data;
     s32 sum = 0;
 
-    while (p < (s32 *)(s + 1)) {
-        sum += *p++;
+    while (word < (s32 *)(data + 1)) {
+        sum += *word++;
     }
     return sum;
 }
 
+// Looks at the pak again (which sets g_pak_error itself), but keeps err as the error.
 void RR_pakSetError(s32 err) {
     RR_pakDetect();
     g_pak_error[0] = err;
@@ -71,34 +81,35 @@ void RR_pakStateReset(void) {
 }
 
 // Pressed this frame and still held.
-#define PAD_HIT(b) ((g_controller_pressed[0] & (b)) && (g_controller_buttons[0] & (b)))
+#define PAD_HIT(b) ((g_controller_changed[0] & (b)) && (g_controller_buttons[0] & (b)))
 #define PAK_LINE_Y(n) (((n) - s_pak_menu_top) * 12 + 52)
 
 // The boot-time Controller Pak menu: the "no pak", "new pak" and "corrupted, repair?" messages,
 // or the list of the pak's files, where A (twice) deletes one and Start continues.
 void RR_pakMenuRender(void) {
-    u8 rgba[4];
-    f32 box[4];
+    u8 color[4];
+    f32 black[4];
     char buf[0x20];
-    s32 sel;
+    s32 selected;
     s32 err;
     s32 i;
-    s32 n;
+    s32 file_count;
 
-    rgba[0] = 192;
-    rgba[1] = 192;
-    rgba[2] = 192;
-    rgba[3] = 255;
-    box[0] = box[1] = box[2] = 0.0f;
-    box[3] = 1.0f;
-    RR_boxQueue(0.0f, 0.0f, g_screen_width / 320.0f * 320.0f, g_screen_height / 240.0f * 240.0f, box);
-    sel = -1;
+    color[0] = 192;
+    color[1] = 192;
+    color[2] = 192;
+    color[3] = 255;
+    black[0] = black[1] = black[2] = 0.0f;
+    black[3] = 1.0f;
+    RR_boxQueue(0.0f, 0.0f, g_screen_width / 320.0f * 320.0f, g_screen_height / 240.0f * 240.0f, black);
+    selected = -1;
+    // An error: its message and what to do about it.
     if (g_pak_error[0] != PAK_OK) {
         switch (g_pak_error[0]) {
         case PAK_ERROR_NO_PAK:
-            RR_textDraw(s_str_pak_not_found, 50.0f, 80.0f, rgba, FONT_LARGE, 1.0f);
-            RR_textDraw(s_str_pak_a_retry, 50.0f, 110.0f, rgba, FONT_LARGE, 1.0f);
-            RR_textDraw(s_str_pak_b_continue, 50.0f, 130.0f, rgba, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_not_found, 50.0f, 80.0f, color, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_a_retry, 50.0f, 110.0f, color, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_b_continue, 50.0f, 130.0f, color, FONT_LARGE, 1.0f);
             if (PAD_HIT(CONTROLLER_BUTTON_A)) {
                 RR_pakDetect();
                 s_pak_scanned = 0;
@@ -111,9 +122,9 @@ void RR_pakMenuRender(void) {
             }
             return;
         case PAK_ERROR_NEW_PAK:
-            RR_textDraw(s_str_pak_new_found, 50.0f, 90.0f, rgba, FONT_LARGE, 1.0f);
-            RR_textDraw(s_str_pak_a_retry, 50.0f, 110.0f, rgba, FONT_LARGE, 1.0f);
-            RR_textDraw(s_str_pak_b_continue, 50.0f, 130.0f, rgba, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_new_found, 50.0f, 90.0f, color, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_a_retry, 50.0f, 110.0f, color, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_b_continue, 50.0f, 130.0f, color, FONT_LARGE, 1.0f);
             if (PAD_HIT(CONTROLLER_BUTTON_A)) {
                 RR_pakDetect();
                 s_pak_scanned = 0;
@@ -127,11 +138,11 @@ void RR_pakMenuRender(void) {
             return;
         case PAK_ERROR_INVALID:
         case PAK_ERROR_ID_BROKEN:
-            RR_textDraw(s_str_pak_is_corrupted, 50.0f, 50.0f, rgba, FONT_LARGE, 1.0f);
-            RR_textDraw(s_str_pak_a_repair, 50.0f, 80.0f, rgba, FONT_LARGE, 1.0f);
-            RR_textDraw("(Data May Be Lost!)", 50.0f, 100.0f, rgba, FONT_LARGE, 1.0f);
-            RR_textDraw("B-Button to Continue", 50.0f, 130.0f, rgba, FONT_LARGE, 1.0f);
-            RR_textDraw("Without Saving", 50.0f, 150.0f, rgba, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_is_corrupted, 50.0f, 50.0f, color, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_a_repair, 50.0f, 80.0f, color, FONT_LARGE, 1.0f);
+            RR_textDraw("(Data May Be Lost!)", 50.0f, 100.0f, color, FONT_LARGE, 1.0f);
+            RR_textDraw("B-Button to Continue", 50.0f, 130.0f, color, FONT_LARGE, 1.0f);
+            RR_textDraw("Without Saving", 50.0f, 150.0f, color, FONT_LARGE, 1.0f);
             if (PAD_HIT(CONTROLLER_BUTTON_A)) {
                 err = RR_pakRepairId(0);
                 if (err != PAK_OK) {
@@ -158,20 +169,21 @@ void RR_pakMenuRender(void) {
                     s_pak_repair_timer = 0;
                 }
                 if (g_pak_error[0] != PAK_OK) {
-                    RR_textDraw("Repair Failed", 50.0f, 170.0f, rgba, FONT_LARGE, 1.0f);
+                    RR_textDraw("Repair Failed", 50.0f, 170.0f, color, FONT_LARGE, 1.0f);
                 } else {
-                    RR_textDraw("Repair Successful", 50.0f, 170.0f, rgba, FONT_LARGE, 1.0f);
+                    RR_textDraw("Repair Successful", 50.0f, 170.0f, color, FONT_LARGE, 1.0f);
                 }
             }
             return;
         }
     }
     s_pak_repair_timer = 0;
+    // No pak at all.
     if (g_has_controller_pak[0] == 0) {
-        RR_textDraw(s_str_pak_not_found, 50.0f, 70.0f, rgba, FONT_LARGE, 1.0f);
-        RR_textDraw(s_str_pak_insert, 50.0f, 90.0f, rgba, FONT_LARGE, 1.0f);
-        RR_textDraw(s_str_pak_a_retry, 50.0f, 110.0f, rgba, FONT_LARGE, 1.0f);
-        RR_textDraw(s_str_pak_b_continue, 50.0f, 130.0f, rgba, FONT_LARGE, 1.0f);
+        RR_textDraw(s_str_pak_not_found, 50.0f, 70.0f, color, FONT_LARGE, 1.0f);
+        RR_textDraw(s_str_pak_insert, 50.0f, 90.0f, color, FONT_LARGE, 1.0f);
+        RR_textDraw(s_str_pak_a_retry, 50.0f, 110.0f, color, FONT_LARGE, 1.0f);
+        RR_textDraw(s_str_pak_b_continue, 50.0f, 130.0f, color, FONT_LARGE, 1.0f);
         if (PAD_HIT(CONTROLLER_BUTTON_A)) {
             RR_pakDetect();
             if (g_has_controller_pak[0] == 0) {
@@ -189,10 +201,11 @@ void RR_pakMenuRender(void) {
             if (s_pak_missing_timer < 0) {
                 s_pak_missing_timer = 0;
             }
-            RR_textDraw(s_str_pak_not_found, 50.0f, 150.0f, rgba, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_not_found, 50.0f, 150.0f, color, FONT_LARGE, 1.0f);
         }
         return;
     }
+    // Reads the list of files.
     if (s_pak_scanned == 0) {
         err = RR_pakNumFiles(0, &s_pak_max_files, &s_pak_file_count);
         if (err == PAK_OK) {
@@ -211,47 +224,49 @@ void RR_pakMenuRender(void) {
             s_pak_scanned = 1;
         }
     }
-    RR_textDraw(s_str_pak_erase_note, 40.0f, 22.0f, rgba, FONT_LARGE, 0.8f);
-    RR_textDraw(s_str_pak_note_name, 40.0f, 38.0f, rgba, FONT_LARGE, 0.6f);
-    RR_textDraw("Ext", 176.0f, 38.0f, rgba, FONT_LARGE, 0.6f);
-    RR_textDraw("Size", 220.0f, 38.0f, rgba, FONT_LARGE, 0.6f);
+    // The list: number, name, extension and size in pages; the file under the cursor in yellow.
+    RR_textDraw(s_str_pak_erase_note, 40.0f, 22.0f, color, FONT_LARGE, 0.8f);
+    RR_textDraw(s_str_pak_note_name, 40.0f, 38.0f, color, FONT_LARGE, 0.6f);
+    RR_textDraw("Ext", 176.0f, 38.0f, color, FONT_LARGE, 0.6f);
+    RR_textDraw("Size", 220.0f, 38.0f, color, FONT_LARGE, 0.6f);
     if (s_pak_scanned != 0) {
-        n = 0;
+        file_count = 0;
         for (i = 0; i < s_pak_max_files; i++) {
-            if (n == s_pak_menu_cursor) {
-                sel = i;
-                rgba[0] = 255;
-                rgba[1] = 255;
-                rgba[2] = 0;
+            if (file_count == s_pak_menu_cursor) {
+                selected = i;
+                color[0] = 255;
+                color[1] = 255;
+                color[2] = 0;
             } else {
-                rgba[0] = 127;
-                rgba[1] = 127;
-                rgba[2] = 255;
+                color[0] = 127;
+                color[1] = 127;
+                color[2] = 255;
             }
             if (s_pak_errs[i] == PAK_OK) {
-                if (n >= s_pak_menu_top && n - s_pak_menu_top < 11) {
+                if (file_count >= s_pak_menu_top && file_count - s_pak_menu_top < PAK_LINES_SHOWN) {
                     sprintf(buf, "%ld", i + 1);
-                    RR_textDraw(buf, 46.0f, PAK_LINE_Y(n), rgba, FONT_LARGE, 0.6f);
+                    RR_textDraw(buf, 46.0f, PAK_LINE_Y(file_count), color, FONT_LARGE, 0.6f);
                     RR_pakNameToAscii(s_pak_states[i].game_name, (u8 *)buf, 16);
-                    RR_textDraw(buf, 60.0f, PAK_LINE_Y(n), rgba, FONT_LARGE, 0.6f);
+                    RR_textDraw(buf, 60.0f, PAK_LINE_Y(file_count), color, FONT_LARGE, 0.6f);
                     RR_pakNameToAscii(s_pak_states[i].ext_name, (u8 *)buf, 1);
                     buf[1] = '\0';
-                    RR_textDraw(buf, 180.0f, PAK_LINE_Y(n), rgba, FONT_LARGE, 0.6f);
+                    RR_textDraw(buf, 180.0f, PAK_LINE_Y(file_count), color, FONT_LARGE, 0.6f);
                     sprintf(buf, "%d", (s_pak_states[i].file_size >> 8) & 0xFFFF);
-                    RR_textDraw(buf, 224.0f, PAK_LINE_Y(n), rgba, FONT_LARGE, 0.6f);
+                    RR_textDraw(buf, 224.0f, PAK_LINE_Y(file_count), color, FONT_LARGE, 0.6f);
                 }
-                n++;
+                file_count++;
             }
         }
-        rgba[0] = 127;
-        rgba[1] = 127;
-        rgba[2] = 255;
+        color[0] = 127;
+        color[1] = 127;
+        color[2] = 255;
+        // A asks, then deletes; B cancels; Start leaves; up and down move the cursor and scroll the list.
         if (PAD_HIT(CONTROLLER_BUTTON_A)) {
-            if (s_pak_menu_deleting == 0 && sel >= 0 && s_pak_errs[sel] == PAK_OK) {
-                s_pak_menu_deleting = 0x8001;
-            } else if (s_pak_menu_deleting != 0 && !(s_pak_menu_deleting & 0x8000)) {
-                err = RR_pakFileDelete(0, s_pak_states[sel].company_code, s_pak_states[sel].game_code,
-                                    s_pak_states[sel].game_name, s_pak_states[sel].ext_name);
+            if (s_pak_menu_deleting == 0 && selected >= 0 && s_pak_errs[selected] == PAK_OK) {
+                s_pak_menu_deleting = PAK_DELETE_ASKED | PAK_DELETE_A_HELD;
+            } else if (s_pak_menu_deleting != 0 && !(s_pak_menu_deleting & PAK_DELETE_A_HELD)) {
+                err = RR_pakFileDelete(0, s_pak_states[selected].company_code, s_pak_states[selected].game_code,
+                                       s_pak_states[selected].game_name, s_pak_states[selected].ext_name);
                 if (err != PAK_OK) {
                     RR_pakSetError(err);
                 } else {
@@ -279,7 +294,7 @@ void RR_pakMenuRender(void) {
                 }
             }
         } else if (s_pak_menu_deleting == 0 && PAD_HIT(CONTROLLER_BUTTON_D_DOWN)) {
-            if (s_pak_menu_cursor < n - 1) {
+            if (s_pak_menu_cursor < file_count - 1) {
                 s_pak_menu_cursor++;
                 if (s_pak_menu_top + 10 == s_pak_menu_cursor) {
                     s_pak_menu_top++;
@@ -287,22 +302,23 @@ void RR_pakMenuRender(void) {
             }
         } else {
             s_pak_menu_wait = 0;
-            s_pak_menu_deleting &= 0x7FFF;
+            s_pak_menu_deleting &= 0x7FFF;      // no longer PAK_DELETE_A_HELD
         }
     }
-    RR_textDraw("Unused Pages", 180.0f, 210.0f, rgba, FONT_LARGE, 0.6f);
+    // The bottom: free pages, and what the buttons do.
+    RR_textDraw("Unused Pages", 180.0f, 210.0f, color, FONT_LARGE, 0.6f);
     sprintf(buf, "%3d", (s_pak_free >> 8) & 0xFFFF);
-    RR_textDraw(buf, 250.0f, 210.0f, rgba, FONT_LARGE, 0.6f);
+    RR_textDraw(buf, 250.0f, 210.0f, color, FONT_LARGE, 0.6f);
     if (s_pak_menu_deleting != 0) {
-        RR_textDraw("A-Button Confirms", 40.0f, 190.0f, rgba, FONT_LARGE, 0.6f);
-        RR_textDraw("B-Button Cancels", 40.0f, 210.0f, rgba, FONT_LARGE, 0.6f);
+        RR_textDraw("A-Button Confirms", 40.0f, 190.0f, color, FONT_LARGE, 0.6f);
+        RR_textDraw("B-Button Cancels", 40.0f, 210.0f, color, FONT_LARGE, 0.6f);
     } else {
-        RR_textDraw("A-Button Deletes", 40.0f, 190.0f, rgba, FONT_LARGE, 0.6f);
-        RR_textDraw("Start Continues", 40.0f, 210.0f, rgba, FONT_LARGE, 0.6f);
+        RR_textDraw("A-Button Deletes", 40.0f, 190.0f, color, FONT_LARGE, 0.6f);
+        RR_textDraw("Start Continues", 40.0f, 210.0f, color, FONT_LARGE, 0.6f);
     }
 }
 
-// Forgets the last scan, the menu state and the pak error.
+// Forgets the last scan, the menu state and the pak error. Nothing calls it.
 void RR_pakStateClear(void) {
     s_pak_scanned = 0;
     s_pak_menu_cursor = 0;
@@ -311,18 +327,18 @@ void RR_pakStateClear(void) {
     g_pak_error[0] = PAK_OK;
 }
 
-s32 RR_saveSlotInfo(s32 slot, char *name, s32 *a, s32 *b) {
+s32 RR_saveSlotInfo(s32 slot, char *name, s32 *level, s32 *money) {
     if (s_save_state[slot] == SAVE_SLOT_USED) {
         sprintf(name, s_save_slots[slot].name);
-        *a = s_save_slots[slot].level;
-        *b = s_save_slots[slot].money;
+        *level = s_save_slots[slot].level;
+        *money = s_save_slots[slot].money;
     }
     return s_save_state[slot];
 }
 
 s32 RR_pakScan(void) {
     u8 letter[0x20];
-    s32 others = 0;
+    s32 free_notes = 0;
     s32 err;
     s32 i;
 
@@ -340,6 +356,7 @@ s32 RR_pakScan(void) {
     }
     s_save_state[0] = s_save_state[1] = s_save_state[2] = s_save_state[3] = s_save_state[4] =
         s_save_state[5] = SAVE_SLOT_NO_ROOM;
+    // How many files, how much room, and what is in each file's place.
     err = RR_pakNumFiles(0, &s_pak_max_files, &s_pak_file_count);
     if (err != PAK_OK) {
         RR_pakSetError(err);
@@ -358,8 +375,9 @@ s32 RR_pakScan(void) {
             RR_pakSetError(err);
         } else {
             s_pak_scanned = 1;
-            others = 0;
+            free_notes = 0;
             s_pak_our_files = 0;
+            // Reads our files into their slots; the extension's letter is the slot.
             for (i = 0; i < s_pak_max_files; i++) {
                 if (s_pak_errs[i] == PAK_OK && s_pak_states[i].company_code == COMPANY_CODE &&
                     s_pak_states[i].game_code == GAME_CODE) {
@@ -369,28 +387,30 @@ s32 RR_pakScan(void) {
                     RR_pakNameToAscii(s_pak_states[i].ext_name, letter, 1);
                     slot = letter[0] - 'A';
                     s_save_state[slot] = SAVE_SLOT_USED;
-                    err = RR_pakFileRead(0, s_pak_states[i].game_name, s_pak_states[i].ext_name, 0x100,
-                                        s_pak_buffer);
+                    err = RR_pakFileRead(0, s_pak_states[i].game_name, s_pak_states[i].ext_name, SAVE_FILE_SIZE,
+                                         s_pak_buffer);
                     if (err != PAK_OK) {
                         RR_pakSetError(err);
                     } else {
-                        s32 sum = s_save_slots[slot].checksum;
-                        s32 calc;
+                        // ROM quirk: this checks what the slot held before, not the file just read (it is copied
+                        // in below): a damaged file is only noticed, and deleted, by the next scan.
+                        s32 checksum = s_save_slots[slot].checksum;
+                        s32 right_checksum;
 
                         s_save_slots[slot].checksum = 0;
-                        calc = RR_saveChecksum(&s_save_slots[slot]);
-                        _bcopy(s_pak_buffer, &s_save_slots[slot], 0xF8);
+                        right_checksum = RR_saveChecksum(&s_save_slots[slot]);
+                        _bcopy(s_pak_buffer, &s_save_slots[slot], sizeof(PlayerInfo));
                         if (s_save_slots[slot].version != SAVE_VERSION) {
                             err = RR_pakFileDelete(0, s_pak_states[i].company_code, s_pak_states[i].game_code,
-                                                s_pak_states[i].game_name, s_pak_states[i].ext_name);
+                                                   s_pak_states[i].game_name, s_pak_states[i].ext_name);
                             s_save_state[slot] = SAVE_SLOT_FREE;
                             if (err != PAK_OK) {
                                 RR_pakSetError(err);
                                 return err;
                             }
-                        } else if (sum != calc) {
+                        } else if (checksum != right_checksum) {
                             err = RR_pakFileDelete(0, s_pak_states[i].company_code, s_pak_states[i].game_code,
-                                                s_pak_states[i].game_name, s_pak_states[i].ext_name);
+                                                   s_pak_states[i].game_name, s_pak_states[i].ext_name);
                             s_save_state[slot] = SAVE_SLOT_FREE;
                             if (err != PAK_OK) {
                                 RR_pakSetError(err);
@@ -399,16 +419,17 @@ s32 RR_pakScan(void) {
                         }
                     }
                 } else if (s_pak_errs[i] != PAK_OK) {
-                    others++;
+                    free_notes++;
                 }
             }
         }
     }
+    // The other slots are free as long as there are places for files, and pages: one of each for a slot.
     s_pak_free >>= 8;
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < SAVE_SLOT_COUNT; i++) {
         if (s_save_state[i] != SAVE_SLOT_USED) {
-            if (others != 0 && s_pak_free != 0) {
-                others--;
+            if (free_notes != 0 && s_pak_free != 0) {
+                free_notes--;
                 s_save_state[i] = SAVE_SLOT_FREE;
                 s_pak_free--;
             } else {
@@ -420,7 +441,7 @@ s32 RR_pakScan(void) {
 }
 
 s32 RR_saveWrite(s32 slot, PlayerInfo *data) {
-    u8 game_name[0x20];
+    u8 game_name[0x20];         // this and ext in the pak's own characters
     u8 ext[8];
     s32 err;
     s32 i;
@@ -448,24 +469,25 @@ s32 RR_saveWrite(s32 slot, PlayerInfo *data) {
             s_pak_scanned = 1;
             s_pak_our_files = 0;
             RR_pakNameFromAscii((u8 *)"ROAD RASH 64", game_name, 0xD);
-            ext[0] = slot + 0x1A;
+            ext[0] = slot + 0x1A;           // 'A' + slot, in the pak's own characters
+            // The slot's old file goes first.
             for (i = 0; i < s_pak_max_files; i++) {
                 if (s_pak_errs[i] == PAK_OK && s_pak_states[i].company_code == COMPANY_CODE &&
                     s_pak_states[i].game_code == GAME_CODE && s_pak_states[i].ext_name[0] == ext[0]) {
                     err = RR_pakFileDelete(0, s_pak_states[i].company_code, GAME_CODE,
-                                        s_pak_states[i].game_name, s_pak_states[i].ext_name);
+                                           s_pak_states[i].game_name, s_pak_states[i].ext_name);
                     s_save_state[slot] = SAVE_SLOT_FREE;
                     if (err != PAK_OK) {
                         goto fail;
                     }
                 }
             }
-            _bzero(s_pak_buffer, 0x100);
+            _bzero(s_pak_buffer, SAVE_FILE_SIZE);
             data->version = SAVE_VERSION;
             data->checksum = 0;
             data->checksum = RR_saveChecksum(data);
-            _bcopy(data, s_pak_buffer, 0xF8);
-            err = RR_pakFileWrite(0, game_name, ext, 0x100, s_pak_buffer);
+            _bcopy(data, s_pak_buffer, sizeof(PlayerInfo));
+            err = RR_pakFileWrite(0, game_name, ext, SAVE_FILE_SIZE, s_pak_buffer);
             s_pak_scanned = 0;
             s_pak_menu_cursor = 0;
             s_pak_menu_deleting = 0;
@@ -497,7 +519,7 @@ s32 RR_saveRead(s32 slot, PlayerInfo *data) {
         RR_pakSetError(err);
         return err;
     }
-    _bcopy(&s_save_slots[slot], data, 0xF8);
+    _bcopy(&s_save_slots[slot], data, sizeof(PlayerInfo));
     return 1;
 }
 

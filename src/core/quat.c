@@ -1,5 +1,5 @@
-// Quaternion helpers (0x80015040 - 0x80015C10). Vec4f holds x, y, z (the vector
-// part) and w (the scalar). The file starts after the stray words at 0x80015034.
+// Quaternions, which hold rotations (0x80015040 - 0x80015C10). Vec4f holds x, y, z (the vector part) and w (the
+// scalar). The file starts after the stray words at 0x80015034. Angles are in radians.
 #include "common.h"
 #include "ultra.h"
 #include "core/atan.h"
@@ -38,19 +38,20 @@ void RR_quatAdd(Vec4f *a, Vec4f *b, Vec4f *out) {
 
 // Hamilton product: out = a * b (xyz is the vector part, w the scalar).
 void RR_quatMul(Vec4f *a, Vec4f *b, Vec4f *out) {
-    Vec3f va;
-    Vec3f vb;
-    Vec3f c;
+    Vec3f a_vec;
+    Vec3f b_vec;
+    Vec3f cross;
 
-    RR_vec4ToVec3((Vec3f *)a, &va);
-    RR_vec4ToVec3((Vec3f *)b, &vb);
-    RR_vec3Cross(&va, &vb, &c);
-    out->x = c.x + a->w * vb.x + b->w * va.x;
-    out->y = c.y + a->w * vb.y + b->w * va.y;
-    out->z = c.z + a->w * vb.z + b->w * va.z;
-    out->w = a->w * b->w - RR_vec3Dot(&va, &vb);
+    RR_vec4ToVec3((Vec3f *)a, &a_vec);
+    RR_vec4ToVec3((Vec3f *)b, &b_vec);
+    RR_vec3Cross(&a_vec, &b_vec, &cross);
+    out->x = cross.x + a->w * b_vec.x + b->w * a_vec.x;
+    out->y = cross.y + a->w * b_vec.y + b->w * a_vec.y;
+    out->z = cross.z + a->w * b_vec.z + b->w * a_vec.z;
+    out->w = a->w * b->w - RR_vec3Dot(&a_vec, &b_vec);
 }
 
+// The opposite rotation, for a quaternion of length 1.
 void RR_quatConjugate(Vec4f *q, Vec4f *out) {
     out->x = -q->x;
     out->y = -q->y;
@@ -58,6 +59,7 @@ void RR_quatConjugate(Vec4f *q, Vec4f *out) {
     out->w = q->w;
 }
 
+// The opposite rotation, for a quaternion of any length.
 void RR_quatInverse(Vec4f *q, Vec4f *out) {
     f32 inv = 1.0f / RR_quatLengthSq(q);
 
@@ -71,16 +73,16 @@ void RR_quatInverse(Vec4f *q, Vec4f *out) {
 // Rotates v by the unit quaternion q: out = q * v * conj(q).
 void RR_quatRotate(Vec4f *q, Vec3f *v, Vec3f *out) {
     Vec4f conj;
-    Vec4f p;
-    Vec4f r;
-    Vec4f t;
+    Vec4f v_quat;
+    Vec4f result;
+    Vec4f half_done;
 
     RR_quatConjugate(q, &conj);
-    RR_vec3ToVec4(v, (Vec3f *)&p);
-    p.w = 0.0f;
-    RR_quatMul(q, &p, &t);
-    RR_quatMul(&t, &conj, &r);
-    RR_vec4ToVec3((Vec3f *)&r, out);
+    RR_vec3ToVec4(v, (Vec3f *)&v_quat);
+    v_quat.w = 0.0f;
+    RR_quatMul(q, &v_quat, &half_done);
+    RR_quatMul(&half_done, &conj, &result);
+    RR_vec4ToVec3((Vec3f *)&result, out);
 }
 
 // The three axes (rows of the rotation matrix) of q, each normalised.
@@ -101,17 +103,17 @@ void RR_quatToAxes(Vec4f *q, Vec3f *x, Vec3f *y, Vec3f *z) {
 
 // Euler angles (out->x, y, z) of the rotation whose axes are x, y and z.
 void RR_axesToEuler(Vec3f *x, Vec3f *y, Vec3f *z, Vec3f *out) {
-    f32 c;
+    f32 cos_y;
 
     out->y = -asinf(x->z);
-    c = RR_sqrtfSafe(1.0f - -x->z * -x->z);
-    if (c != 0.0f) {
-        f32 a;
+    cos_y = RR_sqrtfSafe(1.0f - -x->z * -x->z);
+    if (cos_y != 0.0f) {
+        f32 angle_x;
 
         out->z = RR_angleWrap(RR_atan2Fast(x->y, x->x));
-        out->x = a = acosf(z->z / c);
+        out->x = angle_x = acosf(z->z / cos_y);
         if (y->z < 0.0f) {
-            out->x = -a;
+            out->x = -angle_x;
         }
     } else {
         out->z = 0.0f;
@@ -119,54 +121,54 @@ void RR_axesToEuler(Vec3f *x, Vec3f *y, Vec3f *z, Vec3f *out) {
     }
 }
 
-// Spherical interpolation from a to b by t, the short way round. t is reused
-// for b's weight (that is what puts it in the same register as the ROM).
+// Spherical interpolation from a to b by t, the short way round. Close together it is a plain one. t is reused
+// for b's weight (on purpose: that is what puts it in the same register as the ROM).
 void RR_quatSlerp(f32 t, Vec4f *a, Vec4f *b, Vec4f *out) {
-    f32 cosom = a->x * b->x + a->y * b->y + a->z * b->z + a->w * b->w;
+    f32 cos_angle = a->x * b->x + a->y * b->y + a->z * b->z + a->w * b->w;
     f32 sign;
-    f32 s0;
-    f32 omega;
-    f32 sinom;
+    f32 a_weight;
+    f32 angle;
+    f32 sin_angle;
 
-    if (cosom < 0.0f) {
+    if (cos_angle < 0.0f) {
         sign = -1.0f;
-        cosom = -cosom;
+        cos_angle = -cos_angle;
     } else {
         sign = 1.0f;
     }
-    if (1.0f - cosom < 0.001f) {
-        s0 = 1.0f - t;
+    if (1.0f - cos_angle < 0.001f) {
+        a_weight = 1.0f - t;
         t = t * sign;
     } else {
-        omega = acosf(cosom);
-        sinom = __sinf(omega);
-        s0 = __sinf((1.0f - t) * omega) / sinom;
-        t = sign * __sinf(t * omega) / sinom;
+        angle = acosf(cos_angle);
+        sin_angle = __sinf(angle);
+        a_weight = __sinf((1.0f - t) * angle) / sin_angle;
+        t = sign * __sinf(t * angle) / sin_angle;
     }
-    out->x = t * b->x + s0 * a->x;
-    out->y = t * b->y + s0 * a->y;
-    out->z = t * b->z + s0 * a->z;
-    out->w = t * b->w + s0 * a->w;
+    out->x = t * b->x + a_weight * a->x;
+    out->y = t * b->y + a_weight * a->y;
+    out->z = t * b->z + a_weight * a->z;
+    out->w = t * b->w + a_weight * a->w;
 }
 
 // RR_quatSlerp on packed quaternions (each -127..127).
 void RR_quatSlerpPacked(f32 t, Vec4c *a, Vec4c *b, Vec4f *out) {
-    Vec4f fa;
-    Vec4f fb;
+    Vec4f a_float;
+    Vec4f b_float;
 
-    RR_vec4cToVec4f(a, &fa);
-    RR_vec4cToVec4f(b, &fb);
-    RR_quatSlerp(t, &fa, &fb, out);
+    RR_vec4cToVec4f(a, &a_float);
+    RR_vec4cToVec4f(b, &b_float);
+    RR_quatSlerp(t, &a_float, &b_float, out);
 }
 
 // Quaternion for the Euler angles e (radians), normalised.
-void RR_eulerToQuat(Vec3f *e, Vec4f *q) {
-    f32 cx = __cosf(e->x * 0.5f);
-    f32 cy = __cosf(e->y * 0.5f);
-    f32 cz = __cosf(e->z * 0.5f);
-    f32 sx = __sinf(e->x * 0.5f);
-    f32 sy = __sinf(e->y * 0.5f);
-    f32 sz = __sinf(e->z * 0.5f);
+void RR_eulerToQuat(Vec3f *euler, Vec4f *q) {
+    f32 cx = __cosf(euler->x * 0.5f);
+    f32 cy = __cosf(euler->y * 0.5f);
+    f32 cz = __cosf(euler->z * 0.5f);
+    f32 sx = __sinf(euler->x * 0.5f);
+    f32 sy = __sinf(euler->y * 0.5f);
+    f32 sz = __sinf(euler->z * 0.5f);
 
     q->w = cx * (cy * cz) + sx * (sy * sz);
     q->x = sx * (cy * cz) - cx * (sy * sz);
@@ -179,7 +181,7 @@ void RR_eulerToQuat(Vec3f *e, Vec4f *q) {
 void RR_quatFromDir2(f32 x, f32 y, Vec4f *q) {
     f32 sign = 1.0f;
     f32 len = sqrtf(x * x + y * y);
-    f32 c;
+    f32 half_cos;
 
     if (len == 0.0f) {
         q->w = sign;
@@ -191,9 +193,9 @@ void RR_quatFromDir2(f32 x, f32 y, Vec4f *q) {
     if (y < 0.0f) {
         sign = -1.0f;
     }
-    c = x * 0.5f / len;
-    q->w = sqrtf(c + 0.5f);
-    q->z = sign * RR_sqrtfSafe(0.5f - c);
+    half_cos = x * 0.5f / len;
+    q->w = sqrtf(half_cos + 0.5f);
+    q->z = sign * RR_sqrtfSafe(0.5f - half_cos);
     q->y = 0.0f;
     q->x = 0.0f;
 }
@@ -234,11 +236,11 @@ void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 m[4][4]) {
 
 // Rotation by angle (radians) about the unit axis.
 void RR_quatFromAxisAngle(Vec3f *axis, f32 angle, Vec4f *q) {
-    f32 h = angle * 0.5f;
-    f32 s = __sinf(h);
+    f32 half_angle = angle * 0.5f;
+    f32 half_sin = __sinf(half_angle);
 
-    q->w = __cosf(h);
-    q->x = axis->x * s;
-    q->y = axis->y * s;
-    q->z = axis->z * s;
+    q->w = __cosf(half_angle);
+    q->x = axis->x * half_sin;
+    q->y = axis->y * half_sin;
+    q->z = axis->z * half_sin;
 }

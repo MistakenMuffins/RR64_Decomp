@@ -22,10 +22,11 @@ with `python -I tools/progress.py`.
   libraries are C in `src/` that compiles to the retail ROM, byte for byte.
 - **98.97% of the code is C**, not counting Nintendo's N64 OS library (libultra),
   which stays assembly. The other 1.03% is SN Systems' debugger stub.
-- **Names:** functions, variables and struct members have names. The few that still
-  go by their address or offset (`func_800580FC`, `unk114`) are never used or their
-  meaning isn't known.
-- **Next:** constants. Modes, states, weapons and flags are still plain numbers.
+- **Names:** every function, global variable, type and struct member of the game's code
+  has a name, except about 60 variables that nothing uses (`s_unused_` and their address).
+  Modes, states, weapons and flags are constants (`include/constants.h`), and graphics
+  commands have the names of Nintendo's `gbi.h` (`include/gfx.h`).
+- **Next:** readability: clearer local variables, comments, and the last plain numbers.
 
 ## Setup
 

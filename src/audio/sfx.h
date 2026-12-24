@@ -8,11 +8,12 @@
 
 // The slots of a racer's SfxSlots (g_sfx_slots[], sound.h).
 enum {
-    SFX_ENGINE = 0,
+    SFX_ENGINE = 0,         // 0 - 4 last as long as they are asked for each frame
     SFX_SKID = 1,
     SFX_SCRAPE = 2,
     SFX_ROLL = 3,
     SFX_SIREN = 4,          // in racer 0's slots, whoever's it is
+    SFX_LASTING_END = 5,    // one past those
     SFX_CRASH = 6,
     SFX_LAND = 8,
     SFX_PROP = 9,
@@ -50,35 +51,35 @@ typedef char EngineSfx_size_check[(sizeof(EngineSfx) == 0x4C) ? 1 : -1];
 extern EngineSfx *g_engine_sfx[BIKE_KIND_COUNT];     // by Bike.kind (sound_util.c)
 
 // Lasting sounds, called as long as they are to go on.
-s32 RR_sfxEngine(Bike *k);
-s32 RR_sfxSkid(Bike *k);
-s32 RR_sfxRoll(Bike *k);
-s32 RR_sfxScrape(Bike *k);
-void RR_sfxSiren(Bike *k);
-s32 RR_sfxTraffic(Traffic *v);
+s32 RR_sfxEngine(Bike *bike);
+s32 RR_sfxSkid(Bike *bike);
+s32 RR_sfxRoll(Bike *bike);
+s32 RR_sfxScrape(Bike *bike);
+void RR_sfxSiren(Bike *bike);
+s32 RR_sfxTraffic(Traffic *traffic);
 
 // Crashes and bumps. hit: how hard.
-s32 RR_sfxCrash(Bike *k, f32 hit);
-s32 RR_sfxCrashWall(Bike *k, f32 hit);
-s32 RR_sfxCrashScenery(Bike *k, f32 hit);
-void RR_sfxWheelsLand(Bike *k, f32 hit);
-void RR_sfxBikeHitGround(Bike *k, f32 hit);
+s32 RR_sfxCrash(Bike *bike, f32 hit);
+s32 RR_sfxCrashWall(Bike *bike, f32 hit);
+s32 RR_sfxCrashScenery(Bike *bike, f32 hit);
+void RR_sfxWheelsLand(Bike *bike, f32 hit);
+void RR_sfxBikeHitGround(Bike *bike, f32 hit);
 void RR_sfxBikesBump(Bike *a, Bike *b, f32 hit);
-s32 RR_sfxBikeHitProp(Bike *k, Prop *p, f32 hit);
-void RR_sfxCowHit(Bike *k, f32 hit);
-void RR_sfxHorseHit(Bike *k, f32 hit);
+s32 RR_sfxBikeHitProp(Bike *bike, Prop *prop, f32 hit);
+void RR_sfxCowHit(Bike *bike, f32 hit);
+void RR_sfxHorseHit(Bike *bike, f32 hit);
 s32 RR_sfxWheelJam(Bike *a, Bike *b);
-void RR_sfxRiderImpact(Rider *r, f32 hit);
+void RR_sfxRiderImpact(Rider *rider, f32 hit);
 
-// Fights.
-void RR_sfxWeaponSelect(s32 event);
-void RR_sfxWeaponGet(s32 kind, Rider *r);
-void RR_sfxAttackSwing(Rider *r);
-void RR_sfxRiderStruck(Rider *a, Rider *r);
-s32 RR_sfxBikeStruck(Rider *r, Bike *k);
-void RR_sfxPropStruck(Rider *r, Prop *p);
-void RR_sfxPlayerCopShout(Rider *r);
-void RR_sfxCopShout(Bike *k);
+// Fights. weapon: WEAPON_...; kind: WEAPON_GET_...
+void RR_sfxWeaponSelect(s32 weapon);
+void RR_sfxWeaponGet(s32 kind, Rider *rider);
+void RR_sfxAttackSwing(Rider *rider);
+void RR_sfxRiderStruck(Rider *attacker, Rider *rider);
+s32 RR_sfxBikeStruck(Rider *rider, Bike *bike);
+void RR_sfxPropStruck(Rider *rider, Prop *prop);
+void RR_sfxPlayerCopShout(Rider *rider);
+void RR_sfxCopShout(Bike *bike);
 
 // The end of the race and the statistics after it.
 void RR_sfxRaceWon(void);

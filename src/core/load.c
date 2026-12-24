@@ -7,13 +7,17 @@
 #include "core/load.h"
 #include "world/spawn.h"
 
-#define LOAD_WAIT 1         // the caller waits for the load
-#define LOAD_FIRST 5        // flags that put a request before the others
+#define LOAD_REQUEST_COUNT 32
+#define LOAD_DMA_SIZE 0x4000    // the most that is copied at a time
+
+// LoadRequest.flags.
+#define LOAD_WAIT 0x1           // the caller waits for the load
+#define LOAD_FIRST 0x5          // any of these puts a request before the others; nothing sets 0x4
 
 typedef struct LoadRequest {
     s32 unused_1;           // always 0, never read
     u16 unused_2;           // always 1, never read
-    u16 flags;
+    u16 flags;              // LOAD_ bits
     void *dst;
     u32 rom;
     u32 size;
@@ -21,7 +25,7 @@ typedef struct LoadRequest {
     u16 done_value;
 } LoadRequest; // 0x1C
 
-static u16 s_load_free_count = 32;              // number of free requests
+static u16 s_load_free_count = LOAD_REQUEST_COUNT;              // number of free requests
 static u16 s_load_late_read = 0;                // put-off requests: next to read
 static u16 s_load_late_write = 0;               // and next to write
 
@@ -43,13 +47,13 @@ FontImage *g_font_image_large_2;
 FontImage *g_font_image_large_3;
 static OSMesg s_load_async_done_buf[8];
 static OSMesgQueue s_load_done_queue;           // loads done that the caller waits for
-static u16 s_load_late_requests[32];            // put-off requests
+static u16 s_load_late_requests[LOAD_REQUEST_COUNT];    // put-off requests
 static s32 s_unused_800B1570;
 SkinFile *g_skin_file;
 static s32 s_unused_800B1578;
 static OSMesg s_load_done_buf[1];
-static u16 s_load_free_requests[32];
-static LoadRequest s_load_requests[32];
+static u16 s_load_free_requests[LOAD_REQUEST_COUNT];
+static LoadRequest s_load_requests[LOAD_REQUEST_COUNT];
 static OSMesgQueue s_load_dma_queue;            // DMA done
 ModelObj *g_weapon_model_file;
 static OSMesgQueue s_load_request_queue;        // requests for the loader thread
@@ -77,87 +81,90 @@ extern u8 s_weapon_models_rom;
 extern u8 s_weapon_models_rom_end;
 extern u8 s_spawn_points_rom_end;
 
-// Takes a free request.
+// Takes a free request and returns its index.
 u16 RR_loadRequestAlloc(void) {
     u32 mask = osSetIntMask(1);
-    u16 i = s_load_free_requests[--s_load_free_count];
+    u16 request = s_load_free_requests[--s_load_free_count];
 
     osSetIntMask(mask);
-    return i;
+    return request;
 }
 
 // Gives a request back.
-void RR_loadRequestFree(u16 i) {
+void RR_loadRequestFree(u16 request) {
     u32 mask = osSetIntMask(1);
 
-    s_load_free_requests[s_load_free_count++] = i;
+    s_load_free_requests[s_load_free_count++] = request;
     osSetIntMask(mask);
 }
 
-// The loader thread.
+// The loader thread: takes a request, copies its data and tells whoever waits for it.
 void RR_loadThread(void *arg) {
     OSIoMesg io;
     OSMesg msg;
-    u16 i;
+    u16 request;
     u32 rom;
     u32 size;
-    u32 n;
+    u32 chunk;
     u8 *dst;
 
     for (;;) {
+        // Which request is next? One that somebody waits for, else the oldest of the put-off ones.
         if (s_load_late_read == s_load_late_write) {
             osRecvMesg(&s_load_request_queue, &msg, OS_MESG_BLOCK);
-            i = (u32)msg;
-            if (!(s_load_requests[i].flags & LOAD_FIRST)) {
-                s_load_late_requests[s_load_late_write++] = i;
-                s_load_late_write %= 32;
+            request = (u32)msg;
+            if (!(s_load_requests[request].flags & LOAD_FIRST)) {
+                s_load_late_requests[s_load_late_write++] = request;
+                s_load_late_write %= LOAD_REQUEST_COUNT;
             }
         } else {
-            i = s_load_late_requests[s_load_late_read];
+            request = s_load_late_requests[s_load_late_read];
         }
-        if (!(s_load_requests[i].flags & LOAD_FIRST)) {
+        if (!(s_load_requests[request].flags & LOAD_FIRST)) {
             while (osRecvMesg(&s_load_request_queue, &msg, OS_MESG_NOBLOCK) == 0) {
-                i = (u32)msg;
-                if (s_load_requests[i].flags & LOAD_FIRST) {
+                request = (u32)msg;
+                if (s_load_requests[request].flags & LOAD_FIRST) {
                     break;
                 }
-                s_load_late_requests[s_load_late_write++] = i;
-                s_load_late_write %= 32;
+                s_load_late_requests[s_load_late_write++] = request;
+                s_load_late_write %= LOAD_REQUEST_COUNT;
             }
-            if (!(s_load_requests[i].flags & LOAD_FIRST)) {
-                i = s_load_late_requests[s_load_late_read++];
-                s_load_late_read %= 32;
+            if (!(s_load_requests[request].flags & LOAD_FIRST)) {
+                request = s_load_late_requests[s_load_late_read++];
+                s_load_late_read %= LOAD_REQUEST_COUNT;
             }
         }
-        rom = s_load_requests[i].rom;
-        dst = s_load_requests[i].dst;
-        size = s_load_requests[i].size;
+        // Copy it, a piece at a time.
+        rom = s_load_requests[request].rom;
+        dst = s_load_requests[request].dst;
+        size = s_load_requests[request].size;
         while (size != 0) {
-            n = size;
-            if (n > 0x4000) {
-                n = 0x4000;
+            chunk = size;
+            if (chunk > LOAD_DMA_SIZE) {
+                chunk = LOAD_DMA_SIZE;
             }
-            osInvalDCache(dst, n);
-            osPiStartDma(&io, 0, 0, rom, dst, n, &s_load_dma_queue);
-            if (s_load_requests[i].flags & LOAD_WAIT) {
+            osInvalDCache(dst, chunk);
+            osPiStartDma(&io, 0, 0, rom, dst, chunk, &s_load_dma_queue);
+            if (s_load_requests[request].flags & LOAD_WAIT) {
                 while (osRecvMesg(&s_load_dma_queue, NULL, OS_MESG_NOBLOCK) != 0) {
                 }
             } else {
                 osRecvMesg(&s_load_dma_queue, NULL, OS_MESG_BLOCK);
             }
-            rom += n;
-            size -= n;
-            dst += n;
+            rom += chunk;
+            size -= chunk;
+            dst += chunk;
         }
-        if (s_load_requests[i].done != NULL) {
-            *s_load_requests[i].done = s_load_requests[i].done_value;
+        // Tell that it is done.
+        if (s_load_requests[request].done != NULL) {
+            *s_load_requests[request].done = s_load_requests[request].done_value;
         }
-        if (s_load_requests[i].flags & LOAD_WAIT) {
+        if (s_load_requests[request].flags & LOAD_WAIT) {
             osSendMesg(&s_load_done_queue, &msg, OS_MESG_BLOCK);
         } else {
             osSendMesg(&g_load_async_done_queue, &msg, OS_MESG_NOBLOCK);
         }
-        RR_loadRequestFree(i);
+        RR_loadRequestFree(request);
     }
 }
 
@@ -165,10 +172,10 @@ void RR_loadThread(void *arg) {
 void RR_loadInit(void) {
     u16 i;
 
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < LOAD_REQUEST_COUNT; i++) {
         s_load_free_requests[i] = i;
     }
-    s_load_free_count = 32;
+    s_load_free_count = LOAD_REQUEST_COUNT;
     s_load_late_read = 0;
     s_load_late_write = 0;
     osCreateMesgQueue(&g_load_async_done_queue, s_load_async_done_buf, 8);
@@ -181,92 +188,92 @@ void RR_loadInit(void) {
 
 // Copies size bytes from ROM to dst and waits for it.
 void RR_loadRom(void *dst, s32 size, u32 rom) {
-    u16 i = RR_loadRequestAlloc();
+    u16 request = RR_loadRequestAlloc();
 
-    s_load_requests[i].unused_1 = 0;
-    s_load_requests[i].unused_2 = 1;
-    s_load_requests[i].flags = LOAD_WAIT;
-    s_load_requests[i].dst = dst;
-    s_load_requests[i].rom = rom;
-    s_load_requests[i].size = size;
-    s_load_requests[i].done = NULL;
-    s_load_requests[i].done_value = 0;
-    osSendMesg(&s_load_request_queue, (OSMesg)(u32)i, OS_MESG_BLOCK);
+    s_load_requests[request].unused_1 = 0;
+    s_load_requests[request].unused_2 = 1;
+    s_load_requests[request].flags = LOAD_WAIT;
+    s_load_requests[request].dst = dst;
+    s_load_requests[request].rom = rom;
+    s_load_requests[request].size = size;
+    s_load_requests[request].done = NULL;
+    s_load_requests[request].done_value = 0;
+    osSendMesg(&s_load_request_queue, (OSMesg)(u32)request, OS_MESG_BLOCK);
     osRecvMesg(&s_load_done_queue, NULL, OS_MESG_BLOCK);
 }
 
 // The same, and sets *done to done_value at the end.
 void RR_loadRomNotify(void *dst, s32 size, u32 rom, u16 *done, u16 done_value, s32 unused) {
-    u16 i = RR_loadRequestAlloc();
+    u16 request = RR_loadRequestAlloc();
 
-    s_load_requests[i].unused_1 = 0;
-    s_load_requests[i].unused_2 = 1;
-    s_load_requests[i].flags = LOAD_WAIT;
-    s_load_requests[i].dst = dst;
-    s_load_requests[i].rom = rom;
-    s_load_requests[i].size = size;
-    s_load_requests[i].done = done;
-    s_load_requests[i].done_value = done_value;
-    osSendMesg(&s_load_request_queue, (OSMesg)(u32)i, OS_MESG_BLOCK);
+    s_load_requests[request].unused_1 = 0;
+    s_load_requests[request].unused_2 = 1;
+    s_load_requests[request].flags = LOAD_WAIT;
+    s_load_requests[request].dst = dst;
+    s_load_requests[request].rom = rom;
+    s_load_requests[request].size = size;
+    s_load_requests[request].done = done;
+    s_load_requests[request].done_value = done_value;
+    osSendMesg(&s_load_request_queue, (OSMesg)(u32)request, OS_MESG_BLOCK);
     osRecvMesg(&s_load_done_queue, NULL, OS_MESG_BLOCK);
 }
 
-// Allocates size bytes from heap, stores the address in *dst, fills them from ROM and waits for it.
+// Allocates size bytes (rounded up to 16) from heap, stores the address in *dst, fills them from ROM and waits for it.
 void RR_loadAlloc(void *dst, s32 heap, s32 size, u32 rom) {
-    u32 n = ((u32)(size + 15) >> 4) << 4;
-    u16 i = RR_loadRequestAlloc();
+    u32 padded_size = ((u32)(size + 15) >> 4) << 4;
+    u16 request = RR_loadRequestAlloc();
 
-    *(void **)dst = RR_heapAlloc(heap, n);
-    s_load_requests[i].unused_1 = 0;
-    s_load_requests[i].unused_2 = 1;
-    s_load_requests[i].flags = LOAD_WAIT;
-    s_load_requests[i].dst = *(void **)dst;
-    s_load_requests[i].rom = rom;
-    s_load_requests[i].size = n;
-    s_load_requests[i].done = NULL;
-    s_load_requests[i].done_value = 0;
-    osSendMesg(&s_load_request_queue, (OSMesg)(u32)i, OS_MESG_BLOCK);
+    *(void **)dst = RR_heapAlloc(heap, padded_size);
+    s_load_requests[request].unused_1 = 0;
+    s_load_requests[request].unused_2 = 1;
+    s_load_requests[request].flags = LOAD_WAIT;
+    s_load_requests[request].dst = *(void **)dst;
+    s_load_requests[request].rom = rom;
+    s_load_requests[request].size = padded_size;
+    s_load_requests[request].done = NULL;
+    s_load_requests[request].done_value = 0;
+    osSendMesg(&s_load_request_queue, (OSMesg)(u32)request, OS_MESG_BLOCK);
     osRecvMesg(&s_load_done_queue, NULL, OS_MESG_BLOCK);
 }
 
 // The same, but goes on without waiting.
 void RR_loadAllocAsync(void *dst, s32 heap, s32 size, u32 rom) {
-    u32 n = ((u32)(size + 15) >> 4) << 4;
-    u16 i = RR_loadRequestAlloc();
+    u32 padded_size = ((u32)(size + 15) >> 4) << 4;
+    u16 request = RR_loadRequestAlloc();
 
-    *(void **)dst = RR_heapAlloc(heap, n);
-    s_load_requests[i].unused_1 = 0;
-    s_load_requests[i].unused_2 = 1;
-    s_load_requests[i].flags = 0;
-    s_load_requests[i].dst = *(void **)dst;
-    s_load_requests[i].rom = rom;
-    s_load_requests[i].size = n;
-    s_load_requests[i].done = NULL;
-    s_load_requests[i].done_value = 0;
-    osSendMesg(&s_load_request_queue, (OSMesg)(u32)i, OS_MESG_BLOCK);
+    *(void **)dst = RR_heapAlloc(heap, padded_size);
+    s_load_requests[request].unused_1 = 0;
+    s_load_requests[request].unused_2 = 1;
+    s_load_requests[request].flags = 0;
+    s_load_requests[request].dst = *(void **)dst;
+    s_load_requests[request].rom = rom;
+    s_load_requests[request].size = padded_size;
+    s_load_requests[request].done = NULL;
+    s_load_requests[request].done_value = 0;
+    osSendMesg(&s_load_request_queue, (OSMesg)(u32)request, OS_MESG_BLOCK);
 }
 
 // Loads the files that stay in memory all the time.
 void RR_loadStartupFiles(void) {
     RR_loadAlloc(&g_route_list, HEAP_GENERAL, 0x1E00, (u32)&s_routes_rom);
     RR_loadAlloc(&g_rider_anim_file, HEAP_GENERAL, &s_rider_anims_rom_end - &g_rider_anims_rom,
-                  (u32)&g_rider_anims_rom);
+                 (u32)&g_rider_anims_rom);
     RR_loadAlloc(&g_decal_model_file, HEAP_GENERAL, &s_decal_models_rom_end - &s_decal_models_rom,
-                  (u32)&s_decal_models_rom);
+                 (u32)&s_decal_models_rom);
     RR_loadAlloc(&g_skin_file, HEAP_GENERAL, 0x10, (u32)&g_skins_rom);
     RR_loadAlloc(&g_font_image_medium, HEAP_GENERAL, &s_font_medium_rom_end - &s_font_medium_rom,
-                  (u32)&s_font_medium_rom);
+                 (u32)&s_font_medium_rom);
     RR_loadAlloc(&g_font_image_small, HEAP_GENERAL, &s_font_small_rom_end - &s_font_small_rom, (u32)&s_font_small_rom);
     RR_loadAlloc(&g_font_image_large, HEAP_GENERAL, &s_font_large_rom_end - &s_font_large_rom, (u32)&s_font_large_rom);
     RR_loadAlloc(&g_font_image_large_2, HEAP_GENERAL, &s_font_large_2_rom_end - &s_font_large_2_rom,
-                  (u32)&s_font_large_2_rom);
+                 (u32)&s_font_large_2_rom);
     RR_loadAlloc(&g_font_image_large_3, HEAP_GENERAL, &s_font_large_3_rom_end - &s_font_large_3_rom,
-                  (u32)&s_font_large_3_rom);
+                 (u32)&s_font_large_3_rom);
     RR_loadAlloc(&g_speedometer_file, HEAP_GENERAL, &s_speedometer_rom_end - &s_speedometer_rom,
-                  (u32)&s_speedometer_rom);
+                 (u32)&s_speedometer_rom);
     RR_loadAlloc(&g_weapon_anim_file, HEAP_GENERAL, &s_weapon_anims_rom_end - &s_weapon_anims_rom,
-                  (u32)&s_weapon_anims_rom);
+                 (u32)&s_weapon_anims_rom);
     RR_loadAlloc(&g_weapon_model_file, HEAP_GENERAL, &s_weapon_models_rom_end - &s_weapon_models_rom,
-                  (u32)&s_weapon_models_rom);
+                 (u32)&s_weapon_models_rom);
     RR_loadAlloc(&g_spawn_list, HEAP_GENERAL, &s_spawn_points_rom_end - &g_spawn_points_rom, (u32)&g_spawn_points_rom);
 }

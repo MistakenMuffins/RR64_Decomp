@@ -13,6 +13,7 @@ extern s32 g_grid_width;
 extern s32 g_grid_sub_shift;
 extern s32 g_cell_size;
 extern s32 g_world_size;                // its width
+#define MODEL_MAX 768                   // entries of g_models
 extern CacheEnt g_models[];
 extern SharedTexture *g_shared_textures;
 
@@ -26,5 +27,10 @@ void RR_worldUpdate(s32 view);          // picks the cells the view needs, start
 void RR_worldDraw(s32 view);            // draws the cells in sight and their scenery
 void RR_worldTexturesExpire(void);      // frees the textures not drawn lately
 void RR_worldModelsExpire(void);        // and the models
+
+// The world's grid cell at a place (index in g_grid_cells). The grid is in quarters, its middle is at 0, 0.
+#define GRID_CELL_AT(pos) \
+    ((s32)(((pos).x * 4.0f + (g_grid_width * g_cell_size >> 1)) / g_cell_size) * g_grid_width \
+     + (s32)(((pos).y * 4.0f + (g_grid_width * g_cell_size >> 1)) / g_cell_size))
 
 #endif

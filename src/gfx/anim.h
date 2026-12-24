@@ -5,6 +5,10 @@
 #include "common.h"
 #include "gfx/model.h"
 
+#define RIDER_BONE_COUNT 11     // bones of a rider's animation
+#define WEAPON_BONE_COUNT 4     // at most, of a weapon's
+
+// time: the place of a key in the animation.
 typedef struct RotKey {
     Vec4c rot;
     s16 time;
@@ -16,7 +20,7 @@ typedef struct PosKey {
     s16 time;
 } PosKey; // 0x8
 
-// One bone of an animation in the file (type 0x19): where it is in its keys, then the keys.
+// One bone of an animation in the file (NODE_TYPE_BONE): where it is in its keys, then the keys.
 typedef struct AnimCursor {
     u32 type;
     u8 pad4[0xA];
@@ -36,10 +40,10 @@ typedef struct AnimTrack {
     PosKey *pos;
 } AnimTrack; // 0xC
 
-extern AnimTrack g_anims[1][85][11];    // by set, animation and bone
-extern AnimTrack g_weapon_anims[64][4]; // by animation and bone
+extern AnimTrack g_anims[1][85][RIDER_BONE_COUNT];    // by set, animation and bone
+extern AnimTrack g_weapon_anims[64][WEAPON_BONE_COUNT]; // by animation and bone
 extern s32 g_anim_set;                  // the current set
-extern s32 g_anim_last;                 // animations of the current set
+extern s32 g_anim_last;                 // index of the last animation of the current set, -1: none
 extern s32 g_weapon_anim_last;          // the same for the weapons'
 
 void RR_animCursorsReset(void);

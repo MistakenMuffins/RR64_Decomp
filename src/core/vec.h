@@ -55,7 +55,7 @@ void RR_vec3sLerp(Vec3s *a, Vec3s *b, Vec3f *out, f32 t);
 void RR_vec4cToVec4f(Vec4c *in, Vec4f *out);
 
 // Angles, wrapped to -PI .. PI.
-f32 RR_angleWrap(f32 a);
+f32 RR_angleWrap(f32 angle);
 f32 RR_angleDiff(f32 a, f32 b);
 
 #endif

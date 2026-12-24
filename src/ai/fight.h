@@ -6,9 +6,10 @@
 #include "ai/racer.h"
 
 extern AttackPick g_cpu_attacks[];
+#define CPU_ATTACK_SPECIAL 6    // in g_cpu_attacks: the wheel jam; one of those before it is picked at random
 
-void RR_cpuAttack(Racer *r, u16 *held);
-f32 RR_bendSide(f32 x);     // 1 or -1, 0 if it is nearly straight
+void RR_cpuAttack(Racer *racer, u16 *held);
+f32 RR_bendSide(f32 radius);     // 1 or -1, 0 if it is nearly straight
 
 // What a did to b (RacerStatus).
 void RR_grudgeBump(Racer *a, Racer *b);

@@ -16,7 +16,7 @@ void RR_romDma(u32 rom, u8 *ram, s32 size);
 
 void RR_audioSchedInit(void);
 void RR_audioWaitRetrace(void);
-void RR_audioRunTask(MusTask *mt);
+void RR_audioRunTask(MusTask *mus_task);
 
 static s32 s_audio_heap_used = 0;           // what MusInitialize returned
 static MusSched s_audio_sched_hooks = {
@@ -69,6 +69,7 @@ extern u8 s_song6_rom_end[];
 extern u8 s_song7_rom[];
 extern u8 s_song7_rom_end[];
 
+// Loads the banks and the songs and starts the music library.
 void RR_audioInit(void) {
     MusConfig config;
 
@@ -123,29 +124,31 @@ void RR_audioInit(void) {
     }
     MusSetScheduler(&s_audio_sched_hooks);
     s_audio_heap_used = MusInitialize(&config);
-    MusSetMasterVolume(2, 0x7FFF);
-    MusSetMasterVolume(1, 0x7FFF);
+    MusSetMasterVolume(MUS_STOP_SONGS, 0x7FFF);
+    MusSetMasterVolume(MUS_STOP_EFFECTS, 0x7FFF);
 }
 
-// Copies size bytes from ROM in 16 KB DMAs, waiting for each one.
+#define ROM_DMA_CHUNK 0x4000        // 16 KB
+
+// Copies size bytes from ROM in DMAs of ROM_DMA_CHUNK, waiting for each one.
 void RR_romDma(u32 rom, u8 *ram, s32 size) {
     OSIoMesg io;
     OSMesg msg;
-    s32 n;
-    u32 r = rom;    // copies of rom and ram, not the parameters: that sets the ROM's
-    u8 *d = ram;    // prologue order
+    s32 chunk;
+    u32 src = rom;    // copies of rom and ram, not the parameters: that sets the ROM's
+    u8 *dst = ram;    // prologue order
 
     while (size != 0) {
-        n = size;
-        if (size > 0x4000) {
-            n = 0x4000;
+        chunk = size;
+        if (size > ROM_DMA_CHUNK) {
+            chunk = ROM_DMA_CHUNK;
         }
-        osInvalDCache(d, n);
-        osPiStartDma(&io, 0, 0, r, d, n, &g_pi_dma_queue);
+        osInvalDCache(dst, chunk);
+        osPiStartDma(&io, 0, 0, src, dst, chunk, &g_pi_dma_queue);
         osRecvMesg(&g_pi_dma_queue, &msg, OS_MESG_BLOCK);
-        r += n;
-        size -= n;
-        d += n;
+        src += chunk;
+        size -= chunk;
+        dst += chunk;
     }
 }
 
@@ -163,37 +166,37 @@ void RR_audioWaitRetrace(void) {
     do {
         osRecvMesg(&s_audio_retrace_queue, &msg, OS_MESG_BLOCK);
         osRecvMesg(&s_audio_retrace_queue, NULL, OS_MESG_NOBLOCK);
-    } while (((SchedMsg *)msg)->type != 1);
+    } while (((SchedMsg *)msg)->type != OS_SC_RETRACE_MSG);
 }
 
 // Scheduler hook: run one audio task and wait until it is done.
-void RR_audioRunTask(MusTask *mt) {
-    SchedTask st;
-    OSTask t;
+void RR_audioRunTask(MusTask *mus_task) {
+    SchedTask sched_task;
+    OSTask task;
 
     // This odd order is the one that matches.
-    t.data_ptr = mt->data;
-    st.unused = 0;
-    t.data_size = mt->data_size;
-    st.task = &t;
-    st.flags = 0;
-    t.ucode = mt->ucode;
-    st.fb = NULL;
-    st.msgQ = &s_audio_done_queue;
-    t.ucode_data = mt->ucode_data;
-    t.type = 2;
-    st.msg = NULL;
-    t.ucode_boot = rspbootTextStart;
-    t.ucode_boot_size = gspF3DEX2_NoN_fifoTextStart - rspbootTextStart;
-    t.flags = 0;
-    t.ucode_size = 0x1000;
-    t.ucode_data_size = 0x800;
-    t.dram_stack = NULL;
-    t.dram_stack_size = 0;
-    t.output_buff = NULL;
-    t.output_buff_size = NULL;
-    t.yield_data_ptr = NULL;
-    t.yield_data_size = 0;
-    osSendMesg(RR_schedGetAudioQ(&g_sched), &st, OS_MESG_BLOCK);
+    task.data_ptr = mus_task->data;
+    sched_task.unused = 0;
+    task.data_size = mus_task->data_size;
+    sched_task.task = &task;
+    sched_task.flags = 0;
+    task.ucode = mus_task->ucode;
+    sched_task.fb = NULL;
+    sched_task.msgQ = &s_audio_done_queue;
+    task.ucode_data = mus_task->ucode_data;
+    task.type = M_AUDTASK;
+    sched_task.msg = NULL;
+    task.ucode_boot = rspbootTextStart;
+    task.ucode_boot_size = gspF3DEX2_NoN_fifoTextStart - rspbootTextStart;
+    task.flags = 0;
+    task.ucode_size = 0x1000;
+    task.ucode_data_size = 0x800;
+    task.dram_stack = NULL;
+    task.dram_stack_size = 0;
+    task.output_buff = NULL;
+    task.output_buff_size = NULL;
+    task.yield_data_ptr = NULL;
+    task.yield_data_size = 0;
+    osSendMesg(RR_schedGetAudioQ(&g_sched), &sched_task, OS_MESG_BLOCK);
     osRecvMesg(&s_audio_done_queue, NULL, OS_MESG_BLOCK);
 }

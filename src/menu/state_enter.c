@@ -28,11 +28,11 @@ void RR_cameraSwingUnused(s32 view) {
     Vec3f at;
     Vec3f eye_dir;
     Vec3f at_dir;
-    Vec4f at_q;
-    Vec4f eye_q;
+    Vec4f look_rot;
+    Vec4f eye_rot;
     f32 *ahead;
     f32 *back;
-    Bike *k = g_racers[g_view_racer[view]].bike;
+    Bike *bike = g_racers[g_view_racer[view]].bike;
 
     if (g_controller_buttons[0] & CONTROLLER_BUTTON_C_RIGHT) {
         g_camera_turn.z -= 0.036f;
@@ -57,18 +57,18 @@ void RR_cameraSwingUnused(s32 view) {
     at_dir.x = 1.0f;
     at_dir.y = 0.0f;
     at_dir.z = 0.0f;
-    eye.y = -RR_angleWrap(k->terrain_pitch * g_camera_pitch_per_slope + g_camera_pitches[view]);
-    at.y = RR_angleWrap(k->terrain_pitch * g_camera_pitch_per_slope);
-    eye.z = RR_angleWrap(g_state_time + PI - k->body.euler.x * g_camera_yaw_per_lean);
-    at.z = RR_angleWrap(g_state_time - k->body.euler.x * g_camera_yaw_per_lean);
+    eye.y = -RR_angleWrap(bike->terrain_pitch * g_camera_pitch_per_slope + g_camera_pitches[view]);
+    at.y = RR_angleWrap(bike->terrain_pitch * g_camera_pitch_per_slope);
+    eye.z = RR_angleWrap(g_state_time + PI - bike->body.euler.x * g_camera_yaw_per_lean);
+    at.z = RR_angleWrap(g_state_time - bike->body.euler.x * g_camera_yaw_per_lean);
     g_camera_ahead[view] = g_camera_ahead_normal[view] * (__sinf(g_state_time * 0.1f) * 0.5f + 1.0f);
     g_camera_back[view] = g_camera_back_normal[view] * (__cosf(g_state_time * 0.125f) * 0.5f + 1.0f);
     eye.x = 0.0f;
     at.x = 0.0f;
-    RR_eulerToQuat(&eye, &eye_q);
-    RR_quatSlerp(g_camera_follow_rates[view], &g_camera_eye_rots[view], &eye_q, &g_camera_eye_rots[view]);
-    RR_eulerToQuat(&at, &at_q);
-    RR_quatSlerp(g_camera_follow_rates[view], &g_camera_look_rots[view], &at_q, &g_camera_look_rots[view]);
+    RR_eulerToQuat(&eye, &eye_rot);
+    RR_quatSlerp(g_camera_follow_rates[view], &g_camera_eye_rots[view], &eye_rot, &g_camera_eye_rots[view]);
+    RR_eulerToQuat(&at, &look_rot);
+    RR_quatSlerp(g_camera_follow_rates[view], &g_camera_look_rots[view], &look_rot, &g_camera_look_rots[view]);
     RR_quatRotate(&g_camera_eye_rots[view], &eye_dir, &g_camera_eye_dirs[view]);
     RR_quatRotate(&g_camera_look_rots[view], &at_dir, &g_camera_look_dirs[view]);
 }
@@ -81,6 +81,7 @@ void RR_titleEnter(void) {
     g_title_frames = 0;
 }
 
+// The statistics after a race; smaller text for several players.
 void RR_statsEnter(void) {
     RR_screenReset();
     RR_statLinesReset();
@@ -105,6 +106,7 @@ void RR_raceSetupEnter(void) {
     g_menu_up = 1;
 }
 
+// Nothing calls it: g_state_table has RR_stateNop for GAME_STATE_MULTI_SETUP.
 void RR_multiSetupEnter(void) {
     s32 i;
 
@@ -114,7 +116,7 @@ void RR_multiSetupEnter(void) {
     g_multi_bikes_shown[2] = -1;
     g_multi_bikes_shown[3] = -1;
     g_race_shown = -1;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < MAX_PLAYERS; i++) {
         if (i < g_multi_players) {
             g_multi_playing[i] = 1;
             g_pad_playing[i] = 1;
@@ -126,6 +128,7 @@ void RR_multiSetupEnter(void) {
     g_menu_up = 1;
 }
 
+// Runs the timed events, not while the Controller Pak menu is up at the start (g_intro_skip).
 void RR_introTick(void) {
     if (g_intro_skip == 0) {
         g_time_events = RR_eventsRun(g_state_time, g_time_events);
@@ -136,6 +139,7 @@ void RR_menuTick(void) {
     g_time_events = RR_eventsRun(g_state_time, g_time_events);
 }
 
+// A menu's frame: the screen's function queues, then all is drawn from back to front: pictures, boxes, text.
 void RR_menuRender(void) {
     RR_frontendRender();
     RR_spriteRenderQueue();
@@ -147,6 +151,7 @@ void RR_menuRender(void) {
 void RR_menuUpdate(void) {
 }
 
+// Nothing calls it.
 void RR_titleRequest(void) {
     RR_stateRequest(GAME_STATE_TITLE);
 }

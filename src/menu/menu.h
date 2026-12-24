@@ -21,12 +21,30 @@ typedef struct MenuLine {
 
 // One choice of the race level line (s_level_choices): the levels, then the extra race lists.
 typedef struct LevelChoice {
-    s32 level;              // also the index in the unlock flags
-    s32 mode;               // RaceSetup.mode
+    s32 level;              // LEVEL_ number, also the index in the unlock flags
+    s32 mode;               // GAME_MODE_ number
     char *name;
 } LevelChoice;
 
 typedef char MenuLine_size_check[(sizeof(MenuLine) == 0x24) ? 1 : -1];
+
+// g_menu_cursor on the main menu, whose lines are pictures.
+enum {
+    MAIN_MENU_THRASH = 0,
+    MAIN_MENU_MULTIPLAYER = 1,
+    MAIN_MENU_BIG_GAME = 2,
+    MAIN_MENU_OPTIONS = 3
+};
+
+// g_menu_cursor on the menu between races (LEVEL_MENU_PAGE_MAIN). The other menus'
+// lines are in frontend.c.
+enum {
+    LEVEL_MENU_LINE_RACE = 0,
+    LEVEL_MENU_LINE_GO_RACE = 1,
+    LEVEL_MENU_LINE_BIKE_SHOP = 2,
+    LEVEL_MENU_LINE_SAVE = 3,
+    LEVEL_MENU_LINE_QUIT = 4
+};
 
 // The bikes and riders shown in the menus.
 extern Bike *g_bikes;
@@ -54,12 +72,12 @@ extern f32 g_pulse_yellow[4];
 extern f32 g_pulse_grey[4];
 extern u8 g_pulse_color[4];     // set by RR_colorPulse
 
-void RR_menuInputUpdate(void);
-void RR_menuInputStartOnly(void);
-void RR_frontendRender(void);
+void RR_menuInputUpdate(void);      // sets g_menu_input
+void RR_menuInputStartOnly(void);   // the same for Start alone
+void RR_frontendRender(void);       // the screen of the current state
 void RR_pauseMenuRender(void);
 void RR_buttonHintsDraw(char *plus_hint, char *b_hint, char *a_hint);   // NULL: no such hint
-void RR_colorPulse(f32 *a, f32 *b);
+void RR_colorPulse(f32 *color_1, f32 *color_2);
 void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
 void RR_boxQueueFlush(void);
 

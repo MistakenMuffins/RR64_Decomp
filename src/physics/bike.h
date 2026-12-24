@@ -6,6 +6,11 @@
 #include "physics/body.h"
 #include "world/obj.h"
 
+// How deep a part is in the ground (Bike.depth, < 0: above it).
+#define GROUND_DEPTH_AIR (-0.3f)    // higher than this it is in the air
+#define GROUND_DEPTH_MAX 0.15f      // deeper than this the ground hits back
+#define GROUND_DEPTH_NONE (-10.0f)  // not looked for: the part points up
+
 struct Inst;
 struct Node;
 struct Bike;
@@ -46,9 +51,9 @@ typedef struct EventMessage {
     u8 pad54[4];
 } EventMessage;
 
-// What has happened to a racer (0xB4 bytes): how often, by event number, and the message about the last one.
+// What has happened to a racer (0xB4 bytes): how often, by RACER_EVENT_ number, and the message about the last one.
 typedef struct RacerEvents {
-    u16 count[45];
+    u16 count[RACER_EVENT_COUNT];
     EventMessage msg;
 } RacerEvents;
 
@@ -73,8 +78,8 @@ typedef struct AttackMove {
     u16 hits_rider;
     u16 unused;             // 0 for every move, never read
     f32 hold_time;
-    u16 stuns;              // event 0x24, "Stunned by"
-    u16 blinds;             // event 0x25, "Blinded by"
+    u16 stuns;              // RACER_EVENT_STUNNED
+    u16 blinds;             // RACER_EVENT_BLINDED
 } AttackMove;
 
 // A racer's looks, by Racer.skin.
@@ -91,7 +96,7 @@ typedef struct Racer {
     char name[0xC];
     s32 bike_kind;
     s32 skin;
-    s32 gang;               // 1 - 6, 7: the cops, 8: a player without one
+    s32 gang;               // GANG_ number
     u16 active;             // 0: the slot isn't used, or a cop who isn't out yet
     u16 is_cpu;
     s32 race_time;          // hundredths of a second until it finished or was out
@@ -106,10 +111,10 @@ typedef struct Racer {
     struct FightStyle *fight_style;
     struct PaceStyle *pace_style;
     struct CpuState *cpu;
-    void (*update)(struct Racer *r); // every step: finds its place on the path; a computer rider is driven too
+    void (*update)(struct Racer *racer); // every step: finds its place on the path; a computer rider is driven too
     // Control hooks: filter_controls changes the controls (NULL: none) before apply_controls uses them.
-    void (*filter_controls)(struct Racer *r, u16 *a, u16 *b, f32 *c, f32 *d, Vec3f *v);
-    void (*apply_controls)(struct Racer *r, u16 a, u16 b, f32 c, f32 d, Vec3f *v);
+    void (*filter_controls)(struct Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
+    void (*apply_controls)(struct Racer *racer, u16 changed, u16 held, f32 throttle, f32 turn, Vec3f *steer);
     s32 unused;             // always 0, never read
 } Racer;
 
@@ -138,7 +143,7 @@ typedef struct Rider {
     struct Inst *inst;
     s32 kind;
     HitInfo blame;
-    s32 state;              // 2 on the ground, 3 in the air
+    s32 state;              // RIDER_STATE_ number
     u32 new_state;
     Body body;
     Vec3f ground_normal;
@@ -190,8 +195,8 @@ typedef struct Rider {
     f32 daze_timer;         // runs while stunned or blinded
     f32 blind_time;         // how long he is blinded
     f32 stun_time;          // how long he is stunned
-    s32 fall_pose;          // 0 flying or rolling, 1-3 sliding, 4 at rest
-    s32 power_up;           // 1 double damage, 2 four times
+    s32 fall_pose;          // FALL_POSE_ number
+    s32 power_up;           // POWER_UP_ number
     f32 power_up_time;
     Vec3f draw_pos;
     u8 pad5E8[8];
@@ -208,7 +213,7 @@ typedef struct BikeWheel {
     s32 tire_kind;
     f32 slide_friction;
     f32 grip_friction;
-    u32 state;              // 1 stopped, 2 rolling, 3 sliding, 4 in the air
+    u32 state;              // WHEEL_STATE_ number
     u32 new_state;
     f32 omega;
     f32 theta;
@@ -282,7 +287,7 @@ typedef struct Bike {
     Vec3f level_side;
     Vec3f wheel_force;
     Vec3f hit_impulse;      // summed up but never read
-    s32 state;              // 1 stopped, 2 riding, 3 rear slides, 4 front slides, 5 both slide, 6 burnout, 8 airborne, 9 wheelie, 10 stoppie, 11 wheelie sliding, 12 stoppie sliding, 13-15 down
+    s32 state;              // BIKE_STATE_ number
     s32 new_state;          // the same for the next step
     Body body;
     BikeWheel wheel[2];
@@ -301,7 +306,7 @@ typedef struct Bike {
     f32 bank_angle;
     f32 sin_bank_angle;
     f32 cos_bank_angle;
-    u16 extend_crash;       // button 0x20 held
+    u16 extend_crash;       // RACE_BUTTON_TAUNT held
     u8 pad4C6[2];
     f32 wheelie_timer;
     f32 crash_timer;
@@ -330,18 +335,19 @@ typedef struct Bike {
     f32 rear_reach;
     f32 front_sus_travel;
     f32 rear_sus_travel;
-    // The vehicle whose box each body sphere is inside of (RR_bikeHitVehicle): sphere 1, 2, 0, 1, 2.
-    struct Traffic *vehicle_under[5];
-    u16 on_top[5];
+    // These arrays go by BIKE_POINT_ number. vehicle_under: the vehicle whose box the body sphere there is inside of
+    // (RR_bikeHitVehicle).
+    struct Traffic *vehicle_under[BIKE_POINT_COUNT];
+    u16 on_top[BIKE_POINT_COUNT]; // on a wall or prop, front_wheel_top - rear_top high
     u8 pad582[2];
     f32 front_wheel_top;
     f32 rear_wheel_top;
     f32 body_top;
     f32 front_top;
     f32 rear_top;
-    f32 depth[5];           // how far each of obj[] is into the ground (< 0: above it)
-    f32 prev_surface[5];    // the obj[]s' surfaces in the last step
-    Obj obj[5];
+    f32 depth[BIKE_POINT_COUNT]; // how far each of obj[] is into the ground (< 0: above it)
+    f32 prev_surface[BIKE_POINT_COUNT]; // the obj[]s' surfaces in the last step
+    Obj obj[BIKE_POINT_COUNT];
     Vec3f draw_pos;
     f32 speedometer;
     f32 odometer;
@@ -433,38 +439,38 @@ extern u16 g_damage_x2_all;
 extern u16 g_damage_x4_all;
 
 // Setting up, moving and crashing a bike.
-void RR_bikeInit(Bike *k, s32 idx, s32 kind);
-void RR_bikeReset(Bike *k);
-void RR_bikePlace(Bike *k, Vec2f *pos, f32 yaw, f32 speed);     // on the ground at pos
-void RR_bikeUpdate(Bike *k);                                    // moves a bike by one step
-void RR_bikeCrash(Bike *k);
-void RR_bodyLoadParams(Body *b, s32 kind);
+void RR_bikeInit(Bike *bike, s32 racer_id, s32 kind);
+void RR_bikeReset(Bike *bike);
+void RR_bikePlace(Bike *bike, Vec2f *pos, f32 yaw, f32 speed);     // on the ground at pos
+void RR_bikeUpdate(Bike *bike);                                    // moves a bike by one step
+void RR_bikeCrash(Bike *bike);
+void RR_bodyLoadParams(Body *body, s32 kind);
 
 // The wheels.
-void RR_bikeWheelAddForce(Bike *k, BikeWheel *p);
-void RR_bikeWheelAddTorque(Bike *k, BikeWheel *p);
-void RR_bikeWheelSpinUpdate(Bike *k, BikeWheel *p);
-void RR_bikeWheelStartSlide(BikeWheel *p);
-void RR_bikeWheelUpdateGrip(Bike *k, BikeWheel *p);
-f32 RR_bikeWheelGrip(Bike *k, BikeWheel *p, f32 *force, f32 *limit);
-f32 RR_bikeBrakeTorque(Bike *k);
-f32 RR_bikeDriveForce(Bike *k);
+void RR_bikeWheelAddForce(Bike *bike, BikeWheel *wheel);
+void RR_bikeWheelAddTorque(Bike *bike, BikeWheel *wheel);
+void RR_bikeWheelSpinUpdate(Bike *bike, BikeWheel *wheel);
+void RR_bikeWheelStartSlide(BikeWheel *wheel);
+void RR_bikeWheelUpdateGrip(Bike *bike, BikeWheel *wheel);
+f32 RR_bikeWheelGrip(Bike *bike, BikeWheel *wheel, f32 *force, f32 *limit);
+f32 RR_bikeBrakeTorque(Bike *bike);
+f32 RR_bikeDriveForce(Bike *bike);
 
-// How a body answers to a push. kind not 0: with the next step's axes.
-f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind);                       // moment of inertia about axis n
-f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind);    // stops the point at r
+// How a body answers to a push. use_next: with the speeds and axes of the next step.
+f32 RR_bodyInertiaAbout(Body *body, Vec3f *axis, u16 use_next);
+f32 RR_bodyContactImpulse(Body *body, Vec3f *normal, Vec3f *arm, f32 bounce, u16 use_next);
 
 // Racer.filter_controls and Racer.apply_controls.
-void RR_racerNoControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
-void RR_racerControlsRelease(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
-void RR_racerControlsAtStart(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
-void RR_racerControlsRollOut(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
-void RR_racerControlsWaitForPlayer(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
-void RR_racerPlayerControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
-void RR_bikeApplyControls(Racer *p, u16 pressed, u16 held, f32 throttle, f32 turn, Vec3f *steer);
+void RR_racerNoControls(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
+void RR_racerControlsRelease(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
+void RR_racerControlsAtStart(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
+void RR_racerControlsRollOut(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
+void RR_racerControlsWaitForLeader(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
+void RR_racerPlayerControls(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
+void RR_bikeApplyControls(Racer *racer, u16 changed, u16 held, f32 throttle, f32 turn, Vec3f *steer);
 
 // Racers far behind, in the water or beyond repair.
-void RR_racerCatchUp(Racer *p);
-void RR_racerCheckRespawn(Racer *p);
+void RR_racerCatchUp(Racer *racer);
+void RR_racerCheckRespawn(Racer *racer);
 
 #endif

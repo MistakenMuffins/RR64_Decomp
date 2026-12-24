@@ -34,18 +34,18 @@ void RR_modelsInit(void);
 void RR_instsFreeAll(void);
 
 // In the race. racer: its number.
-void RR_instAddBike(Bike *o, s32 racer, u32 kind);
-void RR_instAddRider(Rider *o, s32 racer, s32 skin, u32 kind);
-void RR_instAddProp(Prop *o, s32 unused);
-void RR_instAddTraffic(Traffic *o, s32 kind);
-void RR_instAddSign(Link *o, s32 kind);
-void RR_instAddPickup(Link *o, SpawnPoint *p);
+void RR_instAddBike(Bike *bike, s32 racer, u32 kind);
+void RR_instAddRider(Rider *rider, s32 racer, s32 wanted_skin, u32 kind);
+void RR_instAddProp(Prop *prop, s32 unused);
+void RR_instAddTraffic(Traffic *car, s32 kind);
+void RR_instAddSign(Link *link, s32 kind);
+void RR_instAddPickup(Link *link, SpawnPoint *point);
 
 // In the menus.
-s32 RR_instAddMenuBike(Bike *o, s32 unused, u32 kind);
-void RR_instAddMenuRider(Rider *o, s32 racer, s32 skin, u32 kind);
+s32 RR_instAddMenuBike(Bike *bike, s32 unused, u32 kind);
+void RR_instAddMenuRider(Rider *rider, s32 racer, s32 skin, u32 kind);
 void RR_instAddMenuMap(void);
-s32 RR_menuMapFree(void);
+s32 RR_menuMapFree(void);       // 1 once the map is out of memory, 0 while it still waits
 void RR_instAddTrophy(void);
 void RR_instAddMoney(void);
 

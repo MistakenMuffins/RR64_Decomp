@@ -1,11 +1,12 @@
 // Bundles (0x8000D0C0 - 0x8000D728): node files hold trees of objects that refer to each other by
 // offsets. These walk a loaded file, turn the offsets into pointers and note where things are.
-// s_op_names has the original names of the object types (0x44 is "op_N64AnimationBundle").
+// s_op_names has the original names of the object types. In the functions obj is the object to walk,
+// parent the one it was reached from and depth how deep that is; nothing reads the last two.
 #include "common.h"
 #include "gfx/anim.h"
 #include "gfx/model.h"
 
-// A bundle: count children. 0x44 animations, 0x45 sprites.
+// A bundle: count children. NODE_TYPE_ANIMATION_BUNDLE, NODE_TYPE_SPRITE_BUNDLE.
 typedef struct Bundle {
     u32 type;
     u8 pad4[8];
@@ -13,7 +14,7 @@ typedef struct Bundle {
     ObjRef children[1];     // 0x10
 } Bundle;
 
-// An animation (type 0x1A): the bones follow.
+// An animation (NODE_TYPE_ANIMATION): the bones follow.
 typedef struct AnimObj {
     u32 type;
     u8 pad4[8];
@@ -21,7 +22,7 @@ typedef struct AnimObj {
     AnimCursor bones[1];    // 0x10
 } AnimObj;
 
-// 0x40 op_N64ObjectBundle
+// NODE_TYPE_OBJECT_BUNDLE.
 typedef struct ObjectBundle {
     u32 type;
     u8 pad4[8];
@@ -30,7 +31,7 @@ typedef struct ObjectBundle {
     ObjRef children[1];     // 0x40
 } ObjectBundle;
 
-// 0x42 op_N64LODBundle
+// NODE_TYPE_LOD_BUNDLE.
 typedef struct LodBundle {
     u32 type;
     u8 pad4[0x18];
@@ -39,14 +40,14 @@ typedef struct LodBundle {
     ObjRef children[1];     // 0x40
 } LodBundle;
 
-// 0x41 op_N64Object and 0x43 op_N64LOD: where the model's tree is.
+// NODE_TYPE_OBJECT and NODE_TYPE_LOD: where the model's tree is.
 typedef struct BundleItem {
     u32 type;
     u8 pad4[0xA];
-    u16 tree;               // 0xE, offset; an op_N64Object's in 8-byte units
+    u16 tree;               // 0xE, offset; a NODE_TYPE_OBJECT's in 8-byte units
 } BundleItem;
 
-// 0x47, not in s_op_names: two lists of children, one after the other.
+// NODE_TYPE_SKINS: two lists of children, one after the other.
 typedef struct SkinBundle {
     u32 type;
     u8 pad4[8];
@@ -63,8 +64,10 @@ typedef struct OpName {
 static s32 s_anim_load_bone = 0;    // bones so far in the animation being loaded
 static s32 s_weapon_anim_load_bone = 0;
 
+#define OP_NAME_COUNT 98
+
 // The object types' original names; the files in the ROM use the NODE_TYPE_ ones.
-static OpName s_op_names[] = {
+static OpName s_op_names[OP_NAME_COUNT] = {
     {NODE_TYPE_NONE, "op_null"},
     {0x02, "op_Polyset"},
     {0x03, "op_Shape"},
@@ -167,11 +170,12 @@ static OpName s_op_names[] = {
 
 static s32 s_lod_load_count;        // levels of detail so far
 
+// Puts the animations of the riders' file into g_anims.
 void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
     ObjRef *ref;
     s32 count;
     s32 i;
-    AnimCursor *cur;
+    AnimCursor *cursor;
     ModelObj *next;
     u32 type;
 
@@ -193,13 +197,13 @@ void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
             RR_animBundleLoad((ModelObj *)((AnimObj *)obj)->bones, obj, depth + 1);
             break;
         case NODE_TYPE_BONE:
-            cur = (AnimCursor *)obj;
-            g_anims[g_anim_set][g_anim_last][s_anim_load_bone].cur = cur;
-            g_anims[g_anim_set][g_anim_last][s_anim_load_bone].rot = cur->keys;
-            g_anims[g_anim_set][g_anim_last][s_anim_load_bone].pos = (PosKey *)&cur->keys[cur->rot_count];
+            cursor = (AnimCursor *)obj;
+            g_anims[g_anim_set][g_anim_last][s_anim_load_bone].cur = cursor;
+            g_anims[g_anim_set][g_anim_last][s_anim_load_bone].rot = cursor->keys;
+            g_anims[g_anim_set][g_anim_last][s_anim_load_bone].pos = (PosKey *)&cursor->keys[cursor->rot_count];
             s_anim_load_bone++;
-            next = (ModelObj *)((u8 *)cur + (sizeof(AnimCursor) + cur->rot_count * sizeof(RotKey)
-                                             + cur->pos_count * sizeof(PosKey)));
+            next = (ModelObj *)((u8 *)cursor + (sizeof(AnimCursor) + cursor->rot_count * sizeof(RotKey)
+                                             + cursor->pos_count * sizeof(PosKey)));
             type = next->type;
             if (type == NODE_TYPE_BONE) {
                 RR_animBundleLoad(next, obj, depth + 1);
@@ -208,11 +212,12 @@ void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
     }
 }
 
+// The same for the weapons' file and g_weapon_anims.
 void RR_boneAnimBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
     ObjRef *ref;
     s32 count;
     s32 i;
-    AnimCursor *cur;
+    AnimCursor *cursor;
     ModelObj *next;
     u32 type;
 
@@ -234,12 +239,13 @@ void RR_boneAnimBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
             RR_boneAnimBundleLoad((ModelObj *)((AnimObj *)obj)->bones, obj, depth + 1);
             break;
         case NODE_TYPE_BONE:
-            cur = (AnimCursor *)obj;
-            g_weapon_anims[g_weapon_anim_last][s_weapon_anim_load_bone].cur = cur;
-            g_weapon_anims[g_weapon_anim_last][s_weapon_anim_load_bone].rot = cur->keys;
-            g_weapon_anims[g_weapon_anim_last][s_weapon_anim_load_bone].pos = (PosKey *)&cur->keys[cur->rot_count];
-            next = (ModelObj *)((u8 *)cur + (sizeof(AnimCursor) + cur->rot_count * sizeof(RotKey)
-                                             + cur->pos_count * sizeof(PosKey)));
+            cursor = (AnimCursor *)obj;
+            g_weapon_anims[g_weapon_anim_last][s_weapon_anim_load_bone].cur = cursor;
+            g_weapon_anims[g_weapon_anim_last][s_weapon_anim_load_bone].rot = cursor->keys;
+            g_weapon_anims[g_weapon_anim_last][s_weapon_anim_load_bone].pos =
+                (PosKey *)&cursor->keys[cursor->rot_count];
+            next = (ModelObj *)((u8 *)cursor + (sizeof(AnimCursor) + cursor->rot_count * sizeof(RotKey)
+                                             + cursor->pos_count * sizeof(PosKey)));
             s_weapon_anim_load_bone++;
             type = next->type;
             if (type == NODE_TYPE_BONE) {
@@ -249,6 +255,7 @@ void RR_boneAnimBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
     }
 }
 
+// Writes the model of each level of detail to out.
 void RR_lodBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out) {
     ObjRef *ref;
     s32 count;
@@ -271,47 +278,50 @@ void RR_lodBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out
     }
 }
 
-void RR_objectBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out, s32 *n) {
+// Writes the models of a bundle to out and their number to *out_count.
+void RR_objectBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out, s32 *out_count) {
     ObjRef *ref;
     s32 count;
     s32 i;
 
     switch (obj->type) {
         case NODE_TYPE_OBJECT_BUNDLE:
-            *n = 0;
+            *out_count = 0;
             ref = ((ObjectBundle *)obj)->children;
             count = ((ObjectBundle *)obj)->count;
             for (i = 0; i < count; i++) {
                 ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
-                RR_objectBundleLoad(ref[i].ptr, obj, depth + 1, out, n);
+                RR_objectBundleLoad(ref[i].ptr, obj, depth + 1, out, out_count);
             }
             break;
         case NODE_TYPE_OBJECT:
-            out[*n] = (ModelObj *)((u8 *)obj + ((BundleItem *)obj)->tree * 8);
-            (*n)++;
+            out[*out_count] = (ModelObj *)((u8 *)obj + ((BundleItem *)obj)->tree * 8);
+            (*out_count)++;
             break;
     }
 }
 
-void RR_skinBundleLoad(SkinBundle *obj, ModelObj *parent, void **b, void **a) {
-    ObjRef *ref = (ObjRef *)obj;
+// Writes the addresses of the two lists' children to out_a and out_b.
+void RR_skinBundleLoad(SkinBundle *bundle, ModelObj *parent, void **out_b, void **out_a) {
+    ObjRef *ref = (ObjRef *)bundle;
     s32 count;
     s32 i;
 
-    if (obj->type == NODE_TYPE_SKINS) {
-        ref = obj->children;
-        count = obj->count_a;
+    if (bundle->type == NODE_TYPE_SKINS) {
+        ref = bundle->children;
+        count = bundle->count_a;
         for (i = 0; i < count; i++) {
-            a[i] = (u8 *)&ref[i] + ref[i].offset;
+            out_a[i] = (u8 *)&ref[i] + ref[i].offset;
         }
-        count = obj->count_b;
+        count = bundle->count_b;
         for (i = 0; i < count; i++) {
-            b[i] = (u8 *)&ref[obj->count_a + i] + ref[obj->count_a + i].offset;
+            out_b[i] = (u8 *)&ref[bundle->count_a + i] + ref[bundle->count_a + i].offset;
         }
     }
 }
 
-void RR_spriteBundleLoad(ModelObj *obj, ModelObj *parent, void **out, s32 *n) {
+// Writes the addresses of the children to out and their number to *out_count.
+void RR_spriteBundleLoad(ModelObj *obj, ModelObj *parent, void **out, s32 *out_count) {
     ObjRef *ref;
     s32 count;
     s32 i;
@@ -319,20 +329,21 @@ void RR_spriteBundleLoad(ModelObj *obj, ModelObj *parent, void **out, s32 *n) {
     if (obj->type == NODE_TYPE_SPRITE_BUNDLE) {
         ref = ((Bundle *)obj)->children;
         count = ((Bundle *)obj)->count;
-        *n = count;
+        *out_count = count;
         for (i = 0; i < count; i++) {
             out[i] = (u8 *)&ref[i] + ref[i].offset;
         }
     }
 }
 
+// The original name of an object type; NULL if it has none.
 char *RR_opName(s32 type) {
     s32 i;
-    OpName *p;
+    OpName *op;
 
-    for (i = 0, p = s_op_names; i < 98; i++, p++) {
-        if (p->type == type) {
-            return p->name;
+    for (i = 0, op = s_op_names; i < OP_NAME_COUNT; i++, op++) {
+        if (op->type == type) {
+            return op->name;
         }
     }
     return NULL;

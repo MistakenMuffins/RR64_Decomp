@@ -20,16 +20,16 @@ Song g_songs[] = {
     {NULL, -1.0f},
 };
 
-// What the target volume was last worked out for.
-static StateVolume s_music_state_levels[58] = {
-    {0, 4},
+// The music level each game state wants. The numbers are states without a name (constants.h).
+static StateVolume s_music_state_levels[GAME_STATE_COUNT] = {
+    {0, MUSIC_LEVEL_OFF},
     {GAME_STATE_TITLE, MUSIC_LEVEL_INTRO},
-    {2, 4},
-    {3, 4},
-    {4, 4},
-    {5, 4},
-    {6, 4},
-    {7, 4},
+    {2, MUSIC_LEVEL_OFF},
+    {3, MUSIC_LEVEL_OFF},
+    {4, MUSIC_LEVEL_OFF},
+    {5, MUSIC_LEVEL_OFF},
+    {6, MUSIC_LEVEL_OFF},
+    {7, MUSIC_LEVEL_OFF},
     {GAME_STATE_ATTRACT_LOAD, MUSIC_LEVEL_INTRO},
     {GAME_STATE_ATTRACT_RACE, MUSIC_LEVEL_INTRO},
     {GAME_STATE_ATTRACT_COUNTDOWN, MUSIC_LEVEL_INTRO},
@@ -38,233 +38,244 @@ static StateVolume s_music_state_levels[58] = {
     {13, MUSIC_LEVEL_RACE},
     {14, MUSIC_LEVEL_RACE},
     {15, MUSIC_LEVEL_MENU},
-    {16, 4},
+    {16, MUSIC_LEVEL_OFF},
     {GAME_STATE_SINGLE_LOAD, MUSIC_LEVEL_MENU},
     {GAME_STATE_SINGLE_RACE, MUSIC_LEVEL_RACE},
     {GAME_STATE_SINGLE_COUNTDOWN, MUSIC_LEVEL_RACE},
     {GAME_STATE_SINGLE_FINISH, MUSIC_LEVEL_MENU},
-    {GAME_STATE_SINGLE_STATS, 4},
+    {GAME_STATE_SINGLE_STATS, MUSIC_LEVEL_OFF},
     {GAME_STATE_LEVEL_LOAD, MUSIC_LEVEL_MENU},
     {GAME_STATE_LEVEL_RACE, MUSIC_LEVEL_RACE},
     {GAME_STATE_LEVEL_COUNTDOWN, MUSIC_LEVEL_RACE},
     {GAME_STATE_LEVEL_FINISH, MUSIC_LEVEL_MENU},
-    {GAME_STATE_LEVEL_STATS, 4},
+    {GAME_STATE_LEVEL_STATS, MUSIC_LEVEL_OFF},
     {GAME_STATE_MULTI_LOAD, MUSIC_LEVEL_MENU},
     {GAME_STATE_MULTI_RACE, MUSIC_LEVEL_RACE},
     {GAME_STATE_MULTI_COUNTDOWN, MUSIC_LEVEL_RACE},
     {GAME_STATE_MULTI_FINISH, MUSIC_LEVEL_MENU},
-    {GAME_STATE_MULTI_STATS, 4},
+    {GAME_STATE_MULTI_STATS, MUSIC_LEVEL_OFF},
     {GAME_STATE_MAIN_MENU, MUSIC_LEVEL_INTRO},
     {GAME_STATE_RACE_SETUP, MUSIC_LEVEL_MENU},
     {GAME_STATE_GAME_SELECT, MUSIC_LEVEL_MENU},
     {GAME_STATE_MULTI_SETUP, MUSIC_LEVEL_MENU},
-    {36, 4},
-    {37, 4},
-    {38, 4},
-    {39, 4},
-    {40, 4},
-    {41, 4},
-    {42, 4},
-    {43, 4},
+    {36, MUSIC_LEVEL_OFF},
+    {37, MUSIC_LEVEL_OFF},
+    {38, MUSIC_LEVEL_OFF},
+    {39, MUSIC_LEVEL_OFF},
+    {40, MUSIC_LEVEL_OFF},
+    {41, MUSIC_LEVEL_OFF},
+    {42, MUSIC_LEVEL_OFF},
+    {43, MUSIC_LEVEL_OFF},
     {GAME_STATE_NAME_ENTRY, MUSIC_LEVEL_MENU},
     {GAME_STATE_GANG_SHOP, MUSIC_LEVEL_MENU},
     {GAME_STATE_BIKE_SHOP, MUSIC_LEVEL_MENU},
     {GAME_STATE_RACE_SELECT, MUSIC_LEVEL_MENU},
-    {GAME_STATE_WRECKED_BILL, 4},
-    {GAME_STATE_WRECKED_CARD, 4},
-    {GAME_STATE_BUSTED_FINE, 4},
-    {GAME_STATE_BUSTED_CARD, 4},
+    {GAME_STATE_WRECKED_BILL, MUSIC_LEVEL_OFF},
+    {GAME_STATE_WRECKED_CARD, MUSIC_LEVEL_OFF},
+    {GAME_STATE_BUSTED_FINE, MUSIC_LEVEL_OFF},
+    {GAME_STATE_BUSTED_CARD, MUSIC_LEVEL_OFF},
     {GAME_STATE_NOT_QUALIFIED, MUSIC_LEVEL_MENU},
     {GAME_STATE_QUALIFIED, MUSIC_LEVEL_MENU},
-    {GAME_STATE_GAME_OVER, 4},
+    {GAME_STATE_GAME_OVER, MUSIC_LEVEL_OFF},
     {GAME_STATE_LEVEL_WELCOME, MUSIC_LEVEL_MENU},
     {GAME_STATE_CODE_REWARD, MUSIC_LEVEL_MENU},
-    {GAME_STATE_COUNT, 4},
+    {GAME_STATE_COUNT, MUSIC_LEVEL_OFF},
 };
-static s32 s_music_last_state = 58; // g_state
-static s32 s_music_last_in_game = -1; // g_music_volume_race
-static s32 s_music_last_elsewhere = -1; // g_music_volume_menu
-static s32 s_music_last_muted = -1; // Music.muted
-static Music *s_music_ptr;
+
+// What the target volume was last worked out for.
+static s32 s_music_last_state = GAME_STATE_COUNT;   // g_state
+static s32 s_music_last_in_game = -1;               // g_music_volume_race
+static s32 s_music_last_elsewhere = -1;             // g_music_volume_menu
+static s32 s_music_last_muted = -1;                 // Music.muted
+
+static Music *s_music_ptr;                          // the player that RR_musicInit set up
 Music g_music;
 s32 g_music_volume_menu;
 s32 g_music_volume_race;
 
-void RR_musicSetTarget(Music *m);
+void RR_musicSetTarget(Music *music);
 
-void RR_musicInit(Music *m, Song *song) {
+// Sets the player up with a list of songs that ends with a NULL; it doesn't play yet.
+void RR_musicInit(Music *music, Song *songs) {
     s32 n;
 
-    for (n = 0; song[n].data != NULL; n++) {
-        m->songs[n] = &song[n];
+    for (n = 0; songs[n].data != NULL; n++) {
+        music->songs[n] = &songs[n];
     }
-    m->songs[n] = NULL;
-    m->cur = &m->songs[n - 1];
-    m->songs_2[0] = NULL;
-    m->handle = 0;
-    m->playing = 0;
-    m->muted = 0;
-    m->shuffled = 0;
-    m->levels[MUSIC_LEVEL_RACE] = 0.7f;
-    m->levels[MUSIC_LEVEL_MENU] = 1.0f;
-    m->levels[MUSIC_LEVEL_INTRO] = 1.0f;
-    m->levels[4] = 0.0f;
+    music->songs[n] = NULL;
+    music->cur = &music->songs[n - 1];
+    music->songs_2[0] = NULL;
+    music->handle = 0;
+    music->playing = 0;
+    music->muted = 0;
+    music->shuffled = 0;
+    music->levels[MUSIC_LEVEL_RACE] = 0.7f;
+    music->levels[MUSIC_LEVEL_MENU] = 1.0f;
+    music->levels[MUSIC_LEVEL_INTRO] = 1.0f;
+    music->levels[MUSIC_LEVEL_OFF] = 0.0f;
     g_music_volume_race = 7;
     g_music_volume_menu = 10;
-    m->volume = 0.0f;
-    m->target = 0.0f;
-    s_music_ptr = m;
+    music->volume = 0.0f;
+    music->target = 0.0f;
+    s_music_ptr = music;
 }
 
+// Starts to play, fading in; RR_musicUpdate starts the song.
 void RR_musicPlay(void) {
-    Music *m = s_music_ptr;
+    Music *music = s_music_ptr;
 
-    if (m->playing == 0) {
-        m->volume = 0.0f;
-        m->playing = 1;
-        m->target = 1.0f;
+    if (music->playing == 0) {
+        music->volume = 0.0f;
+        music->playing = 1;
+        music->target = 1.0f;
     }
 }
 
+// Shuffles the songs; the one playing stays the current one.
 void RR_musicShuffle(void) {
-    Music *m = s_music_ptr;
-    Song *cur = *m->cur;
+    Music *music = s_music_ptr;
+    Song *cur = *music->cur;
     Song *tmp;
     s32 n;
     s32 i;
     s32 j;
 
-    for (n = 0; m->songs[n] != NULL; n++) {
+    for (n = 0; music->songs[n] != NULL; n++) {
     }
     for (i = 0; i < n; i++) {
         j = RR_randI(n);
-        tmp = m->songs[i];
-        m->songs[i] = m->songs[j];
-        m->songs[j] = tmp;
+        tmp = music->songs[i];
+        music->songs[i] = music->songs[j];
+        music->songs[j] = tmp;
     }
     for (i = 0; i < n; i++) {
-        if (m->songs[i] == cur) {
-            m->cur = &m->songs[i];
+        if (music->songs[i] == cur) {
+            music->cur = &music->songs[i];
             break;
         }
     }
-    for (n = 0; m->songs_2[n] != NULL; n++) {
+    for (n = 0; music->songs_2[n] != NULL; n++) {
     }
     for (i = 0; i < n; i++) {
         j = RR_randI(n);
-        tmp = m->songs_2[i];
-        m->songs_2[i] = m->songs_2[j];
-        m->songs_2[j] = tmp;
+        tmp = music->songs_2[i];
+        music->songs_2[i] = music->songs_2[j];
+        music->songs_2[j] = tmp;
     }
 }
 
 // Shuffles the first time only.
 void RR_musicShuffleOnce(void) {
-    Music *m = s_music_ptr;
+    Music *music = s_music_ptr;
 
-    if (m->shuffled == 0) {
+    if (music->shuffled == 0) {
         RR_musicShuffle();
-        m->shuffled++;
+        music->shuffled++;
     }
 }
 
+// Stops the music until RR_musicPlay.
 void RR_musicStop(void) {
-    Music *m = s_music_ptr;
+    Music *music = s_music_ptr;
 
-    MusHandleStop(m->handle, 0);
-    m->playing = 0;
+    MusHandleStop(music->handle, 0);
+    music->playing = 0;
 }
 
 // Mutes the music: fading out here, at once in RR_musicMute.
 void RR_musicFadeOut(void) {
-    Music *m = s_music_ptr;
+    Music *music = s_music_ptr;
 
-    m->target = 0.0f;
-    m->muted++;
+    music->target = 0.0f;
+    music->muted++;
 }
 
 void RR_musicMute(void) {
-    Music *m = s_music_ptr;
+    Music *music = s_music_ptr;
 
-    m->target = 0.0f;
-    m->volume = 0.0f;
-    m->muted++;
+    music->target = 0.0f;
+    music->volume = 0.0f;
+    music->muted++;
 }
 
 // Back to the state's volume, fading in.
 void RR_musicFadeIn(void) {
-    Music *m = s_music_ptr;
+    Music *music = s_music_ptr;
 
-    RR_musicSetTarget(m);
-    m->muted = 0;
+    RR_musicSetTarget(music);
+    music->muted = 0;
 }
 
+// The same at once. Nothing calls it.
 void RR_musicUnmute(void) {
-    Music *m = s_music_ptr;
+    Music *music = s_music_ptr;
 
-    RR_musicSetTarget(m);
-    m->muted = 0;
-    m->volume = m->target;
+    RR_musicSetTarget(music);
+    music->muted = 0;
+    music->volume = music->target;
 }
 
+// Stops the song; RR_musicUpdate then starts the next one. Nothing calls it.
 void RR_musicNext(void) {
-    Music *m = s_music_ptr;
+    Music *music = s_music_ptr;
 
-    MusHandleStop(m->handle, 0);
+    MusHandleStop(music->handle, 0);
 }
 
+// Once a frame: starts the next song when one is over, and moves the volume towards its target.
 void RR_musicUpdate(void) {
-    Music *m = s_music_ptr;
+    Music *music = s_music_ptr;
     s32 changed = 0;
 
-    if (m->playing != 0) {
-        if (MusHandleAsk(m->handle) == 0) {
-            m->cur++;
-            if (*m->cur == NULL) {
-                m->cur = m->songs;
+    if (music->playing != 0) {
+        if (MusHandleAsk(music->handle) == 0) {
+            music->cur++;
+            if (*music->cur == NULL) {
+                music->cur = music->songs;
             }
-            m->handle = MusStartSong((*m->cur)->data);
+            music->handle = MusStartSong((*music->cur)->data);
             changed = 1;
         }
-        m->levels[MUSIC_LEVEL_RACE] = g_music_volume_race / 10.0f;
-        m->levels[MUSIC_LEVEL_MENU] = m->levels[MUSIC_LEVEL_INTRO] = g_music_volume_menu / 10.0f;
-        if (g_state != s_music_last_state || s_music_last_in_game != g_music_volume_race || s_music_last_elsewhere != g_music_volume_menu || s_music_last_muted != m->muted) {
-            RR_musicSetTarget(m);
+        music->levels[MUSIC_LEVEL_RACE] = g_music_volume_race / 10.0f;
+        music->levels[MUSIC_LEVEL_MENU] = music->levels[MUSIC_LEVEL_INTRO] = g_music_volume_menu / 10.0f;
+        if (g_state != s_music_last_state || s_music_last_in_game != g_music_volume_race
+            || s_music_last_elsewhere != g_music_volume_menu || s_music_last_muted != music->muted) {
+            RR_musicSetTarget(music);
             changed++;
         }
         s_music_last_state = g_state;
         s_music_last_in_game = g_music_volume_race;
         s_music_last_elsewhere = g_music_volume_menu;
-        s_music_last_muted = m->muted;
-        if (m->muted != 0) {
-            m->target = 0.0f;
+        s_music_last_muted = music->muted;
+        if (music->muted != 0) {
+            music->target = 0.0f;
             changed++;
         }
-        if (m->volume < m->target) {
-            m->volume += g_frame_dt * 0.75f;
-            if (m->target < m->volume) {
-                m->volume = m->target;
+        if (music->volume < music->target) {
+            music->volume += g_frame_dt * 0.75f;
+            if (music->target < music->volume) {
+                music->volume = music->target;
             }
             changed++;
-        } else if (m->target < m->volume) {
-            m->volume -= g_frame_dt * 0.75f;
-            if (m->volume < m->target) {
-                m->volume = m->target;
+        } else if (music->target < music->volume) {
+            music->volume -= g_frame_dt * 0.75f;
+            if (music->volume < music->target) {
+                music->volume = music->target;
             }
             changed++;
         }
         if (changed != 0) {
-            MusHandleSetVolume(m->handle, m->volume * 105.0f);
+            MusHandleSetVolume(music->handle, music->volume * 105.0f);
         }
     }
 }
 
 // Sets the target volume from the current state's level.
-void RR_musicSetTarget(Music *m) {
+void RR_musicSetTarget(Music *music) {
     s32 i = 0;
 
     while (s_music_state_levels[i].state != GAME_STATE_COUNT && s_music_state_levels[i].state != g_state) {
         i++;
     }
-    m->target = m->levels[s_music_state_levels[i].level];
+    music->target = music->levels[s_music_state_levels[i].level];
 }

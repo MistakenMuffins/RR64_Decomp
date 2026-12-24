@@ -2,37 +2,44 @@
 // The five pose functions share their arguments and most of their code:
 //   node    the model's node list; each NODE_TYPE_GROUP node is one bone, a NODE_TYPE_ENTITY node starts a model
 //   anim    which animation
-//   flags   1: don't touch bones 0-6, 2: don't touch the others (blend and add only), ANIM_FLAG_MIRRORED (set
+//   flags   ANIM_FLAG_SKIP_BONES_0_6, ANIM_FLAG_SKIP_OTHER_BONES (blend and add only), ANIM_FLAG_MIRRORED (set
 //           by t < 0), ANIM_FLAG_T_IS_PART: t is the place in the animation (0 to 1), else each cursor runs by
 //           1/600 a call, ANIM_FLAG_WRAP: t wraps instead of stopping at 1
+//   t       see the flags
 //   unused  every caller passes something, nothing reads it
+// For each bone they look for the two keys around the time, first of the rotation, then of the position, and take
+// what is between them. ROM quirk: how far between them a position is goes by the time from key to key of the rotation.
 #include "common.h"
 #include "core/quat.h"
 #include "core/vec.h"
 #include "gfx/anim.h"
 #include "gfx/node.h"
 
-static f32 s_anim_frame_ms = 0.0f;
-static f32 s_anim_frame_ms_avg = 0.0f;
-s32 g_anim_last = -1;                   // animations of the current set
+#define ANIM_CURSOR_STEP 0.0016666667f  // 1/600: what a cursor moves on by in a call
+
+static f32 s_anim_frame_ms = 0.0f;       // the last frame's time, never used
+static f32 s_anim_frame_ms_avg = 0.0f;   // its average
+s32 g_anim_last = -1;                   // index of the last animation of the current set, -1: none
 s32 g_weapon_anim_last = -1;            // the same for the weapons'
-static s32 s_mirror_bones[11] = {0, 3, 4, 1, 2, 5, 6, 9, 10, 7, 8};     // each bone's mirror image
+static s32 s_mirror_bones[RIDER_BONE_COUNT] = {0, 3, 4, 1, 2, 5, 6, 9, 10, 7, 8};     // each bone's mirror image
 s32 g_anim_set = 0;                     // the current set
 
-AnimTrack g_anims[1][85][11];           // by set, animation and bone
-AnimTrack g_weapon_anims[64][4];        // by animation and bone
+AnimTrack g_anims[1][85][RIDER_BONE_COUNT];           // by set, animation and bone
+AnimTrack g_weapon_anims[64][WEAPON_BONE_COUNT];        // by animation and bone
 
-void RR_animSetSelect(s32 x) {
-    g_anim_set = x;
+// Chooses the set of animations; there is only one.
+void RR_animSetSelect(s32 set) {
+    g_anim_set = set;
 }
 
-// Rewinds every animation of the current set.
+// Rewinds the animations of the current set.
+// ROM quirk: not the last one: g_anim_last is its index, not the number of them.
 void RR_animCursorsReset(void) {
     s32 i;
     s32 j;
 
     for (i = 0; i < g_anim_last; i++) {
-        for (j = 0; j < 11; j++) {
+        for (j = 0; j < RIDER_BONE_COUNT; j++) {
             g_anims[g_anim_set][i][j].cur->rot_key = 0;
             g_anims[g_anim_set][i][j].cur->pos_key = 0;
             g_anims[g_anim_set][i][j].cur->rot_time = 0.0f;
@@ -41,10 +48,11 @@ void RR_animCursorsReset(void) {
     }
 }
 
-void RR_animFrameMsSet(f32 x) {
-    if (x < 166.66666667) {
-        s_anim_frame_ms = x;
-        s_anim_frame_ms_avg = s_anim_frame_ms_avg * 0.9f + x * 0.1f;
+// Notes how long the last frame took, in milliseconds; nothing calls it.
+void RR_animFrameMsSet(f32 ms) {
+    if (ms < 166.66666667) {
+        s_anim_frame_ms = ms;
+        s_anim_frame_ms_avg = s_anim_frame_ms_avg * 0.9f + ms * 0.1f;
     }
 }
 
@@ -55,8 +63,8 @@ void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
     PosKey *pos;
     s32 bone = -1;
     f32 time;
-    f32 d;
-    s32 k;
+    f32 key_span;
+    s32 key;
 
     while (node != NULL) {
         switch (node->type) {
@@ -81,80 +89,83 @@ void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
             } else {
                 track = &g_anims[g_anim_set][anim][bone];
             }
+            // Its rotation.
             if (track->cur->rot_count) {
                 f32 *cur_time = &track->cur->rot_time;
-                s8 *n = &track->cur->rot_count;
-                s32 *key = &track->cur->rot_key;
+                s8 *key_count = &track->cur->rot_count;
+                s32 *cur_key = &track->cur->rot_key;
 
-                *cur_time += 0.0016666667f;
+                *cur_time += ANIM_CURSOR_STEP;
                 rot = track->rot;
                 if (flags & ANIM_FLAG_T_IS_PART) {
-                    time = rot[*n - 1].time * t;
+                    time = rot[*key_count - 1].time * t;
                 } else {
                     time = *cur_time;
                 }
-                *key = 0;
-                while (time < rot[*key].time || time > rot[*key + 1].time) {
-                    if (time > rot[*key + 1].time) {
-                        (*key)++;
-                        if (*key == *n - 1) {
-                            *key = 0;
+                *cur_key = 0;
+                while (time < rot[*cur_key].time || time > rot[*cur_key + 1].time) {
+                    if (time > rot[*cur_key + 1].time) {
+                        (*cur_key)++;
+                        if (*cur_key == *key_count - 1) {
+                            *cur_key = 0;
                             *cur_time = 0.0f;
                             break;
                         }
                     } else {
-                        (*key)--;
-                        if (*key == -1) {
-                            *key = *n - 2;
+                        (*cur_key)--;
+                        if (*cur_key == -1) {
+                            *cur_key = *key_count - 2;
                             break;
                         }
                     }
                 }
-                k = *key;
-                d = rot[k + 1].time - rot[k].time;
-                if (d != 0.0f) {
-                    RR_quatSlerpPacked((time - rot[k].time) / d, &rot[k].rot, &rot[k + 1].rot, &node->xform->rot);
+                key = *cur_key;
+                key_span = rot[key + 1].time - rot[key].time;
+                if (key_span != 0.0f) {
+                    RR_quatSlerpPacked((time - rot[key].time) / key_span, &rot[key].rot, &rot[key + 1].rot,
+                                       &node->xform->rot);
                 } else {
-                    RR_vec4cToVec4f(&rot[k].rot, &node->xform->rot);
+                    RR_vec4cToVec4f(&rot[key].rot, &node->xform->rot);
                 }
             } else {
                 node->xform->rot.x = node->xform->rot.y = node->xform->rot.z = 0.0f;
                 node->xform->rot.w = 1.0f;
             }
+            // Its position.
             if (track->cur->pos_count) {
                 f32 *cur_time = &track->cur->pos_time;
-                s8 *n = &track->cur->pos_count;
-                s32 *key = &track->cur->pos_key;
+                s8 *key_count = &track->cur->pos_count;
+                s32 *cur_key = &track->cur->pos_key;
 
-                *cur_time += 0.0016666667f;
+                *cur_time += ANIM_CURSOR_STEP;
                 pos = track->pos;
                 if (flags & ANIM_FLAG_T_IS_PART) {
-                    time = pos[*n - 1].time * t;
+                    time = pos[*key_count - 1].time * t;
                 } else {
                     time = *cur_time;
                 }
-                *key = 0;
-                while (time < pos[*key].time || time > pos[*key + 1].time) {
-                    if (time > pos[*key + 1].time) {
-                        (*key)++;
-                        if (*key == *n - 1) {
-                            *key = 0;
+                *cur_key = 0;
+                while (time < pos[*cur_key].time || time > pos[*cur_key + 1].time) {
+                    if (time > pos[*cur_key + 1].time) {
+                        (*cur_key)++;
+                        if (*cur_key == *key_count - 1) {
+                            *cur_key = 0;
                             *cur_time = 0.0f;
                         }
                     } else {
-                        (*key)--;
-                        if (*key == -1) {
-                            *key = *n - 2;
+                        (*cur_key)--;
+                        if (*cur_key == -1) {
+                            *cur_key = *key_count - 2;
                         }
                     }
                 }
-                k = *key;
-                d = rot[k + 1].time - rot[k].time;      // the rotation's keys, as in the ROM
-                if (d != 0.0f) {
-                    time = (time - pos[k].time) / d;
-                    RR_vec3sLerp(&pos[k].pos, &pos[k + 1].pos, &node->xform->pos, time);
+                key = *cur_key;
+                key_span = rot[key + 1].time - rot[key].time;      // ROM quirk: the rotation's keys
+                if (key_span != 0.0f) {
+                    time = (time - pos[key].time) / key_span;
+                    RR_vec3sLerp(&pos[key].pos, &pos[key + 1].pos, &node->xform->pos, time);
                 } else {
-                    RR_vec3sToVec3f(&pos[k].pos, &node->xform->pos);
+                    RR_vec3sToVec3f(&pos[key].pos, &node->xform->pos);
                 }
             } else {
                 node->xform->pos.x = node->xform->pos.y = node->xform->pos.z = 0.0f;
@@ -177,8 +188,8 @@ void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 s
     PosKey *pos;
     s32 bone = -1;
     f32 time;
-    f32 d;
-    s32 k;
+    f32 key_span;
+    s32 key;
 
     while (node != NULL) {
         switch (node->type) {
@@ -203,80 +214,83 @@ void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 s
             } else {
                 track = &g_anims[g_anim_set][anim][bone];
             }
+            // Its rotation.
             if (track->cur->rot_count) {
                 f32 *cur_time = &track->cur->rot_time;
-                s8 *n = &track->cur->rot_count;
-                s32 *key = &track->cur->rot_key;
+                s8 *key_count = &track->cur->rot_count;
+                s32 *cur_key = &track->cur->rot_key;
 
-                *cur_time += 0.0016666667f;
+                *cur_time += ANIM_CURSOR_STEP;
                 rot = track->rot;
                 if (flags & ANIM_FLAG_T_IS_PART) {
-                    time = rot[*n - 1].time * t;
+                    time = rot[*key_count - 1].time * t;
                 } else {
                     time = *cur_time;
                 }
-                *key = 0;
-                while (time < rot[*key].time || time > rot[*key + 1].time) {
-                    if (time > rot[*key + 1].time) {
-                        (*key)++;
-                        if (*key == *n - 1) {
-                            *key = 0;
+                *cur_key = 0;
+                while (time < rot[*cur_key].time || time > rot[*cur_key + 1].time) {
+                    if (time > rot[*cur_key + 1].time) {
+                        (*cur_key)++;
+                        if (*cur_key == *key_count - 1) {
+                            *cur_key = 0;
                             *cur_time = 0.0f;
                             break;
                         }
                     } else {
-                        (*key)--;
-                        if (*key == -1) {
-                            *key = *n - 2;
+                        (*cur_key)--;
+                        if (*cur_key == -1) {
+                            *cur_key = *key_count - 2;
                             break;
                         }
                     }
                 }
-                k = *key;
-                d = rot[k + 1].time - rot[k].time;
-                if (d != 0.0f) {
-                    RR_quatSlerpPacked((time - rot[k].time) / d, &rot[k].rot, &rot[k + 1].rot, &node->xform->rot);
+                key = *cur_key;
+                key_span = rot[key + 1].time - rot[key].time;
+                if (key_span != 0.0f) {
+                    RR_quatSlerpPacked((time - rot[key].time) / key_span, &rot[key].rot, &rot[key + 1].rot,
+                                       &node->xform->rot);
                 } else {
-                    RR_vec4cToVec4f(&rot[k].rot, &node->xform->rot);
+                    RR_vec4cToVec4f(&rot[key].rot, &node->xform->rot);
                 }
             } else {
                 node->xform->rot.x = node->xform->rot.y = node->xform->rot.z = 0.0f;
                 node->xform->rot.w = 1.0f;
             }
+            // Its position.
             if (track->cur->pos_count) {
                 f32 *cur_time = &track->cur->pos_time;
-                s8 *n = &track->cur->pos_count;
-                s32 *key = &track->cur->pos_key;
+                s8 *key_count = &track->cur->pos_count;
+                s32 *cur_key = &track->cur->pos_key;
 
-                *cur_time += 0.0016666667f;
+                *cur_time += ANIM_CURSOR_STEP;
                 pos = track->pos;
                 if (flags & ANIM_FLAG_T_IS_PART) {
-                    time = pos[*n - 1].time * t;
+                    time = pos[*key_count - 1].time * t;
                 } else {
                     time = *cur_time;
                 }
-                *key = 0;
-                while (time < pos[*key].time || time > pos[*key + 1].time) {
-                    if (time > pos[*key + 1].time) {
-                        (*key)++;
-                        if (*key == *n - 1) {
-                            *key = 0;
+                *cur_key = 0;
+                while (time < pos[*cur_key].time || time > pos[*cur_key + 1].time) {
+                    if (time > pos[*cur_key + 1].time) {
+                        (*cur_key)++;
+                        if (*cur_key == *key_count - 1) {
+                            *cur_key = 0;
                             *cur_time = 0.0f;
                         }
                     } else {
-                        (*key)--;
-                        if (*key == -1) {
-                            *key = *n - 2;
+                        (*cur_key)--;
+                        if (*cur_key == -1) {
+                            *cur_key = *key_count - 2;
                         }
                     }
                 }
-                k = *key;
-                d = rot[k + 1].time - rot[k].time;      // the rotation's keys, as in the ROM
-                if (d != 0.0f) {
-                    time = (time - pos[k].time) / d;
-                    RR_vec3sLerp(&pos[k].pos, &pos[k + 1].pos, &node->xform->pos, time);
+                key = *cur_key;
+                key_span = rot[key + 1].time - rot[key].time;      // ROM quirk: the rotation's keys
+                if (key_span != 0.0f) {
+                    time = (time - pos[key].time) / key_span;
+                    RR_vec3sLerp(&pos[key].pos, &pos[key + 1].pos, &node->xform->pos, time);
                 } else {
-                    RR_vec3sToVec3f(&pos[k].pos, &node->xform->pos);
+                    RR_vec3sToVec3f(&pos[key].pos, &node->xform->pos);
                 }
                 RR_vec3Scale(&node->xform->pos, &node->xform->pos, scale);
             } else {
@@ -299,11 +313,11 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
     RotKey *rot = NULL;
     PosKey *pos;
     s32 bone = -1;
-    Vec4f q;
-    Vec3f p;
+    Vec4f anim_rot;
+    Vec3f anim_pos;
     f32 time;
-    f32 d;
-    s32 k;
+    f32 key_span;
+    s32 key;
 
     while (node != NULL) {
         switch (node->type) {
@@ -328,87 +342,90 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
             } else {
                 track = &g_anims[g_anim_set][anim][bone];
             }
+            // Its rotation.
             if (track->cur->rot_count) {
                 f32 *cur_time = &track->cur->rot_time;
-                s8 *n = &track->cur->rot_count;
-                s32 *key = &track->cur->rot_key;
+                s8 *key_count = &track->cur->rot_count;
+                s32 *cur_key = &track->cur->rot_key;
 
-                *cur_time += 0.0016666667f;
+                *cur_time += ANIM_CURSOR_STEP;
                 rot = track->rot;
                 if (flags & ANIM_FLAG_T_IS_PART) {
-                    time = rot[*n - 1].time * t;
+                    time = rot[*key_count - 1].time * t;
                 } else {
                     time = *cur_time;
                 }
-                while (time < rot[*key].time || time > rot[*key + 1].time) {
-                    if (time > rot[*key + 1].time) {
-                        (*key)++;
-                        if (*key == *n - 1) {
-                            *key = 0;
+                while (time < rot[*cur_key].time || time > rot[*cur_key + 1].time) {
+                    if (time > rot[*cur_key + 1].time) {
+                        (*cur_key)++;
+                        if (*cur_key == *key_count - 1) {
+                            *cur_key = 0;
                             *cur_time = 0.0f;
                             break;
                         }
                     } else {
-                        (*key)--;
-                        if (*key == -1) {
-                            *key = *n - 2;
+                        (*cur_key)--;
+                        if (*cur_key == -1) {
+                            *cur_key = *key_count - 2;
                             break;
                         }
                     }
                 }
-                k = *key;
-                d = rot[k + 1].time - rot[k].time;
-                if (d != 0.0f) {
-                    RR_quatSlerpPacked((time - rot[k].time) / d, &rot[k].rot, &rot[k + 1].rot, &q);
+                key = *cur_key;
+                key_span = rot[key + 1].time - rot[key].time;
+                if (key_span != 0.0f) {
+                    RR_quatSlerpPacked((time - rot[key].time) / key_span, &rot[key].rot, &rot[key + 1].rot, &anim_rot);
                 } else {
-                    RR_vec4cToVec4f(&rot[k].rot, &q);
+                    RR_vec4cToVec4f(&rot[key].rot, &anim_rot);
                 }
             } else {
-                q.x = q.y = q.z = 0.0f;
-                q.w = 1.0f;
+                anim_rot.x = anim_rot.y = anim_rot.z = 0.0f;
+                anim_rot.w = 1.0f;
             }
+            // Its position.
             if (track->cur->pos_count) {
                 f32 *cur_time = &track->cur->pos_time;
-                s8 *n = &track->cur->pos_count;
-                s32 *key = &track->cur->pos_key;
+                s8 *key_count = &track->cur->pos_count;
+                s32 *cur_key = &track->cur->pos_key;
 
-                *cur_time += 0.0016666667f;
+                *cur_time += ANIM_CURSOR_STEP;
                 pos = track->pos;
                 if (flags & ANIM_FLAG_T_IS_PART) {
-                    time = pos[*n - 1].time * t;
+                    time = pos[*key_count - 1].time * t;
                 } else {
                     time = *cur_time;
                 }
-                while (time < pos[*key].time || time > pos[*key + 1].time) {
-                    if (time > pos[*key + 1].time) {
-                        (*key)++;
-                        if (*key == *n - 1) {
-                            *key = 0;
+                while (time < pos[*cur_key].time || time > pos[*cur_key + 1].time) {
+                    if (time > pos[*cur_key + 1].time) {
+                        (*cur_key)++;
+                        if (*cur_key == *key_count - 1) {
+                            *cur_key = 0;
                             *cur_time = 0.0f;
                         }
                     } else {
-                        (*key)--;
-                        if (*key == -1) {
-                            *key = *n - 2;
+                        (*cur_key)--;
+                        if (*cur_key == -1) {
+                            *cur_key = *key_count - 2;
                         }
                     }
                 }
-                k = *key;
-                d = rot[k + 1].time - rot[k].time;      // the rotation's keys, as in the ROM
-                if (d != 0.0f) {
-                    time = (time - pos[k].time) / d;
-                    RR_vec3sLerp(&pos[k].pos, &pos[k + 1].pos, &p, time);
+                key = *cur_key;
+                key_span = rot[key + 1].time - rot[key].time;      // ROM quirk: the rotation's keys
+                if (key_span != 0.0f) {
+                    time = (time - pos[key].time) / key_span;
+                    RR_vec3sLerp(&pos[key].pos, &pos[key + 1].pos, &anim_pos, time);
                 } else {
-                    RR_vec3sToVec3f(&pos[k].pos, &p);
+                    RR_vec3sToVec3f(&pos[key].pos, &anim_pos);
                 }
             } else {
-                p.x = p.y = p.z = 0.0f;
+                anim_pos.x = anim_pos.y = anim_pos.z = 0.0f;
             }
             if (flags & ANIM_FLAG_MIRRORED) {
-                q.x = -q.x;
-                q.z = -q.z;
-                p.y = -p.y;
+                anim_rot.x = -anim_rot.x;
+                anim_rot.z = -anim_rot.z;
+                anim_pos.y = -anim_pos.y;
             }
+            // Mix it with the pose the bone has.
             if (weight < 0.0f) {
                 weight = 0.0f;
             } else if (weight > 1.0f) {
@@ -416,13 +433,13 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
             }
             if (bone >= 0 && bone < 7) {
                 if (!(flags & ANIM_FLAG_SKIP_BONES_0_6)) {
-                    RR_quatSlerp(weight, &node->xform->rot, &q, &node->xform->rot);
-                    RR_vec3Lerp(&node->xform->pos, &p, &node->xform->pos, weight);
+                    RR_quatSlerp(weight, &node->xform->rot, &anim_rot, &node->xform->rot);
+                    RR_vec3Lerp(&node->xform->pos, &anim_pos, &node->xform->pos, weight);
                 }
             } else {
                 if (!(flags & ANIM_FLAG_SKIP_OTHER_BONES)) {
-                    RR_quatSlerp(weight, &node->xform->rot, &q, &node->xform->rot);
-                    RR_vec3Lerp(&node->xform->pos, &p, &node->xform->pos, weight);
+                    RR_quatSlerp(weight, &node->xform->rot, &anim_rot, &node->xform->rot);
+                    RR_vec3Lerp(&node->xform->pos, &anim_pos, &node->xform->pos, weight);
                 }
             }
             break;
@@ -437,11 +454,11 @@ void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
     RotKey *rot = NULL;
     PosKey *pos;
     s32 bone = -1;
-    Vec4f q;
-    Vec3f p;
+    Vec4f anim_rot;
+    Vec3f anim_pos;
     f32 time;
-    f32 d;
-    s32 k;
+    f32 key_span;
+    s32 key;
 
     while (node != NULL) {
         switch (node->type) {
@@ -466,96 +483,98 @@ void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
             } else {
                 track = &g_anims[g_anim_set][anim][bone];
             }
+            // Its rotation.
             if (track->cur->rot_count) {
                 f32 *cur_time = &track->cur->rot_time;
-                s8 *n = &track->cur->rot_count;
-                s32 *key = &track->cur->rot_key;
+                s8 *key_count = &track->cur->rot_count;
+                s32 *cur_key = &track->cur->rot_key;
 
-                *cur_time += 0.0016666667f;
+                *cur_time += ANIM_CURSOR_STEP;
                 rot = track->rot;
                 if (flags & ANIM_FLAG_T_IS_PART) {
-                    time = rot[*n - 1].time * t;
+                    time = rot[*key_count - 1].time * t;
                 } else {
                     time = *cur_time;
                 }
-                while (time < rot[*key].time || time > rot[*key + 1].time) {
-                    if (time > rot[*key + 1].time) {
-                        (*key)++;
-                        if (*key == *n - 1) {
-                            *key = 0;
+                while (time < rot[*cur_key].time || time > rot[*cur_key + 1].time) {
+                    if (time > rot[*cur_key + 1].time) {
+                        (*cur_key)++;
+                        if (*cur_key == *key_count - 1) {
+                            *cur_key = 0;
                             *cur_time = 0.0f;
                             break;
                         }
                     } else {
-                        (*key)--;
-                        if (*key == -1) {
-                            *key = *n - 2;
+                        (*cur_key)--;
+                        if (*cur_key == -1) {
+                            *cur_key = *key_count - 2;
                             break;
                         }
                     }
                 }
-                k = *key;
-                d = rot[k + 1].time - rot[k].time;
-                if (d != 0.0f) {
-                    RR_quatSlerpPacked((time - rot[k].time) / d, &rot[k].rot, &rot[k + 1].rot, &q);
+                key = *cur_key;
+                key_span = rot[key + 1].time - rot[key].time;
+                if (key_span != 0.0f) {
+                    RR_quatSlerpPacked((time - rot[key].time) / key_span, &rot[key].rot, &rot[key + 1].rot, &anim_rot);
                 } else {
-                    RR_vec4cToVec4f(&rot[k].rot, &q);
+                    RR_vec4cToVec4f(&rot[key].rot, &anim_rot);
                 }
             } else {
-                q.x = q.y = q.z = 0.0f;
-                q.w = 1.0f;
+                anim_rot.x = anim_rot.y = anim_rot.z = 0.0f;
+                anim_rot.w = 1.0f;
             }
+            // Its position.
             if (track->cur->pos_count) {
                 f32 *cur_time = &track->cur->pos_time;
-                s8 *n = &track->cur->pos_count;
-                s32 *key = &track->cur->pos_key;
+                s8 *key_count = &track->cur->pos_count;
+                s32 *cur_key = &track->cur->pos_key;
 
-                *cur_time += 0.0016666667f;
+                *cur_time += ANIM_CURSOR_STEP;
                 pos = track->pos;
                 if (flags & ANIM_FLAG_T_IS_PART) {
-                    time = pos[*n - 1].time * t;
+                    time = pos[*key_count - 1].time * t;
                 } else {
                     time = *cur_time;
                 }
-                while (time < pos[*key].time || time > pos[*key + 1].time) {
-                    if (time > pos[*key + 1].time) {
-                        (*key)++;
-                        if (*key == *n - 1) {
-                            *key = 0;
+                while (time < pos[*cur_key].time || time > pos[*cur_key + 1].time) {
+                    if (time > pos[*cur_key + 1].time) {
+                        (*cur_key)++;
+                        if (*cur_key == *key_count - 1) {
+                            *cur_key = 0;
                             *cur_time = 0.0f;
                         }
                     } else {
-                        (*key)--;
-                        if (*key == -1) {
-                            *key = *n - 2;
+                        (*cur_key)--;
+                        if (*cur_key == -1) {
+                            *cur_key = *key_count - 2;
                         }
                     }
                 }
-                k = *key;
-                d = rot[k + 1].time - rot[k].time;      // the rotation's keys, as in the ROM
-                if (d != 0.0f) {
-                    time = (time - pos[k].time) / d;
-                    RR_vec3sLerp(&pos[k].pos, &pos[k + 1].pos, &p, time);
+                key = *cur_key;
+                key_span = rot[key + 1].time - rot[key].time;      // ROM quirk: the rotation's keys
+                if (key_span != 0.0f) {
+                    time = (time - pos[key].time) / key_span;
+                    RR_vec3sLerp(&pos[key].pos, &pos[key + 1].pos, &anim_pos, time);
                 } else {
-                    RR_vec3sToVec3f(&pos[k].pos, &p);
+                    RR_vec3sToVec3f(&pos[key].pos, &anim_pos);
                 }
             } else {
-                p.x = p.y = p.z = 0.0f;
+                anim_pos.x = anim_pos.y = anim_pos.z = 0.0f;
             }
             if (flags & ANIM_FLAG_MIRRORED) {
-                q.x = -q.x;
-                q.z = -q.z;
-                p.y = -p.y;
+                anim_rot.x = -anim_rot.x;
+                anim_rot.z = -anim_rot.z;
+                anim_pos.y = -anim_pos.y;
             }
             if (bone >= 0 && bone < 7) {
                 if (!(flags & ANIM_FLAG_SKIP_BONES_0_6)) {
-                    RR_quatMul(&node->xform->rot, &q, &node->xform->rot);
-                    RR_vec3Add(&node->xform->pos, &p, &node->xform->pos);
+                    RR_quatMul(&node->xform->rot, &anim_rot, &node->xform->rot);
+                    RR_vec3Add(&node->xform->pos, &anim_pos, &node->xform->pos);
                 }
             } else {
                 if (!(flags & ANIM_FLAG_SKIP_OTHER_BONES)) {
-                    RR_quatMul(&node->xform->rot, &q, &node->xform->rot);
-                    RR_vec3Add(&node->xform->pos, &p, &node->xform->pos);
+                    RR_quatMul(&node->xform->rot, &anim_rot, &node->xform->rot);
+                    RR_vec3Add(&node->xform->pos, &anim_pos, &node->xform->pos);
                 }
             }
             break;
@@ -571,8 +590,8 @@ void RR_weaponAnimPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
     PosKey *pos;
     s32 bone = 0;
     f32 time;
-    f32 d;
-    s32 k;
+    f32 key_span;
+    s32 key;
 
     while (node != NULL) {
         switch (node->type) {
@@ -598,80 +617,83 @@ void RR_weaponAnimPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
                 track = &g_weapon_anims[anim][bone];
             }
             bone++;
+            // Its rotation.
             if (track->cur->rot_count) {
                 f32 *cur_time = &track->cur->rot_time;
-                s8 *n = &track->cur->rot_count;
-                s32 *key = &track->cur->rot_key;
+                s8 *key_count = &track->cur->rot_count;
+                s32 *cur_key = &track->cur->rot_key;
 
-                *cur_time += 0.0016666667f;
+                *cur_time += ANIM_CURSOR_STEP;
                 rot = track->rot;
                 if (flags & ANIM_FLAG_T_IS_PART) {
-                    time = rot[*n - 1].time * t;
+                    time = rot[*key_count - 1].time * t;
                 } else {
                     time = *cur_time;
                 }
-                *key = 0;
-                while (time < rot[*key].time || time > rot[*key + 1].time) {
-                    if (time > rot[*key + 1].time) {
-                        (*key)++;
-                        if (*key == *n - 1) {
-                            *key = 0;
+                *cur_key = 0;
+                while (time < rot[*cur_key].time || time > rot[*cur_key + 1].time) {
+                    if (time > rot[*cur_key + 1].time) {
+                        (*cur_key)++;
+                        if (*cur_key == *key_count - 1) {
+                            *cur_key = 0;
                             *cur_time = 0.0f;
                             break;
                         }
                     } else {
-                        (*key)--;
-                        if (*key == -1) {
-                            *key = *n - 2;
+                        (*cur_key)--;
+                        if (*cur_key == -1) {
+                            *cur_key = *key_count - 2;
                             break;
                         }
                     }
                 }
-                k = *key;
-                d = rot[k + 1].time - rot[k].time;
-                if (d != 0.0f) {
-                    RR_quatSlerpPacked((time - rot[k].time) / d, &rot[k].rot, &rot[k + 1].rot, &node->xform->rot);
+                key = *cur_key;
+                key_span = rot[key + 1].time - rot[key].time;
+                if (key_span != 0.0f) {
+                    RR_quatSlerpPacked((time - rot[key].time) / key_span, &rot[key].rot, &rot[key + 1].rot,
+                                       &node->xform->rot);
                 } else {
-                    RR_vec4cToVec4f(&rot[k].rot, &node->xform->rot);
+                    RR_vec4cToVec4f(&rot[key].rot, &node->xform->rot);
                 }
             } else {
                 node->xform->rot.x = node->xform->rot.y = node->xform->rot.z = 0.0f;
                 node->xform->rot.w = 1.0f;
             }
+            // Its position.
             if (track->cur->pos_count) {
                 f32 *cur_time = &track->cur->pos_time;
-                s8 *n = &track->cur->pos_count;
-                s32 *key = &track->cur->pos_key;
+                s8 *key_count = &track->cur->pos_count;
+                s32 *cur_key = &track->cur->pos_key;
 
-                *cur_time += 0.0016666667f;
+                *cur_time += ANIM_CURSOR_STEP;
                 pos = track->pos;
                 if (flags & ANIM_FLAG_T_IS_PART) {
-                    time = pos[*n - 1].time * t;
+                    time = pos[*key_count - 1].time * t;
                 } else {
                     time = *cur_time;
                 }
-                *key = 0;
-                while (time < pos[*key].time || time > pos[*key + 1].time) {
-                    if (time > pos[*key + 1].time) {
-                        (*key)++;
-                        if (*key == *n - 1) {
-                            *key = 0;
+                *cur_key = 0;
+                while (time < pos[*cur_key].time || time > pos[*cur_key + 1].time) {
+                    if (time > pos[*cur_key + 1].time) {
+                        (*cur_key)++;
+                        if (*cur_key == *key_count - 1) {
+                            *cur_key = 0;
                             *cur_time = 0.0f;
                         }
                     } else {
-                        (*key)--;
-                        if (*key == -1) {
-                            *key = *n - 2;
+                        (*cur_key)--;
+                        if (*cur_key == -1) {
+                            *cur_key = *key_count - 2;
                         }
                     }
                 }
-                k = *key;
-                d = rot[k + 1].time - rot[k].time;      // the rotation's keys, as in the ROM
-                if (d != 0.0f) {
-                    time = (time - pos[k].time) / d;
-                    RR_vec3sLerp(&pos[k].pos, &pos[k + 1].pos, &node->xform->pos, time);
+                key = *cur_key;
+                key_span = rot[key + 1].time - rot[key].time;      // ROM quirk: the rotation's keys
+                if (key_span != 0.0f) {
+                    time = (time - pos[key].time) / key_span;
+                    RR_vec3sLerp(&pos[key].pos, &pos[key + 1].pos, &node->xform->pos, time);
                 } else {
-                    RR_vec3sToVec3f(&pos[k].pos, &node->xform->pos);
+                    RR_vec3sToVec3f(&pos[key].pos, &node->xform->pos);
                 }
             } else {
                 node->xform->pos.x = node->xform->pos.y = node->xform->pos.z = 0.0f;

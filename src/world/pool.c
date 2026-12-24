@@ -1,6 +1,6 @@
 // Object pools (0x80046030 - 0x80046724): seven free lists, each with an init (link every
 // entry to the next), an alloc (pop the head) and a free (push back). Four are heap-allocated
-// by RR_poolsAlloc with sizes from link.c's RR_memLayoutInit, three are static arrays.
+// by RR_poolsAlloc with sizes from RR_memLayoutInit (core/mem_layout.c), three are static arrays.
 #include "common.h"
 #include "ultra.h"
 #include "core/heap.h"
@@ -8,7 +8,6 @@
 #include "menu/menu.h"
 #include "world/link.h"
 #include "world/pool.h"
-
 
 static s32 s_emitter_used = 0;
 s32 g_particle_used = 0;
@@ -21,17 +20,18 @@ static s32 s_bike_used = 0; // entries in use
 static s32 s_rider_used = 0;
 static s32 s_prop_used = 0;
 static s32 s_traffic_used = 0;
-static Emitter s_emitter_pool[10];
+static Emitter s_emitter_pool[EMITTER_POOL_SIZE];
 static Emitter *s_emitter_free;
-static Obstacle s_obstacle_pool[192];
+static Obstacle s_obstacle_pool[OBSTACLE_POOL_SIZE];
 static Prop *s_prop_pool;
-static Particle s_particle_pool[35];
+static Particle s_particle_pool[PARTICLE_POOL_SIZE];
 static Obstacle *s_obstacle_free;
 static Bike *s_bike_pool;
 static Traffic *s_traffic_pool;
 static Particle *s_particle_free;
 static Rider *s_rider_pool;
 
+// Allocates the four big pools, once at start-up.
 void RR_poolsAlloc(void) {
     s_bike_pool = RR_heapAlloc(HEAP_GENERAL, g_bike_pool_size * sizeof(Bike));
     _bzero(s_bike_pool, g_bike_pool_size * sizeof(Bike));
@@ -45,13 +45,16 @@ void RR_poolsAlloc(void) {
     g_riders = s_rider_pool;
 }
 
+// For each pool: Init puts all of it on the free list, Alloc takes one off (NULL: none left), Free puts one back.
+//
+// Bikes, one per racer.
 void RR_bikePoolInit(void) {
     s32 i;
-    s32 n = g_bike_pool_size;
+    s32 count = g_bike_pool_size;
 
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < count; i++) {
         s_bike_pool[i].state = 0;
-        if (i != n - 1) {
+        if (i != count - 1) {
             s_bike_pool[i].next = &s_bike_pool[i + 1];
         } else {
             s_bike_pool[i].next = NULL;
@@ -62,32 +65,34 @@ void RR_bikePoolInit(void) {
 }
 
 Bike *RR_bikeAlloc(void) {
-    Bike *p = s_bike_free;
+    Bike *bike = s_bike_free;
 
-    if (p != NULL) {
-        s_bike_free = p->next;
+    if (bike != NULL) {
+        s_bike_free = bike->next;
         s_bike_used++;
     }
-    return p;
+    return bike;
 }
 
-void RR_bikeFree(Bike *p) {
+// Nothing calls it, nor RR_riderFree.
+void RR_bikeFree(Bike *bike) {
     Bike *old = s_bike_free;
-    s32 n = s_bike_used;
+    s32 used = s_bike_used;
 
-    s_bike_free = p;
-    p->state = 0;
-    p->next = old;
-    s_bike_used = n - 1;
+    s_bike_free = bike;
+    bike->state = 0;
+    bike->next = old;
+    s_bike_used = used - 1;
 }
 
+// Riders, one per racer.
 void RR_riderPoolInit(void) {
     s32 i;
-    s32 n = g_bike_pool_size;
+    s32 count = g_bike_pool_size;
 
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < count; i++) {
         s_rider_pool[i].state = 0;
-        if (i != n - 1) {
+        if (i != count - 1) {
             s_rider_pool[i].next = &s_rider_pool[i + 1];
         } else {
             s_rider_pool[i].next = NULL;
@@ -98,33 +103,34 @@ void RR_riderPoolInit(void) {
 }
 
 Rider *RR_riderAlloc(void) {
-    Rider *p = s_rider_free;
+    Rider *rider = s_rider_free;
 
-    if (p != NULL) {
-        s_rider_free = p->next;
+    if (rider != NULL) {
+        s_rider_free = rider->next;
         s_rider_used++;
     }
-    return p;
+    return rider;
 }
 
-void RR_riderFree(Rider *p) {
+void RR_riderFree(Rider *rider) {
     Rider *old = s_rider_free;
-    s32 n = s_rider_used;
+    s32 used = s_rider_used;
 
-    s_rider_free = p;
-    p->state = 0;
-    p->next = old;
-    s_rider_used = n - 1;
+    s_rider_free = rider;
+    rider->state = 0;
+    rider->next = old;
+    s_rider_used = used - 1;
 }
 
+// Props: things with a body that racers can hit, like pedestrians.
 void RR_propPoolInit(void) {
     s32 i;
-    s32 n = g_prop_pool_size;
+    s32 count = g_prop_pool_size;
 
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < count; i++) {
         s_prop_pool[i].state = 0;
         s_prop_pool[i].number = -1;
-        if (i != n - 1) {
+        if (i != count - 1) {
             s_prop_pool[i].next = &s_prop_pool[i + 1];
         } else {
             s_prop_pool[i].next = NULL;
@@ -135,34 +141,35 @@ void RR_propPoolInit(void) {
 }
 
 Prop *RR_propAlloc(void) {
-    Prop *p = s_prop_free;
+    Prop *prop = s_prop_free;
 
-    if (p != NULL) {
-        s_prop_free = p->next;
+    if (prop != NULL) {
+        s_prop_free = prop->next;
         s_prop_used++;
     }
-    return p;
+    return prop;
 }
 
-void RR_propFree(Prop *p) {
+void RR_propFree(Prop *prop) {
     Prop *old = s_prop_free;
-    s32 n = s_prop_used;
+    s32 used = s_prop_used;
 
-    s_prop_free = p;
-    p->state = 0;
-    p->next = old;
-    s_prop_used = n - 1;
+    s_prop_free = prop;
+    prop->state = 0;
+    prop->next = old;
+    s_prop_used = used - 1;
 }
 
+// Vehicles.
 void RR_trafficPoolInit(void) {
     s32 i;
-    s32 n = g_traffic_pool_size;
+    s32 count = g_traffic_pool_size;
 
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < count; i++) {
         s_traffic_pool[i].drive_mode = 0;
         s_traffic_pool[i].is_driving = 0;
         s_traffic_pool[i].number = -1;
-        if (i != n - 1) {
+        if (i != count - 1) {
             s_traffic_pool[i].next = &s_traffic_pool[i + 1];
         } else {
             s_traffic_pool[i].next = NULL;
@@ -173,38 +180,39 @@ void RR_trafficPoolInit(void) {
 }
 
 Traffic *RR_trafficAlloc(void) {
-    Traffic *p = s_traffic_free;
+    Traffic *car = s_traffic_free;
 
-    if (p != NULL) {
-        Traffic *next = p->next;
-        s32 n = s_traffic_used;
+    if (car != NULL) {
+        Traffic *next = car->next;
+        s32 used = s_traffic_used;
 
-        p->next = NULL;
+        car->next = NULL;
         s_traffic_free = next;
-        s_traffic_used = n + 1;
+        s_traffic_used = used + 1;
     }
-    return p;
+    return car;
 }
 
-void RR_trafficFree(Traffic *p) {
+void RR_trafficFree(Traffic *car) {
     Traffic *old = s_traffic_free;
-    s32 n = s_traffic_used;
-    s_traffic_free = p;
-    p->drive_mode = 0;
-    p->index = -1;
-    p->next = old;
-    s_traffic_used = n - 1;
+    s32 used = s_traffic_used;
+    s_traffic_free = car;
+    car->drive_mode = 0;
+    car->index = -1;
+    car->next = old;
+    s_traffic_used = used - 1;
 }
 
+// Obstacles, used by ai/route.c.
 void RR_obstaclePoolInit(void) {
     s32 i;
 
-    for (i = 0; i < 192; i++) {
+    for (i = 0; i < OBSTACLE_POOL_SIZE; i++) {
         s_obstacle_pool[i].dist = -1.0f;
-        if (i != 191) {
+        if (i != OBSTACLE_POOL_SIZE - 1) {
             s_obstacle_pool[i].next = &s_obstacle_pool[i + 1];
         } else {
-            s_obstacle_pool[191].next = NULL;
+            s_obstacle_pool[OBSTACLE_POOL_SIZE - 1].next = NULL;
         }
     }
     s_obstacle_free = s_obstacle_pool;
@@ -212,34 +220,35 @@ void RR_obstaclePoolInit(void) {
 }
 
 Obstacle *RR_obstacleAlloc(void) {
-    Obstacle *p = s_obstacle_free;
+    Obstacle *obstacle = s_obstacle_free;
 
-    if (p != NULL) {
-        s_obstacle_free = p->next;
+    if (obstacle != NULL) {
+        s_obstacle_free = obstacle->next;
         s_obstacle_used++;
     }
-    return p;
+    return obstacle;
 }
 
-void RR_obstacleFree(Obstacle *p) {
+void RR_obstacleFree(Obstacle *obstacle) {
     Obstacle *old = s_obstacle_free;
-    s32 n = s_obstacle_used;
+    s32 used = s_obstacle_used;
 
-    s_obstacle_free = p;
-    p->next = old;
-    s_obstacle_used = n - 1;
+    s_obstacle_free = obstacle;
+    obstacle->next = old;
+    s_obstacle_used = used - 1;
 }
 
+// Emitters of particles.
 void RR_emitterPoolInit(void) {
     s32 i;
 
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < EMITTER_POOL_SIZE; i++) {
         s_emitter_pool[i].unused_kind = -1;
         s_emitter_pool[i].count = -1;
-        if (i != 9) {
+        if (i != EMITTER_POOL_SIZE - 1) {
             s_emitter_pool[i].next = &s_emitter_pool[i + 1];
         } else {
-            s_emitter_pool[9].next = NULL;
+            s_emitter_pool[EMITTER_POOL_SIZE - 1].next = NULL;
         }
     }
     s_emitter_free = s_emitter_pool;
@@ -247,36 +256,37 @@ void RR_emitterPoolInit(void) {
 }
 
 Emitter *RR_emitterAlloc(void) {
-    Emitter *p = s_emitter_free;
+    Emitter *emitter = s_emitter_free;
 
-    if (p != NULL) {
-        s_emitter_free = p->next;
+    if (emitter != NULL) {
+        s_emitter_free = emitter->next;
         s_emitter_used++;
-        return p;
+        return emitter;
     }
     return NULL;
 }
 
-void RR_emitterFree(Emitter *p) {
+void RR_emitterFree(Emitter *emitter) {
     Emitter *old = s_emitter_free;
-    s32 n = s_emitter_used;
+    s32 used = s_emitter_used;
 
-    s_emitter_free = p;
-    p->unused_kind = -1;
-    p->count = -1;
-    p->next = old;
-    s_emitter_used = n - 1;
+    s_emitter_free = emitter;
+    emitter->unused_kind = -1;
+    emitter->count = -1;
+    emitter->next = old;
+    s_emitter_used = used - 1;
 }
 
+// Particles.
 void RR_particlePoolInit(void) {
     s32 i;
 
-    for (i = 0; i < 35; i++) {
+    for (i = 0; i < PARTICLE_POOL_SIZE; i++) {
         s_particle_pool[i].kind = PARTICLE_HIDDEN;
-        if (i != 34) {
+        if (i != PARTICLE_POOL_SIZE - 1) {
             s_particle_pool[i].next = &s_particle_pool[i + 1];
         } else {
-            s_particle_pool[34].next = NULL;
+            s_particle_pool[PARTICLE_POOL_SIZE - 1].next = NULL;
         }
     }
     s_particle_free = s_particle_pool;
@@ -284,21 +294,21 @@ void RR_particlePoolInit(void) {
 }
 
 Particle *RR_particleAlloc(void) {
-    Particle *p = s_particle_free;
+    Particle *particle = s_particle_free;
 
-    if (p != NULL) {
-        s_particle_free = p->next;
+    if (particle != NULL) {
+        s_particle_free = particle->next;
         g_particle_used++;
     }
-    return p;
+    return particle;
 }
 
-void RR_particleFree(Particle *p) {
+void RR_particleFree(Particle *particle) {
     Particle *old = s_particle_free;
-    s32 n = g_particle_used;
+    s32 used = g_particle_used;
 
-    s_particle_free = p;
-    p->kind = PARTICLE_HIDDEN;
-    p->next = old;
-    g_particle_used = n - 1;
+    s_particle_free = particle;
+    particle->kind = PARTICLE_HIDDEN;
+    particle->next = old;
+    g_particle_used = used - 1;
 }

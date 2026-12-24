@@ -5,9 +5,11 @@
 #include "common.h"
 #include "physics/bike.h"
 
-void RR_racersDraft(Racer *a, Racer *b, Vec3f *n, f32 d);
-void RR_racersRepel(Racer *a, Racer *b, Vec3f *n, f32 d);
-void RR_playersRepel(Racer *a, Racer *b, Vec3f *n, f32 d);
-void RR_racerRubberBand(Racer *r);
+// a and b are dist from each other, dir points from b to a.
+void RR_racersDraft(Racer *a, Racer *b, Vec3f *dir, f32 dist);
+void RR_racersRepel(Racer *a, Racer *b, Vec3f *dir, f32 dist);
+void RR_playersRepel(Racer *a, Racer *b, Vec3f *dir, f32 dist);
+
+void RR_racerRubberBand(Racer *racer);
 
 #endif

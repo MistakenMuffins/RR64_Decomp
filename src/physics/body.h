@@ -4,6 +4,12 @@
 // Rigid bodies (body.c) and the physics tuning.
 #include "common.h"
 
+// BodyParams.friction_kind. 2 - 6 are only for tires (BikeWheel.tire_kind).
+enum {
+    FRICTION_KIND_PERSON = 1,       // riders and props
+    FRICTION_KIND_MACHINE = 7       // bikes, vehicles and weapons
+};
+
 // A body's collision spheres (up to 3): local offsets and radii.
 typedef struct BodySpheres {
     s32 count;
@@ -24,7 +30,7 @@ typedef struct BodyParams {
     f32 max_radius;         // from the middle to its farthest point
     Vec3f inertia;          // diagonal, body space
     Vec3f inv_inertia;      // diagonal, body space
-    s32 friction_kind;      // index in PhysTune.slide_friction
+    s32 friction_kind;      // FRICTION_KIND_, index in PhysTune.slide_friction
     f32 drag_scale;
     BodySpheres spheres;
 } BodyParams; // 0x60
@@ -32,7 +38,7 @@ typedef struct BodyParams {
 // A rigid body (bikes and riders). The axes come in the order x, z, y.
 typedef struct Body {
     BodyParams params;
-    u16 flags;              // bit 0: at rest, bit 1: never put to rest
+    u16 flags;              // BODY_FLAG_
     u8 pad62[2];
     Vec3f pos;
     Vec3f vel;
@@ -66,17 +72,17 @@ typedef struct Body {
 
 // Where two bodies touch.
 typedef struct Hit {
-    f32 t;
-    f32 depth;
-    s32 i;
-    s32 j;
+    f32 t;                  // when: 0 now, 1 at the end of the step
+    f32 depth;              // how far they overlap already
+    s32 i;                  // the sphere of the first body
+    s32 j;                  // and of the second
     Vec3f pos;
-    Vec3f normal;
+    Vec3f normal;           // away from the second body, towards the first
 } Hit;
 
 // Files something that can be hit into a square of the collision grids (collide_game.c).
 typedef struct CollideNode {
-    s32 type;               // 1 bike, 2 rider, 3 prop, 4 vehicle
+    s32 type;               // COLLIDE_TYPE_: what owner is
     void *owner;
     struct CollideNode *next;
 } CollideNode;
@@ -112,13 +118,13 @@ extern SurfaceInfo g_surface_props[];
 extern u16 g_item_sprites[];
 
 // Moving a body by one step.
-void RR_bodyClearForces(Body *b);
-void RR_bodyClearImpulses(Body *b);
-s32 RR_bodyPredictLinear(Body *b);      // into the _next members
-void RR_bodyPredictAngular(Body *b);
-s32 RR_bodyIntegrateLinear(Body *b);    // into pos and vel
-void RR_bodyIntegrateAngular(Body *b);
-void RR_bodyStepDelta(Body *b);         // Body.step
+void RR_bodyClearForces(Body *body);
+void RR_bodyClearImpulses(Body *body);
+s32 RR_bodyPredictLinear(Body *body);      // into the _next members
+void RR_bodyPredictAngular(Body *body);
+s32 RR_bodyIntegrateLinear(Body *body);    // into pos and vel
+void RR_bodyIntegrateAngular(Body *body);
+void RR_bodyStepDelta(Body *body);         // Body.step
 void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);  // a + b, as long as the longer one
 
 #endif

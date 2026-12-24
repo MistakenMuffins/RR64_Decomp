@@ -1,5 +1,5 @@
 // Display lists for model instances, built once when the instance is made; its matrices and textures
-// are put in segments 5 and 7 and up when it's drawn (0x80010640 - 0x80012108).
+// are put in SEGMENT_MATRICES and SEGMENT_TEXTURES and up when it's drawn (0x80010640 - 0x80012108).
 #include "common.h"
 #include "ultra.h"
 #include "core/heap.h"
@@ -18,30 +18,35 @@ static u16 s_inst_lists_shared = 1;     // set: instances of the same model shar
 static s32 s_inst_texture_count;        // textures in the list so far
 Gfx g_scratch_gfx[2403];                // to measure a list (2403: up to the next file's variables)
 
-// Loads the texture from segment 7 + slot.
+// Loads the texture from segment SEGMENT_TEXTURES + slot.
 void RR_textureLoadSegment(Texture *tex, s32 slot, Gfx **gfx, s8 masks, s8 maskt) {
     switch (tex->bits) {
         case 16:
         default:
-            gDPLoadTextureMask16((*gfx)++, SEG_ADDR(slot + 7), 0, tex->width, tex->height, masks, maskt);
+            gDPLoadTextureMask16((*gfx)++, SEG_ADDR(slot + SEGMENT_TEXTURES), G_IM_FMT_RGBA,
+                                 tex->width, tex->height, masks, maskt);
             break;
         case 8:
             if (tex->flags & TEXTURE_FLAG_INTENSITY) {
-                gDPLoadTextureMask8((*gfx)++, SEG_ADDR(slot + 7), 4, tex->width, tex->height, masks, maskt);
+                gDPLoadTextureMask8((*gfx)++, SEG_ADDR(slot + SEGMENT_TEXTURES), G_IM_FMT_I,
+                                    tex->width, tex->height, masks, maskt);
                 gDPSetTextureLUT((*gfx)++, G_TT_NONE);
             } else {
-                gDPLoadTextureMask8((*gfx)++, SEG_ADDR(slot + 7), 2, tex->width, tex->height, masks, maskt);
-                gDPLoadTLUT((*gfx)++, 256, SEG_ADDR(slot + 7) + tex->palette);
+                gDPLoadTextureMask8((*gfx)++, SEG_ADDR(slot + SEGMENT_TEXTURES), G_IM_FMT_CI,
+                                    tex->width, tex->height, masks, maskt);
+                gDPLoadTLUT((*gfx)++, 256, SEG_ADDR(slot + SEGMENT_TEXTURES) + tex->palette);
                 gDPSetTextureLUT((*gfx)++, G_TT_RGBA16);
             }
             break;
         case 4:
             if (tex->flags & TEXTURE_FLAG_INTENSITY) {
-                gDPLoadTextureMask4((*gfx)++, SEG_ADDR(slot + 7), 4, tex->width, tex->height, masks, maskt);
+                gDPLoadTextureMask4((*gfx)++, SEG_ADDR(slot + SEGMENT_TEXTURES), G_IM_FMT_I,
+                                    tex->width, tex->height, masks, maskt);
             } else {
                 gDPSetTextureLUT((*gfx)++, G_TT_RGBA16);
-                gDPLoadTLUT((*gfx)++, 16, SEG_ADDR(slot + 7) + tex->palette);
-                gDPLoadTextureMask4((*gfx)++, SEG_ADDR(slot + 7), 2, tex->width, tex->height, masks, maskt);
+                gDPLoadTLUT((*gfx)++, 16, SEG_ADDR(slot + SEGMENT_TEXTURES) + tex->palette);
+                gDPLoadTextureMask4((*gfx)++, SEG_ADDR(slot + SEGMENT_TEXTURES), G_IM_FMT_CI,
+                                    tex->width, tex->height, masks, maskt);
             }
             break;
     }
@@ -49,33 +54,35 @@ void RR_textureLoadSegment(Texture *tex, s32 slot, Gfx **gfx, s8 masks, s8 maskt
 
 // Sets up the object's texture (or none), counting the ones loaded.
 void RR_textureSetMeasure(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, s16 *count) {
-    Texture *t = NULL;
+    Texture *found = NULL;
     s8 masks;
     s8 maskt;
     u8 *texels;
 
-    if (RR_textureFind(obj, flags, tex, &t)) {
-        texels = t->texels;
-        RR_textureSetCombine(t, gfx, flags);
+    if (RR_textureFind(obj, flags, tex, &found)) {
+        texels = found->texels;
+        RR_textureSetCombine(found, gfx, flags);
         if (texels != g_texture_loaded) {
             (*count)++;
             gDPPipeSync((*gfx)++);
             g_texture_loaded = texels;
-            gSPTexture((*gfx)++, 0x8000, 0x8000, 2);
-            RR_textureMasks(t, &masks, &maskt);
-            RR_textureLoadSegment(t, 0, gfx, masks, maskt);
+            gSPTexture((*gfx)++, 0x8000, 0x8000, G_ON);
+            RR_textureMasks(found, &masks, &maskt);
+            RR_textureLoadSegment(found, 0, gfx, masks, maskt);
         }
     } else {
-        gSPTexture((*gfx)++, 0, 0, 0);
+        gSPTexture((*gfx)++, 0, 0, G_OFF);
         SET_COMBINE_UNTEXTURED((*gfx)++);
     }
 }
 
+// A piece with its own texture, for RR_instListSize.
 void RR_polysetMeasureTextured(N64Polyset *obj, u32 flags, Gfx **gfx, s16 *count) {
     RR_textureSetMeasure(obj, flags | TEXTURE_FROM_OBJECT, NULL, gfx, count);
     RR_polysetAddTris(obj, gfx);
 }
 
+// A piece whose texture is already set. flags is not used.
 void RR_polysetMeasure(N64Polyset *obj, u32 flags, Gfx **gfx) {
     RR_polysetAddTris(obj, gfx);
 }
@@ -136,31 +143,32 @@ s32 RR_instListSize(Node *node, s32 type, s32 *mtx_count, s16 *tex_count, u32 fl
 
 // As RR_textureSetMeasure, putting the texture in list and in the next segment.
 void RR_textureSetBuild(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, Texture **list) {
-    Texture *t = NULL;
+    Texture *found = NULL;
     s8 masks;
     s8 maskt;
     u8 *texels;
 
-    if (RR_textureFind(obj, flags, tex, &t)) {
-        texels = t->texels;
-        RR_textureSetCombine(t, gfx, flags);
+    if (RR_textureFind(obj, flags, tex, &found)) {
+        texels = found->texels;
+        RR_textureSetCombine(found, gfx, flags);
         if (texels != g_texture_loaded) {
             gDPPipeSync((*gfx)++);
-            if (!(t->flags & TEXTURE_FLAG_ANIMATED)) {
+            if (!(found->flags & TEXTURE_FLAG_ANIMATED)) {
                 g_texture_loaded = texels;
             }
-            gSPTexture((*gfx)++, 0x8000, 0x8000, 2);
-            RR_textureMasks(t, &masks, &maskt);
-            RR_textureLoadSegment(t, s_inst_texture_count, gfx, masks, maskt);
-            list[s_inst_texture_count] = t;
+            gSPTexture((*gfx)++, 0x8000, 0x8000, G_ON);
+            RR_textureMasks(found, &masks, &maskt);
+            RR_textureLoadSegment(found, s_inst_texture_count, gfx, masks, maskt);
+            list[s_inst_texture_count] = found;
             s_inst_texture_count++;
         }
     } else {
-        gSPTexture((*gfx)++, 0, 0, 0);
+        gSPTexture((*gfx)++, 0, 0, G_OFF);
         SET_COMBINE_UNTEXTURED((*gfx)++);
     }
 }
 
+// The same two for RR_instListBuild.
 void RR_polysetBuildTextured(N64Polyset *obj, u32 flags, Gfx **gfx, Texture **list) {
     RR_textureSetBuild(obj, flags | TEXTURE_FROM_OBJECT, NULL, gfx, list);
     RR_polysetAddTris(obj, gfx);
@@ -170,9 +178,10 @@ void RR_polysetBuild(N64Polyset *obj, u32 flags, Gfx **gfx) {
     RR_polysetAddTris(obj, gfx);
 }
 
-// Builds the model's list in gfx, with its matrices in segment 5 and its textures (put in list) from segment 7 on.
+// Builds the model's list in gfx, with its matrices in SEGMENT_MATRICES and its textures (put in list) in
+// SEGMENT_TEXTURES and up. The matrices are counted in the same order as RR_instDrawList writes them.
 void RR_instListBuild(Node *node, s32 type, Gfx *gfx, Texture **list, u32 flags) {
-    s32 n = 0;
+    s32 mtx_count = 0;
     N64Polyset *obj;
 
     g_combine_mode = COMBINE_MODE_NONE;
@@ -181,16 +190,20 @@ void RR_instListBuild(Node *node, s32 type, Gfx *gfx, Texture **list, u32 flags)
     while (node != NULL) {
         switch (node->type) {
             case NODE_TYPE_ENTITY:
-                gSPMatrixSeg(gfx++, SEG_ADDR(5) + n * sizeof(Mtx), G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
-                n++;
-                gSPMatrixSeg(gfx++, SEG_ADDR(5) + n * sizeof(Mtx), G_MTX_PROJECTION | G_MTX_MUL | G_MTX_NOPUSH);
-                n++;
-                gSPMatrixSeg(gfx++, SEG_ADDR(5) + n * sizeof(Mtx), G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
-                n++;
+                gSPMatrixSeg(gfx++, SEG_ADDR(SEGMENT_MATRICES) + mtx_count * sizeof(Mtx),
+                             G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
+                mtx_count++;
+                gSPMatrixSeg(gfx++, SEG_ADDR(SEGMENT_MATRICES) + mtx_count * sizeof(Mtx),
+                             G_MTX_PROJECTION | G_MTX_MUL | G_MTX_NOPUSH);
+                mtx_count++;
+                gSPMatrixSeg(gfx++, SEG_ADDR(SEGMENT_MATRICES) + mtx_count * sizeof(Mtx),
+                             G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+                mtx_count++;
                 break;
             case NODE_TYPE_GROUP:
-                gSPMatrixSeg(gfx++, SEG_ADDR(5) + n * sizeof(Mtx), G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_PUSH);
-                n++;
+                gSPMatrixSeg(gfx++, SEG_ADDR(SEGMENT_MATRICES) + mtx_count * sizeof(Mtx),
+                             G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_PUSH);
+                mtx_count++;
                 if (node->flags & NODE_FLAG_LAST_IN_GROUP) {
                     gSPPopMatrix(gfx++);
                 }
@@ -223,9 +236,9 @@ void RR_instListBuild(Node *node, s32 type, Gfx *gfx, Texture **list, u32 flags)
 
 // Makes the instance's display lists (or shares those of an instance of the same model in list) and matrix
 // buffers, then drops the nodes that are only needed for that.
-void RR_instBuildLists(Inst *p, Inst *list) {
-    s32 count;
-    s32 max = 0;
+void RR_instBuildLists(Inst *inst, Inst *list) {
+    s32 mtx_count;
+    s32 mtx_max = 0;
     Inst *match = NULL;
     Node *node;
     Node *next;
@@ -234,59 +247,61 @@ void RR_instBuildLists(Inst *p, Inst *list) {
     u32 size;
 
     while (s_inst_lists_shared && list != NULL) {
-        if (p != list && list->lods[0]->data == p->lods[0]->data) {
+        if (inst != list && list->lods[0]->data == inst->lods[0]->data) {
             match = list;
-            p->shared = 1;
+            inst->shared = 1;
             break;
         }
         list = list->next;
     }
     if (match != NULL) {
-        for (i = 0; i < 3; i++) {
-            if (p->lods[i] != NULL) {
-                size = RR_instListSize(p->lods[i], p->type, &count, &p->tex_count[i], 0);
-                p->list[i] = RR_heapAlloc(HEAP_CELLS, size);
-                if (max < count) {
-                    max = count;
+        // Another one has the lists: this one only needs its own textures and matrices, so what is built is freed.
+        for (i = 0; i < LOD_COUNT; i++) {
+            if (inst->lods[i] != NULL) {
+                size = RR_instListSize(inst->lods[i], inst->type, &mtx_count, &inst->tex_count[i], 0);
+                inst->list[i] = RR_heapAlloc(HEAP_CELLS, size);
+                if (mtx_max < mtx_count) {
+                    mtx_max = mtx_count;
                 }
-                RR_instListBuild(p->lods[i], p->type, p->list[i], p->textures[i], 0);
-                RR_heapFree(HEAP_CELLS, p->list[i]);
-                p->list[i] = match->list[i];
-                p->list_end[i] = match->list_end[i];
+                RR_instListBuild(inst->lods[i], inst->type, inst->list[i], inst->textures[i], 0);
+                RR_heapFree(HEAP_CELLS, inst->list[i]);
+                inst->list[i] = match->list[i];
+                inst->list_end[i] = match->list_end[i];
             }
         }
-        if (max != 0) {
-            for (j = 0; j < 4; j++) {
-                p->mtx_bufs[j].mtx[0] = RR_heapAlloc(HEAP_CELLS, max * sizeof(Mtx));
-                p->mtx_bufs[j].mtx[1] = RR_heapAlloc(HEAP_CELLS, max * sizeof(Mtx));
+        if (mtx_max != 0) {
+            for (j = 0; j < MAX_PLAYERS; j++) {
+                inst->mtx_bufs[j].mtx[0] = RR_heapAlloc(HEAP_CELLS, mtx_max * sizeof(Mtx));
+                inst->mtx_bufs[j].mtx[1] = RR_heapAlloc(HEAP_CELLS, mtx_max * sizeof(Mtx));
             }
         }
     } else {
-        for (i = 0; i < 3; i++) {
-            if (p->lods[i] != NULL) {
-                size = RR_instListSize(p->lods[i], p->type, &count, &p->tex_count[i], 0);
+        for (i = 0; i < LOD_COUNT; i++) {
+            if (inst->lods[i] != NULL) {
+                size = RR_instListSize(inst->lods[i], inst->type, &mtx_count, &inst->tex_count[i], 0);
                 if (s_inst_list_size_max < size) {
                     s_inst_list_size_max = size;
                 }
-                p->list[i] = RR_heapAlloc(HEAP_CELLS, size);
-                p->list_end[i] = (Gfx *)((u8 *)p->list[i] + size) - 1;
-                if (max < count) {
-                    max = count;
+                inst->list[i] = RR_heapAlloc(HEAP_CELLS, size);
+                inst->list_end[i] = (Gfx *)((u8 *)inst->list[i] + size) - 1;
+                if (mtx_max < mtx_count) {
+                    mtx_max = mtx_count;
                 }
-                RR_instListBuild(p->lods[i], p->type, p->list[i], p->textures[i], 0);
+                RR_instListBuild(inst->lods[i], inst->type, inst->list[i], inst->textures[i], 0);
             }
         }
-        if (max != 0) {
-            for (j = 0; j < 4; j++) {
-                p->mtx_bufs[j].mtx[0] = RR_heapAlloc(HEAP_CELLS, max * sizeof(Mtx));
-                p->mtx_bufs[j].mtx[1] = RR_heapAlloc(HEAP_CELLS, max * sizeof(Mtx));
+        if (mtx_max != 0) {
+            for (j = 0; j < MAX_PLAYERS; j++) {
+                inst->mtx_bufs[j].mtx[0] = RR_heapAlloc(HEAP_CELLS, mtx_max * sizeof(Mtx));
+                inst->mtx_bufs[j].mtx[1] = RR_heapAlloc(HEAP_CELLS, mtx_max * sizeof(Mtx));
             }
         }
     }
+    // From now on only the nodes with a matrix are needed.
     g_combine_mode = COMBINE_MODE_NONE;
     g_texture_loaded = NULL;
-    for (i = 0; i < 3; i++) {
-        node = *(p->lods + i);
+    for (i = 0; i < LOD_COUNT; i++) {
+        node = *(inst->lods + i);
         while (node != NULL) {
             next = RR_nodeFollow(node, node->next);
             if (node->type != NODE_TYPE_GROUP && node->type != NODE_TYPE_ENTITY) {
@@ -320,6 +335,7 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
         }
         lod = inst->lod;
         if (inst->list[lod] != NULL) {
+            // This frame's matrices, one after the other as the list wants them.
             mtx = inst->mtx_bufs[view].mtx[buf];
             for (node = inst->lods[lod]; node != NULL; node = RR_nodeFollow(node, node->next)) {
                 if (node->type == NODE_TYPE_ENTITY) {
@@ -351,12 +367,13 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
                     mtx++;
                 }
             }
+            // The segments the list refers to, then the list itself with the colour of the light where it is.
             for (i = 0; i < inst->tex_count[lod]; i++) {
                 inst->texels[lod][i] = inst->textures[lod][i]->texels;
-                gSPSegment(g_gfx_head++, i + 7, inst->texels[lod][i]);
+                gSPSegment(g_gfx_head++, i + SEGMENT_TEXTURES, inst->texels[lod][i]);
             }
-            gSPSegment(g_gfx_head++, 5, inst->mtx_bufs[view].mtx[buf]);
-            gSPSegment(g_gfx_head++, 6, &g_persp_norms[view][basis][buf]);
+            gSPSegment(g_gfx_head++, SEGMENT_MATRICES, inst->mtx_bufs[view].mtx[buf]);
+            gSPSegment(g_gfx_head++, SEGMENT_PERSP_NORM, &g_persp_norms[view][basis][buf]);
             if (inst->type == INST_TYPE_BIKE) {
                 RR_envColorSet(inst->owner.bike->obj[BIKE_POINT_FRONT_WHEEL].color);
                 gSPDisplayList(g_gfx_head++, inst->list[lod]);
@@ -367,7 +384,8 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
                     RR_envColorSet(inst->owner.rider->obj[0].color);
                 }
                 gSPDisplayList(g_gfx_head++, inst->list[lod]);
-                if (inst->owner.rider->weapon_node != NULL && (inst->owner.rider->weapon_posed & inst->owner.rider->show_weapon)) {
+                if (inst->owner.rider->weapon_node != NULL &&
+                    (inst->owner.rider->weapon_posed & inst->owner.rider->show_weapon)) {
                     RR_modelDraw(inst->owner.rider->weapon_node, 0);
                 }
             } else {

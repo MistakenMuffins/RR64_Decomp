@@ -5,80 +5,84 @@
 #include "world/obj.h"
 #include "world/world.h"
 
-// Gathers the even bits of x (0, 2, 4 ... 14) into one byte.
-u8 RR_bitsEven(u16 x) {
-    u8 r = 0;
+// Gathers the even bits (0, 2, 4 ... 14) into one byte.
+u8 RR_bitsEven(u16 bits) {
+    u8 result = 0;
     u16 i;
 
     for (i = 0; i < 8; i++) {
-        r += (x & (1 << (i * 2))) >> i;
+        result += (bits & (1 << (i * 2))) >> i;
     }
-    return r;
+    return result;
 }
 
-u8 RR_bitsEvenOf(u16 x) {
-    return RR_bitsEven(x);
+// The two halves of an interleaved key: RR_bitsEvenOf gives the first, RR_bitsOdd the second.
+u8 RR_bitsEvenOf(u16 bits) {
+    return RR_bitsEven(bits);
 }
 
-u8 RR_bitsOdd(u16 x) {
-    return RR_bitsEven(x >> 1);
+u8 RR_bitsOdd(u16 bits) {
+    return RR_bitsEven(bits >> 1);
 }
 
-// Interleaves two bytes: a's bits go to the even positions, b's to the odd.
-u16 RR_bitsInterleave(u8 a, u8 b) {
-    u16 r = 0;
+// Interleaves two bytes: even's bits go to the even positions, odd's to the odd ones.
+u16 RR_bitsInterleave(u8 even, u8 odd) {
+    u16 result = 0;
     u16 i;
 
     for (i = 0; i < 8; i++) {
-        r += (a & (1 << i)) << i;
-        r += (b & (1 << i)) << (i + 1);
+        result += (even & (1 << i)) << i;
+        result += (odd & (1 << i)) << (i + 1);
     }
-    return r;
+    return result;
 }
 
-// Splits x into its even bits (*even) and odd bits (*odd).
-void RR_bitsSplit(u16 x, u8 *even, u8 *odd) {
+// Splits a key into its even and its odd bits.
+void RR_bitsSplit(u16 bits, u8 *even, u8 *odd) {
     u16 i;
 
     *even = *odd = 0;
     for (i = 0; i < 8; i++) {
-        *even += (x & (1 << (i * 2))) >> i;
-        *odd += (x & (1 << (i * 2 + 1))) >> (i + 1);
+        *even += (bits & (1 << (i * 2))) >> i;
+        *odd += (bits & (1 << (i * 2 + 1))) >> (i + 1);
     }
 }
 
-void RR_objReset(Obj *o) {
-    o->prev_key = OBJ_KEY_NONE;
-    o->same_cell = 0;
-    o->unused_flag = 0;
-    o->prev_item = NULL;
-    o->prev_block = NULL;
-    o->prev_cell = NULL;
-    o->prev_tri[2] = NULL;
-    o->prev_tri[1] = NULL;
-    o->prev_tri[0] = NULL;
-    o->prev_surface = SURFACE_ROAD;
-    RR_vec3Zero(&o->prev_normal);
+// Forgets what was found before.
+void RR_objReset(Obj *obj) {
+    obj->prev_key = OBJ_KEY_NONE;
+    obj->same_cell = 0;
+    obj->unused_flag = 0;
+    obj->prev_item = NULL;
+    obj->prev_block = NULL;
+    obj->prev_cell = NULL;
+    obj->prev_tri[2] = NULL;
+    obj->prev_tri[1] = NULL;
+    obj->prev_tri[0] = NULL;
+    obj->prev_surface = SURFACE_ROAD;
+    RR_vec3Zero(&obj->prev_normal);
 }
 
-void RR_objInit(Obj *o) {
-    o->key = OBJ_KEY_NONE;
-    o->item = NULL;
-    o->block = NULL;
-    o->cell = NULL;
-    o->normal.x = 0.0f;
-    o->normal.y = 0.0f;
-    o->normal.z = 1.0f;
-    o->tri[2] = NULL;
-    o->tri[1] = NULL;
-    o->tri[0] = NULL;
-    o->surface = SURFACE_ROAD;
-    o->color[2] = 0x80;
-    o->color[1] = 0x80;
-    o->color[0] = 0x80;
-    RR_objReset(o);
+// Sets an object up: nothing found, level ground.
+void RR_objInit(Obj *obj) {
+    obj->key = OBJ_KEY_NONE;
+    obj->item = NULL;
+    obj->block = NULL;
+    obj->cell = NULL;
+    obj->normal.x = 0.0f;
+    obj->normal.y = 0.0f;
+    obj->normal.z = 1.0f;
+    obj->tri[2] = NULL;
+    obj->tri[1] = NULL;
+    obj->tri[0] = NULL;
+    obj->surface = SURFACE_ROAD;
+    obj->color[2] = 0x80;
+    obj->color[1] = 0x80;
+    obj->color[0] = 0x80;
+    RR_objReset(obj);
 }
 
+// Makes what src has found the thing that dst tries first.
 void RR_objCopy(Obj *src, Obj *dst) {
     dst->prev_tri[0] = src->tri[0];
     dst->prev_tri[1] = src->tri[1];
@@ -93,13 +97,13 @@ void RR_objCopy(Obj *src, Obj *dst) {
 
 // Finds the grid cell under the object. Returns 0 if it is outside the grid
 // or the cell has no data.
-s32 RR_objFindCell(Obj *o) {
+s32 RR_objFindCell(Obj *obj) {
     s32 width = g_grid_width;
-    s32 size = g_cell_size;
-    f32 half = (width * size) >> 1;
-    u8 cx = (s32)((o->x + half) / size);
-    u8 cy = (s32)((o->y + half) / size);
-    GridCell *c;
+    s32 cell_size = g_cell_size;
+    f32 half = (width * cell_size) >> 1;
+    u8 cx = (s32)((obj->x + half) / cell_size);
+    u8 cy = (s32)((obj->y + half) / cell_size);
+    GridCell *cell;
     GridCellData *data;
 
     if (cx >= width) {
@@ -108,183 +112,184 @@ s32 RR_objFindCell(Obj *o) {
     if (cy >= width) {
         return 0;
     }
-    c = &g_grid_cells[cx * width + cy];
-    if (c->type != LOAD_STATE_LOADED) {
+    cell = &g_grid_cells[cx * width + cy];
+    if (cell->type != LOAD_STATE_LOADED) {
         return 0;
     }
-    data = c->data;
+    data = cell->data;
     if (data != NULL) {
-        if (data == o->cell && cx == o->cell_x && cy == o->cell_y) {
-            o->same_cell = 1;
+        if (data == obj->cell && cx == obj->cell_x && cy == obj->cell_y) {
+            obj->same_cell = 1;
         } else {
-            o->cell_x = cx;
-            o->cell_y = cy;
-            o->same_cell = 0;
-            o->unused_flag = 0;
-            o->cell = data;
+            obj->cell_x = cx;
+            obj->cell_y = cy;
+            obj->same_cell = 0;
+            obj->unused_flag = 0;
+            obj->cell = data;
         }
-        o->block = (GridBlock *)((u8 *)data + data->block_offset);
+        obj->block = (GridBlock *)((u8 *)data + data->block_offset);
         return 1;
     }
     return 0;
 }
 
-// Finds the item for the object's sub-cell in its cell's sorted list.
-s32 RR_objFindItem(Obj *o) {
-    GridBlock *b = o->block;
+// Finds the item for the object's square of the cell in the cell's sorted list: the same one as before, or by halving.
+// A square without an item gets the one before it. Returns 0 if the cell has none at all.
+s32 RR_objFindItem(Obj *obj) {
+    GridBlock *block = obj->block;
     s32 x;
     s32 y;
-    s32 sub;
+    s32 sub_size;
     u16 key;
     s32 lo;
     s32 hi;
     s32 mid;
-    GridItem *it;
-    u16 *offs;
+    GridItem *item;
+    u16 *offsets;
 
-    if ((u16)b->count == 0) {
+    if ((u16)block->count == 0) {
         return 0;
     }
-    x = (s32)(o->x + (g_world_size >> 1)) % g_cell_size;
-    y = (s32)(o->y + (g_world_size >> 1)) % g_cell_size;
-    sub = g_cell_size >> g_grid_sub_shift;
+    x = (s32)(obj->x + (g_world_size >> 1)) % g_cell_size;
+    y = (s32)(obj->y + (g_world_size >> 1)) % g_cell_size;
+    sub_size = g_cell_size >> g_grid_sub_shift;
     lo = -1;
-    hi = (s16)b->count;
-    o->sub_x = x / sub;
-    o->sub_y = y / sub;
-    key = RR_bitsInterleave(o->sub_x, o->sub_y);
-    if (o->same_cell != 0 && key == o->key && o->item != NULL) {
+    hi = (s16)block->count;
+    obj->sub_x = x / sub_size;
+    obj->sub_y = y / sub_size;
+    key = RR_bitsInterleave(obj->sub_x, obj->sub_y);
+    if (obj->same_cell != 0 && key == obj->key && obj->item != NULL) {
         return 1;
     }
-    o->unused_flag = 0;
-    if (o->same_cell != 0 && key == o->prev_key && o->prev_item != NULL) {
-        o->key = o->prev_key;
-        o->item = o->prev_item;
+    obj->unused_flag = 0;
+    if (obj->same_cell != 0 && key == obj->prev_key && obj->prev_item != NULL) {
+        obj->key = obj->prev_key;
+        obj->item = obj->prev_item;
         return 1;
     }
-    offs = b->offsets;
+    offsets = block->offsets;
     while (lo + 1 < hi) {
         mid = (lo + hi) >> 1;
-        it = (GridItem *)((u8 *)b + offs[mid]);
-        if (it->key == key) {
-            o->item = it;
-            o->key = it->key;
+        item = (GridItem *)((u8 *)block + offsets[mid]);
+        if (item->key == key) {
+            obj->item = item;
+            obj->key = item->key;
             return 1;
         }
-        if (key < it->key) {
+        if (key < item->key) {
             hi = mid;
         } else {
             lo = mid;
         }
     }
-    o->item = (GridItem *)((u8 *)b + offs[lo]);
-    o->key = key;
+    obj->item = (GridItem *)((u8 *)block + offsets[lo]);
+    obj->key = key;
     return 1;
 }
 
 // A group's vertices: its offset is counted in bytes from the start of the cell's data.
 #define GROUP_VERTICES(cell, g) ((Vtx *)((u8 *)(cell) + (g)->vtx_offset))
 
-// Finds the ground under the object among its item's triangles and sets its
-// height, normal, surface and colour. Returns nonzero if any was found.
-u16 RR_objFindGround(Obj *o) {
-    Vec3f e1;
-    Vec3f e2;
-    Vec3f n;
+// Finds the ground under the object among its item's triangles and sets its height, normal, surface and colour: the
+// first triangle that is below the object, else the lowest one above it. Returns nonzero if any was found.
+u16 RR_objFindGround(Obj *obj) {
+    Vec3f edge_1;
+    Vec3f edge_2;
+    Vec3f normal;
     u8 color[4];
-    f32 h;
-    s32 count;
-    s32 groups;
+    f32 height;
+    s32 tri_count;
+    s32 group_count;
     u16 *tris;
     s32 i;
     s32 j;
-    s32 above;
-    s32 below;
-    f32 ox;
-    f32 oy;
-    f32 z;
-    f32 lo = -12000.0f;
-    f32 hi = 12000.0f;
-    f32 v;
+    s32 above;              // found one at the object's height or above
+    s32 below;              // found one below it
+    f32 origin_x;
+    f32 origin_y;
+    f32 start_z;
+    f32 highest = -12000.0f;
+    f32 lowest = 12000.0f;
+    f32 ground_z;
     s32 found;
-    TriGroup *g;
-    Vtx *verts;
-    Vtx *a;
+    TriGroup *group;
+    Vtx *vertices;
+    Vtx *a;                 // the triangle's corners
     Vtx *b;
     Vtx *c;
 
     above = 0;
     below = 0;
-    ox = o->cell->origin_x;
-    oy = o->cell->origin_y;
-    z = o->z;
-    o->unused_max = 3.402823466e+38f;
-    g = (TriGroup *)(o->item + 1);
-    groups = o->item->count;
-    for (i = 0; i < groups; i++) {
-        count = g->count;
-        verts = GROUP_VERTICES(o->cell, g);
-        tris = g->tris;
-        for (j = 0; j < count; j++) {
-            a = &verts[(tris[j] >> 10) & 0x1F];
-            b = &verts[(tris[j] >> 5) & 0x1F];
-            c = &verts[(u8)tris[j] & 0x1F];
-            if (!RR_vtxTriangleSample(a, b, c, o->x - ox, o->y - oy, &h, color)) {
+    origin_x = obj->cell->origin_x;
+    origin_y = obj->cell->origin_y;
+    start_z = obj->z;
+    obj->unused_max = NO_HEIGHT;
+    group = (TriGroup *)(obj->item + 1);
+    group_count = obj->item->count;
+    for (i = 0; i < group_count; i++) {
+        tri_count = group->count;
+        vertices = GROUP_VERTICES(obj->cell, group);
+        tris = group->tris;
+        for (j = 0; j < tri_count; j++) {
+            a = &vertices[(tris[j] >> 10) & 0x1F];
+            b = &vertices[(tris[j] >> 5) & 0x1F];
+            c = &vertices[(u8)tris[j] & 0x1F];
+            if (!RR_vtxTriangleSample(a, b, c, obj->x - origin_x, obj->y - origin_y, &height, color)) {
                 continue;
             }
-            v = h * 0.5f;
+            ground_z = height * 0.5f;       // a vertex's z counts half
             if (below) {
-                if (v > z) {
+                if (ground_z > start_z) {
                     continue;
                 }
-                if (v < lo) {
+                if (ground_z < highest) {
                     break;
                 }
             } else if (above) {
-                if (v > hi) {
+                if (ground_z > lowest) {
                     continue;
                 }
             }
-            e1.x = a->ob[0] - b->ob[0];
-            e1.y = a->ob[1] - b->ob[1];
-            e1.z = a->ob[2] - b->ob[2];
-            e2.x = c->ob[0] - b->ob[0];
-            e2.y = c->ob[1] - b->ob[1];
-            e2.z = c->ob[2] - b->ob[2];
-            e1.z *= 0.5f;
-            e2.z *= 0.5f;
-            RR_vec3Cross(&e1, &e2, &n);
-            RR_vec3Normalize(&n);
-            if (n.z < -0.14f) {
+            edge_1.x = a->ob[0] - b->ob[0];
+            edge_1.y = a->ob[1] - b->ob[1];
+            edge_1.z = a->ob[2] - b->ob[2];
+            edge_2.x = c->ob[0] - b->ob[0];
+            edge_2.y = c->ob[1] - b->ob[1];
+            edge_2.z = c->ob[2] - b->ob[2];
+            edge_1.z *= 0.5f;
+            edge_2.z *= 0.5f;
+            RR_vec3Cross(&edge_1, &edge_2, &normal);
+            RR_vec3Normalize(&normal);
+            if (normal.z < -0.14f) {        // seen from below
                 continue;
             }
-            o->surface = g->surface;
-            o->color[0] = color[0];
-            o->color[1] = color[1];
-            o->color[2] = color[2];
-            if (v > lo) {
-                lo = v;
+            obj->surface = group->surface;
+            obj->color[0] = color[0];
+            obj->color[1] = color[1];
+            obj->color[2] = color[2];
+            if (ground_z > highest) {
+                highest = ground_z;
             }
-            if (v < hi) {
-                hi = v;
+            if (ground_z < lowest) {
+                lowest = ground_z;
             }
-            v += g_surface_props[o->surface].height * 4.0f;
-            o->z = v;
-            if (v >= z) {
+            ground_z += g_surface_props[obj->surface].height * 4.0f;
+            obj->z = ground_z;
+            if (ground_z >= start_z) {
                 above = 1;
             } else {
                 below = 1;
-                lo = v;
+                highest = ground_z;
             }
-            o->tri[0] = a;
-            o->tri[1] = b;
-            o->tri[2] = c;
-            RR_vec3Copy(&n, &o->normal);
+            obj->tri[0] = a;
+            obj->tri[1] = b;
+            obj->tri[2] = c;
+            RR_vec3Copy(&normal, &obj->normal);
             if (below) {
                 break;
             }
         }
-        g = (TriGroup *)&tris[count + (count & 1)];
+        group = (TriGroup *)&tris[tri_count + (tri_count & 1)];
     }
     found = above | below;
     if (!(found & 0xFFFF)) {

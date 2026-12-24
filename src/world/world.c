@@ -21,8 +21,18 @@
 #include "menu/cheat.h"
 #include "world/world.h"
 
+#define VIEW_CELLS_MAX 31   // cells that a view can list
 #define PHASES 3            // cell lists kept per view: this frame's and the two before
 #define CELL_LISTS 96       // display lists for cells
+#define WORLD_EDGE 31000.0f
+
+// Commands of the graphics chip, for TRI(): one triangle or two.
+
+// Directions the camera can look in, in eighths of a turn (RR_worldUpdate): the limits between them.
+#define ANGLE_22 0.392      // 22.5 degrees
+#define ANGLE_67 1.177
+#define ANGLE_112 1.963
+#define ANGLE_157 2.749
 
 // Size of a file before its table.
 #define FILE_HEADER_SIZE(file, entry) (sizeof(file) - sizeof(entry))
@@ -61,9 +71,9 @@ typedef struct SceneryHdr {
 
 // The cells that a view needs.
 typedef struct CellList {
-    GridCell *cells[31];
-    s32 index[31];          // 0x7C, in g_grid_cells
-    s32 count;              // 0xF8
+    GridCell *cells[VIEW_CELLS_MAX];
+    s32 index[VIEW_CELLS_MAX];  // 0x7C, in g_grid_cells
+    s32 count;                  // 0xF8
 } CellList; // 0xFC
 
 extern TrackFile s_track_file_rom;  // cartridge addresses: the track file,
@@ -71,7 +81,7 @@ extern u8 s_models_rom;             // the models (scalar u8: see -G1 in tools/e
 extern u8 s_scenery_rom;            // and the scenery
 
 static s32 s_unused_800A7700 = 0;
-static u32 s_world_updates[4] = {0, 0, 0, 0};    // per view: updates done
+static u32 s_world_updates[MAX_PLAYERS] = {0, 0, 0, 0};    // per view: updates done
 static s32 s_model_count = 0;               // models in g_models
 static u16 s_cell_loading = 0;              // set: a cell is being loaded
 static f32 s_world_view_angle = 0.0f;       // direction the camera looks in
@@ -80,7 +90,7 @@ static s32 s_cells_beside = 2;
 static s32 s_unused_800A7728 = 4;
 static u16 s_draw_collision = 0;            // set: draw the cells from their collision triangles
 
-static Mtx *s_cell_mtxs[2][4];              // cell matrices: buffer, view
+static Mtx *s_cell_mtxs[2][MAX_PLAYERS];              // cell matrices: buffer, view
 static u16 s_in_cell_mtx;
 static Gfx *s_cell_lists[CELL_LISTS];
 static Vec3f s_world_origin;                // middle of the camera's cell
@@ -90,7 +100,7 @@ static s32 s_shared_texture_count;
 static u16 s_cell_waiting;                  // set while waiting for a cell to load
 static TrackFile *s_track_file;
 static SceneryFile *s_scenery_file;
-static CellList s_view_cells[PHASES][4];
+static CellList s_view_cells[PHASES][MAX_PLAYERS];
 static s32 s_cell_mtx_view;                 // view and matrix buffer being drawn
 static s32 s_cell_mtx_buffer;
 static TrackFile *s_track_file_base;
@@ -105,7 +115,7 @@ s32 g_grid_width;
 s32 g_grid_sub_shift;
 s32 g_cell_size;
 s32 g_world_size;
-CacheEnt g_models[768];
+CacheEnt g_models[MODEL_MAX];
 SharedTexture *g_shared_textures;
 
 void RR_cellDrawDirect(GridCellData *data);
@@ -115,12 +125,13 @@ void RR_cellSceneryDraw(f32 x, f32 y, f32 scene_x, f32 scene_y);
 void RR_cellListMake(GridCell *cell);
 void RR_cellMatrixSet(GridCell *cell);
 
+// Empty, called once by RR_worldInit.
 void RR_worldInitHook(void) {
 }
 
 // Loads the track file's table of textures and cells.
 void RR_worldInit(void) {
-    FileEntry *e;
+    FileEntry *entries;
     s32 i;
     s32 j;
 
@@ -137,29 +148,33 @@ void RR_worldInit(void) {
     g_grid_sub_shift = s_track_file->sub_shift;
     RR_heapFree(HEAP_GENERAL, s_track_file);
     RR_loadAlloc(&s_track_file, HEAP_GENERAL,
-                  (s_shared_texture_count + g_grid_width * g_grid_width) * sizeof(FileEntry) + FILE_HEADER_SIZE(TrackFile, FileEntry),
-                  (u32)&s_track_file_rom);
+                 (s_shared_texture_count + g_grid_width * g_grid_width) * sizeof(FileEntry) +
+                     FILE_HEADER_SIZE(TrackFile, FileEntry),
+                 (u32)&s_track_file_rom);
     s_track_file_base = s_track_file;
-    e = s_track_file->entries;
+    // The textures' entries, then the cells'.
+    entries = s_track_file->entries;
     g_grid_cells = RR_heapAlloc(HEAP_GENERAL, g_grid_width * g_grid_width * sizeof(GridCell));
     g_shared_textures = RR_heapAlloc(HEAP_GENERAL, s_shared_texture_count * sizeof(SharedTexture));
     for (i = 0; i < s_shared_texture_count; i++) {
         g_shared_textures[i].ptr = NULL;
         g_shared_textures[i].state = LOAD_STATE_FREE;
-        g_shared_textures[i].rom = (u8 *)&e[i] - (u8 *)s_track_file_base + e[i].offset + (u32)&s_track_file_rom;
-        g_shared_textures[i].size = e[i].size >> 3;
+        g_shared_textures[i].rom =
+            (u8 *)&entries[i] - (u8 *)s_track_file_base + entries[i].offset + (u32)&s_track_file_rom;
+        g_shared_textures[i].size = entries[i].size >> 3;
         g_shared_textures[i].time = 0;
     }
     for (i = 0; i < g_grid_width; i++) {
         for (j = 0; j < g_grid_width; j++) {
-            if (e[s_shared_texture_count + (i * g_grid_width + j)].offset != 0) {
+            if (entries[s_shared_texture_count + (i * g_grid_width + j)].offset != 0) {
                 g_grid_cells[i * g_grid_width + j].data = NULL;
                 g_grid_cells[i * g_grid_width + j].type = LOAD_STATE_FREE;
                 g_grid_cells[i * g_grid_width + j].list = -1;
                 g_grid_cells[i * g_grid_width + j].rom =
-                    (u8 *)&e[s_shared_texture_count + (i * g_grid_width + j)] - (u8 *)s_track_file_base +
-                    e[s_shared_texture_count + (i * g_grid_width + j)].offset + (u32)&s_track_file_rom;
-                g_grid_cells[i * g_grid_width + j].size = e[s_shared_texture_count + (i * g_grid_width + j)].size >> 3;
+                    (u8 *)&entries[s_shared_texture_count + (i * g_grid_width + j)] - (u8 *)s_track_file_base +
+                    entries[s_shared_texture_count + (i * g_grid_width + j)].offset + (u32)&s_track_file_rom;
+                g_grid_cells[i * g_grid_width + j].size =
+                    entries[s_shared_texture_count + (i * g_grid_width + j)].size >> 3;
             } else {
                 g_grid_cells[i * g_grid_width + j].data = NULL;
                 g_grid_cells[i * g_grid_width + j].type = LOAD_STATE_EMPTY;
@@ -169,8 +184,8 @@ void RR_worldInit(void) {
             }
         }
     }
-    for (i = 0; i < 4; i++) {
-        for (j = 0; j < 31; j++) {
+    for (i = 0; i < MAX_PLAYERS; i++) {
+        for (j = 0; j < VIEW_CELLS_MAX; j++) {
             s_view_cells[0][i].cells[j] = NULL;
             s_view_cells[1][i].cells[j] = NULL;
             s_view_cells[2][i].cells[j] = NULL;
@@ -181,7 +196,7 @@ void RR_worldInit(void) {
     }
     RR_worldInitHook();
     RR_heapFree(HEAP_GENERAL, s_track_file_base);
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < MAX_PLAYERS; i++) {
         s_cell_mtxs[0][i] = RR_heapAlloc(HEAP_GENERAL, CELL_LISTS * sizeof(Mtx));
         s_cell_mtxs[1][i] = RR_heapAlloc(HEAP_GENERAL, CELL_LISTS * sizeof(Mtx));
     }
@@ -190,23 +205,23 @@ void RR_worldInit(void) {
 // Loads the table of the roadside objects' models.
 void RR_sceneryModelsInit(void) {
     s32 i;
-    s32 n;
+    s32 count;
     s32 size;
-    FileEntry *e;
+    FileEntry *entries;
     ModelFile *file;
 
     file = s_model_file;
-    n = file->count;
-    s_model_count = n;
-    size = n * sizeof(FileEntry) + FILE_HEADER_SIZE(ModelFile, FileEntry);
+    count = file->count;
+    s_model_count = count;
+    size = count * sizeof(FileEntry) + FILE_HEADER_SIZE(ModelFile, FileEntry);
     RR_heapFree(HEAP_GENERAL, file);
     RR_loadAlloc(&s_model_file, HEAP_GENERAL, size, (u32)&s_models_rom);
     file = s_model_file;
-    e = file->entries;
-    for (i = 0; i < n; i++) {
+    entries = file->entries;
+    for (i = 0; i < count; i++) {
         g_models[i].ptr = NULL;
-        g_models[i].rom = (u8 *)&e[i] - (u8 *)file + e[i].offset + (u32)&s_models_rom;
-        g_models[i].size = e[i].size;
+        g_models[i].rom = (u8 *)&entries[i] - (u8 *)file + entries[i].offset + (u32)&s_models_rom;
+        g_models[i].size = entries[i].size;
         g_models[i].time = 0;
         s_model_nodes[i] = NULL;
     }
@@ -220,49 +235,49 @@ void RR_sceneryInit(void) {
     s32 *offsets;
     u32 i;
     u32 j;
-    s32 n;
-    u32 entry;              // cartridge address of offsets[n]
+    s32 index;
+    u32 entry;              // cartridge address of offsets[index]
 
     if (s_model_file != NULL) {
         RR_heapFree(HEAP_GENERAL, s_model_file);
     }
     RR_loadAlloc(&s_model_file, HEAP_GENERAL, FILE_HEADER_SIZE(ModelFile, FileEntry), (u32)&s_models_rom);
     RR_loadAlloc(&s_scenery_file, HEAP_GENERAL,
-                  g_grid_width * g_grid_width * sizeof(s32) + FILE_HEADER_SIZE(SceneryFile, s32),
-                  (u32)&s_scenery_rom);
+                 g_grid_width * g_grid_width * sizeof(s32) + FILE_HEADER_SIZE(SceneryFile, s32),
+                 (u32)&s_scenery_rom);
     RR_sceneryModelsInit();
     file = s_scenery_file;
     offsets = file->offsets;
     g_scenery_cells = RR_heapAlloc(HEAP_GENERAL, g_grid_width * g_grid_width * sizeof(SceneryCell));
     for (i = 0; i < g_grid_width; i++) {
         for (j = 0; j < g_grid_width; j++) {
-            n = j * g_grid_width + i;
-            if (offsets[n] != 0) {
-                g_scenery_cells[n].data = NULL;
-                g_scenery_cells[n].state = LOAD_STATE_FREE;
-                entry = (u32)((SceneryFile *)&s_scenery_rom)->offsets + n * sizeof(offsets[0]);
-                g_scenery_cells[n].rom = entry + offsets[n];
-                RR_loadAlloc(&hdr, HEAP_GENERAL, sizeof(SceneryHdr), g_scenery_cells[n].rom);
-                g_scenery_cells[n].size = hdr->size;
+            index = j * g_grid_width + i;
+            if (offsets[index] != 0) {
+                g_scenery_cells[index].data = NULL;
+                g_scenery_cells[index].state = LOAD_STATE_FREE;
+                entry = (u32)((SceneryFile *)&s_scenery_rom)->offsets + index * sizeof(offsets[0]);
+                g_scenery_cells[index].rom = entry + offsets[index];
+                RR_loadAlloc(&hdr, HEAP_GENERAL, sizeof(SceneryHdr), g_scenery_cells[index].rom);
+                g_scenery_cells[index].size = hdr->size;
                 RR_heapFree(HEAP_GENERAL, hdr);
             } else {
-                g_scenery_cells[n].data = NULL;
-                g_scenery_cells[n].state = LOAD_STATE_EMPTY;
-                g_scenery_cells[n].rom = 0;
-                g_scenery_cells[n].size = 0;
+                g_scenery_cells[index].data = NULL;
+                g_scenery_cells[index].state = LOAD_STATE_EMPTY;
+                g_scenery_cells[index].rom = 0;
+                g_scenery_cells[index].size = 0;
             }
         }
     }
     RR_heapFree(HEAP_GENERAL, file);
 }
 
-// Loads the scenery of cell i.
-void RR_cellSceneryLoad(s32 i) {
-    SceneryCell *c = &g_scenery_cells[i];
+// Loads the scenery of a cell; index: in g_scenery_cells.
+void RR_cellSceneryLoad(s32 index) {
+    SceneryCell *cell = &g_scenery_cells[index];
 
-    if (c->state == LOAD_STATE_FREE) {
-        RR_loadAlloc(&c->data, HEAP_SCENERY, c->size, c->rom);
-        c->state = LOAD_STATE_LOADED;
+    if (cell->state == LOAD_STATE_FREE) {
+        RR_loadAlloc(&cell->data, HEAP_SCENERY, cell->size, cell->rom);
+        cell->state = LOAD_STATE_LOADED;
     }
 }
 
@@ -419,15 +434,15 @@ void RR_cellTexturesFree(void) {
     }
 }
 
-// Index in g_models of model id of a group.
+// Index in g_models of a group's model.
 s32 RR_modelIndex(s32 group, s32 id) {
     s32 i;
-    s32 n = 0;
+    s32 first = 0;
 
     for (i = 0; i < group; i++) {
-        n += g_model_group_sizes[i];
+        first += g_model_group_sizes[i];
     }
-    return n + id;
+    return first + id;
 }
 
 // Forgets the models (a fifth of them each frame) that weren't drawn lately and that no listed cell's scenery uses.
@@ -441,7 +456,7 @@ void RR_worldModelsExpire(void) {
     s32 n;
     s32 count;
     SceneryBlock *block;
-    DfEnt *d;
+    DfEnt *def;
     CellList *list;
 
     for (i = frame - frame / 5 * 5; i < s_model_count; i += 5) {
@@ -461,8 +476,8 @@ void RR_worldModelsExpire(void) {
                         if (block != NULL) {
                             count = block->count;
                             for (n = 0; n < count; n++) {
-                                d = g_road_object_defs[block->items[n].kind];
-                                if (i == RR_modelIndex(d->model_group, d->model)) {
+                                def = g_road_object_defs[block->items[n].kind];
+                                if (i == RR_modelIndex(def->model_group, def->model)) {
                                     goto next;
                                 }
                             }
@@ -476,7 +491,7 @@ void RR_worldModelsExpire(void) {
             }
             RR_heapFree(HEAP_MODELS, g_models[i].ptr);
             g_models[i].ptr = NULL;
-            g_shared_textures[i].time = 0;     // the ROM does this: a texture's time, not the model's
+            g_shared_textures[i].time = 0;     // ROM quirk: a texture's time, not the model's
         }
     next:;
     }
@@ -484,15 +499,16 @@ void RR_worldModelsExpire(void) {
 
 // Finds the cell that at is in; makes at and eye count from its middle, which goes to out.
 void RR_worldSetOrigin(Vec3f *eye, Vec3f *at, Vec3f *out) {
-    f32 *x = &out->x;
-    f32 *y = &out->y;
+    f32 *out_x = &out->x;
+    f32 *out_y = &out->y;
 
-    RR_clampF(at->x, -31000.0f, 31000.0f);
-    RR_clampF(at->y, -31000.0f, 31000.0f);
+    // ROM quirk: the results aren't used, so nothing is clamped.
+    RR_clampF(at->x, -WORLD_EDGE, WORLD_EDGE);
+    RR_clampF(at->y, -WORLD_EDGE, WORLD_EDGE);
     s_view_cell_x = (at->x * 4.0f + ((g_grid_width * g_cell_size) >> 1)) / g_cell_size;
     s_view_cell_y = (at->y * 4.0f + ((g_grid_width * g_cell_size) >> 1)) / g_cell_size;
-    *x = s_view_cell_x * g_cell_size - ((g_grid_width * g_cell_size) >> 1) + (g_cell_size >> 1);
-    *y = s_view_cell_y * g_cell_size - ((g_grid_width * g_cell_size) >> 1) + (g_cell_size >> 1);
+    *out_x = s_view_cell_x * g_cell_size - ((g_grid_width * g_cell_size) >> 1) + (g_cell_size >> 1);
+    *out_y = s_view_cell_y * g_cell_size - ((g_grid_width * g_cell_size) >> 1) + (g_cell_size >> 1);
     out->z = 0.0f;
     RR_vec3Copy(out, &s_world_origin);
     RR_vec3Scale(out, out, 0.25f);
@@ -508,14 +524,14 @@ void RR_cellTexturesLoad(GridCellData *data) {
     s32 i;
     s32 j;
 
-    for (i = 0; i < 40; i++) {
+    for (i = 0; i < CELL_TEXTURE_WORDS; i++) {
         bits = &data->textures[i];
         if (bits != NULL) {
             for (j = 0; j < 32; j++) {
                 if ((1 << j) & *bits) {
                     if (tex[i * 32 + j].state == LOAD_STATE_FREE) {
                         RR_loadAlloc(&tex[i * 32 + j].ptr, HEAP_TEXTURES, tex[i * 32 + j].size * 8,
-                                      tex[i * 32 + j].rom);
+                                     tex[i * 32 + j].rom);
                         tex[i * 32 + j].state = LOAD_STATE_LOADED;
                     }
                 }
@@ -524,19 +540,19 @@ void RR_cellTexturesLoad(GridCellData *data) {
     }
 }
 
-// Loads the models of cell i's scenery.
-void RR_cellModelsLoad(s32 i) {
-    SceneryBlock *block = g_scenery_cells[i].data;
+// Loads the models of a cell's scenery; index: in g_scenery_cells.
+void RR_cellModelsLoad(s32 index) {
+    SceneryBlock *block = g_scenery_cells[index].data;
     s32 count;
     s32 n;
     s32 id;
-    DfEnt *d;
+    DfEnt *def;
 
     if (block != NULL) {
         count = block->count;
         for (n = 0; n < count; n++) {
-            d = g_road_object_defs[block->items[n].kind];
-            id = RR_modelIndex(d->model_group, d->model);
+            def = g_road_object_defs[block->items[n].kind];
+            id = RR_modelIndex(def->model_group, def->model);
             if (g_models[id].ptr == NULL) {
                 RR_loadAlloc(&g_models[id], HEAP_MODELS, g_models[id].size, g_models[id].rom);
             }
@@ -563,16 +579,16 @@ void RR_worldUpdate(s32 view) {
     s32 max_x;
     s32 max_y;
     s32 min_y;
-    s32 n;
+    s32 count;
     u32 frame;
     s32 behind;
     s32 beside;
     f32 angle;
-    f32 dist;
-    s32 far;
+    f32 far_dist;
+    s32 far;                // cells seen ahead
     s32 i;
     s32 j;
-    s32 drop;
+    s32 drop;               // the cell is forgotten
 
     min_x = 0;
     max_x = 0;
@@ -580,7 +596,7 @@ void RR_worldUpdate(s32 view) {
     min_y = 0;
     pick = -1;
     waited = 0;
-    n = 0;
+    count = 0;
     updates = s_world_updates[view];
     oldest = frame = g_frame_count;
     beside = s_cells_beside;
@@ -588,56 +604,57 @@ void RR_worldUpdate(s32 view) {
     old = &s_view_cells[(updates + 1) % PHASES][view];
     angle = s_world_view_angle;
     behind = s_cells_behind;
-    dist = RR_viewGetFarScaled(VIEW_BASIS_TRACK);
+    far_dist = RR_viewGetFarScaled(VIEW_BASIS_TRACK);
     s_world_updates[view]++;
-    if (dist >= 3000.0f) {
+    if (far_dist >= 3000.0f) {
         far = 4;
-    } else if (dist >= 2000.0f) {
+    } else if (far_dist >= 2000.0f) {
         far = 3;
     } else {
         far = 1;
-        if (dist >= 1000.0f) {
+        if (far_dist >= 1000.0f) {
             far = 2;
         }
         beside = 1;
     }
+    // The cells around the camera's: far ahead, behind and beside of the way it looks.
     if (far != beside) {
-        if (angle > -0.392 && angle <= 0.392) {
+        if (angle > -ANGLE_22 && angle <= ANGLE_22) {
             min_x = -beside;
             max_x = beside;
             max_y = far;
             min_y = -behind;
-        } else if (angle > 0.392 && angle <= 1.177) {
+        } else if (angle > ANGLE_22 && angle <= ANGLE_67) {
             min_x = -behind;
             max_x = far - 1;
             max_y = far - 1;
             min_y = -behind;
-        } else if (angle > 1.177 && angle <= 1.963) {
+        } else if (angle > ANGLE_67 && angle <= ANGLE_112) {
             min_x = -behind;
             max_x = far;
             max_y = beside;
             min_y = -beside;
-        } else if (angle > 1.963 && angle <= 2.749) {
+        } else if (angle > ANGLE_112 && angle <= ANGLE_157) {
             min_x = -behind;
             max_x = far - 1;
             max_y = behind;
             min_y = -far + 1;
-        } else if (angle > 2.749 || angle <= -2.749) {
+        } else if (angle > ANGLE_157 || angle <= -ANGLE_157) {
             min_x = -beside;
             max_x = beside;
             max_y = behind;
             min_y = -far;
-        } else if (angle <= -0.392 && angle > -1.177) {
+        } else if (angle <= -ANGLE_22 && angle > -ANGLE_67) {
             min_x = -far + 1;
             max_x = behind;
             max_y = far - 1;
             min_y = -behind;
-        } else if (angle <= -1.177 && angle > -1.963) {
+        } else if (angle <= -ANGLE_67 && angle > -ANGLE_112) {
             min_x = -far;
             max_x = behind;
             max_y = beside;
             min_y = -beside;
-        } else if (angle <= -1.963 && angle > -2.749) {
+        } else if (angle <= -ANGLE_112 && angle > -ANGLE_157) {
             min_x = -far + 1;
             max_x = behind;
             max_y = behind;
@@ -649,20 +666,22 @@ void RR_worldUpdate(s32 view) {
         max_y = 1;
         min_y = -1;
     }
+    // Lists them.
     s_view_cells_now = cur;
     index = cur->index;
     for (i = min_x; i < max_x + 1; i++) {
         for (j = min_y; j < max_y + 1; j++) {
-            index[n] = (s_view_cell_x + i) * g_grid_width + (s_view_cell_y + j);
-            if (index[n] < 0) {
-                index[n] = 0;
+            index[count] = (s_view_cell_x + i) * g_grid_width + (s_view_cell_y + j);
+            if (index[count] < 0) {
+                index[count] = 0;
             }
-            cur->cells[n] = &g_grid_cells[index[n]];
-            cur->cells[n]->time = frame;
-            n++;
+            cur->cells[count] = &g_grid_cells[index[count]];
+            cur->cells[count]->time = frame;
+            count++;
         }
     }
-    cur->count = n;
+    cur->count = count;
+    // The oldest list: forgets the cells that nobody has listed for more than a frame.
     for (i = 0; i < old->count; i++) {
         drop = 0;
         if (old->cells[i]->type == LOAD_STATE_LOADED && old->cells[i]->time < frame - 1) {
@@ -681,7 +700,7 @@ void RR_worldUpdate(s32 view) {
             } else if (old->cells[i]->time == frame - 1) {
                 osRecvMesg(&g_load_async_done_queue, NULL, OS_MESG_BLOCK);
                 s_cell_loading = 0;
-                // The ROM does this: the numbers come from the new list, the cells from the old one.
+                // ROM quirk: the numbers come from the new list, the cells from the old one.
                 RR_cellSceneryLoad(index[i]);
                 RR_cellModelsLoad(index[i]);
                 RR_cellTexturesLoad(old->cells[i]->data);
@@ -707,7 +726,8 @@ void RR_worldUpdate(s32 view) {
             }
         }
     }
-    for (i = 0; i < n; i++) {
+    // The new list: finishes the cell that has arrived and picks the one that has waited longest.
+    for (i = 0; i < count; i++) {
         if (cur->cells[i]->type == LOAD_STATE_FREE) {
             cur->cells[i]->time = frame;
             cur->cells[i]->type = LOAD_STATE_WANTED;
@@ -731,6 +751,7 @@ void RR_worldUpdate(s32 view) {
             }
         }
     }
+    // Starts loading it, one at a time.
     s_cell_loading &= waited;
     if (!s_cell_loading && pick != -1) {
         s_cell_loading = 1;
@@ -747,7 +768,7 @@ void RR_worldLoadAround(s32 view, f32 x, f32 y, u16 textures, u16 scenery) {
     CellList *old;
     s32 *index;
     u32 frame = g_frame_count;
-    s32 n = 0;
+    s32 count = 0;
     s32 half;
     s32 cx;
     s32 cy;
@@ -762,21 +783,22 @@ void RR_worldLoadAround(s32 view, f32 x, f32 y, u16 textures, u16 scenery) {
     half = (g_grid_width * g_cell_size) >> 1;
     cx = (x * 4.0f + half) / g_cell_size;
     cy = (y * 4.0f + half) / g_cell_size;
+    // ROM quirk: the results aren't used, so nothing is clamped.
     RR_clampI(cx, 3, 66);
     RR_clampI(cy, 3, 66);
     s_view_cells_now = cur;
     for (i = -1; i < 2; i++) {
         for (j = -1; j < 2; j++) {
-            index[n] = (cx + i) * g_grid_width + (cy + j);
-            if (index[n] < 0) {
-                index[n] = 0;
+            index[count] = (cx + i) * g_grid_width + (cy + j);
+            if (index[count] < 0) {
+                index[count] = 0;
             }
-            cur->cells[n] = &g_grid_cells[index[n]];
-            cur->cells[n]->time = frame;
-            n++;
+            cur->cells[count] = &g_grid_cells[index[count]];
+            cur->cells[count]->time = frame;
+            count++;
         }
     }
-    cur->count = n;
+    cur->count = count;
     for (i = 0; i < old->count; i++) {
         drop = 0;
         if (old->cells[i]->type == LOAD_STATE_LOADED) {
@@ -808,7 +830,7 @@ void RR_worldLoadAround(s32 view, f32 x, f32 y, u16 textures, u16 scenery) {
         }
     }
     RR_cellTexturesFree();
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < count; i++) {
         if (cur->cells[i]->type == LOAD_STATE_FREE) {
             cur->cells[i]->time = frame;
             cur->cells[i]->type = LOAD_STATE_WANTED;
@@ -877,7 +899,7 @@ void RR_worldDraw(s32 view) {
     }
 }
 
-// Draws the current view's cells without their display lists.
+// Draws the current view's cells without their display lists; nothing calls it.
 void RR_worldDrawDirect(void) {
     CellList *list = s_view_cells_now;
     s32 count = list->count;
@@ -903,7 +925,7 @@ void RR_worldDrawDirect(void) {
 // Draws a cell without its display list.
 void RR_cellDrawDirect(GridCellData *arg) {
     GridCellData *data = arg;
-    f32 mf[4][4];
+    f32 matrix[4][4];
     Mtx mtx;
     s32 count;
     s32 i;
@@ -912,13 +934,13 @@ void RR_cellDrawDirect(GridCellData *arg) {
     GridPart *part;
 
     if (data->type == NODE_TYPE_WORLD_CHUNK) {
-        RR_quatToMatrix(&data->rot, &data->pos, mf);
-        mf[2][0] *= 0.5f;
-        mf[2][1] *= 0.5f;
-        mf[2][2] *= 0.5f;
-        mf[2][3] *= 0.5f;
+        RR_quatToMatrix(&data->rot, &data->pos, matrix);
+        matrix[2][0] *= 0.5f;
+        matrix[2][1] *= 0.5f;
+        matrix[2][2] *= 0.5f;
+        matrix[2][3] *= 0.5f;
         s_in_cell_mtx = 1;
-        RR_mtxF2L(mf, &mtx);
+        RR_mtxF2L(matrix, &mtx);
         s_in_cell_mtx = 0;
         RR_mtxLoad(&mtx);
         count = data->part_count;
@@ -943,7 +965,7 @@ void RR_cellPartDraw(GridPart *part, u32 flags) {
     Gfx *gfx;
     Mesh *mesh;
     s32 i;
-    s32 n;
+    s32 tris_left;
     u16 *tri;
     Gfx *end;
 
@@ -953,19 +975,19 @@ void RR_cellPartDraw(GridPart *part, u32 flags) {
     gfx = g_gfx_head;
     mesh = part->meshes;
     for (i = part->count; i > 0; i--) {
-        n = mesh->tri_count;
+        tris_left = mesh->tri_count;
         tri = (u16 *)((Mesh *)((u8 *)mesh + mesh->vtx_size))->vtx;
         gSPVertex(gfx++, mesh->vtx, mesh->vtx_count, 0);
-        g_tris_drawn += n;
-        if (n & 1) {
-            gfx->w0 = TRI(0x05000000, *tri);
-            n--;
+        g_tris_drawn += tris_left;
+        if (tris_left & 1) {
+            gfx->w0 = TRI(G_TRI1, *tri);
+            tris_left--;
             tri++;
             gfx++;
         }
-        end = gfx + (n >> 1);
+        end = gfx + (tris_left >> 1);
         while (gfx != end) {
-            gfx->w0 = TRI(0x06000000, tri[0]);
+            gfx->w0 = TRI(G_TRI2, tri[0]);
             gfx->w1 = TRI(0, tri[1]);
             tri += 2;
             gfx++;
@@ -981,12 +1003,12 @@ void RR_cellDrawCollision(GridBlock *block, GridCellData *data) {
     GridItem *item;
     TriGroup *group;
     u16 *tri;
-    u16 *offs;
+    u16 *offsets;
     Vtx *vtx;
     Gfx *end;
     u32 i;
     u32 j;
-    u32 n;
+    u32 tris_left;
     u32 odd;
     u32 count;
     u32 group_count;
@@ -1001,26 +1023,26 @@ void RR_cellDrawCollision(GridBlock *block, GridCellData *data) {
         g_combine_mode = COMBINE_MODE_COLLISION;
     }
     count = block->count;
-    offs = block->offsets;
+    offsets = block->offsets;
     for (i = 0; i < count; i++) {
-        item = (GridItem *)((u8 *)block + offs[i]);
+        item = (GridItem *)((u8 *)block + offsets[i]);
         group_count = item->count;
         group = (TriGroup *)(item + 1);
         for (j = 0; j < group_count; j++) {
-            n = group->count;
+            tris_left = group->count;
             vtx = (Vtx *)((u8 *)data + group->vtx_offset);
             gSPVertex(gfx++, vtx, 32, 0);
             tri = group->tris;
-            odd = n & 1;
+            odd = tris_left & 1;
             if (odd) {
-                gfx->w0 = TRI(0x05000000, *tri);
-                n--;
+                gfx->w0 = TRI(G_TRI1, *tri);
+                tris_left--;
                 tri++;
                 gfx++;
             }
-            end = gfx + (n >> 1);
+            end = gfx + (tris_left >> 1);
             while (gfx != end) {
-                gfx->w0 = TRI(0x06000000, tri[0]);
+                gfx->w0 = TRI(G_TRI2, tri[0]);
                 gfx->w1 = TRI(0, tri[1]);
                 tri += 2;
                 gfx++;
@@ -1039,30 +1061,30 @@ void RR_cellSceneryDraw(f32 x, f32 y, f32 scene_x, f32 scene_y) {
     SceneryBlock *block = g_scenery_cells[cx * g_grid_width + cy].data;
     SceneryList *list;
     SceneryItem *item;
-    DfEnt *d;
+    DfEnt *def;
     Node *node;
-    u16 *sub;
-    u16 *p;
+    u16 *square;
+    u16 *item_offset;
     s32 i;
     s32 j;
-    s32 id;
+    s32 model;
 
     if (block != NULL) {
-        sub = block->lists;
-        for (i = 0; i < 64; i++, sub++) {
-            if (*sub != 0) {
-                list = (SceneryList *)((u8 *)sub + *sub);
-                p = list->items;
-                for (j = 0; j < list->draw_count; j++, p++) {
-                    item = (SceneryItem *)((u8 *)p - *p);
-                    d = g_road_object_defs[item->kind];
-                    id = RR_modelIndex(d->model_group, d->model);
-                    if (g_frame_count > g_models[id].time) {
-                        g_models[id].time = g_frame_count;
+        square = block->lists;
+        for (i = 0; i < 64; i++, square++) {
+            if (*square != 0) {
+                list = (SceneryList *)((u8 *)square + *square);
+                item_offset = list->items;
+                for (j = 0; j < list->draw_count; j++, item_offset++) {
+                    item = (SceneryItem *)((u8 *)item_offset - *item_offset);
+                    def = g_road_object_defs[item->kind];
+                    model = RR_modelIndex(def->model_group, def->model);
+                    if (g_frame_count > g_models[model].time) {
+                        g_models[model].time = g_frame_count;
                     }
-                    node = s_model_nodes[id];
+                    node = s_model_nodes[model];
                     if (node != NULL) {
-                        if (d->model_group == MODEL_GROUP_TREES) {
+                        if (def->model_group == MODEL_GROUP_TREES) {
                             RR_nodeToSceneFacing(node, &item->pos, &item->rot, VIEW_BASIS_FAR);
                         } else {
                             RR_nodeToScene(node, &item->pos, &item->rot, VIEW_BASIS_FAR);
@@ -1071,12 +1093,12 @@ void RR_cellSceneryDraw(f32 x, f32 y, f32 scene_x, f32 scene_y) {
                             RR_modelDraw(node, 0);
                         }
                     } else {
-                        if (g_models[id].ptr == NULL) {
-                            RR_loadAlloc(&g_models[id], HEAP_MODELS, g_models[id].size, g_models[id].rom);
+                        if (g_models[model].ptr == NULL) {
+                            RR_loadAlloc(&g_models[model], HEAP_MODELS, g_models[model].size, g_models[model].rom);
                         }
-                        if (s_model_nodes[id] == NULL) {
-                            s_model_nodes[id] = RR_nodeListBuild(
-                                (ModelObj *)((u8 *)g_models[id].ptr + g_models[id].ptr->tree * 8));
+                        if (s_model_nodes[model] == NULL) {
+                            s_model_nodes[model] = RR_nodeListBuild(
+                                (ModelObj *)((u8 *)g_models[model].ptr + g_models[model].ptr->tree * 8));
                         }
                     }
                 }
@@ -1089,7 +1111,7 @@ void RR_cellSceneryDraw(f32 x, f32 y, f32 scene_x, f32 scene_y) {
 void RR_cellPartMeasure(GridPart *part, u32 flags, Gfx **gfx, s16 *count) {
     Mesh *mesh;
     s32 i;
-    s32 n;
+    s32 tris_left;
     u16 *tri;
     Gfx *end;
 
@@ -1097,19 +1119,19 @@ void RR_cellPartMeasure(GridPart *part, u32 flags, Gfx **gfx, s16 *count) {
     RR_textureSetMeasure((N64Polyset *)part, flags | TEXTURE_FROM_SHARED, NULL, gfx, count);
     mesh = part->meshes;
     for (i = part->count; i > 0; i--) {
-        n = mesh->tri_count;
+        tris_left = mesh->tri_count;
         tri = (u16 *)((Mesh *)((u8 *)mesh + mesh->vtx_size))->vtx;
         gSPVertex((*gfx)++, mesh->vtx, mesh->vtx_count, 0);
-        g_tris_drawn += n;
-        if (n & 1) {
-            (*gfx)->w0 = TRI(0x05000000, *tri);
-            n--;
+        g_tris_drawn += tris_left;
+        if (tris_left & 1) {
+            (*gfx)->w0 = TRI(G_TRI1, *tri);
+            tris_left--;
             tri++;
             (*gfx)++;
         }
-        end = *gfx + (n >> 1);
+        end = *gfx + (tris_left >> 1);
         while (*gfx != end) {
-            (*gfx)->w0 = TRI(0x06000000, tri[0]);
+            (*gfx)->w0 = TRI(G_TRI2, tri[0]);
             (*gfx)->w1 = TRI(0, tri[1]);
             tri += 2;
             (*gfx)++;
@@ -1153,25 +1175,25 @@ s32 RR_cellListMeasure(GridCellData *data, s32 *mtx_count, s16 *tex_count) {
 // Sets up the object's texture (or none) in the list. As RR_textureSetBuild, but the texture is loaded from
 // its own address.
 void RR_cellTextureSet(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx) {
-    Texture *t = NULL;
+    Texture *found = NULL;
     s8 masks;
     s8 maskt;
     u8 *texels;
 
-    if (RR_textureFind(obj, flags, tex, &t)) {
-        texels = t->texels;
-        RR_textureSetCombine(t, gfx, flags);
+    if (RR_textureFind(obj, flags, tex, &found)) {
+        texels = found->texels;
+        RR_textureSetCombine(found, gfx, flags);
         if (texels != g_texture_loaded) {
             gDPPipeSync((*gfx)++);
-            if (!(t->flags & TEXTURE_FLAG_ANIMATED)) {
+            if (!(found->flags & TEXTURE_FLAG_ANIMATED)) {
                 g_texture_loaded = texels;
             }
-            gSPTexture((*gfx)++, 0x8000, 0x8000, 2);
-            RR_textureMasks(t, &masks, &maskt);
-            RR_textureLoad(t, texels, gfx, masks, maskt);
+            gSPTexture((*gfx)++, 0x8000, 0x8000, G_ON);
+            RR_textureMasks(found, &masks, &maskt);
+            RR_textureLoad(found, texels, gfx, masks, maskt);
         }
     } else {
-        gSPTexture((*gfx)++, 0, 0, 0);
+        gSPTexture((*gfx)++, 0, 0, G_OFF);
         SET_COMBINE_UNTEXTURED((*gfx)++);
     }
 }
@@ -1180,7 +1202,7 @@ void RR_cellTextureSet(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx) {
 void RR_cellPartBuild(GridPart *part, u32 flags, Gfx **gfx) {
     Mesh *mesh;
     s32 i;
-    s32 n;
+    s32 tris_left;
     u16 *tri;
     Gfx *end;
 
@@ -1188,19 +1210,19 @@ void RR_cellPartBuild(GridPart *part, u32 flags, Gfx **gfx) {
     RR_cellTextureSet((N64Polyset *)part, flags | TEXTURE_FROM_SHARED, NULL, gfx);
     mesh = part->meshes;
     for (i = part->count; i > 0; i--) {
-        n = mesh->tri_count;
+        tris_left = mesh->tri_count;
         tri = (u16 *)((Mesh *)((u8 *)mesh + mesh->vtx_size))->vtx;
         gSPVertex((*gfx)++, mesh->vtx, mesh->vtx_count, 0);
-        g_tris_drawn += n;
-        if (n & 1) {
-            (*gfx)->w0 = TRI(0x05000000, *tri);
-            n--;
+        g_tris_drawn += tris_left;
+        if (tris_left & 1) {
+            (*gfx)->w0 = TRI(G_TRI1, *tri);
+            tris_left--;
             tri++;
             (*gfx)++;
         }
-        end = *gfx + (n >> 1);
+        end = *gfx + (tris_left >> 1);
         while (*gfx != end) {
-            (*gfx)->w0 = TRI(0x06000000, tri[0]);
+            (*gfx)->w0 = TRI(G_TRI2, tri[0]);
             (*gfx)->w1 = TRI(0, tri[1]);
             tri += 2;
             (*gfx)++;
@@ -1221,7 +1243,8 @@ void RR_cellListBuild(GridCellData *data, Gfx *gfx, s32 list) {
     g_combine_mode = COMBINE_MODE_NONE;
     g_texture_loaded = NULL;
     if (data->type == NODE_TYPE_WORLD_CHUNK) {
-        gSPMatrixSeg(gfx++, SEG_ADDR(5) + slot * sizeof(Mtx), G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+        gSPMatrixSeg(gfx++, SEG_ADDR(SEGMENT_MATRICES) + slot * sizeof(Mtx),
+                     G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
         count = data->part_count;
         refs = data->parts;
         for (i = 0; i < count; i++) {
@@ -1259,14 +1282,14 @@ void RR_cellListMake(GridCell *cell) {
 
 // Writes the cell's matrix for the view being drawn.
 void RR_cellMatrixSet(GridCell *cell) {
-    f32 mf[4][4];
+    f32 matrix[4][4];
     GridCellData *data = cell->data;
     Mtx *mtx = &s_cell_mtxs[s_cell_mtx_buffer][s_cell_mtx_view][cell->list];
 
-    RR_quatToMatrix(&data->rot, &data->pos, mf);
-    mf[2][0] *= 0.5f;
-    mf[2][1] *= 0.5f;
-    mf[2][2] *= 0.5f;
-    mf[2][3] *= 0.5f;
-    RR_mtxF2L(mf, mtx);
+    RR_quatToMatrix(&data->rot, &data->pos, matrix);
+    matrix[2][0] *= 0.5f;
+    matrix[2][1] *= 0.5f;
+    matrix[2][2] *= 0.5f;
+    matrix[2][3] *= 0.5f;
+    RR_mtxF2L(matrix, mtx);
 }

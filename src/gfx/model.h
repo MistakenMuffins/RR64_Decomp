@@ -12,9 +12,10 @@ typedef struct Xform {
     s32 count;              // entries in the buffer this one belongs to
 } Xform; // 0x20
 
-// An object of a model file's tree; what follows depends on the type (N64Group and N64Entity below, N64Shape in node.c).
+// An object of a model file's tree; what follows depends on the type (N64Group and N64Entity below,
+// N64Shape in node.c).
 typedef struct ModelObj {
-    u32 type;
+    u32 type;               // NODE_TYPE_ number
 } ModelObj;
 
 // Relative link to a child object; resolved to a pointer while walking.
@@ -59,7 +60,7 @@ typedef struct Texture {
     u8 pad0[0x20];
     u16 frame_count;        // 0x20
     u8 pad22[2];
-    u16 flags;              // 0x24, 0x8000: intensity (else a palette, if it has one), 4: animated
+    u16 flags;              // 0x24, TEXTURE_FLAG_ bits
     u16 palette;            // 0x26, from the texels
     f32 frame_time;         // 0x28
     u32 width;              // 0x2C
@@ -76,7 +77,7 @@ typedef struct SharedTexture {
     Texture *ptr;
     u32 rom;
     u32 time;               // frame it was last drawn in
-    u16 state;              // 1: may be loaded, 5: loaded
+    u16 state;              // LOAD_STATE_FREE or LOAD_STATE_LOADED
     u16 size;               // in 8-byte units
 } SharedTexture; // 0x10
 
@@ -102,12 +103,12 @@ typedef struct Mesh {
     Vtx vtx[1];             // 0x8
 } Mesh;
 
-// A piece of a model with one texture (type 0x10): meshes, each with its vertices and triangles.
+// A piece of a model with one texture (NODE_TYPE_POLYSET): meshes, each with its vertices and triangles.
 typedef struct N64Polyset {
     u32 type;
     u8 pad4[8];
     u16 count;              // 0xC, meshes
-    u16 texture;            // 0xE, 8-byte units before this object; 0xFFFF: none
+    u16 texture;            // 0xE, 8-byte units before this object; TEXTURE_NONE: none
     u8 pad10[2];
     u16 texture_slot;       // 0x12, index in the shared textures
     u8 pad14[0x14];
@@ -118,10 +119,10 @@ typedef struct N64Polyset {
 typedef struct Node {
     s16 next_same_depth;    // depth while building, then link to the next node of that depth
     s16 next_group;         // link to the next N64Group (RR_nodeListBuildB: to the next wheel)
-    u16 type;
+    u16 type;               // NODE_TYPE_ number
     s16 prev;
     s16 next;
-    u16 flags;              // bit 0 of a model's first node: hidden (not drawn, LOD not updated)
+    u16 flags;              // NODE_FLAG_ bits
     Xform *xform;
     void *texture;
     ModelObj *data;         // the object this node came from
@@ -131,7 +132,7 @@ typedef struct InstBuf {
     Mtx *mtx[2];            // per frame buffer
 } InstBuf;
 
-// What an instance shows: by type, 1 bike, 2 rider, 3 prop, 4 vehicle, 5 and 7 link.
+// What an instance shows, by its INST_TYPE_: bike, rider, prop, vehicle (traffic); SIGN and PICKUP: link.
 typedef union InstOwner {
     struct Bike *bike;
     struct Rider *rider;
@@ -140,26 +141,29 @@ typedef union InstOwner {
     struct Link *link;
 } InstOwner;
 
+#define LOD_COUNT 3             // levels of detail, 0 is the best
+
 // A model instance (inst.c).
 typedef struct Inst {
-    s32 type;
+    s32 type;               // INST_TYPE_ number
     InstOwner owner;
-    f32 lod_dist[4];        // 0x08, per view
+    f32 lod_dist[MAX_PLAYERS];  // 0x08, per view: distance from the camera, squared
     Vec4f unused;           // always 0, never read
     Node *model;            // 0x28, lods[lod]
-    Node *lods[3];          // 0x2C
+    Node *lods[LOD_COUNT];          // 0x2C
     struct Inst *prev;      // 0x38
     struct Inst *next;      // 0x3C
-    s32 index;              // by type: 1, 2 racer, 3 prop, 4 model in g_models, 5 g_road_object_defs, 7 pickup's kind
+    s32 index;              // BIKE, RIDER: racer, PROP: prop, TRAFFIC: in g_models, SIGN: in g_road_object_defs,
+                            // PICKUP: its kind
     u16 lod;                // 0x44
     u16 prev_lod;           // 0x46
     u16 shared;             // 0x48, set: list isn't ours to free
-    s16 tex_count[3];       // per LOD: textures its display list uses
-    Gfx *list[3];           // per LOD: its display list
-    InstBuf mtx_bufs[4];    // per view: its matrices
-    Texture *textures[3][8]; // per LOD: those textures
-    u8 *texels[3][8];       // and their texels
-    Gfx *list_end[3];       // per LOD: the display list's end command
+    s16 tex_count[LOD_COUNT];       // per LOD: textures its display list uses
+    Gfx *list[LOD_COUNT];           // per LOD: its display list
+    InstBuf mtx_bufs[MAX_PLAYERS]; // per view: its matrices
+    Texture *textures[LOD_COUNT][8]; // per LOD: those textures
+    u8 *texels[LOD_COUNT][8];       // and their texels
+    Gfx *list_end[LOD_COUNT];       // per LOD: the display list's end command
 } Inst; // 0x148
 
 // Squared distances that pick the level of detail (inst.c).
@@ -171,7 +175,7 @@ typedef struct LodDists {
 typedef char Node_size_check[(sizeof(Node) == 0x18) ? 1 : -1];
 typedef char Inst_size_check[(sizeof(Inst) == 0x148) ? 1 : -1];
 
-// Drawing (model_draw.c).
+// Drawing (model_draw.c). flags: TEXTURE_ bits.
 extern s32 g_tris_drawn;
 extern u16 g_untextured_hidden;
 extern u8 *g_texture_loaded;    // texels loaded last
@@ -193,6 +197,7 @@ extern s32 g_combine_mode;      // set last: COMBINE_MODE_
     } else {                                                                \
         SET_COMBINE(pkt, COMBINE_MODE_SHADE, G_CC_SHADE, G_RM_ZB_OPA_SURF2) \
     }
+
 extern Mtx g_ortho_proj_mtx;
 extern Mtx g_ortho_look_mtx;
 
@@ -216,6 +221,6 @@ void RR_textureMasks(Texture *tex, s8 *masks, s8 *maskt);
 void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth);
 void RR_boneAnimBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth);
 void RR_lodBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out);
-void RR_objectBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out, s32 *n);
+void RR_objectBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out, s32 *out_count);
 
 #endif

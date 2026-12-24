@@ -11,7 +11,7 @@
 
 s32 g_shop_cursor = 0;
 s32 g_shop_bike_shown = 0;
-s32 g_shop_bike_counts[15] = {
+s32 g_shop_bike_counts[LEVEL_COUNT] = {
     4, 4, 4, 4, 4, 1, 2, 1,     // LEVEL_1 to LEVEL_COP_MODE
     4, 4, 4, 4, 4, 1, 2,        // the arenas
 };
@@ -88,7 +88,7 @@ static BikeForSale s_shop_cop_mode[1] = {
     {0, BIKE_KIND_POLICE_LAST},
 };
 
-BikeForSale *g_shop_bikes[15] = {
+BikeForSale *g_shop_bikes[LEVEL_COUNT] = {
     // LEVEL_1 to LEVEL_COP_MODE
     s_shop_level_1, s_shop_level_2, s_shop_level_3, s_shop_level_4, s_shop_level_5,
     s_shop_scooter, s_shop_insanity, s_shop_cop_mode,
@@ -104,9 +104,9 @@ void RR_gangShopPost(void) {
 void RR_bikeShopPost(void) {
 }
 
-// The next level's bikes, with the player's own skin.
+// GAME_STATE_BIKE_SHOP: the next level's bikes, with the player's own skin.
 void RR_bikeShopEnter(void) {
-    s32 on;
+    s32 on;         // the 1 in a variable of its own is on purpose: it is what matches
 
     RR_screenReset();
     on = 1;
@@ -119,6 +119,7 @@ void RR_bikeShopEnter(void) {
     g_racer_bikes[0] = g_picked_bikes[0] = g_shop_bike.bike;
 }
 
+// GAME_STATE_GANG_SHOP: this level's bikes, for a new player.
 void RR_gangShopEnter(void) {
     RR_screenReset();
     g_shop_cursor = 0;

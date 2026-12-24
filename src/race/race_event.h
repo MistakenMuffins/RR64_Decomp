@@ -5,18 +5,18 @@
 #include "common.h"
 #include "physics/bike.h"
 
-void RR_racerEventsClear(RacerEvents *e);
-void RR_racerEventAdd(RacerEvents *e, s32 event, char *name, s32 n);    // counts an event
-void RR_racerEventRaise(RacerEvents *e, s32 event, s32 n);              // raises an event's count to n
-void RR_eventMessageOn(RacerEvents *e, s32 view);
-void RR_eventMessageDraw(EventMessage *p);
-void RR_hitInfoClear(HitInfo *p);
-void RR_hitInfoTick(HitInfo *p);
-void RR_racerCrashCount(Racer *r);
+void RR_racerEventsClear(RacerEvents *events);
+void RR_racerEventAdd(RacerEvents *events, s32 event, char *name, s32 value);    // value: see RR_eventMessageSet
+void RR_racerEventRaise(RacerEvents *events, s32 event, s32 count);              // raises an event's count to count
+void RR_eventMessageOn(RacerEvents *events, s32 view);
+void RR_eventMessageDraw(EventMessage *msg);
+void RR_hitInfoClear(HitInfo *blame);
+void RR_hitInfoTick(HitInfo *blame);
+void RR_racerCrashCount(Racer *racer);
 
 // The scores of the game modes.
-void RR_scoreKnockout(Racer *a, Racer *b);
-void RR_scorePedHit(Racer *r);
-void RR_tagPass(Racer *a, Racer *b);    // a passes "it" on to b
+void RR_scoreKnockout(Racer *hitter, Racer *victim);
+void RR_scorePedHit(Racer *racer);
+void RR_tagPass(Racer *from, Racer *to);    // one passes "it" on to another
 
 #endif

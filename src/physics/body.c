@@ -10,8 +10,8 @@
 PhysTune g_physics = {
     20.0f, 14.0f,   // gravity, air_gravity
     3.25f, 0.225f,  // drag, drag_sq
-    // grip_friction and slide_friction. Of the kinds, 1 is riders and props, 2 - 6 are tires (better ones at higher
-    // levels, s_tire_kind in bike.c), 7 is bikes, vehicles and weapons.
+    // grip_friction and slide_friction, by FRICTION_KIND_. 2 - 6 are tires, better ones at higher levels (s_tire_kind
+    // in bike.c).
     {0.8f, 1.0f, 1.05f, 1.1f, 1.2f, 1.275f, 1.35f, 0.65f},
     {0.5f, 0.6f, 0.7f, 0.76f, 0.82f, 0.88f, 0.94f, 0.5f},
 };
@@ -56,57 +56,64 @@ u16 g_item_sprites[PICKUP_CHAIN + 1] = {
     UI_SPRITE_PICKUP_CHAIN,
 };
 
-void RR_bodyClearForces(Body *b) {
-    RR_vec3Zero(&b->force);
-    RR_vec3Zero(&b->torque);
+// Forces and torques act for a whole step, impulses all at once.
+void RR_bodyClearForces(Body *body) {
+    RR_vec3Zero(&body->force);
+    RR_vec3Zero(&body->torque);
 }
 
-void RR_bodyClearImpulses(Body *b) {
-    RR_vec3Zero(&b->impulse);
-    RR_vec3Zero(&b->ang_impulse);
+void RR_bodyClearImpulses(Body *body) {
+    RR_vec3Zero(&body->impulse);
+    RR_vec3Zero(&body->ang_impulse);
 }
 
+// Limits of a body.
 #define BODY_MAX_SPEED 350.0f
+#define BODY_MAX_XY 8700.0f
+#define BODY_MAX_Z 4350.0f
+#define BODY_MAX_SPIN 12.0f         // faster than this it is slowed down
+#define BODY_REST_SPEED 0.375f      // slower than both, it is stopped dead
+#define BODY_REST_SPIN 0.75f
 
 // One linear step into pos_next/vel_next. Returns 0 if the speed or position was clamped.
-s32 RR_bodyPredictLinear(Body *b) {
+s32 RR_bodyPredictLinear(Body *body) {
     s32 ok;
 
     ok = 1;
-    b->pos_next.x = b->pos.x + b->vel.x * g_frame_dt + b->accel.x * 0.5f * g_frame_dt_sq;
-    b->pos_next.y = b->pos.y + b->vel.y * g_frame_dt + b->accel.y * 0.5f * g_frame_dt_sq;
-    b->pos_next.z = b->pos.z + b->vel.z * g_frame_dt + b->accel.z * 0.5f * g_frame_dt_sq;
-    b->vel_next.x = b->vel.x + b->accel.x * g_frame_dt;
-    b->vel_next.y = b->vel.y + b->accel.y * g_frame_dt;
-    b->vel_next.z = b->vel.z + b->accel.z * g_frame_dt;
-    b->speed_next = RR_vec3Length(&b->vel_next);
-    if (b->speed_next > BODY_MAX_SPEED) {
-        RR_vec3Scale(&b->vel_next, &b->vel_next, BODY_MAX_SPEED / b->speed_next);
+    body->pos_next.x = body->pos.x + body->vel.x * g_frame_dt + body->accel.x * 0.5f * g_frame_dt_sq;
+    body->pos_next.y = body->pos.y + body->vel.y * g_frame_dt + body->accel.y * 0.5f * g_frame_dt_sq;
+    body->pos_next.z = body->pos.z + body->vel.z * g_frame_dt + body->accel.z * 0.5f * g_frame_dt_sq;
+    body->vel_next.x = body->vel.x + body->accel.x * g_frame_dt;
+    body->vel_next.y = body->vel.y + body->accel.y * g_frame_dt;
+    body->vel_next.z = body->vel.z + body->accel.z * g_frame_dt;
+    body->speed_next = RR_vec3Length(&body->vel_next);
+    if (body->speed_next > BODY_MAX_SPEED) {
+        RR_vec3Scale(&body->vel_next, &body->vel_next, BODY_MAX_SPEED / body->speed_next);
         ok = 0;
-        b->speed_next = BODY_MAX_SPEED;
+        body->speed_next = BODY_MAX_SPEED;
     }
-    if (b->pos_next.x > 8700.0f) {
-        b->pos_next.x = 8700.0f;
-        ok = 0;
-    }
-    if (b->pos_next.y > 8700.0f) {
-        b->pos_next.y = 8700.0f;
+    if (body->pos_next.x > BODY_MAX_XY) {
+        body->pos_next.x = BODY_MAX_XY;
         ok = 0;
     }
-    if (b->pos_next.z > 4350.0f) {
-        b->pos_next.z = 4350.0f;
+    if (body->pos_next.y > BODY_MAX_XY) {
+        body->pos_next.y = BODY_MAX_XY;
         ok = 0;
     }
-    if (b->pos_next.x < -8700.0f) {
-        b->pos_next.x = -8700.0f;
+    if (body->pos_next.z > BODY_MAX_Z) {
+        body->pos_next.z = BODY_MAX_Z;
         ok = 0;
     }
-    if (b->pos_next.y < -8700.0f) {
-        b->pos_next.y = -8700.0f;
+    if (body->pos_next.x < -BODY_MAX_XY) {
+        body->pos_next.x = -BODY_MAX_XY;
         ok = 0;
     }
-    if (b->pos_next.z < -4350.0f) {
-        b->pos_next.z = -4350.0f;
+    if (body->pos_next.y < -BODY_MAX_XY) {
+        body->pos_next.y = -BODY_MAX_XY;
+        ok = 0;
+    }
+    if (body->pos_next.z < -BODY_MAX_Z) {
+        body->pos_next.z = -BODY_MAX_Z;
         ok = 0;
     }
     return ok;
@@ -114,172 +121,180 @@ s32 RR_bodyPredictLinear(Body *b) {
 
 // The linear step: applies force and impulse to pos/vel, puts the body out of rest when it
 // moves. Returns 0 if clamped.
-s32 RR_bodyIntegrateLinear(Body *b) {
+s32 RR_bodyIntegrateLinear(Body *body) {
     Vec3f accel;
     f32 inv_mass;
     s32 ok;
 
-    inv_mass = 1.0f / b->params.mass;
-    RR_vec3Scale(&b->impulse, &b->impulse, inv_mass * g_frame_rate);
-    RR_vec3Scale(&b->force, &accel, inv_mass);
+    inv_mass = 1.0f / body->params.mass;
+    RR_vec3Scale(&body->impulse, &body->impulse, inv_mass * g_frame_rate);
+    RR_vec3Scale(&body->force, &accel, inv_mass);
     ok = 1;
-    if (b->flags & BODY_FLAG_AT_REST) {
-        b->pos.x += b->impulse.x * 0.5f * g_frame_dt_sq;
-        b->pos.y += b->impulse.y * 0.5f * g_frame_dt_sq;
-        b->pos.z += b->impulse.z * 0.5f * g_frame_dt_sq;
-        RR_vec3Scale(&b->impulse, &b->vel, g_frame_dt);
+    if (body->flags & BODY_FLAG_AT_REST) {
+        body->pos.x += body->impulse.x * 0.5f * g_frame_dt_sq;
+        body->pos.y += body->impulse.y * 0.5f * g_frame_dt_sq;
+        body->pos.z += body->impulse.z * 0.5f * g_frame_dt_sq;
+        RR_vec3Scale(&body->impulse, &body->vel, g_frame_dt);
     } else {
-        b->pos.x = b->pos.x + b->vel.x * g_frame_dt + (accel.x * 0.5f + b->impulse.x) * g_frame_dt_sq;
-        b->pos.y = b->pos.y + b->vel.y * g_frame_dt + (accel.y * 0.5f + b->impulse.y) * g_frame_dt_sq;
-        b->pos.z = b->pos.z + b->vel.z * g_frame_dt + (accel.z * 0.5f + b->impulse.z) * g_frame_dt_sq;
-        b->vel.x += (accel.x + b->impulse.x) * g_frame_dt;
-        b->vel.y += (accel.y + b->impulse.y) * g_frame_dt;
-        b->vel.z += (accel.z + b->impulse.z) * g_frame_dt;
+        body->pos.x = body->pos.x + body->vel.x * g_frame_dt + (accel.x * 0.5f + body->impulse.x) * g_frame_dt_sq;
+        body->pos.y = body->pos.y + body->vel.y * g_frame_dt + (accel.y * 0.5f + body->impulse.y) * g_frame_dt_sq;
+        body->pos.z = body->pos.z + body->vel.z * g_frame_dt + (accel.z * 0.5f + body->impulse.z) * g_frame_dt_sq;
+        body->vel.x += (accel.x + body->impulse.x) * g_frame_dt;
+        body->vel.y += (accel.y + body->impulse.y) * g_frame_dt;
+        body->vel.z += (accel.z + body->impulse.z) * g_frame_dt;
     }
-    b->speed = RR_vec3Length(&b->vel);
-    if (b->speed > 0.375f) {
-        b->flags &= ~BODY_FLAG_AT_REST;
+    body->speed = RR_vec3Length(&body->vel);
+    if (body->speed > BODY_REST_SPEED) {
+        body->flags &= ~BODY_FLAG_AT_REST;
     }
-    if (b->speed > BODY_MAX_SPEED) {
-        RR_vec3Scale(&b->vel, &b->vel, BODY_MAX_SPEED / b->speed);
+    if (body->speed > BODY_MAX_SPEED) {
+        RR_vec3Scale(&body->vel, &body->vel, BODY_MAX_SPEED / body->speed);
         ok = 0;
-        b->speed = BODY_MAX_SPEED;
+        body->speed = BODY_MAX_SPEED;
     }
-    if (b->pos.x > 8700.0f) {
-        b->pos.x = 8700.0f;
-        ok = 0;
-    }
-    if (b->pos.y > 8700.0f) {
-        b->pos.y = 8700.0f;
+    if (body->pos.x > BODY_MAX_XY) {
+        body->pos.x = BODY_MAX_XY;
         ok = 0;
     }
-    if (b->pos.z > 4350.0f) {
-        b->pos.z = 4350.0f;
+    if (body->pos.y > BODY_MAX_XY) {
+        body->pos.y = BODY_MAX_XY;
         ok = 0;
     }
-    if (b->pos.x < -8700.0f) {
-        b->pos.x = -8700.0f;
+    if (body->pos.z > BODY_MAX_Z) {
+        body->pos.z = BODY_MAX_Z;
         ok = 0;
     }
-    if (b->pos.y < -8700.0f) {
-        b->pos.y = -8700.0f;
+    if (body->pos.x < -BODY_MAX_XY) {
+        body->pos.x = -BODY_MAX_XY;
         ok = 0;
     }
-    if (b->pos.z < -4350.0f) {
-        b->pos.z = -4350.0f;
+    if (body->pos.y < -BODY_MAX_XY) {
+        body->pos.y = -BODY_MAX_XY;
         ok = 0;
     }
-    RR_vec3Copy(&accel, &b->accel);
+    if (body->pos.z < -BODY_MAX_Z) {
+        body->pos.z = -BODY_MAX_Z;
+        ok = 0;
+    }
+    RR_vec3Copy(&accel, &body->accel);
     return ok;
 }
 
 // The angular step: torque and angular impulse into the angular momentum, then the
 // orientation. Puts the body to rest when it has almost stopped.
-void RR_bodyIntegrateAngular(Body *b) {
+void RR_bodyIntegrateAngular(Body *body) {
     Vec3f prev_ang_vel;
     Vec4f spin;
     Vec4f dq;
-    Vec3f local;
-    Vec3f w;
-    Vec3f dmom;
-    f32 len;
-    f32 h;
+    Vec3f local_ang_mom;
+    Vec3f local_ang_vel;
+    Vec3f ang_mom_step;
+    f32 spin_speed;
+    f32 half_dt;
 
-    if (b->flags & BODY_FLAG_AT_REST) {
-        RR_vec3Copy(&b->ang_impulse, &dmom);
+    if (body->flags & BODY_FLAG_AT_REST) {
+        RR_vec3Copy(&body->ang_impulse, &ang_mom_step);
     } else {
-        dmom.x = g_frame_dt * (b->torque.x + b->ang_impulse.x * g_frame_rate);
-        dmom.y = g_frame_dt * (b->torque.y + b->ang_impulse.y * g_frame_rate);
-        dmom.z = g_frame_dt * (b->torque.z + b->ang_impulse.z * g_frame_rate);
+        ang_mom_step.x = g_frame_dt * (body->torque.x + body->ang_impulse.x * g_frame_rate);
+        ang_mom_step.y = g_frame_dt * (body->torque.y + body->ang_impulse.y * g_frame_rate);
+        ang_mom_step.z = g_frame_dt * (body->torque.z + body->ang_impulse.z * g_frame_rate);
     }
-    RR_vec3Add(&b->ang_mom, &dmom, &b->ang_mom);
-    RR_vec3Copy(&b->ang_vel, &prev_ang_vel);
-    local.x = RR_vec3Dot(&b->ang_mom, &b->axis_x);
-    local.y = RR_vec3Dot(&b->ang_mom, &b->axis_y);
-    local.z = RR_vec3Dot(&b->ang_mom, &b->axis_z);
-    w.x = local.x * b->params.inv_inertia.x;
-    w.y = local.y * b->params.inv_inertia.y;
-    w.z = local.z * b->params.inv_inertia.z;
-    b->ang_vel.x = w.x * b->axis_x.x + w.y * b->axis_y.x + w.z * b->axis_z.x;
-    b->ang_vel.y = w.x * b->axis_x.y + w.y * b->axis_y.y + w.z * b->axis_z.y;
-    b->ang_vel.z = w.x * b->axis_x.z + w.y * b->axis_y.z + w.z * b->axis_z.z;
-    len = RR_vec3Length(&b->ang_vel);
-    if (len > 12.0f) {
-        RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.9f);
-        RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.9f);
+    RR_vec3Add(&body->ang_mom, &ang_mom_step, &body->ang_mom);
+    RR_vec3Copy(&body->ang_vel, &prev_ang_vel);
+    local_ang_mom.x = RR_vec3Dot(&body->ang_mom, &body->axis_x);
+    local_ang_mom.y = RR_vec3Dot(&body->ang_mom, &body->axis_y);
+    local_ang_mom.z = RR_vec3Dot(&body->ang_mom, &body->axis_z);
+    local_ang_vel.x = local_ang_mom.x * body->params.inv_inertia.x;
+    local_ang_vel.y = local_ang_mom.y * body->params.inv_inertia.y;
+    local_ang_vel.z = local_ang_mom.z * body->params.inv_inertia.z;
+    body->ang_vel.x =
+        local_ang_vel.x * body->axis_x.x + local_ang_vel.y * body->axis_y.x + local_ang_vel.z * body->axis_z.x;
+    body->ang_vel.y =
+        local_ang_vel.x * body->axis_x.y + local_ang_vel.y * body->axis_y.y + local_ang_vel.z * body->axis_z.y;
+    body->ang_vel.z =
+        local_ang_vel.x * body->axis_x.z + local_ang_vel.y * body->axis_y.z + local_ang_vel.z * body->axis_z.z;
+    spin_speed = RR_vec3Length(&body->ang_vel);
+    if (spin_speed > BODY_MAX_SPIN) {
+        RR_vec3Scale(&body->ang_vel, &body->ang_vel, 0.9f);
+        RR_vec3Scale(&body->ang_mom, &body->ang_mom, 0.9f);
     }
-    if (b->speed < 0.375f && len < 0.75f && !(b->flags & BODY_FLAG_NO_REST)) {
-        RR_vec3Zero(&b->vel);
-        b->speed = 0.0f;
-        RR_vec3Zero(&b->ang_vel);
-        RR_vec3Zero(&b->ang_mom);
-        b->flags |= BODY_FLAG_AT_REST;
-    } else if (len > 0.75f) {
-        b->flags &= ~BODY_FLAG_AT_REST;
+    if (body->speed < BODY_REST_SPEED && spin_speed < BODY_REST_SPIN && !(body->flags & BODY_FLAG_NO_REST)) {
+        RR_vec3Zero(&body->vel);
+        body->speed = 0.0f;
+        RR_vec3Zero(&body->ang_vel);
+        RR_vec3Zero(&body->ang_mom);
+        body->flags |= BODY_FLAG_AT_REST;
+    } else if (spin_speed > BODY_REST_SPIN) {
+        body->flags &= ~BODY_FLAG_AT_REST;
     }
-    h = g_frame_dt * 0.5f;
-    spin.x = h * b->ang_vel.x;
-    spin.y = h * b->ang_vel.y;
-    spin.z = h * b->ang_vel.z;
+    half_dt = g_frame_dt * 0.5f;
+    spin.x = half_dt * body->ang_vel.x;
+    spin.y = half_dt * body->ang_vel.y;
+    spin.z = half_dt * body->ang_vel.z;
     spin.w = 0.0f;
-    RR_quatMul(&spin, &b->quat, &dq);
-    RR_quatAdd(&dq, &b->quat, &b->quat);
-    RR_quatNormalize(&b->quat, &b->quat);
-    RR_quatToAxes(&b->quat, &b->axis_x, &b->axis_y, &b->axis_z);
-    RR_axesToEuler(&b->axis_x, &b->axis_y, &b->axis_z, &b->euler);
+    RR_quatMul(&spin, &body->quat, &dq);
+    RR_quatAdd(&dq, &body->quat, &body->quat);
+    RR_quatNormalize(&body->quat, &body->quat);
+    RR_quatToAxes(&body->quat, &body->axis_x, &body->axis_y, &body->axis_z);
+    RR_axesToEuler(&body->axis_x, &body->axis_y, &body->axis_z, &body->euler);
 }
 
 // One angular step into the *_next fields (torque only), using the mean of the old and new
 // angular velocity.
 
-void RR_bodyPredictAngular(Body *b) {
+// One angular step into the *_next fields (torque only), using the mean of the old and new angular velocity.
+void RR_bodyPredictAngular(Body *body) {
     Vec4f spin;
     Vec4f dq;
-    Vec3f local;
-    Vec3f w;
-    Vec3f dmom;
-    f32 h;
+    Vec3f local_ang_mom;
+    Vec3f local_ang_vel;
+    Vec3f ang_mom_step;
+    f32 quarter_dt;
 
-    RR_vec3Scale(&b->torque, &dmom, g_frame_dt);
-    local.x = RR_vec3Dot(&b->ang_mom, &b->axis_x);
-    local.y = RR_vec3Dot(&b->ang_mom, &b->axis_y);
-    local.z = RR_vec3Dot(&b->ang_mom, &b->axis_z);
-    local.x += RR_vec3Dot(&dmom, &b->axis_x);
-    local.y += RR_vec3Dot(&dmom, &b->axis_y);
-    local.z += RR_vec3Dot(&dmom, &b->axis_z);
-    w.x = local.x * b->params.inv_inertia.x;
-    w.y = local.y * b->params.inv_inertia.y;
-    w.z = local.z * b->params.inv_inertia.z;
-    b->ang_vel_next.x = w.x * b->axis_x.x + w.y * b->axis_y.x + w.z * b->axis_z.x;
-    b->ang_vel_next.y = w.x * b->axis_x.y + w.y * b->axis_y.y + w.z * b->axis_z.y;
-    b->ang_vel_next.z = w.x * b->axis_x.z + w.y * b->axis_y.z + w.z * b->axis_z.z;
-    h = g_frame_dt * 0.5f * 0.5f;
-    spin.x = h * (b->ang_vel.x + b->ang_vel_next.x);
-    spin.y = h * (b->ang_vel.y + b->ang_vel_next.y);
-    spin.z = h * (b->ang_vel.z + b->ang_vel_next.z);
+    RR_vec3Scale(&body->torque, &ang_mom_step, g_frame_dt);
+    local_ang_mom.x = RR_vec3Dot(&body->ang_mom, &body->axis_x);
+    local_ang_mom.y = RR_vec3Dot(&body->ang_mom, &body->axis_y);
+    local_ang_mom.z = RR_vec3Dot(&body->ang_mom, &body->axis_z);
+    local_ang_mom.x += RR_vec3Dot(&ang_mom_step, &body->axis_x);
+    local_ang_mom.y += RR_vec3Dot(&ang_mom_step, &body->axis_y);
+    local_ang_mom.z += RR_vec3Dot(&ang_mom_step, &body->axis_z);
+    local_ang_vel.x = local_ang_mom.x * body->params.inv_inertia.x;
+    local_ang_vel.y = local_ang_mom.y * body->params.inv_inertia.y;
+    local_ang_vel.z = local_ang_mom.z * body->params.inv_inertia.z;
+    body->ang_vel_next.x =
+        local_ang_vel.x * body->axis_x.x + local_ang_vel.y * body->axis_y.x + local_ang_vel.z * body->axis_z.x;
+    body->ang_vel_next.y =
+        local_ang_vel.x * body->axis_x.y + local_ang_vel.y * body->axis_y.y + local_ang_vel.z * body->axis_z.y;
+    body->ang_vel_next.z =
+        local_ang_vel.x * body->axis_x.z + local_ang_vel.y * body->axis_y.z + local_ang_vel.z * body->axis_z.z;
+    quarter_dt = g_frame_dt * 0.5f * 0.5f;
+    spin.x = quarter_dt * (body->ang_vel.x + body->ang_vel_next.x);
+    spin.y = quarter_dt * (body->ang_vel.y + body->ang_vel_next.y);
+    spin.z = quarter_dt * (body->ang_vel.z + body->ang_vel_next.z);
     spin.w = 0.0f;
-    RR_quatMul(&spin, &b->quat, &dq);
-    RR_quatAdd(&dq, &b->quat, &b->quat_next);
-    RR_quatNormalize(&b->quat_next, &b->quat_next);
-    RR_quatToAxes(&b->quat_next, &b->axis_x_next, &b->axis_y_next, &b->axis_z_next);
-    RR_axesToEuler(&b->axis_x_next, &b->axis_y_next, &b->axis_z_next, &b->euler_next);
+    RR_quatMul(&spin, &body->quat, &dq);
+    RR_quatAdd(&dq, &body->quat, &body->quat_next);
+    RR_quatNormalize(&body->quat_next, &body->quat_next);
+    RR_quatToAxes(&body->quat_next, &body->axis_x_next, &body->axis_y_next, &body->axis_z_next);
+    RR_axesToEuler(&body->axis_x_next, &body->axis_y_next, &body->axis_z_next, &body->euler_next);
 }
 
-void RR_bodyStepDelta(Body *b) {
-    RR_vec3Sub(&b->pos_next, &b->pos, &b->step);
-    b->spheres_ready = 0;
+// Notes how far the body will move in this step. Its spheres' places are out of date after that.
+void RR_bodyStepDelta(Body *body) {
+    RR_vec3Sub(&body->pos_next, &body->pos, &body->step);
+    body->spheres_ready = 0;
 }
 
 // out = a + b, with the direction of the sum and the length of the longer one.
 void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out) {
-    f32 la = RR_vec3Length(a);
-    f32 lb = RR_vec3Length(b);
+    f32 len_a = RR_vec3Length(a);
+    f32 len_b = RR_vec3Length(b);
 
     RR_vec3Add(a, b, out);
     RR_vec3Normalize(out);
-    if (lb < la) {
-        RR_vec3Scale(out, out, la);
+    if (len_b < len_a) {
+        RR_vec3Scale(out, out, len_a);
     } else {
-        RR_vec3Scale(out, out, lb);
+        RR_vec3Scale(out, out, len_b);
     }
 }

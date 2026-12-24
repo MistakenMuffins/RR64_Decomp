@@ -13,8 +13,11 @@
 #include "world/obj.h"
 #include "world/world.h"
 
+#define DOT_SPACING 500.0f      // between two dots, along the path
+#define PROBE_Z (-1000.0f)      // the ground is looked for from here, in ground units (a quarter of a unit)
+
 static s32 s_map_dot_total = 0;             // dots on the whole map
-static s32 s_map_dot_count = 0;
+static s32 s_map_dot_count = 0;             // dots so far
 f32 (*g_map_dots)[3] = NULL;
 static Vec3f s_map_start = {0.0f, 0.0f, 0.0f};
 static Vec3f s_map_finish = {0.0f, 0.0f, 0.0f};
@@ -30,10 +33,10 @@ static RacerInfo s_map_walker;              // walks along the path
 // Builds the race's path and starts the map: the first dot, start and finish.
 void RR_trackMapBuild(void) {
     Obj obj;
-    Vec2f a;
-    Vec2f b;
-    Vec2f c;
-    Vec2f p;
+    Vec2f from;
+    Vec2f to;
+    Vec2f control;
+    Vec2f point;
     Vec2f mid;
     s32 node = 0;
     f32 t;
@@ -43,7 +46,7 @@ void RR_trackMapBuild(void) {
     RR_racerInfoReset(&s_map_walker);
     RR_racerInfoPlaceAt(0.0f, g_path_nodes, &s_map_walker, &node, &t);
     RR_racerInfoMove(g_path_nodes, &s_map_walker, node, t);
-    s_map_dot_total = g_race.path_length / 500.0f;
+    s_map_dot_total = g_race.path_length / DOT_SPACING;
     if (g_map_dots != NULL) {
         RR_heapFree(HEAP_GENERAL, g_map_dots);
         g_map_dots = NULL;
@@ -51,17 +54,18 @@ void RR_trackMapBuild(void) {
     g_map_dots = RR_heapAlloc(HEAP_GENERAL, s_map_dot_total * sizeof(Vec3f));
     s_map_dot_count = 1;
     for (i = 0; i < s_map_dot_count; i++) {
-        RR_racerInfoPlaceAt(s_map_walker.t * s_map_walker.node_length + 500.0f, g_path_nodes, &s_map_walker, &node, &t);
+        RR_racerInfoPlaceAt(s_map_walker.t * s_map_walker.node_length + DOT_SPACING, g_path_nodes, &s_map_walker, &node,
+                            &t);
         RR_racerInfoMove(g_path_nodes, &s_map_walker, node, t);
-        RR_vec2Copy(&g_path_nodes[node].pos, &a);
-        RR_vec2Copy(&g_path_nodes[node + 1].pos, &c);
-        RR_vec2Copy(&g_path_nodes[node + 2].pos, &b);
-        RR_bezier2Point(&a, &b, &c, &p, t);
+        RR_vec2Copy(&g_path_nodes[node].pos, &from);
+        RR_vec2Copy(&g_path_nodes[node + 1].pos, &control);
+        RR_vec2Copy(&g_path_nodes[node + 2].pos, &to);
+        RR_bezier2Point(&from, &to, &control, &point, t);
         RR_objInit(&obj);
-        obj.x = p.x * 4.0f;
-        obj.y = p.y * 4.0f;
-        obj.z = -1000.0f;
-        RR_worldLoadAround(0, p.x, p.y, 0, 0);
+        obj.x = point.x * 4.0f;
+        obj.y = point.y * 4.0f;
+        obj.z = PROBE_Z;
+        RR_worldLoadAround(0, point.x, point.y, 0, 0);
         RR_objUpdateGround(&obj);
         RR_worldReset(0);
         g_map_dots[i][0] = obj.x / s_map_units_xy;
@@ -70,7 +74,7 @@ void RR_trackMapBuild(void) {
     }
     obj.x = g_path_nodes[0].pos.x * 4.0f;
     obj.y = g_path_nodes[0].pos.y * 4.0f;
-    obj.z = -1000.0f;
+    obj.z = PROBE_Z;
     RR_worldLoadAround(0, g_path_nodes[0].pos.x, g_path_nodes[0].pos.y, 0, 0);
     RR_objUpdateGround(&obj);
     RR_worldReset(0);
@@ -79,7 +83,7 @@ void RR_trackMapBuild(void) {
     s_map_start.z = obj.z / s_map_units_z;
     obj.x = g_path_nodes[g_path_node_count - 3].pos.x * 4.0f;
     obj.y = g_path_nodes[g_path_node_count - 3].pos.y * 4.0f;
-    obj.z = -1000.0f;
+    obj.z = PROBE_Z;
     RR_worldLoadAround(0, g_path_nodes[g_path_node_count - 3].pos.x, g_path_nodes[g_path_node_count - 3].pos.y, 0, 0);
     RR_objUpdateGround(&obj);
     RR_worldReset(0);
@@ -92,32 +96,32 @@ void RR_trackMapBuild(void) {
 }
 
 // Adds the next dot (frees the path after the last one), then draws the map turned like the
-// model beside it (pos, q).
-void RR_trackMapDraw(Vec3f *pos, Vec4f *q) {
-    Vec3f v;
+// model beside it (pos, rot).
+void RR_trackMapDraw(Vec3f *pos, Vec4f *rot) {
+    Vec3f mark;
     Obj obj;
-    Vec2f a;
-    Vec2f b;
-    Vec2f c;
-    Vec2f p;
+    Vec2f from;
+    Vec2f to;
+    Vec2f control;
+    Vec2f point;
     s32 node = 0;
     f32 t;
     s32 i;
 
     if (s_map_dot_count != s_map_dot_total) {
         for (i = s_map_dot_count; i < s_map_dot_count + 1; i++) {
-            RR_racerInfoPlaceAt(s_map_walker.t * s_map_walker.node_length + 500.0f, g_path_nodes, &s_map_walker, &node,
-                                &t);
+            RR_racerInfoPlaceAt(s_map_walker.t * s_map_walker.node_length + DOT_SPACING, g_path_nodes, &s_map_walker,
+                                &node, &t);
             RR_racerInfoMove(g_path_nodes, &s_map_walker, node, t);
-            RR_vec2Copy(&g_path_nodes[node].pos, &a);
-            RR_vec2Copy(&g_path_nodes[node + 1].pos, &c);
-            RR_vec2Copy(&g_path_nodes[node + 2].pos, &b);
-            RR_bezier2Point(&a, &b, &c, &p, t);
+            RR_vec2Copy(&g_path_nodes[node].pos, &from);
+            RR_vec2Copy(&g_path_nodes[node + 1].pos, &control);
+            RR_vec2Copy(&g_path_nodes[node + 2].pos, &to);
+            RR_bezier2Point(&from, &to, &control, &point, t);
             RR_objInit(&obj);
-            obj.x = p.x * 4.0f;
-            obj.y = p.y * 4.0f;
-            obj.z = -1000.0f;
-            RR_worldLoadAround(0, p.x, p.y, 0, 0);
+            obj.x = point.x * 4.0f;
+            obj.y = point.y * 4.0f;
+            obj.z = PROBE_Z;
+            RR_worldLoadAround(0, point.x, point.y, 0, 0);
             RR_objUpdateGround(&obj);
             RR_worldReset(0);
             g_map_dots[i][0] = obj.x / s_map_units_xy;
@@ -130,36 +134,36 @@ void RR_trackMapDraw(Vec3f *pos, Vec4f *q) {
         g_path_nodes = NULL;
     }
     for (i = 0; i < s_map_dot_count; i++) {
-        RR_vec3Copy((Vec3f *)g_map_dots[i], &v);
-        RR_vec3Add(&v, &s_map_offset, &v);
-        RR_quatRotate(q, &v, &v);
-        RR_vec3Add(&v, &s_map_offset_turned, &v);
-        v.x += s_map_pos_scale * pos->x;
-        v.y += s_map_pos_scale * pos->y;
-        v.z += s_map_pos_scale * pos->z;
-        RR_spriteDraw(g_ui_sprites, UI_SPRITE_MAP_DOT, v.x, v.y, v.z, 0, 0, 0.36f, 0.36f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
-                      1.0f, 1.0f, SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH, SCREEN_PART_ALL);
+        RR_vec3Copy((Vec3f *)g_map_dots[i], &mark);
+        RR_vec3Add(&mark, &s_map_offset, &mark);
+        RR_quatRotate(rot, &mark, &mark);
+        RR_vec3Add(&mark, &s_map_offset_turned, &mark);
+        mark.x += s_map_pos_scale * pos->x;
+        mark.y += s_map_pos_scale * pos->y;
+        mark.z += s_map_pos_scale * pos->z;
+        RR_spriteDraw(g_ui_sprites, UI_SPRITE_MAP_DOT, mark.x, mark.y, mark.z, 0, 0, 0.36f, 0.36f, 1.0f, 1.0f, 1.0f,
+                      1.0f, 1.0f, 1.0f, 1.0f, SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH, SCREEN_PART_ALL);
     }
-    RR_vec3Copy(&s_map_start, &v);
-    RR_vec3Add(&v, &s_map_offset, &v);
-    RR_quatRotate(q, &v, &v);
-    RR_vec3Add(&v, &s_map_offset_turned, &v);
-    v.z += 0.5f;
-    v.x += s_map_pos_scale * pos->x;
-    v.y += s_map_pos_scale * pos->y;
-    v.z += s_map_pos_scale * pos->z;
-    RR_spriteDraw(g_ui_sprites, UI_SPRITE_MAP_START, v.x, v.y, v.z, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
-                  1.0f, 1.0f, SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH, SCREEN_PART_ALL);
+    RR_vec3Copy(&s_map_start, &mark);
+    RR_vec3Add(&mark, &s_map_offset, &mark);
+    RR_quatRotate(rot, &mark, &mark);
+    RR_vec3Add(&mark, &s_map_offset_turned, &mark);
+    mark.z += 0.5f;
+    mark.x += s_map_pos_scale * pos->x;
+    mark.y += s_map_pos_scale * pos->y;
+    mark.z += s_map_pos_scale * pos->z;
+    RR_spriteDraw(g_ui_sprites, UI_SPRITE_MAP_START, mark.x, mark.y, mark.z, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+                  1.0f, 1.0f, 1.0f, SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH, SCREEN_PART_ALL);
     if (s_map_dot_count == s_map_dot_total) {
-        RR_vec3Copy(&s_map_finish, &v);
-        RR_vec3Add(&v, &s_map_offset, &v);
-        RR_quatRotate(q, &v, &v);
-        RR_vec3Add(&v, &s_map_offset_turned, &v);
-        v.z += 0.5f;
-        v.x += s_map_pos_scale * pos->x;
-        v.y += s_map_pos_scale * pos->y;
-        v.z += s_map_pos_scale * pos->z;
-        RR_spriteDraw(g_ui_sprites, UI_SPRITE_MAP_FINISH, v.x, v.y, v.z, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
-                      1.0f, 1.0f, SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH, SCREEN_PART_ALL);
+        RR_vec3Copy(&s_map_finish, &mark);
+        RR_vec3Add(&mark, &s_map_offset, &mark);
+        RR_quatRotate(rot, &mark, &mark);
+        RR_vec3Add(&mark, &s_map_offset_turned, &mark);
+        mark.z += 0.5f;
+        mark.x += s_map_pos_scale * pos->x;
+        mark.y += s_map_pos_scale * pos->y;
+        mark.z += s_map_pos_scale * pos->z;
+        RR_spriteDraw(g_ui_sprites, UI_SPRITE_MAP_FINISH, mark.x, mark.y, mark.z, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+                      1.0f, 1.0f, 1.0f, 1.0f, SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH, SCREEN_PART_ALL);
     }
 }

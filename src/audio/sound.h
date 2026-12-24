@@ -3,15 +3,18 @@
 
 // Playing sounds and music (sound_event.c, music.c, sound_util.c) on top of the music library.
 #include "common.h"
+#include "audio/sfx.h"
 #include "physics/bike.h"
 #include "world/road.h"
 
-// A sound to play later: a list sorted by time, from a pool of 5 (sound_event.c).
+#define SOUND_VOLUME_MIN 18.0f      // a sound has to be louder than this to be played
+
+// A sound to play later: a list sorted by time, from a small pool (sound_event.c).
 typedef struct SoundEvent {
     f32 time;               // on g_clock
     struct SoundEvent *next;
     s32 (*play)(s32 sound, s32 vol, s32 pan, s32 restart, s32 priority);
-    s32 sound;              // -1: stop the effects
+    s32 sound;              // SOUND_...; SOUND_NONE: stop the effects
     s32 vol;
     s32 pan;
     s32 restart;
@@ -34,15 +37,15 @@ typedef struct Music {
     s32 playing;
     s32 muted;              // > 0: target is 0
     s32 shuffled;
-    f32 levels[5];          // volumes a state can ask for; 1-3 follow the options
+    f32 levels[MUSIC_LEVEL_COUNT]; // volumes a state can ask for (MUSIC_LEVEL_...), 0 - 1
     f32 volume;
     f32 target;             // what volume moves towards
 } Music;
 
 // The music level a state wants (s_music_state_levels[]).
 typedef struct StateVolume {
-    s16 state;
-    s16 level;              // index in Music.levels
+    s16 state;              // GAME_STATE_...
+    s16 level;              // MUSIC_LEVEL_...
 } StateVolume;
 
 // Sound numbers to pick from, for one voice (s_voice_sounds[]).
@@ -74,9 +77,10 @@ typedef char VoiceSounds_size_check[(sizeof(VoiceSounds) == 0x20) ? 1 : -1];
 
 // The sounds waiting to be played, and the ones that racers keep going.
 extern SoundEvent *g_sound_events;
-extern SfxSlot g_sfx_slots[MAX_RACERS][13];   // per racer, then SFX_ slot
+extern SfxSlot g_sfx_slots[MAX_RACERS][SFX_SLOTS];  // per racer, then SFX_ slot
 
-// Playing a sound, now or later (sound_event.c).
+// Playing a sound, now or later (sound_event.c). vol and pan go from 0 to 255, 128 is the middle; restart is always 0
+// (MusStartEffect2's own); priority: SOUND_PRIORITY_...; freq in semitones.
 s32 RR_soundPlay(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority);
 s32 RR_soundPlayFreq(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority, f32 freq);
 void RR_soundPlayLater(f32 delay, s32 sound, s32 vol, s32 pan, s32 restart, s32 priority);
@@ -92,7 +96,7 @@ extern s32 g_music_volume_race;     // "In Game": MUSIC_LEVEL_RACE
 extern Music g_music;
 extern Song g_songs[];
 
-void RR_musicInit(Music *m, Song *song);
+void RR_musicInit(Music *music, Song *songs);
 void RR_musicPlay(void);
 void RR_musicStop(void);
 void RR_musicMute(void);
@@ -101,7 +105,7 @@ void RR_musicFadeOut(void);
 void RR_musicShuffleOnce(void);
 void RR_musicUpdate(void);
 
-// Pick a sound, by voice where there's an argument (sound_util.c).
+// Pick a sound at random (sound_util.c). voice: Rider.character, a SKIN_... number; kind: COP_PICTURE_...
 s32 RR_sfxPickLand(void);
 s32 RR_sfxPickCrash(void);
 s32 RR_sfxPickCopShout(s32 voice);
@@ -120,13 +124,13 @@ s32 RR_sfxPickCryKo(s32 voice);
 void RR_riderRiderSoundVolume(Rider *a, Rider *b, f32 *vol, f32 *pan, s32 *priority);
 void RR_riderBikeSoundVolume(Rider *a, Bike *b, f32 *vol, f32 *pan, s32 *priority);
 void RR_bikeBikeSoundVolume(Bike *a, Bike *b, f32 *vol, f32 *pan, s32 *priority);
-void RR_riderSoundVolume(Rider *r, f32 *vol, f32 *pan, s32 *priority);
-void RR_bikeSoundVolume(Bike *k, f32 *vol, f32 *pan, s32 *priority);
-void RR_trafficSoundVolume(Traffic *v, f32 *vol, f32 *pan, s32 *priority);
+void RR_riderSoundVolume(Rider *rider, f32 *vol, f32 *pan, s32 *priority);
+void RR_bikeSoundVolume(Bike *bike, f32 *vol, f32 *pan, s32 *priority);
+void RR_trafficSoundVolume(Traffic *traffic, f32 *vol, f32 *pan, s32 *priority);
 
 // The sounds a racer keeps going.
-void RR_bikeSoundsReset(Bike *k);
-void RR_bikeSoundsUpdate(Bike *k);
-s32 RR_racerSoundReady(s32 racer, s32 slot, f32 gap);
+void RR_bikeSoundsReset(Bike *bike);
+void RR_bikeSoundsUpdate(Bike *bike);
+s32 RR_racerSoundReady(s32 racer_id, s32 slot, f32 gap);
 
 #endif

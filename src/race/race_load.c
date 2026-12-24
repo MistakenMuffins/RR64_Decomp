@@ -15,9 +15,10 @@
 #include "race/track_map.h"
 #include "world/world.h"
 
-static u16 s_race_loaded = 0;
+static u16 s_race_loaded = 0;       // all steps of RR_raceLoadUpdate are done
 RaceSetup g_race_setup;
 
+// Loads a step a frame (the first frames only show the screen). In time the steps are 7, 8, 9.
 void RR_raceLoadUpdate(void) {
     if (g_state_frames == 9) {
         RR_routeTurnsBuild(g_race.route);
@@ -31,6 +32,8 @@ void RR_raceLoadUpdate(void) {
     }
 }
 
+// The "Get Ready..." screen. Goes on once the race is loaded: in the attract mode at once, else when A or Start is
+// pressed.
 void RR_raceLoadRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -67,6 +70,7 @@ void RR_raceLoadRender(void) {
     }
 }
 
+// Loads the road network, finds the finish on it and resets the race's standing for the game mode.
 void RR_raceLoadEnter(void) {
     s32 unused[4];              // inferred: the ROM's stack frame has 16 bytes that nothing uses
 
@@ -137,6 +141,7 @@ void RR_raceLoadEnter(void) {
     g_race.path_length = RR_routeLength(g_race.route);
 }
 
+// Frees the menu's map and the road network and loads the track around the start.
 void RR_raceLoadExit(void) {
     if (g_map_dots != NULL) {
         RR_heapFree(HEAP_GENERAL, g_map_dots);

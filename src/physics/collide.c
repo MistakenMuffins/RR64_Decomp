@@ -1,6 +1,6 @@
-// Body collisions (0x800489C0 - 0x8004E828, one original file): swept-sphere tests between
-// bodies' collision spheres (up to 4 per body, local offsets and radii in
-// Body.spheres), against track triangles and against points, plus the impulse responses.
+// Body collisions (0x800489C0 - 0x8004E828, one original file). A body is up to three spheres (BodyParams.spheres).
+// Each is swept from where it is (Body.prev) to where it will be after this step (Body.cur) against another body, a
+// post, a wall, a box or a triangle. A touch gives a Hit, and the Hit an impulse that keeps the two apart.
 #include "common.h"
 #include "ultra.h"
 #include "core/bezier2.h"
@@ -12,210 +12,239 @@
 #include "race/race_event.h"
 #include "world/particle.h"
 
-static inline f32 *bodyRadii(Body *c) {
-    return c->params.spheres.r;
+// What the sweeps return when there is no touch, instead of its time from 0 (now) to 1 (the end of the step).
+// Everything below 0 or from 1 on is a miss; the ROM has a different number for each reason.
+#define SWEEP_MISS -99.0f
+#define SWEEP_MISS_HEIGHT -77.0f            // passes above or below
+#define SWEEP_MISS_TRIANGLE -37.0f          // touches the triangle's plane, but not the triangle
+#define SWEEP_INSIDE_BOX -137.314163f       // not a miss: the centre is already in the box (RR_sphereBoxSweepTime)
+
+// The radii of a body's spheres.
+static inline f32 *bodyRadii(Body *body) {
+    return body->params.spheres.r;
 }
 
-static f32 s_hit_min_impulse = 0.55f;
-static f32 s_hit_depth_impulse = 4.0f;
-static f32 s_hop_up = 11.43f;
-static f32 s_hop_speed_factor = 0.125f;
+static f32 s_hit_min_impulse = 0.55f;           // times the mass: the weakest push of a touch
+static f32 s_hit_depth_impulse = 4.0f;          // times the mass and the overlap: added to the push
+// A hop: a bike that is in the air or on its rear wheel is thrown over what it hits (RR_bikeCanHopOver).
+static f32 s_hop_up = 11.43f;                   // how steep: the z that the level normal gets
+static f32 s_hop_speed_factor = 0.125f;         // of the speed against the thing hit
 static f32 s_hop_min_speed = 2.0f;
-static f32 s_hop_reach = 1.6f;
+static f32 s_hop_reach = 1.6f;                  // how far the top may be above the bike's middle
 static f32 s_hop_vehicle_speed_factor = 0.125f;
 static f32 s_hop_vehicle_min_speed = 2.0f;
 static f32 s_hop_vehicle_reach = 1.6f;
-static f32 s_hop_vehicle_max_height = 2.05f;
-static f32 s_hop_max_facing = -0.5f;
+static f32 s_hop_vehicle_max_height = 2.05f;    // a lower vehicle can always be hopped over
+static f32 s_hop_max_facing = -0.5f;            // the bike must ride at the wall: forward_axis dot normal
 
-void RR_bodySpheresUpdate(Body *c);
+void RR_bodySpheresUpdate(Body *body);
 
+// out = a without its part along b (b has length 1).
 void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out) {
-    Vec3f t;
+    Vec3f along_b;
 
-    RR_vec3Scale(b, &t, RR_vec3Dot(a, b));
-    RR_vec3Sub(a, &t, out);
+    RR_vec3Scale(b, &along_b, RR_vec3Dot(a, b));
+    RR_vec3Sub(a, &along_b, out);
 }
 
-s32 RR_bikeCanHopOver(Bike *k) {
-    if (0.0f < k->wheelie_timer || k->state == BIKE_STATE_WHEELIE || k->state == BIKE_STATE_AIRBORNE ||
-        k->hop_step != 0) {
+// 1: the bike is in the air, on its rear wheel or hopping already, so it goes over what it hits.
+s32 RR_bikeCanHopOver(Bike *bike) {
+    if (0.0f < bike->wheelie_timer || bike->state == BIKE_STATE_WHEELIE || bike->state == BIKE_STATE_AIRBORNE ||
+        bike->hop_step != 0) {
         return 1;
     }
     return 0;
 }
 
-f32 RR_sphereSweepTime(Vec3f *a, Vec3f *b, f32 ra, Vec3f *c, Vec3f *d, f32 rc) {
+// When two moving spheres first touch, 0 - 1. SWEEP_MISS: their paths never meet.
+f32 RR_sphereSweepTime(Vec3f *from_a, Vec3f *to_a, f32 radius_a, Vec3f *from_b, Vec3f *to_b, f32 radius_b) {
     f32 t0, t1;
-    f32 vx, vy, vz, px, py, pz;
-    s32 n;
-    s32 k;
+    f32 motion_x, motion_y, motion_z, offset_x, offset_y, offset_z;
+    s32 root_count;
+    s32 roots;
 
-    px = a->x - c->x;
-    vx = (b->x + c->x) - (a->x + d->x);
-    py = a->y - c->y;
-    vy = (b->y + c->y) - (a->y + d->y);
-    pz = a->z - c->z;
-    vz = (b->z + c->z) - (a->z + d->z);
-    k = RR_solveQuadratic(vx * vx + vy * vy + vz * vz, (px * vx + py * vy + pz * vz) * 2.0f,
-                          px * px + py * py + pz * pz - (ra + rc) * (ra + rc), &t0, &t1);
-    n = k;
-    if (k == 0) {
-        return -99.0f;
+    offset_x = from_a->x - from_b->x;
+    motion_x = (to_a->x + from_b->x) - (from_a->x + to_b->x);
+    offset_y = from_a->y - from_b->y;
+    motion_y = (to_a->y + from_b->y) - (from_a->y + to_b->y);
+    offset_z = from_a->z - from_b->z;
+    motion_z = (to_a->z + from_b->z) - (from_a->z + to_b->z);
+    roots = RR_solveQuadratic(motion_x * motion_x + motion_y * motion_y + motion_z * motion_z,
+        (offset_x * motion_x + offset_y * motion_y + offset_z * motion_z) * 2.0f,
+        offset_x * offset_x + offset_y * offset_y + offset_z * offset_z - (radius_a + radius_b) * (radius_a + radius_b),
+        &t0, &t1);
+    root_count = roots;
+    if (roots == 0) {
+        return SWEEP_MISS;
     }
-    if (n == 2 && t1 < t0) {
+    if (root_count == 2 && t1 < t0) {
         t0 = t1;
     }
     return t0;
 }
 
-// The 2D version.
-f32 RR_circleSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, Vec2f *d, f32 rc) {
+// The same for two circles, seen from above.
+f32 RR_circleSweepTime(Vec2f *from_a, Vec2f *to_a, f32 radius_a, Vec2f *from_b, Vec2f *to_b, f32 radius_b) {
     f32 t0, t1;
-    f32 vx, vy, px, py;
-    s32 n;
-    s32 k;
+    f32 motion_x, motion_y, offset_x, offset_y;
+    s32 root_count;
+    s32 roots;
 
-    px = a->x - c->x;
-    vx = (b->x + c->x) - (a->x + d->x);
-    py = a->y - c->y;
-    vy = (b->y + c->y) - (a->y + d->y);
-    k = RR_solveQuadratic(vx * vx + vy * vy, (px * vx + py * vy) * 2.0f,
-                          px * px + py * py + -(ra + rc) * (ra + rc), &t0, &t1);
-    n = k;
-    if (k == 0) {
-        return -99.0f;
+    offset_x = from_a->x - from_b->x;
+    motion_x = (to_a->x + from_b->x) - (from_a->x + to_b->x);
+    offset_y = from_a->y - from_b->y;
+    motion_y = (to_a->y + from_b->y) - (from_a->y + to_b->y);
+    roots =
+        RR_solveQuadratic(motion_x * motion_x + motion_y * motion_y, (offset_x * motion_x + offset_y * motion_y) * 2.0f,
+            offset_x * offset_x + offset_y * offset_y + -(radius_a + radius_b) * (radius_a + radius_b), &t0, &t1);
+    root_count = roots;
+    if (roots == 0) {
+        return SWEEP_MISS;
     }
-    if (n == 2 && t1 < t0) {
+    if (root_count == 2 && t1 < t0) {
         t0 = t1;
     }
     return t0;
 }
 
-// RR_bodyPairImpulse's:
+// Pushes two bodies apart at a hit (the normal points from b to a): takes away 0.9 of the speed they meet with, plus
+// more the deeper they overlap. Returns the size of the impulse.
+f32 RR_bodyPairImpulse(Body *a, Body *b, Hit *hit) {
+    Vec3f arm_a, arm_b, arm_a_x_normal, arm_b_x_normal, impulse_vec;
+    f32 inertia_a, inertia_b, arm_a_sq, arm_b_sq, impulse, min_impulse;
+    f32 stop_factor = 0.9f;
 
-f32 RR_bodyPairImpulse(Body *a, Body *b, Hit *h) {
-    Vec3f ra, rb, ca, cb, imp;
-    f32 ia, ib, ea, eb, j, lim;
-    f32 k = 0.9f;
-
-    ra.x = a->pos.x + h->t * (a->pos_next.x - a->pos.x);
-    ra.y = a->pos.y + h->t * (a->pos_next.y - a->pos.y);
-    ra.z = a->pos.z + h->t * (a->pos_next.z - a->pos.z);
-    rb.x = b->pos.x + h->t * (b->pos_next.x - b->pos.x);
-    rb.y = b->pos.y + h->t * (b->pos_next.y - b->pos.y);
-    rb.z = b->pos.z + h->t * (b->pos_next.z - b->pos.z);
-    RR_vec3Sub(&h->pos, &ra, &ra);
-    RR_vec3Cross(&ra, &h->normal, &ca);
-    ia = RR_bodyInertiaAbout(a, &ca, 1);
-    RR_vec3Sub(&h->pos, &rb, &rb);
-    RR_vec3Cross(&rb, &h->normal, &cb);
-    ib = RR_bodyInertiaAbout(b, &cb, 1);
-    j = RR_vec3Dot(&b->vel_next, &h->normal) + RR_vec3Dot(&b->ang_vel_next, &cb)
-        - RR_vec3Dot(&a->vel_next, &h->normal) - RR_vec3Dot(&a->ang_vel_next, &ca);
-    ea = RR_vec3Dot(&ca, &ca);
-    eb = RR_vec3Dot(&cb, &cb);
-    j *= k;
-    j /= (1.0f / a->params.mass + 1.0f / b->params.mass + ea / ia + eb / ib);
-    lim = s_hit_min_impulse * 0.5f * (a->params.mass + b->params.mass);
-    if (j < lim) {
-        j = lim;
+    arm_a.x = a->pos.x + hit->t * (a->pos_next.x - a->pos.x);
+    arm_a.y = a->pos.y + hit->t * (a->pos_next.y - a->pos.y);
+    arm_a.z = a->pos.z + hit->t * (a->pos_next.z - a->pos.z);
+    arm_b.x = b->pos.x + hit->t * (b->pos_next.x - b->pos.x);
+    arm_b.y = b->pos.y + hit->t * (b->pos_next.y - b->pos.y);
+    arm_b.z = b->pos.z + hit->t * (b->pos_next.z - b->pos.z);
+    RR_vec3Sub(&hit->pos, &arm_a, &arm_a);
+    RR_vec3Cross(&arm_a, &hit->normal, &arm_a_x_normal);
+    inertia_a = RR_bodyInertiaAbout(a, &arm_a_x_normal, 1);
+    RR_vec3Sub(&hit->pos, &arm_b, &arm_b);
+    RR_vec3Cross(&arm_b, &hit->normal, &arm_b_x_normal);
+    inertia_b = RR_bodyInertiaAbout(b, &arm_b_x_normal, 1);
+    impulse = RR_vec3Dot(&b->vel_next, &hit->normal) + RR_vec3Dot(&b->ang_vel_next, &arm_b_x_normal)
+        - RR_vec3Dot(&a->vel_next, &hit->normal) - RR_vec3Dot(&a->ang_vel_next, &arm_a_x_normal);
+    arm_a_sq = RR_vec3Dot(&arm_a_x_normal, &arm_a_x_normal);
+    arm_b_sq = RR_vec3Dot(&arm_b_x_normal, &arm_b_x_normal);
+    impulse *= stop_factor;
+    impulse /= (1.0f / a->params.mass + 1.0f / b->params.mass + arm_a_sq / inertia_a + arm_b_sq / inertia_b);
+    min_impulse = s_hit_min_impulse * 0.5f * (a->params.mass + b->params.mass);
+    if (impulse < min_impulse) {
+        impulse = min_impulse;
     }
-    j += s_hit_depth_impulse * 0.5f * (a->params.mass + b->params.mass) * h->depth;
-    RR_vec3Scale(&h->normal, &imp, j);
-    RR_vec3AddMaxLength(&a->impulse, &imp, &a->impulse);
-    RR_vec3Scale(&h->normal, &imp, -j);
-    RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
-    RR_vec3Scale(&ca, &ca, j);
-    RR_vec3AddMaxLength(&a->ang_impulse, &ca, &a->ang_impulse);
-    RR_vec3Scale(&cb, &cb, -j);
-    RR_vec3AddMaxLength(&b->ang_impulse, &cb, &b->ang_impulse);
-    return j;
+    impulse += s_hit_depth_impulse * 0.5f * (a->params.mass + b->params.mass) * hit->depth;
+    RR_vec3Scale(&hit->normal, &impulse_vec, impulse);
+    RR_vec3AddMaxLength(&a->impulse, &impulse_vec, &a->impulse);
+    RR_vec3Scale(&hit->normal, &impulse_vec, -impulse);
+    RR_vec3AddMaxLength(&b->impulse, &impulse_vec, &b->impulse);
+    RR_vec3Scale(&arm_a_x_normal, &arm_a_x_normal, impulse);
+    RR_vec3AddMaxLength(&a->ang_impulse, &arm_a_x_normal, &a->ang_impulse);
+    RR_vec3Scale(&arm_b_x_normal, &arm_b_x_normal, -impulse);
+    RR_vec3AddMaxLength(&b->ang_impulse, &arm_b_x_normal, &b->ang_impulse);
+    return impulse;
 }
 
-f32 RR_bodyImpulse(Body *a, Hit *h, f32 s) {
-    Vec3f r, c, imp;
-    f32 ia, j, e, lim;
+// Pushes a body away from something that cannot move. stop_factor 1 takes away the speed against it, 2 would throw the
+// body back as fast. Returns the size of the impulse.
+f32 RR_bodyImpulse(Body *body, Hit *hit, f32 stop_factor) {
+    Vec3f arm, arm_x_normal, impulse_vec;
+    f32 inertia, impulse, arm_sq, min_impulse;
 
-    RR_vec3Lerp(&a->pos, &a->pos_next, &r, h->t);
-    RR_vec3Sub(&h->pos, &r, &r);
-    RR_vec3Cross(&r, &h->normal, &c);
-    ia = RR_bodyInertiaAbout(a, &c, 1);
-    j = (-RR_vec3Dot(&a->vel_next, &h->normal) - RR_vec3Dot(&a->ang_vel_next, &c)) * s;
-    e = RR_vec3Dot(&c, &c);
-    j = j / (1.0f / a->params.mass + e / ia);
-    lim = s_hit_min_impulse * a->params.mass;
-    if (j < lim) {
-        j = lim;
+    RR_vec3Lerp(&body->pos, &body->pos_next, &arm, hit->t);
+    RR_vec3Sub(&hit->pos, &arm, &arm);
+    RR_vec3Cross(&arm, &hit->normal, &arm_x_normal);
+    inertia = RR_bodyInertiaAbout(body, &arm_x_normal, 1);
+    impulse =
+        (-RR_vec3Dot(&body->vel_next, &hit->normal) - RR_vec3Dot(&body->ang_vel_next, &arm_x_normal)) * stop_factor;
+    arm_sq = RR_vec3Dot(&arm_x_normal, &arm_x_normal);
+    impulse = impulse / (1.0f / body->params.mass + arm_sq / inertia);
+    min_impulse = s_hit_min_impulse * body->params.mass;
+    if (impulse < min_impulse) {
+        impulse = min_impulse;
     }
-    j += s_hit_depth_impulse * a->params.mass * h->depth;
-    RR_vec3Scale(&h->normal, &imp, j);
-    RR_vec3AddMaxLength(&a->impulse, &imp, &a->impulse);
-    RR_vec3Scale(&c, &c, j);
-    RR_vec3AddMaxLength(&a->ang_impulse, &c, &a->ang_impulse);
-    return j;
+    impulse += s_hit_depth_impulse * body->params.mass * hit->depth;
+    RR_vec3Scale(&hit->normal, &impulse_vec, impulse);
+    RR_vec3AddMaxLength(&body->impulse, &impulse_vec, &body->impulse);
+    RR_vec3Scale(&arm_x_normal, &arm_x_normal, impulse);
+    RR_vec3AddMaxLength(&body->ang_impulse, &arm_x_normal, &body->ang_impulse);
+    return impulse;
 }
 
-s32 RR_bodyNearBody(Body *a, Body *b, f32 d) {
-    Vec3f v;
+// Whether two bodies, dist apart, could touch in this step. The three after it do the same for a bike: dir is the
+// direction to the other, as a bike reaches further along its length than to the side.
+s32 RR_bodyNearBody(Body *a, Body *b, f32 dist) {
+    Vec3f relative_step;
 
-    RR_vec3Sub(&a->step, &b->step, &v);
-    if (a->params.max_radius + b->params.max_radius + RR_vec3Length(&v) < d) {
+    RR_vec3Sub(&a->step, &b->step, &relative_step);
+    if (a->params.max_radius + b->params.max_radius + RR_vec3Length(&relative_step) < dist) {
         return 0;
     }
     return 1;
 }
 
-s32 RR_bikeNearBike(Body *a, Body *b, Vec3f *n, f32 d) {
-    Vec3f v;
-    f32 len, ra, rb;
+s32 RR_bikeNearBike(Body *a, Body *b, Vec3f *dir, f32 dist) {
+    Vec3f relative_step;
+    f32 step_len, reach_a, reach_b;
 
-    RR_vec3Sub(&a->step, &b->step, &v);
-    len = RR_vec3Length(&v);
-    ra = a->params.radius * 1.1f + fabsf(RR_vec3Dot(&a->axis_x, n)) * (a->params.max_radius - a->params.radius * 0.9f);
-    rb = b->params.radius * 1.1f + fabsf(RR_vec3Dot(&b->axis_x, n)) * (b->params.max_radius - b->params.radius * 0.9f);
-    if (ra + rb + len < d) {
+    RR_vec3Sub(&a->step, &b->step, &relative_step);
+    step_len = RR_vec3Length(&relative_step);
+    reach_a =
+        a->params.radius * 1.1f + fabsf(RR_vec3Dot(&a->axis_x, dir)) * (a->params.max_radius - a->params.radius * 0.9f);
+    reach_b =
+        b->params.radius * 1.1f + fabsf(RR_vec3Dot(&b->axis_x, dir)) * (b->params.max_radius - b->params.radius * 0.9f);
+    if (reach_a + reach_b + step_len < dist) {
         return 0;
     }
     return 1;
 }
 
-s32 RR_bikeNearRider(Body *a, Body *b, Vec3f *n, f32 d) {
-    Vec3f v;
-    f32 len;
+s32 RR_bikeNearRider(Body *bike_body, Body *rider_body, Vec3f *dir, f32 dist) {
+    Vec3f relative_step;
+    f32 step_len;
 
-    RR_vec3Sub(&a->step, &b->step, &v);
-    len = RR_vec3Length(&v);
-    if (a->params.radius * 1.1f + fabsf(RR_vec3Dot(&a->axis_x, n)) * (a->params.max_radius - a->params.radius * 0.9f) + b->params.max_radius + len < d) {
+    RR_vec3Sub(&bike_body->step, &rider_body->step, &relative_step);
+    step_len = RR_vec3Length(&relative_step);
+    if (bike_body->params.radius * 1.1f + fabsf(RR_vec3Dot(&bike_body->axis_x, dir)) *
+        (bike_body->params.max_radius - bike_body->params.radius * 0.9f) +
+        rider_body->params.max_radius + step_len < dist) {
         return 0;
     }
     return 1;
 }
 
-s32 RR_bikeNearProp(Body *a, Prop *p, Vec3f *n, f32 d) {
-    Body *b = &p->body;
-    Vec3f v;
-    f32 len;
+// Level distances only.
+s32 RR_bikeNearProp(Body *bike_body, Prop *prop, Vec3f *dir, f32 dist) {
+    Body *prop_body = &prop->body;
+    Vec3f relative_step;
+    f32 step_len;
 
-    RR_vec3Sub(&a->step, &b->step, &v);
-    v.z = 0.0f;
-    len = RR_vec3Length(&v);
-    if (a->params.radius + fabsf(RR_vec3Dot(&a->axis_x, n)) * (a->params.max_radius - a->params.radius) + b->params.radius + len < d) {
+    RR_vec3Sub(&bike_body->step, &prop_body->step, &relative_step);
+    relative_step.z = 0.0f;
+    step_len = RR_vec3Length(&relative_step);
+    if (bike_body->params.radius + fabsf(RR_vec3Dot(&bike_body->axis_x, dir)) *
+        (bike_body->params.max_radius - bike_body->params.radius) +
+        prop_body->params.radius + step_len < dist) {
         return 0;
     }
     return 1;
 }
 
-s32 RR_bodyFindHit(Body *a, Body *b, Hit *h) {
-    s32 *na = &a->params.spheres.count;
-    s32 *nb = &b->params.spheres.count;
-    SphereSet *pa = &a->prev;
-    SphereSet *pb = &b->prev;
-    SphereSet *ca = &a->cur;
-    SphereSet *cb = &b->cur;
-    Vec3f qa, qb;
-    f32 best = 1.0f;
-    s32 hit = 0;
+// Finds the first touch of two bodies in this step and describes it in hit, without pushing them. Returns whether they
+// touch.
+s32 RR_bodyFindHit(Body *a, Body *b, Hit *hit) {
+    s32 *count_a = &a->params.spheres.count;
+    s32 *count_b = &b->params.spheres.count;
+    SphereSet *prev_a = &a->prev;
+    SphereSet *prev_b = &b->prev;
+    SphereSet *cur_a = &a->cur;
+    SphereSet *cur_b = &b->cur;
+    Vec3f center_a, center_b;
+    f32 first_t = 1.0f;
+    s32 found = 0;
     s32 i, j;
     f32 t;
 
@@ -225,44 +254,47 @@ s32 RR_bodyFindHit(Body *a, Body *b, Hit *h) {
     if (b->spheres_ready == 0) {
         RR_bodySpheresUpdate(b);
     }
-    h->depth = 0.0f;
-    for (i = 0; i < *na; i++) {
-        for (j = 0; j < *nb; j++) {
-            if (RR_vec3DistanceSq(&pa->p[i], &pb->p[j]) < (bodyRadii(a)[i] + bodyRadii(b)[j]) * (bodyRadii(a)[i] + bodyRadii(b)[j])) {
+    hit->depth = 0.0f;
+    for (i = 0; i < *count_a; i++) {
+        for (j = 0; j < *count_b; j++) {
+            if (RR_vec3DistanceSq(&prev_a->p[i], &prev_b->p[j]) <
+                (bodyRadii(a)[i] + bodyRadii(b)[j]) * (bodyRadii(a)[i] + bodyRadii(b)[j])) {
                 t = 0.0f;
             } else {
-                t = RR_sphereSweepTime(&pa->p[i], &ca->p[i], bodyRadii(a)[i], &pb->p[j], &cb->p[j], bodyRadii(b)[j]);
+                t = RR_sphereSweepTime(
+                    &prev_a->p[i], &cur_a->p[i], bodyRadii(a)[i], &prev_b->p[j], &cur_b->p[j], bodyRadii(b)[j]);
             }
-            if (0.0f <= t && t < best) {
-                hit = 1;
-                best = t;
-                h->i = i;
-                h->j = j;
-                h->t = t;
-                RR_vec3Lerp(&pa->p[i], &ca->p[i], &qa, t);
-                RR_vec3Lerp(&pb->p[j], &cb->p[j], &qb, t);
-                RR_vec3Lerp(&qa, &qb, &h->pos, bodyRadii(a)[i] / (bodyRadii(a)[i] + bodyRadii(b)[j]));
-                RR_vec3Sub(&qa, &qb, &h->normal);
-                RR_vec3Normalize(&h->normal);
+            if (0.0f <= t && t < first_t) {
+                found = 1;
+                first_t = t;
+                hit->i = i;
+                hit->j = j;
+                hit->t = t;
+                RR_vec3Lerp(&prev_a->p[i], &cur_a->p[i], &center_a, t);
+                RR_vec3Lerp(&prev_b->p[j], &cur_b->p[j], &center_b, t);
+                RR_vec3Lerp(&center_a, &center_b, &hit->pos, bodyRadii(a)[i] / (bodyRadii(a)[i] + bodyRadii(b)[j]));
+                RR_vec3Sub(&center_a, &center_b, &hit->normal);
+                RR_vec3Normalize(&hit->normal);
             }
         }
     }
-    return hit;
+    return found;
 }
 
+// Pushes two bodies apart, once for each pair of spheres that touch.
 f32 RR_bodyHitBody(Body *a, Body *b) {
-    s32 *na = &a->params.spheres.count;
-    s32 *nb = &b->params.spheres.count;
-    SphereSet *pa = &a->prev;
-    SphereSet *pb = &b->prev;
-    SphereSet *ca = &a->cur;
-    SphereSet *cb = &b->cur;
-    Hit h;
-    Hit *hp = &h;
-    Vec3f qa, qb;
-    f32 max = 0.0f;
+    s32 *count_a = &a->params.spheres.count;
+    s32 *count_b = &b->params.spheres.count;
+    SphereSet *prev_a = &a->prev;
+    SphereSet *prev_b = &b->prev;
+    SphereSet *cur_a = &a->cur;
+    SphereSet *cur_b = &b->cur;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec3f center_a, center_b;
+    f32 max_impulse = 0.0f;
     s32 i, j;
-    f32 t, d, imp;
+    f32 t, dist, impulse;
 
     if (a->spheres_ready == 0) {
         RR_bodySpheresUpdate(a);
@@ -270,1509 +302,1568 @@ f32 RR_bodyHitBody(Body *a, Body *b) {
     if (b->spheres_ready == 0) {
         RR_bodySpheresUpdate(b);
     }
-    for (i = 0; i < *na; i++) {
-        for (j = 0; j < *nb; j++) {
-            d = RR_vec3DistanceSq(&pa->p[i], &pb->p[j]);
-            if (d < (bodyRadii(a)[i] + bodyRadii(b)[j]) * (bodyRadii(a)[i] + bodyRadii(b)[j])) {
+    for (i = 0; i < *count_a; i++) {
+        for (j = 0; j < *count_b; j++) {
+            // Squared here, the root is only taken if they overlap.
+            dist = RR_vec3DistanceSq(&prev_a->p[i], &prev_b->p[j]);
+            if (dist < (bodyRadii(a)[i] + bodyRadii(b)[j]) * (bodyRadii(a)[i] + bodyRadii(b)[j])) {
                 t = 0.0f;
             } else {
-                t = RR_sphereSweepTime(&pa->p[i], &ca->p[i], bodyRadii(a)[i], &pb->p[j], &cb->p[j], bodyRadii(b)[j]);
+                t = RR_sphereSweepTime(
+                    &prev_a->p[i], &cur_a->p[i], bodyRadii(a)[i], &prev_b->p[j], &cur_b->p[j], bodyRadii(b)[j]);
             }
             if (0.0f <= t && t < 1.0f) {
-                hp->i = i;
-                hp->j = j;
-                hp->t = t;
-                RR_vec3Lerp(&pa->p[i], &ca->p[i], &qa, t);
-                RR_vec3Lerp(&pb->p[j], &cb->p[j], &qb, t);
-                RR_vec3Lerp(&qa, &qb, &hp->pos, bodyRadii(a)[i] / (bodyRadii(a)[i] + bodyRadii(b)[j]));
-                RR_vec3Sub(&qa, &qb, &hp->normal);
-                RR_vec3Normalize(&hp->normal);
-                if (hp->t == 0.0f) {
-                    d = sqrtf(d);
-                    hp->depth = bodyRadii(a)[i] + bodyRadii(b)[j] - d;
+                hit->i = i;
+                hit->j = j;
+                hit->t = t;
+                RR_vec3Lerp(&prev_a->p[i], &cur_a->p[i], &center_a, t);
+                RR_vec3Lerp(&prev_b->p[j], &cur_b->p[j], &center_b, t);
+                RR_vec3Lerp(&center_a, &center_b, &hit->pos, bodyRadii(a)[i] / (bodyRadii(a)[i] + bodyRadii(b)[j]));
+                RR_vec3Sub(&center_a, &center_b, &hit->normal);
+                RR_vec3Normalize(&hit->normal);
+                if (hit->t == 0.0f) {
+                    dist = sqrtf(dist);
+                    hit->depth = bodyRadii(a)[i] + bodyRadii(b)[j] - dist;
                 } else {
-                    hp->depth = 0.0f;
+                    hit->depth = 0.0f;
                 }
-                imp = RR_bodyPairImpulse(a, b, hp);
-                if (max < imp) {
-                    max = imp;
+                impulse = RR_bodyPairImpulse(a, b, hit);
+                if (max_impulse < impulse) {
+                    max_impulse = impulse;
                 }
             }
         }
     }
-    return max;
+    return max_impulse;
 }
 
-f32 RR_bodyHitProp(Body *a, Prop *p) {
-    Body *pb = &p->body;
-    s32 *n = &a->params.spheres.count;
-    SphereSet *prev = &a->prev;
-    SphereSet *cur = &a->cur;
-    Hit h;
-    Hit *hp = &h;
-    Vec3f qa, qb, p0, p1;
-    Vec2f pq, pa;
-    f32 max = 0.0f;
+// A body's spheres against a prop that stands: an upright cylinder.
+f32 RR_bodyHitProp(Body *body, Prop *prop) {
+    Body *prop_body = &prop->body;
+    s32 *count = &body->params.spheres.count;
+    SphereSet *prev = &body->prev;
+    SphereSet *cur = &body->cur;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec3f center, foot_at_t, foot, foot_next;
+    Vec2f prop_xy, own_xy;
+    f32 max_impulse = 0.0f;
     s32 i;
-    f32 hgt, r, d, t, imp;
+    f32 height, radius, dist, t, impulse;
 
-    if (a->spheres_ready == 0) {
-        RR_bodySpheresUpdate(a);
+    if (body->spheres_ready == 0) {
+        RR_bodySpheresUpdate(body);
     }
-    RR_vec3Copy(&pb->pos, &p0);
-    p0.z -= p->height * 0.5f;
-    RR_vec3Copy(&pb->pos_next, &p1);
-    p1.z -= p->height * 0.5f;
-    RR_vec3ToVec2(&pb->pos, &pq);
-    RR_vec3ToVec2(&a->pos, &pa);
-    r = pb->params.radius;
-    hgt = p->height;
-    for (i = 0; i < *n; i++) {
-        RR_vec3ToVec2(&a->prev.p[i], &pa);
-        d = RR_vec2Distance(&pa, &pq);
-        if (a->prev.p[i].z >= p0.z && a->prev.p[i].z <= p0.z + hgt && d < bodyRadii(a)[i] + r) {
-            hp->depth = bodyRadii(a)[i] + r - d;
+    RR_vec3Copy(&prop_body->pos, &foot);
+    foot.z -= prop->height * 0.5f;
+    RR_vec3Copy(&prop_body->pos_next, &foot_next);
+    foot_next.z -= prop->height * 0.5f;
+    RR_vec3ToVec2(&prop_body->pos, &prop_xy);
+    RR_vec3ToVec2(&body->pos, &own_xy);
+    radius = prop_body->params.radius;
+    height = prop->height;
+    for (i = 0; i < *count; i++) {
+        RR_vec3ToVec2(&body->prev.p[i], &own_xy);
+        dist = RR_vec2Distance(&own_xy, &prop_xy);
+        if (body->prev.p[i].z >= foot.z && body->prev.p[i].z <= foot.z + height && dist < bodyRadii(body)[i] + radius) {
+            hit->depth = bodyRadii(body)[i] + radius - dist;
             t = 0.0f;
-            RR_vec3Copy(&a->prev.p[i], &qa);
-            RR_vec3Copy(&p0, &qb);
+            RR_vec3Copy(&body->prev.p[i], &center);
+            RR_vec3Copy(&foot, &foot_at_t);
         } else {
-            t = RR_circleSweepTime((Vec2f *)&a->prev.p[i], (Vec2f *)&a->cur.p[i], bodyRadii(a)[i], (Vec2f *)&p0, (Vec2f *)&p1, r);
-            qa.z = a->prev.p[i].z + t * (cur->p[i].z - a->prev.p[i].z);
-            qb.z = p0.z + t * (p1.z - p0.z);
-            if (qb.z <= qa.z && qa.z <= qb.z + hgt) {
-                qa.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
-                qa.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
-                qb.x = p0.x + t * (p1.x - p0.x);
-                qb.y = p0.y + t * (p1.y - p0.y);
+            t = RR_circleSweepTime((Vec2f *)&body->prev.p[i], (Vec2f *)&body->cur.p[i], bodyRadii(body)[i],
+                (Vec2f *)&foot, (Vec2f *)&foot_next, radius);
+            center.z = body->prev.p[i].z + t * (cur->p[i].z - body->prev.p[i].z);
+            foot_at_t.z = foot.z + t * (foot_next.z - foot.z);
+            if (foot_at_t.z <= center.z && center.z <= foot_at_t.z + height) {
+                center.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+                center.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+                foot_at_t.x = foot.x + t * (foot_next.x - foot.x);
+                foot_at_t.y = foot.y + t * (foot_next.y - foot.y);
             } else {
-                t = -77.0f;
+                t = SWEEP_MISS_HEIGHT;
             }
-            hp->depth = 0.0f;
+            hit->depth = 0.0f;
         }
         if (0.0f <= t && t < 1.0f) {
-            hp->t = t;
-            hp->i = i;
-            hp->normal.x = qa.x - qb.x;
-            hp->normal.y = qa.y - qb.y;
-            hp->normal.z = 0.0f;
-            RR_vec3Normalize(&hp->normal);
-            hp->pos.x = qb.x + hp->normal.x * r;
-            hp->pos.y = qb.y + hp->normal.y * r;
-            hp->pos.z = qa.z;
-            imp = RR_bodyPairImpulse(a, pb, hp);
-            if (max < imp) {
-                max = imp;
+            hit->t = t;
+            hit->i = i;
+            hit->normal.x = center.x - foot_at_t.x;
+            hit->normal.y = center.y - foot_at_t.y;
+            hit->normal.z = 0.0f;
+            RR_vec3Normalize(&hit->normal);
+            hit->pos.x = foot_at_t.x + hit->normal.x * radius;
+            hit->pos.y = foot_at_t.y + hit->normal.y * radius;
+            hit->pos.z = center.z;
+            impulse = RR_bodyPairImpulse(body, prop_body, hit);
+            if (max_impulse < impulse) {
+                max_impulse = impulse;
             }
         }
     }
-    return max;
+    return max_impulse;
 }
 
-f32 RR_bikeHitProp(Bike *bk, Prop *p) {
-    Body *a = &bk->body;
-    Body *pb = &p->body;
-    s32 *n = &a->params.spheres.count;
-    SphereSet *prev = &a->prev;
-    SphereSet *cur = &a->cur;
-    Hit h;
-    Hit *hp = &h;
-    Vec3f qa, qb, p0, p1, iv, nn;
-    Vec2f pq, pa;
-    f32 max = 0.0f;
+// The same for a bike, which may hop over the prop.
+f32 RR_bikeHitProp(Bike *bike, Prop *prop) {
+    Body *body = &bike->body;
+    Body *prop_body = &prop->body;
+    s32 *count = &body->params.spheres.count;
+    SphereSet *prev = &body->prev;
+    SphereSet *cur = &body->cur;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec3f center, foot_at_t, foot, foot_next, impulse_vec, hop_dir;
+    Vec2f prop_xy, own_xy;
+    f32 max_impulse = 0.0f;
     s32 i;
-    f32 hgt, r, d, t, imp;
+    f32 height, radius, dist, t, impulse;
 
-    if (a->spheres_ready == 0) {
-        RR_bodySpheresUpdate(a);
+    if (body->spheres_ready == 0) {
+        RR_bodySpheresUpdate(body);
     }
-    RR_vec3Copy(&pb->pos, &p0);
-    p0.z -= p->height * 0.5f;
-    RR_vec3Copy(&pb->pos_next, &p1);
-    p1.z -= p->height * 0.5f;
-    RR_vec3ToVec2(&pb->pos, &pq);
-    RR_vec3ToVec2(&a->pos, &pa);
-    r = pb->params.radius;
-    hgt = p->height;
-    for (i = 0; i < *n; i++) {
-        if (bk->hop_step != 0) {
+    RR_vec3Copy(&prop_body->pos, &foot);
+    foot.z -= prop->height * 0.5f;
+    RR_vec3Copy(&prop_body->pos_next, &foot_next);
+    foot_next.z -= prop->height * 0.5f;
+    RR_vec3ToVec2(&prop_body->pos, &prop_xy);
+    RR_vec3ToVec2(&body->pos, &own_xy);
+    radius = prop_body->params.radius;
+    height = prop->height;
+    for (i = 0; i < *count; i++) {
+        if (bike->hop_step != 0) {
             continue;
         }
-        RR_vec3ToVec2(&a->prev.p[i], &pa);
-        d = RR_vec2Distance(&pa, &pq);
-        if (a->prev.p[i].z >= p0.z && a->prev.p[i].z <= p0.z + hgt && d < bodyRadii(a)[i] + r) {
-            hp->depth = bodyRadii(a)[i] + r - d;
+        RR_vec3ToVec2(&body->prev.p[i], &own_xy);
+        dist = RR_vec2Distance(&own_xy, &prop_xy);
+        if (body->prev.p[i].z >= foot.z && body->prev.p[i].z <= foot.z + height && dist < bodyRadii(body)[i] + radius) {
+            hit->depth = bodyRadii(body)[i] + radius - dist;
             t = 0.0f;
-            RR_vec3Copy(&a->prev.p[i], &qa);
-            RR_vec3Copy(&p0, &qb);
+            RR_vec3Copy(&body->prev.p[i], &center);
+            RR_vec3Copy(&foot, &foot_at_t);
         } else {
-            t = RR_circleSweepTime((Vec2f *)&a->prev.p[i], (Vec2f *)&a->cur.p[i], bodyRadii(a)[i], (Vec2f *)&p0, (Vec2f *)&p1, r);
-            qa.z = a->prev.p[i].z + t * (cur->p[i].z - a->prev.p[i].z);
-            qb.z = p0.z + t * (p1.z - p0.z);
-            if (qb.z <= qa.z && qa.z <= qb.z + hgt) {
-                qa.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
-                qa.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
-                qb.x = p0.x + t * (p1.x - p0.x);
-                qb.y = p0.y + t * (p1.y - p0.y);
+            t = RR_circleSweepTime((Vec2f *)&body->prev.p[i], (Vec2f *)&body->cur.p[i], bodyRadii(body)[i],
+                (Vec2f *)&foot, (Vec2f *)&foot_next, radius);
+            center.z = body->prev.p[i].z + t * (cur->p[i].z - body->prev.p[i].z);
+            foot_at_t.z = foot.z + t * (foot_next.z - foot.z);
+            if (foot_at_t.z <= center.z && center.z <= foot_at_t.z + height) {
+                center.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+                center.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+                foot_at_t.x = foot.x + t * (foot_next.x - foot.x);
+                foot_at_t.y = foot.y + t * (foot_next.y - foot.y);
             } else {
-                t = -77.0f;
+                t = SWEEP_MISS_HEIGHT;
             }
-            hp->depth = 0.0f;
+            hit->depth = 0.0f;
         }
         if (0.0f <= t && t < 1.0f) {
-            hp->t = t;
-            hp->i = i;
-            hp->normal.x = qa.x - qb.x;
-            hp->normal.y = qa.y - qb.y;
-            hp->normal.z = 0.0f;
-            RR_vec3Normalize(&hp->normal);
-            hp->pos.x = qb.x + hp->normal.x * r;
-            hp->pos.y = qb.y + hp->normal.y * r;
-            hp->pos.z = qa.z;
-            if (RR_bikeCanHopOver(bk)) {
-                imp = RR_vec3Dot(&pb->vel_next, &hp->normal) - RR_vec3Dot(&a->vel_next, &hp->normal);
-                imp /= 1.0f / a->params.mass + 1.0f / pb->params.mass;
-                imp += 2.0f;
-                imp *= 2.0f * s_hop_speed_factor;
-                RR_vec3Copy(&hp->normal, &nn);
-                nn.z = s_hop_up;
-                RR_vec3Normalize(&nn);
-                RR_vec3Scale(&nn, &iv, imp);
-                RR_vec3AddMaxLength(&a->impulse, &iv, &a->impulse);
-                RR_vec3Scale(&hp->normal, &iv, -imp);
-                RR_vec3AddMaxLength(&pb->impulse, &iv, &pb->impulse);
-                bk->hop_step = 1;
-                bk->on_top[BIKE_POINT_REAR_WHEEL] = 1;
-                if (p->state == PROP_STATE_STANDING || p->state == PROP_STATE_WALKING) {
-                    bk->rear_wheel_top = p->body.pos.z + p->height * 0.5f;
+            hit->t = t;
+            hit->i = i;
+            hit->normal.x = center.x - foot_at_t.x;
+            hit->normal.y = center.y - foot_at_t.y;
+            hit->normal.z = 0.0f;
+            RR_vec3Normalize(&hit->normal);
+            hit->pos.x = foot_at_t.x + hit->normal.x * radius;
+            hit->pos.y = foot_at_t.y + hit->normal.y * radius;
+            hit->pos.z = center.z;
+            if (RR_bikeCanHopOver(bike)) {
+                impulse = RR_vec3Dot(&prop_body->vel_next, &hit->normal) - RR_vec3Dot(&body->vel_next, &hit->normal);
+                impulse /= 1.0f / body->params.mass + 1.0f / prop_body->params.mass;
+                impulse += 2.0f;
+                impulse *= 2.0f * s_hop_speed_factor;
+                RR_vec3Copy(&hit->normal, &hop_dir);
+                hop_dir.z = s_hop_up;
+                RR_vec3Normalize(&hop_dir);
+                RR_vec3Scale(&hop_dir, &impulse_vec, impulse);
+                RR_vec3AddMaxLength(&body->impulse, &impulse_vec, &body->impulse);
+                RR_vec3Scale(&hit->normal, &impulse_vec, -impulse);
+                RR_vec3AddMaxLength(&prop_body->impulse, &impulse_vec, &prop_body->impulse);
+                bike->hop_step = 1;
+                bike->on_top[BIKE_POINT_REAR_WHEEL] = 1;
+                if (prop->state == PROP_STATE_STANDING || prop->state == PROP_STATE_WALKING) {
+                    bike->rear_wheel_top = prop->body.pos.z + prop->height * 0.5f;
                 } else {
-                    bk->rear_wheel_top = p->body.pos.z + p->body.params.spheres.r[0];
+                    bike->rear_wheel_top = prop->body.pos.z + prop->body.params.spheres.r[0];
                 }
             } else {
-                imp = RR_bodyPairImpulse(a, pb, hp);
+                impulse = RR_bodyPairImpulse(body, prop_body, hit);
             }
-            if (max < imp) {
-                max = imp;
+            if (max_impulse < impulse) {
+                max_impulse = impulse;
             }
         }
     }
-    return max;
+    return max_impulse;
 }
 
-// A moving circle against a fixed one.
-f32 RR_circlePointSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, f32 rc) {
+// When a moving circle first touches one that stands still, 0 - 1, or SWEEP_MISS.
+f32 RR_circlePointSweepTime(Vec2f *from, Vec2f *to, f32 radius, Vec2f *center, f32 center_radius) {
     f32 t0, t1;
-    f32 vx, vy, px, py;
-    s32 n;
-    s32 k;
+    f32 motion_x, motion_y, offset_x, offset_y;
+    s32 root_count;
+    s32 roots;
 
-    vx = b->x - a->x;
-    vy = b->y - a->y;
-    px = a->x - c->x;
-    py = a->y - c->y;
-    k = RR_solveQuadratic(vx * vx + vy * vy, (px * vx + py * vy) * 2.0f,
-                          px * px + py * py - (ra + rc) * (ra + rc), &t0, &t1);
-    n = k;
-    if (k == 0) {
-        return -99.0f;
+    motion_x = to->x - from->x;
+    motion_y = to->y - from->y;
+    offset_x = from->x - center->x;
+    offset_y = from->y - center->y;
+    roots =
+        RR_solveQuadratic(motion_x * motion_x + motion_y * motion_y, (offset_x * motion_x + offset_y * motion_y) * 2.0f,
+            offset_x * offset_x + offset_y * offset_y - (radius + center_radius) * (radius + center_radius), &t0, &t1);
+    root_count = roots;
+    if (roots == 0) {
+        return SWEEP_MISS;
     }
-    if (n == 2 && t1 < t0) {
+    if (root_count == 2 && t1 < t0) {
         t0 = t1;
     }
     return t0;
 }
 
-// RR_bodyHitPost's and RR_bikeHitPost's:
-
-f32 RR_bodyHitPost(Body *a, Vec3f *p, f32 r, f32 hgt, f32 k) {
-    s32 *n = &a->params.spheres.count;
-    SphereSet *prev = &a->prev;
-    SphereSet *cur = &a->cur;
-    Hit h;
-    Hit *hp = &h;
-    Vec2f pp, pa, st;
-    Vec3f q;
-    f32 max;
+// A body's spheres against an upright cylinder whose foot is at pos. hardness: 1 for a solid one, less for a young
+// tree.
+f32 RR_bodyHitPost(Body *body, Vec3f *pos, f32 radius, f32 height, f32 hardness) {
+    s32 *count = &body->params.spheres.count;
+    SphereSet *prev = &body->prev;
+    SphereSet *cur = &body->cur;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec2f post_xy, own_xy, step_xy;
+    Vec3f center;
+    f32 max_impulse;
     s32 i;
-    f32 d, t, imp;
+    f32 dist, t, impulse;
 
-    RR_vec3ToVec2(&a->pos, &pa);
-    RR_vec3ToVec2(p, &pp);
-    RR_vec3ToVec2(&a->step, &st);
-    d = RR_vec2Distance(&pa, &pp);
-    max = 0.0f;
-    if (r + a->params.max_radius + RR_vec2Length(&st) < d) {
-        return max;
+    RR_vec3ToVec2(&body->pos, &own_xy);
+    RR_vec3ToVec2(pos, &post_xy);
+    RR_vec3ToVec2(&body->step, &step_xy);
+    dist = RR_vec2Distance(&own_xy, &post_xy);
+    max_impulse = 0.0f;
+    if (radius + body->params.max_radius + RR_vec2Length(&step_xy) < dist) {
+        return max_impulse;
     }
-    if (a->spheres_ready == 0) {
-        RR_bodySpheresUpdate(a);
+    if (body->spheres_ready == 0) {
+        RR_bodySpheresUpdate(body);
     }
-    for (i = 0; i < *n; i++) {
-        RR_vec3ToVec2(&a->prev.p[i], &pa);
-        d = RR_vec2Distance(&pa, &pp);
-        if (a->prev.p[i].z >= p->z && a->prev.p[i].z <= p->z + hgt && d < bodyRadii(a)[i] + r) {
-            hp->depth = bodyRadii(a)[i] + r - d;
+    for (i = 0; i < *count; i++) {
+        RR_vec3ToVec2(&body->prev.p[i], &own_xy);
+        dist = RR_vec2Distance(&own_xy, &post_xy);
+        if (body->prev.p[i].z >= pos->z && body->prev.p[i].z <= pos->z + height && dist < bodyRadii(body)[i] + radius) {
+            hit->depth = bodyRadii(body)[i] + radius - dist;
             t = 0.0f;
-            RR_vec3Copy(&a->prev.p[i], &q);
+            RR_vec3Copy(&body->prev.p[i], &center);
         } else {
-            t = RR_circlePointSweepTime((Vec2f *)&a->prev.p[i], (Vec2f *)&a->cur.p[i], bodyRadii(a)[i], (Vec2f *)p, r);
-            q.z = a->prev.p[i].z + t * (cur->p[i].z - a->prev.p[i].z);
-            if (p->z <= q.z && q.z <= p->z + hgt) {
-                q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
-                q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            t = RR_circlePointSweepTime(
+                (Vec2f *)&body->prev.p[i], (Vec2f *)&body->cur.p[i], bodyRadii(body)[i], (Vec2f *)pos, radius);
+            center.z = body->prev.p[i].z + t * (cur->p[i].z - body->prev.p[i].z);
+            if (pos->z <= center.z && center.z <= pos->z + height) {
+                center.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+                center.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
             } else {
-                t = -77.0f;
+                t = SWEEP_MISS_HEIGHT;
             }
-            hp->depth = 0.0f;
+            hit->depth = 0.0f;
         }
         if (0.0f <= t && t < 1.0f) {
-            hp->t = t;
-            hp->i = i;
-            hp->normal.x = q.x - p->x;
-            hp->normal.y = q.y - p->y;
-            hp->normal.z = 0.0f;
-            RR_vec3Normalize(&hp->normal);
-            hp->pos.x = p->x + hp->normal.x * r;
-            hp->pos.y = p->y + hp->normal.y * r;
-            hp->pos.z = q.z;
-            imp = RR_bodyImpulse(a, hp, k + 0.02f);
-            if (max < imp) {
-                max = imp;
+            hit->t = t;
+            hit->i = i;
+            hit->normal.x = center.x - pos->x;
+            hit->normal.y = center.y - pos->y;
+            hit->normal.z = 0.0f;
+            RR_vec3Normalize(&hit->normal);
+            hit->pos.x = pos->x + hit->normal.x * radius;
+            hit->pos.y = pos->y + hit->normal.y * radius;
+            hit->pos.z = center.z;
+            impulse = RR_bodyImpulse(body, hit, hardness + 0.02f);
+            if (max_impulse < impulse) {
+                max_impulse = impulse;
             }
         }
     }
-    return max;
+    return max_impulse;
 }
 
-f32 RR_bikeHitPost(Bike *bk, Vec3f *p, f32 r, f32 hgt, f32 k) {
-    Body *b = &bk->body;
-    Body *c = b;
-    s32 *n = &b->params.spheres.count;
-    SphereSet *prev = &c->prev;
-    SphereSet *cur = &c->cur;
-    Hit h;
-    Hit *hp = &h;
-    Vec3f iv;
-    Vec2f pp, pa, st;
-    Vec3f q;
-    f32 max;
+// The same for a bike, which may hop over the post if it is low enough.
+f32 RR_bikeHitPost(Bike *bike, Vec3f *pos, f32 radius, f32 height, f32 hardness) {
+    Body *body = &bike->body;
+    Body *same_body = body;     // the ROM keeps the pointer twice
+    s32 *count = &body->params.spheres.count;
+    SphereSet *prev = &same_body->prev;
+    SphereSet *cur = &same_body->cur;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec3f impulse_vec;
+    Vec2f post_xy, own_xy, step_xy;
+    Vec3f center;
+    f32 max_impulse;
     f32 zero;
     s32 i;
-    f32 d, t, imp;
+    f32 dist, t, impulse;
 
-    RR_vec3ToVec2(&b->pos, &pa);
-    RR_vec3ToVec2(p, &pp);
-    RR_vec3ToVec2(&b->step, &st);
-    d = RR_vec2Distance(&pa, &pp);
-    max = 0.0f;
-    if (r + b->params.max_radius + RR_vec2Length(&st) < d) {
-        return max;
+    RR_vec3ToVec2(&body->pos, &own_xy);
+    RR_vec3ToVec2(pos, &post_xy);
+    RR_vec3ToVec2(&body->step, &step_xy);
+    dist = RR_vec2Distance(&own_xy, &post_xy);
+    max_impulse = 0.0f;
+    if (radius + body->params.max_radius + RR_vec2Length(&step_xy) < dist) {
+        return max_impulse;
     }
-    if (b->spheres_ready == 0) {
-        RR_bodySpheresUpdate(c);
+    if (body->spheres_ready == 0) {
+        RR_bodySpheresUpdate(same_body);
     }
+    // This loop and zero are on purpose: with a plain for loop the code differs from the ROM.
     i = 0;
-    if (i < *n) {
-        zero = max;
+    if (i < *count) {
+        zero = max_impulse;
         do {
-            RR_vec3ToVec2(&c->prev.p[i], &pa);
-            d = RR_vec2Distance(&pa, &pp);
-            if (c->prev.p[i].z >= p->z && c->prev.p[i].z <= p->z + hgt && d < bodyRadii(c)[i] + r) {
-                hp->depth = bodyRadii(c)[i] + r - d;
+            RR_vec3ToVec2(&same_body->prev.p[i], &own_xy);
+            dist = RR_vec2Distance(&own_xy, &post_xy);
+            if (same_body->prev.p[i].z >= pos->z && same_body->prev.p[i].z <= pos->z + height &&
+                dist < bodyRadii(same_body)[i] + radius) {
+                hit->depth = bodyRadii(same_body)[i] + radius - dist;
                 t = 0.0f;
-                RR_vec3Copy(&c->prev.p[i], &q);
+                RR_vec3Copy(&same_body->prev.p[i], &center);
             } else {
-                t = RR_circlePointSweepTime((Vec2f *)&c->prev.p[i], (Vec2f *)&c->cur.p[i], bodyRadii(c)[i], (Vec2f *)p, r);
-                q.z = c->prev.p[i].z + t * (cur->p[i].z - c->prev.p[i].z);
-                if (p->z <= q.z && q.z <= p->z + hgt) {
-                    q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
-                    q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+                t = RR_circlePointSweepTime((Vec2f *)&same_body->prev.p[i], (Vec2f *)&same_body->cur.p[i],
+                    bodyRadii(same_body)[i], (Vec2f *)pos, radius);
+                center.z = same_body->prev.p[i].z + t * (cur->p[i].z - same_body->prev.p[i].z);
+                if (pos->z <= center.z && center.z <= pos->z + height) {
+                    center.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+                    center.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
                 } else {
-                    t = -77.0f;
+                    t = SWEEP_MISS_HEIGHT;
                 }
-                hp->depth = 0.0f;
+                hit->depth = 0.0f;
             }
             if (zero <= t && t < 1.0f) {
-                hp->t = t;
-                hp->i = i;
-                hp->normal.x = q.x - p->x;
-                hp->normal.y = q.y - p->y;
-                hp->normal.z = zero;
-                RR_vec3Normalize(&hp->normal);
-                hp->pos.x = p->x + hp->normal.x * r;
-                hp->pos.y = p->y + hp->normal.y * r;
-                hp->pos.z = q.z;
-                if (p->z + hgt < b->pos.z + s_hop_reach && RR_bikeCanHopOver(bk)) {
-                    if (bk->hop_step != 0) {
+                hit->t = t;
+                hit->i = i;
+                hit->normal.x = center.x - pos->x;
+                hit->normal.y = center.y - pos->y;
+                hit->normal.z = zero;
+                RR_vec3Normalize(&hit->normal);
+                hit->pos.x = pos->x + hit->normal.x * radius;
+                hit->pos.y = pos->y + hit->normal.y * radius;
+                hit->pos.z = center.z;
+                if (pos->z + height < body->pos.z + s_hop_reach && RR_bikeCanHopOver(bike)) {
+                    if (bike->hop_step != 0) {
                         continue;
                     }
-                    imp = -RR_vec3Dot(&bk->body.vel, &hp->normal);
-                    if (imp < zero) {
-                        imp = zero;
+                    impulse = -RR_vec3Dot(&bike->body.vel, &hit->normal);
+                    if (impulse < zero) {
+                        impulse = zero;
                     }
-                    imp = s_hop_min_speed + s_hop_speed_factor * imp;
-                    imp *= b->params.mass;
-                    imp *= (k + 1.0f) * 0.5f;
-                    hp->normal.z = s_hop_up;
-                    RR_vec3Normalize(&hp->normal);
-                    RR_vec3Scale(&hp->normal, &iv, imp);
-                    RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
-                    bk->hop_step = 1;
+                    impulse = s_hop_min_speed + s_hop_speed_factor * impulse;
+                    impulse *= body->params.mass;
+                    impulse *= (hardness + 1.0f) * 0.5f;
+                    hit->normal.z = s_hop_up;
+                    RR_vec3Normalize(&hit->normal);
+                    RR_vec3Scale(&hit->normal, &impulse_vec, impulse);
+                    RR_vec3AddMaxLength(&body->impulse, &impulse_vec, &body->impulse);
+                    bike->hop_step = 1;
                 } else {
-                    if (i == 0 && RR_instNearView(bk->inst)) {
-                        RR_scrapeSparksAdd(&hp->pos, &b->vel, &hp->normal, bk->racer->is_cpu);
+                    if (i == BIKE_SPHERE_BODY && RR_instNearView(bike->inst)) {
+                        RR_scrapeSparksAdd(&hit->pos, &body->vel, &hit->normal, bike->racer->is_cpu);
                     }
-                    imp = RR_bodyImpulse(b, hp, k + 0.02f);
+                    impulse = RR_bodyImpulse(body, hit, hardness + 0.02f);
                 }
-                if (max < imp) {
-                    max = imp;
+                if (max_impulse < impulse) {
+                    max_impulse = impulse;
                 }
             }
-        } while (++i < *n);
+        } while (++i < *count);
     }
-    return max;
+    return max_impulse;
 }
 
-s32 RR_riderTouchPickup(Rider *rd, Vec3f *p, f32 r, f32 h, s32 event) {
-    Vec2f pp, pk, st;
-    Vec3f q;
-    f32 d, t;
+// Whether a rider touches the pickup at pos in this step and can take it (RR_riderTakePickup). It reaches 4 lower
+// than pos.
+s32 RR_riderTouchPickup(Rider *rider, Vec3f *pos, f32 radius, f32 height, s32 pickup) {
+    Vec2f pickup_xy, own_xy, step_xy;
+    Vec3f center;
+    f32 dist, t;
     s32 i;
-    Body *c = &rd->body;
-    s32 *n = &rd->body.params.spheres.count;
-    SphereSet *cur = &c->cur;
+    Body *body = &rider->body;
+    s32 *count = &rider->body.params.spheres.count;
+    SphereSet *cur = &body->cur;
 
-    RR_vec3ToVec2(&rd->body.pos, &pk);
-    RR_vec3ToVec2(p, &pp);
-    RR_vec3ToVec2(&rd->body.step, &st);
-    d = RR_vec2Distance(&pk, &pp);
-    if (r + c->params.max_radius + RR_vec2Length(&st) < d) {
+    RR_vec3ToVec2(&rider->body.pos, &own_xy);
+    RR_vec3ToVec2(pos, &pickup_xy);
+    RR_vec3ToVec2(&rider->body.step, &step_xy);
+    dist = RR_vec2Distance(&own_xy, &pickup_xy);
+    if (radius + body->params.max_radius + RR_vec2Length(&step_xy) < dist) {
         return 0;
     }
-    p->z -= 4.0f;
-    if (c->spheres_ready == 0) {
-        RR_bodySpheresUpdate(c);
+    pos->z -= 4.0f;
+    if (body->spheres_ready == 0) {
+        RR_bodySpheresUpdate(body);
     }
-    for (i = 0; i < *n; i++) {
-        RR_vec3ToVec2(&c->prev.p[i], &pk);
-        d = RR_vec2Distance(&pk, &pp);
-        if (p->z <= c->prev.p[i].z && c->prev.p[i].z <= p->z + h && d < bodyRadii(c)[i] + r) {
+    for (i = 0; i < *count; i++) {
+        RR_vec3ToVec2(&body->prev.p[i], &own_xy);
+        dist = RR_vec2Distance(&own_xy, &pickup_xy);
+        if (pos->z <= body->prev.p[i].z && body->prev.p[i].z <= pos->z + height && dist < bodyRadii(body)[i] + radius) {
             t = 0.0f;
         } else {
-            t = RR_circlePointSweepTime((Vec2f *)&c->prev.p[i], (Vec2f *)&c->cur.p[i], bodyRadii(c)[i], (Vec2f *)p, r);
-            q.z = c->prev.p[i].z + t * (cur->p[i].z - c->prev.p[i].z);
-            if (!(p->z <= q.z && q.z <= p->z + h)) {
-                t = -77.0f;
+            t = RR_circlePointSweepTime(
+                (Vec2f *)&body->prev.p[i], (Vec2f *)&body->cur.p[i], bodyRadii(body)[i], (Vec2f *)pos, radius);
+            center.z = body->prev.p[i].z + t * (cur->p[i].z - body->prev.p[i].z);
+            if (!(pos->z <= center.z && center.z <= pos->z + height)) {
+                t = SWEEP_MISS_HEIGHT;
             }
         }
         if (0.0f <= t && t < 1.0f) {
-            p->z += 4.0f;
-            return RR_riderEvent(rd, event);
+            pos->z += 4.0f;
+            return RR_riderTakePickup(rider, pickup);
         }
     }
-    p->z += 4.0f;
+    pos->z += 4.0f;
     return 0;
 }
 
-f32 RR_sphereWallSweepTime(Vec3f *p, Vec3f *a, f32 r, Vec3f *b, Vec3f *c, f32 *out) {
-    Vec3f n, e, up, w, d;
-    f32 s, dist, vd, t;
+// When a sphere first touches the upright plane through v0 and v1, 0 - 1, or SWEEP_MISS; the ends and the height are
+// left to the caller. depth: how far it is in already (then the time is 0).
+f32 RR_sphereWallSweepTime(Vec3f *from, Vec3f *to, f32 radius, Vec3f *v0, Vec3f *v1, f32 *depth) {
+    Vec3f normal, edge, up, from_v0, motion;
+    f32 side, dist, normal_motion, t;
 
-    s = 1.0f;
+    side = 1.0f;
     up.x = up.y = 0.0f;
     up.z = 1.0f;
-    RR_vec3Sub(a, p, &d);
-    RR_vec3Sub(c, b, &e);
-    RR_vec3Cross(&up, &e, &n);
-    RR_vec3Normalize(&n);
-    RR_vec3Sub(p, b, &w);
-    dist = RR_vec3Dot(&w, &n);
+    RR_vec3Sub(to, from, &motion);
+    RR_vec3Sub(v1, v0, &edge);
+    RR_vec3Cross(&up, &edge, &normal);
+    RR_vec3Normalize(&normal);
+    RR_vec3Sub(from, v0, &from_v0);
+    dist = RR_vec3Dot(&from_v0, &normal);
     if (dist < 0.0f) {
-        s = -1.0f;
+        side = -1.0f;
     }
-    if (r < dist * s) {
-        vd = RR_vec3Dot(&d, &n);
-        if (vd * s < 0.0f) {
-            t = (r * s - dist) / vd;
+    if (radius < dist * side) {
+        normal_motion = RR_vec3Dot(&motion, &normal);
+        if (normal_motion * side < 0.0f) {
+            t = (radius * side - dist) / normal_motion;
         } else {
-            t = -99.0f;
+            t = SWEEP_MISS;
         }
-        *out = 0.0f;
+        *depth = 0.0f;
     } else {
-        *out = r - dist * s;
+        *depth = radius - dist * side;
         t = 0.0f;
     }
     return t;
 }
 
-f32 RR_sphereTriSweepTime(Vec3f *p, Vec3f *a, f32 r, Vec3f *v0, Vec3f *v1, Vec3f *v2, f32 *out) {
-    Vec3f n, e1, e2, e3, w, d, q, c;
-    f32 sign, dist, vd, t, m, dd;
+// The same for a triangle, whose edges count too.
+f32 RR_sphereTriSweepTime(Vec3f *from, Vec3f *to, f32 radius, Vec3f *v0, Vec3f *v1, Vec3f *v2, f32 *depth) {
+    Vec3f normal, edge01, edge02, edge12, from_corner, motion, center, edge_x_offset;
+    f32 side, dist, normal_motion, t, outside_dist, edge_dist;
     s32 inside;
 
-    RR_vec3Sub(a, p, &d);
-    sign = 1.0f;
-    RR_vec3Sub(v1, v0, &e1);
-    RR_vec3Sub(v2, v0, &e2);
-    RR_vec3Cross(&e1, &e2, &n);
-    RR_vec3Normalize(&n);
-    RR_vec3Sub(p, v0, &w);
-    dist = RR_vec3Dot(&w, &n);
+    RR_vec3Sub(to, from, &motion);
+    side = 1.0f;
+    RR_vec3Sub(v1, v0, &edge01);
+    RR_vec3Sub(v2, v0, &edge02);
+    RR_vec3Cross(&edge01, &edge02, &normal);
+    RR_vec3Normalize(&normal);
+    RR_vec3Sub(from, v0, &from_corner);
+    dist = RR_vec3Dot(&from_corner, &normal);
     if (dist < 0.0f) {
-        sign = -1.0f;
+        side = -1.0f;
     }
-    if (r < dist * sign) {
-        vd = RR_vec3Dot(&d, &n);
-        if (vd * sign < 0.0f) {
-            *out = 0.0f;
-            t = (r * sign - dist) / vd;
+    if (radius < dist * side) {
+        normal_motion = RR_vec3Dot(&motion, &normal);
+        if (normal_motion * side < 0.0f) {
+            *depth = 0.0f;
+            t = (radius * side - dist) / normal_motion;
         } else {
-            *out = 0.0f;
-            t = -99.0f;
+            *depth = 0.0f;
+            t = SWEEP_MISS;
         }
     } else {
-        *out = r - dist * sign;
+        *depth = radius - dist * side;
         t = 0.0f;
     }
     if (1.0f < t) {
         return t;
     }
-    m = 0.0f;
-    if (t < m) {
+    outside_dist = 0.0f;
+    if (t < outside_dist) {
         return t;
     }
-    RR_vec3Lerp(p, a, &q, t);
+    RR_vec3Lerp(from, to, &center, t);
     inside = 1;
-    RR_vec3Sub(&q, v0, &w);
-    RR_vec3Cross(&e1, &w, &c);
-    if (RR_vec3Dot(&c, &n) < 0.0f) {
+    RR_vec3Sub(&center, v0, &from_corner);
+    RR_vec3Cross(&edge01, &from_corner, &edge_x_offset);
+    if (RR_vec3Dot(&edge_x_offset, &normal) < 0.0f) {
         inside = 0;
-        dd = RR_vec3SegmentDistance(v0, v1, &q);
-        if (m < dd) {
-            m = dd;
+        edge_dist = RR_vec3SegmentDistance(v0, v1, &center);
+        if (outside_dist < edge_dist) {
+            outside_dist = edge_dist;
         }
     }
-    RR_vec3Cross(&w, &e2, &c);
-    if (RR_vec3Dot(&c, &n) < 0.0f) {
+    RR_vec3Cross(&from_corner, &edge02, &edge_x_offset);
+    if (RR_vec3Dot(&edge_x_offset, &normal) < 0.0f) {
         inside = 0;
-        dd = RR_vec3SegmentDistance(v0, v2, &q);
-        if (m < dd) {
-            m = dd;
+        edge_dist = RR_vec3SegmentDistance(v0, v2, &center);
+        if (outside_dist < edge_dist) {
+            outside_dist = edge_dist;
         }
     }
-    RR_vec3Sub(v2, v1, &e3);
-    RR_vec3Sub(&q, v1, &w);
-    RR_vec3Cross(&e3, &w, &c);
-    if (RR_vec3Dot(&c, &n) < 0.0f) {
+    RR_vec3Sub(v2, v1, &edge12);
+    RR_vec3Sub(&center, v1, &from_corner);
+    RR_vec3Cross(&edge12, &from_corner, &edge_x_offset);
+    if (RR_vec3Dot(&edge_x_offset, &normal) < 0.0f) {
         inside = 0;
-        dd = RR_vec3SegmentDistance(v1, v2, &q);
-        if (m < dd) {
-            m = dd;
+        edge_dist = RR_vec3SegmentDistance(v1, v2, &center);
+        if (outside_dist < edge_dist) {
+            outside_dist = edge_dist;
         }
     }
-    if (inside || m < r) {
+    if (inside || outside_dist < radius) {
         return t;
     }
-    return -37.0f;
+    return SWEEP_MISS_TRIANGLE;
 }
 
-// A body's spheres against an upright wall: bottom edge v0 - v1 (it may slope), height hgt. Applies
-// an impulse for each sphere that touches it and returns the largest one.
-f32 RR_bodyHitWall(Body *a, Vec3f *v0, Vec3f *v1, f32 hgt) {
-    BodySpheres *bs = &a->params.spheres;
-    s32 *n = &bs->count;
-    SphereSet *prev = &a->prev;
-    SphereSet *cur = &a->cur;
-    Hit h;
-    Hit *hp = &h;
-    Vec3f c, q, up, dir, nrm, w, d;
+// A body's spheres against an upright wall: bottom edge v0 - v1 (it may slope), height high. Applies an impulse for
+// each sphere that touches it and returns the largest one.
+f32 RR_bodyHitWall(Body *body, Vec3f *v0, Vec3f *v1, f32 height) {
+    BodySpheres *spheres = &body->params.spheres;
+    s32 *count = &spheres->count;
+    SphereSet *prev = &body->prev;
+    SphereSet *cur = &body->cur;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec3f hit_center, center, up, dir, normal, body_from_v0, center_from_v0;
     f32 depth;
-    f32 max = 0.0f;
-    f32 s;
+    f32 max_impulse = 0.0f;
+    f32 body_side;
     s32 i;
-    f32 t, imp, dist, side, slope, inv, u, m, z;
+    f32 t, impulse, dist, center_side, slope, inv_length, along, margin, bottom_z;
 
-    s = side = 1.0f;
+    body_side = center_side = 1.0f;
     up.x = up.y = 0.0f;
     up.z = 1.0f;
     RR_vec3Sub(v1, v0, &dir);
-    RR_vec3Cross(&up, &dir, &nrm);
-    RR_vec3Normalize(&nrm);
-    RR_vec3Sub(&a->pos, v0, &w);
-    t = RR_vec3Dot(&w, &nrm);
+    RR_vec3Cross(&up, &dir, &normal);
+    RR_vec3Normalize(&normal);
+    RR_vec3Sub(&body->pos, v0, &body_from_v0);
+    t = RR_vec3Dot(&body_from_v0, &normal);      // for now t is the distance from the wall
     if (t < 0.0f) {
-        s = -1.0f;
+        body_side = -1.0f;
     }
-    if (a->params.max_radius < t * s && a->params.max_radius < (t + RR_vec3Dot(&a->step, &nrm)) * s) {
-        return max;
+    if (body->params.max_radius < t * body_side &&
+        body->params.max_radius < (t + RR_vec3Dot(&body->step, &normal)) * body_side) {
+        return max_impulse;
     }
-    if (a->spheres_ready == 0) {
-        RR_bodySpheresUpdate(a);
+    if (body->spheres_ready == 0) {
+        RR_bodySpheresUpdate(body);
     }
+    // From here dir is level and has length 1; slope is how much the wall rises from v0 to v1.
     slope = dir.z;
     dir.z = 0.0f;
-    inv = 1.0f / RR_vec3Normalize(&dir);
-    for (i = 0; i < *n; i++) {
-        t = RR_sphereWallSweepTime(&prev->p[i], &cur->p[i], bs->r[i], v0, v1, &depth);
+    inv_length = 1.0f / RR_vec3Normalize(&dir);
+    for (i = 0; i < *count; i++) {
+        t = RR_sphereWallSweepTime(&prev->p[i], &cur->p[i], spheres->r[i], v0, v1, &depth);
         if (0.0f <= t && t < 1.0f) {
-            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
-            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
-            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
-            RR_vec3Sub(&q, v0, &d);
-            u = RR_vec3Dot(&d, &dir) * inv;
-            m = bs->r[i] * inv;
-            if (0.0f - m <= u && u <= m + 1.0f) {
-                z = v0->z + slope * u;
-                if (z - bs->r[i] <= q.z && q.z <= z + hgt + bs->r[i]) {
-                    hp->t = t;
-                    RR_vec3Copy(&q, &c);
-                    hp->i = i;
-                    if (hp->t == 0.0f) {
-                        hp->depth = depth;
+            center.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            center.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            center.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            RR_vec3Sub(&center, v0, &center_from_v0);
+            // along: 0 at v0, 1 at v1.
+            along = RR_vec3Dot(&center_from_v0, &dir) * inv_length;
+            margin = spheres->r[i] * inv_length;
+            if (0.0f - margin <= along && along <= margin + 1.0f) {
+                bottom_z = v0->z + slope * along;
+                if (bottom_z - spheres->r[i] <= center.z && center.z <= bottom_z + height + spheres->r[i]) {
+                    hit->t = t;
+                    RR_vec3Copy(&center, &hit_center);
+                    hit->i = i;
+                    if (hit->t == 0.0f) {
+                        hit->depth = depth;
                     } else {
-                        hp->depth = 0.0f;
+                        hit->depth = 0.0f;
                     }
-                    RR_vec3Sub(&c, v0, &d);
-                    dist = RR_vec3Dot(&d, &nrm);
-                    side = 1.0f;
+                    RR_vec3Sub(&hit_center, v0, &center_from_v0);
+                    dist = RR_vec3Dot(&center_from_v0, &normal);
+                    center_side = 1.0f;
                     if (dist < 0.0f) {
-                        side = -1.0f;
+                        center_side = -1.0f;
                     }
-                    if (0.0f < s) {
-                        RR_vec3Copy(&nrm, &hp->normal);
+                    // The normal towards the side the body was on, and the point of the surface next to the centre.
+                    if (0.0f < body_side) {
+                        RR_vec3Copy(&normal, &hit->normal);
                     } else {
-                        hp->normal.x = -nrm.x;
-                        hp->normal.y = -nrm.y;
-                        hp->normal.z = 0.0f;
+                        hit->normal.x = -normal.x;
+                        hit->normal.y = -normal.y;
+                        hit->normal.z = 0.0f;
                     }
-                    if (s != side) {
+                    if (body_side != center_side) {
                         dist = 0.0f;
                     }
-                    hp->pos.x = c.x - hp->normal.x * dist * side;
-                    hp->pos.y = c.y - hp->normal.y * dist * side;
-                    hp->pos.z = c.z;
-                    imp = RR_bodyImpulse(a, hp, 1.02f);
-                    if (max < imp) {
-                        max = imp;
+                    hit->pos.x = hit_center.x - hit->normal.x * dist * center_side;
+                    hit->pos.y = hit_center.y - hit->normal.y * dist * center_side;
+                    hit->pos.z = hit_center.z;
+                    impulse = RR_bodyImpulse(body, hit, 1.02f);
+                    if (max_impulse < impulse) {
+                        max_impulse = impulse;
                     }
                 }
             }
         }
     }
-    return max;
+    return max_impulse;
 }
 
-// The bike's version of RR_bodyHitWall, over five spheres: the body, the two wheels and two
-// along the body's x axis. Spheres 1 and 2 see the wall 0.25 lower. A bike in the air or
-// on its rear wheel (RR_bikeCanHopOver) that comes over the top is thrown up and over once (hop_step), noting the top's height (on_top, front_wheel_top - rear_top).
-f32 RR_bikeHitWall(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt) {
-    Body *b = &bk->body;
-    Hit h;
-    Hit *hp = &h;
-    Vec3f prev[5];
-    Vec3f cur[5];
-    f32 radii[5];
-    Vec3f iv, c, q, up, dir, nrm, w, d, old;
+// The bike's version of RR_bodyHitWall, over five spheres (BIKE_SPHERE_). The wheels see the wall 0.25 lower. A bike in
+// the air or on its rear wheel (RR_bikeCanHopOver) that comes over the top is thrown up and over once (hop_step),
+// noting the top's height (on_top, front_wheel_top - rear_top).
+f32 RR_bikeHitWall(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height) {
+    Body *body = &bike->body;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec3f prev[BIKE_SPHERE_COUNT];
+    Vec3f cur[BIKE_SPHERE_COUNT];
+    f32 radii[BIKE_SPHERE_COUNT];
+    Vec3f impulse_vec, hit_center, center, up, dir, normal, body_from_v0, center_from_v0, old_impulse;
     f32 depth;
-    f32 s;
-    f32 max = 0.0f;
+    f32 body_side;
+    f32 max_impulse = 0.0f;
     s32 i;
-    f32 slope, inv, full;
-    f32 t, imp, dist, side, u, m, x;
+    f32 slope, inv_length, full_height;
+    f32 t, impulse, dist, center_side, along, margin, tail_x;
 
-    s = side = 1.0f;
+    body_side = center_side = 1.0f;
     up.x = up.y = 0.0f;
     up.z = 1.0f;
     RR_vec3Sub(v1, v0, &dir);
-    RR_vec3Cross(&up, &dir, &nrm);
-    RR_vec3Normalize(&nrm);
-    RR_vec3Sub(&bk->body.pos, v0, &w);
-    t = RR_vec3Dot(&w, &nrm);
+    RR_vec3Cross(&up, &dir, &normal);
+    RR_vec3Normalize(&normal);
+    RR_vec3Sub(&bike->body.pos, v0, &body_from_v0);
+    t = RR_vec3Dot(&body_from_v0, &normal);      // for now t is the distance from the wall
     if (t < 0.0f) {
-        s = -1.0f;
+        body_side = -1.0f;
     }
-    if (b->params.max_radius < t * s && b->params.max_radius < (t + RR_vec3Dot(&bk->body.step, &nrm)) * s) {
-        return max;
+    if (body->params.max_radius < t * body_side &&
+        body->params.max_radius < (t + RR_vec3Dot(&bike->body.step, &normal)) * body_side) {
+        return max_impulse;
     }
-    RR_vec3Copy(&b->pos, &prev[0]);
-    RR_vec3Copy(&b->pos_next, &cur[0]);
-    radii[0] = b->params.radius;
-    RR_vec3Copy(&bk->wheel[WHEEL_FRONT].pos, &prev[1]);
-    RR_vec3Copy(&bk->wheel[WHEEL_FRONT].pos_next, &cur[1]);
-    radii[1] = bk->wheel[WHEEL_FRONT].hit_radius;
-    RR_vec3Copy(&bk->wheel[WHEEL_REAR].pos, &prev[2]);
-    RR_vec3Copy(&bk->wheel[WHEEL_REAR].pos_next, &cur[2]);
-    radii[2] = bk->wheel[WHEEL_REAR].hit_radius;
-    prev[3].x = bk->params.wheelbase * 0.5f * b->axis_x.x + bk->params.nose_height * b->axis_z.x;
-    prev[3].y = bk->params.wheelbase * 0.5f * b->axis_x.y + bk->params.nose_height * b->axis_z.y;
-    prev[3].z = bk->params.wheelbase * 0.5f * b->axis_x.z + bk->params.nose_height * b->axis_z.z;
-    RR_vec3Add(&prev[3], &b->pos, &prev[3]);
-    RR_vec3Copy(&bk->front_pos, &cur[3]);
-    radii[3] = bk->params.nose_radius;
-    x = bk->params.wheelbase * -0.5f;
-    prev[4].x = x * b->axis_x.x + bk->params.tail_height * b->axis_z.x;
-    prev[4].y = x * b->axis_x.y + bk->params.tail_height * b->axis_z.y;
-    prev[4].z = x * b->axis_x.z + bk->params.tail_height * b->axis_z.z;
-    RR_vec3Add(&prev[4], &b->pos, &prev[4]);
-    RR_vec3Copy(&bk->rear_pos, &cur[4]);
-    radii[4] = bk->params.tail_radius;
+    // Where the five spheres are now and after this step.
+    RR_vec3Copy(&body->pos, &prev[BIKE_SPHERE_BODY]);
+    RR_vec3Copy(&body->pos_next, &cur[BIKE_SPHERE_BODY]);
+    radii[BIKE_SPHERE_BODY] = body->params.radius;
+    RR_vec3Copy(&bike->wheel[WHEEL_FRONT].pos, &prev[BIKE_SPHERE_FRONT_WHEEL]);
+    RR_vec3Copy(&bike->wheel[WHEEL_FRONT].pos_next, &cur[BIKE_SPHERE_FRONT_WHEEL]);
+    radii[BIKE_SPHERE_FRONT_WHEEL] = bike->wheel[WHEEL_FRONT].hit_radius;
+    RR_vec3Copy(&bike->wheel[WHEEL_REAR].pos, &prev[BIKE_SPHERE_REAR_WHEEL]);
+    RR_vec3Copy(&bike->wheel[WHEEL_REAR].pos_next, &cur[BIKE_SPHERE_REAR_WHEEL]);
+    radii[BIKE_SPHERE_REAR_WHEEL] = bike->wheel[WHEEL_REAR].hit_radius;
+    prev[BIKE_SPHERE_NOSE].x =
+        bike->params.wheelbase * 0.5f * body->axis_x.x + bike->params.nose_height * body->axis_z.x;
+    prev[BIKE_SPHERE_NOSE].y =
+        bike->params.wheelbase * 0.5f * body->axis_x.y + bike->params.nose_height * body->axis_z.y;
+    prev[BIKE_SPHERE_NOSE].z =
+        bike->params.wheelbase * 0.5f * body->axis_x.z + bike->params.nose_height * body->axis_z.z;
+    RR_vec3Add(&prev[BIKE_SPHERE_NOSE], &body->pos, &prev[BIKE_SPHERE_NOSE]);
+    RR_vec3Copy(&bike->front_pos, &cur[BIKE_SPHERE_NOSE]);
+    radii[BIKE_SPHERE_NOSE] = bike->params.nose_radius;
+    tail_x = bike->params.wheelbase * -0.5f;
+    prev[BIKE_SPHERE_TAIL].x = tail_x * body->axis_x.x + bike->params.tail_height * body->axis_z.x;
+    prev[BIKE_SPHERE_TAIL].y = tail_x * body->axis_x.y + bike->params.tail_height * body->axis_z.y;
+    prev[BIKE_SPHERE_TAIL].z = tail_x * body->axis_x.z + bike->params.tail_height * body->axis_z.z;
+    RR_vec3Add(&prev[BIKE_SPHERE_TAIL], &body->pos, &prev[BIKE_SPHERE_TAIL]);
+    RR_vec3Copy(&bike->rear_pos, &cur[BIKE_SPHERE_TAIL]);
+    radii[BIKE_SPHERE_TAIL] = bike->params.tail_radius;
+    // From here dir is level and has length 1; slope is how much the wall rises from v0 to v1.
     slope = dir.z;
     dir.z = 0.0f;
-    inv = 1.0f / RR_vec3Normalize(&dir);
-    full = hgt;
-    for (i = 0; i < 5; i++) {
-        if (i == 1 || i == 2) {
-            hgt = full - 0.25f;
+    inv_length = 1.0f / RR_vec3Normalize(&dir);
+    full_height = height;
+    for (i = 0; i < BIKE_SPHERE_COUNT; i++) {
+        if (i == BIKE_SPHERE_FRONT_WHEEL || i == BIKE_SPHERE_REAR_WHEEL) {
+            height = full_height - 0.25f;
         } else {
-            hgt = full;
+            height = full_height;
         }
         t = RR_sphereWallSweepTime(&prev[i], &cur[i], radii[i], v0, v1, &depth);
         if (0.0f <= t && t < 1.0f) {
-            q.x = prev[i].x + t * (cur[i].x - prev[i].x);
-            q.y = prev[i].y + t * (cur[i].y - prev[i].y);
-            q.z = prev[i].z + t * (cur[i].z - prev[i].z);
-            RR_vec3Sub(&q, v0, &d);
-            u = RR_vec3Dot(&d, &dir) * inv;
-            m = radii[i] * inv;
-            if (0.0f - m <= u && u <= m + 1.0f) {
-                if (v0->z + slope * u - radii[i] <= q.z && q.z <= v0->z + slope * u + hgt + radii[i]) {
-                    hp->t = t;
-                    RR_vec3Copy(&q, &c);
-                    hp->i = i;
-                    if (hp->t == 0.0f) {
-                        hp->depth = depth;
+            center.x = prev[i].x + t * (cur[i].x - prev[i].x);
+            center.y = prev[i].y + t * (cur[i].y - prev[i].y);
+            center.z = prev[i].z + t * (cur[i].z - prev[i].z);
+            RR_vec3Sub(&center, v0, &center_from_v0);
+            // along: 0 at v0, 1 at v1.
+            along = RR_vec3Dot(&center_from_v0, &dir) * inv_length;
+            margin = radii[i] * inv_length;
+            if (0.0f - margin <= along && along <= margin + 1.0f) {
+                if (v0->z + slope * along - radii[i] <= center.z &&
+                    center.z <= v0->z + slope * along + height + radii[i]) {
+                    hit->t = t;
+                    RR_vec3Copy(&center, &hit_center);
+                    hit->i = i;
+                    if (hit->t == 0.0f) {
+                        hit->depth = depth;
                     } else {
-                        hp->depth = 0.0f;
+                        hit->depth = 0.0f;
                     }
-                    RR_vec3Sub(&c, v0, &d);
-                    dist = RR_vec3Dot(&d, &nrm);
-                    side = 1.0f;
+                    RR_vec3Sub(&hit_center, v0, &center_from_v0);
+                    dist = RR_vec3Dot(&center_from_v0, &normal);
+                    center_side = 1.0f;
                     if (dist < 0.0f) {
-                        side = -1.0f;
+                        center_side = -1.0f;
                     }
-                    if (0.0f < s) {
-                        RR_vec3Copy(&nrm, &hp->normal);
+                    // The normal towards the side the body was on, and the point of the surface next to the centre.
+                    if (0.0f < body_side) {
+                        RR_vec3Copy(&normal, &hit->normal);
                     } else {
-                        hp->normal.x = -nrm.x;
-                        hp->normal.y = -nrm.y;
-                        hp->normal.z = 0.0f;
+                        hit->normal.x = -normal.x;
+                        hit->normal.y = -normal.y;
+                        hit->normal.z = 0.0f;
                     }
-                    if (s != side) {
+                    if (body_side != center_side) {
                         dist = 0.0f;
                     }
-                    hp->pos.x = c.x - hp->normal.x * dist * side;
-                    hp->pos.y = c.y - hp->normal.y * dist * side;
-                    hp->pos.z = c.z;
-                    if (v0->z + slope * u + hgt < b->pos.z + s_hop_reach
-                        && (RR_vec3Dot(&bk->forward_axis, &hp->normal) <= s_hop_max_facing || v0->z + slope * u + hgt < b->pos.z)
-                        && RR_bikeCanHopOver(bk)) {
-                        if (bk->hop_step != 0) {
+                    hit->pos.x = hit_center.x - hit->normal.x * dist * center_side;
+                    hit->pos.y = hit_center.y - hit->normal.y * dist * center_side;
+                    hit->pos.z = hit_center.z;
+                    // Over the top, or off the wall.
+                    if (v0->z + slope * along + height < body->pos.z + s_hop_reach &&
+                        (RR_vec3Dot(&bike->forward_axis, &hit->normal) <= s_hop_max_facing ||
+                            v0->z + slope * along + height < body->pos.z) &&
+                        RR_bikeCanHopOver(bike)) {
+                        if (bike->hop_step != 0) {
                             continue;
                         }
-                        imp = -RR_vec3Dot(&bk->body.vel, &hp->normal);
-                        if (imp < 0.0f) {
-                            imp = 0.0f;
+                        impulse = -RR_vec3Dot(&bike->body.vel, &hit->normal);
+                        if (impulse < 0.0f) {
+                            impulse = 0.0f;
                         }
-                        imp = s_hop_min_speed + s_hop_speed_factor * imp;
-                        imp *= b->params.mass;
-                        bk->on_top[BIKE_POINT_FRONT_WHEEL] = 1;
-                        bk->front_wheel_top = v0->z + slope * u + hgt;
-                        bk->on_top[BIKE_POINT_FRONT_END] = 1;
-                        bk->front_top = v0->z + slope * u + hgt;
-                        bk->on_top[BIKE_POINT_BODY] = 1;
-                        bk->body_top = v0->z + slope * u + hgt;
-                        bk->on_top[BIKE_POINT_REAR_WHEEL] = 1;
-                        bk->rear_wheel_top = v0->z + slope * u + hgt;
-                        bk->on_top[BIKE_POINT_REAR_END] = 1;
-                        bk->rear_top = v0->z + slope * u + hgt;
-                        hp->normal.z = s_hop_up;
-                        RR_vec3Normalize(&hp->normal);
-                        RR_vec3Scale(&hp->normal, &iv, imp);
-                        RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
-                        bk->hop_step = 1;
-                    } else if (i == 0) {
-                        if (RR_instNearView(bk->inst)) {
-                            RR_scrapeSparksAdd(&hp->pos, &b->vel, &hp->normal, bk->racer->is_cpu);
+                        impulse = s_hop_min_speed + s_hop_speed_factor * impulse;
+                        impulse *= body->params.mass;
+                        bike->on_top[BIKE_POINT_FRONT_WHEEL] = 1;
+                        bike->front_wheel_top = v0->z + slope * along + height;
+                        bike->on_top[BIKE_POINT_FRONT_END] = 1;
+                        bike->front_top = v0->z + slope * along + height;
+                        bike->on_top[BIKE_POINT_BODY] = 1;
+                        bike->body_top = v0->z + slope * along + height;
+                        bike->on_top[BIKE_POINT_REAR_WHEEL] = 1;
+                        bike->rear_wheel_top = v0->z + slope * along + height;
+                        bike->on_top[BIKE_POINT_REAR_END] = 1;
+                        bike->rear_top = v0->z + slope * along + height;
+                        hit->normal.z = s_hop_up;
+                        RR_vec3Normalize(&hit->normal);
+                        RR_vec3Scale(&hit->normal, &impulse_vec, impulse);
+                        RR_vec3AddMaxLength(&body->impulse, &impulse_vec, &body->impulse);
+                        bike->hop_step = 1;
+                    } else if (i == BIKE_SPHERE_BODY) {
+                        if (RR_instNearView(bike->inst)) {
+                            RR_scrapeSparksAdd(&hit->pos, &body->vel, &hit->normal, bike->racer->is_cpu);
                         }
-                        RR_vec3Copy(&b->impulse, &old);
-                        imp = RR_bodyImpulse(b, hp, 1.02f);
-                        RR_vec3Sub(&b->impulse, &old, &iv);
-                        RR_vec3Add(&bk->hit_impulse, &iv, &bk->hit_impulse);
+                        RR_vec3Copy(&body->impulse, &old_impulse);
+                        impulse = RR_bodyImpulse(body, hit, 1.02f);
+                        RR_vec3Sub(&body->impulse, &old_impulse, &impulse_vec);
+                        RR_vec3Add(&bike->hit_impulse, &impulse_vec, &bike->hit_impulse);
                     } else {
-                        imp = RR_bodyImpulse(b, hp, 1.02f);
+                        impulse = RR_bodyImpulse(body, hit, 1.02f);
                     }
-                    if (max < imp) {
-                        max = imp;
+                    if (max_impulse < impulse) {
+                        max_impulse = impulse;
                     }
                 }
             }
         }
     }
-    return max;
+    return max_impulse;
 }
 
 // A body's spheres against one track triangle (v1 is the corner both edges start from). Applies an
 // impulse for each sphere that touches it and returns the largest one.
-f32 RR_bodyHitTri(Body *a, Vec3f *v0, Vec3f *v1, Vec3f *v2) {
-    BodySpheres *bs = &a->params.spheres;
-    s32 *n = &bs->count;
-    SphereSet *prev = &a->prev;
-    SphereSet *cur = &a->cur;
-    Hit h;
-    Hit *hp = &h;
-    Vec3f e2, e1, c, q, nrm, w, d;
+f32 RR_bodyHitTri(Body *body, Vec3f *v0, Vec3f *v1, Vec3f *v2) {
+    BodySpheres *spheres = &body->params.spheres;
+    s32 *count = &spheres->count;
+    SphereSet *prev = &body->prev;
+    SphereSet *cur = &body->cur;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec3f edge12, edge10, hit_center, center, normal, body_from_v1, center_from_v1;
     f32 depth;
-    f32 max;
-    f32 s;
+    f32 max_impulse;
+    f32 body_side;
     s32 i;
-    f32 t, imp, dist, side;
+    f32 t, impulse, dist, center_side;
 
-    RR_vec3Sub(v0, v1, &e1);
-    RR_vec3Sub(v2, v1, &e2);
-    RR_vec3Cross(&e2, &e1, &nrm);
-    RR_vec3Normalize(&nrm);
-    RR_vec3Sub(&a->pos, v1, &w);
-    dist = RR_vec3Dot(&w, &nrm);
-    max = 0.0f;
-    s = 1.0f;
+    RR_vec3Sub(v0, v1, &edge10);
+    RR_vec3Sub(v2, v1, &edge12);
+    RR_vec3Cross(&edge12, &edge10, &normal);
+    RR_vec3Normalize(&normal);
+    RR_vec3Sub(&body->pos, v1, &body_from_v1);
+    dist = RR_vec3Dot(&body_from_v1, &normal);
+    max_impulse = 0.0f;
+    body_side = 1.0f;
     if (dist < 0.0f) {
-        s = -1.0f;
+        body_side = -1.0f;
     }
-    if (a->params.max_radius < dist * s && a->params.max_radius < (dist + RR_vec3Dot(&a->step, &nrm)) * s) {
-        return max;
+    if (body->params.max_radius < dist * body_side &&
+        body->params.max_radius < (dist + RR_vec3Dot(&body->step, &normal)) * body_side) {
+        return max_impulse;
     }
-    if (a->spheres_ready == 0) {
-        RR_bodySpheresUpdate(a);
+    if (body->spheres_ready == 0) {
+        RR_bodySpheresUpdate(body);
     }
-    for (i = 0; i < *n; i++) {
-        t = RR_sphereTriSweepTime(&prev->p[i], &cur->p[i], bs->r[i], v0, v1, v2, &depth);
+    for (i = 0; i < *count; i++) {
+        t = RR_sphereTriSweepTime(&prev->p[i], &cur->p[i], spheres->r[i], v0, v1, v2, &depth);
         if (0.0f <= t && t < 1.0f) {
-            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
-            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
-            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
-            hp->t = t;
-            RR_vec3Copy(&q, &c);
-            hp->i = i;
-            if (hp->t == 0.0f) {
-                hp->depth = depth;
+            center.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            center.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            center.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            hit->t = t;
+            RR_vec3Copy(&center, &hit_center);
+            hit->i = i;
+            if (hit->t == 0.0f) {
+                hit->depth = depth;
             } else {
-                hp->depth = 0.0f;
+                hit->depth = 0.0f;
             }
-            RR_vec3Sub(&c, v1, &d);
-            dist = RR_vec3Dot(&d, &nrm);
-            side = 1.0f;
+            RR_vec3Sub(&hit_center, v1, &center_from_v1);
+            dist = RR_vec3Dot(&center_from_v1, &normal);
+            center_side = 1.0f;
             if (dist < 0.0f) {
-                side = -1.0f;
+                center_side = -1.0f;
             }
-            if (0.0f < s) {
-                RR_vec3Copy(&nrm, &hp->normal);
+            // The normal towards the side the body was on, and the point of the surface next to the centre.
+            if (0.0f < body_side) {
+                RR_vec3Copy(&normal, &hit->normal);
             } else {
-                RR_vec3Scale(&nrm, &hp->normal, -1.0f);
+                RR_vec3Scale(&normal, &hit->normal, -1.0f);
             }
-            if (s != side) {
+            if (body_side != center_side) {
                 dist = 0.0f;
             }
-            hp->pos.x = c.x - hp->normal.x * dist * side;
-            hp->pos.y = c.y - hp->normal.y * dist * side;
-            hp->pos.z = c.z - hp->normal.z * dist * side;
-            imp = RR_bodyImpulse(a, hp, 1.02f);
-            if (max < imp) {
-                max = imp;
+            hit->pos.x = hit_center.x - hit->normal.x * dist * center_side;
+            hit->pos.y = hit_center.y - hit->normal.y * dist * center_side;
+            hit->pos.z = hit_center.z - hit->normal.z * dist * center_side;
+            impulse = RR_bodyImpulse(body, hit, 1.02f);
+            if (max_impulse < impulse) {
+                max_impulse = impulse;
             }
         }
     }
-    return max;
+    return max_impulse;
 }
 
-// Sweeps a sphere (centre p to a, radius r) against an upright box: front face v0 - v1, thickness k
-// behind it, height ignored. Returns the time of the first touch and the touched side's normal in n.
-// Already touching: 0, with the overlap in *depth, or -137.314163 if the centre is inside the box.
-// Never touching: -99.
-f32 RR_sphereBoxSweepTime(Vec3f *p, Vec3f *a, f32 r, Vec3f *v0, Vec3f *v1, f32 k, Vec3f *n, f32 *depth) {
-    Vec3f dir, up, w;
-    f32 len, d0, d1, e0, e1, t, u;
+// Sweeps a sphere against an upright box: front face v0 - v1, thickness behind it, height ignored. Returns the time of
+// the first touch and the touched side's normal. Already touching: 0, with the overlap in *depth, or SWEEP_INSIDE_BOX
+// if the centre is inside the box. Never touching: SWEEP_MISS.
+f32 RR_sphereBoxSweepTime(
+    Vec3f *from, Vec3f *to, f32 radius, Vec3f *v0, Vec3f *v1, f32 thickness, Vec3f *normal, f32 *depth) {
+    Vec3f dir, up, from_v1;
+    f32 length, face_dist0, face_dist1, end_dist0, end_dist1, face_t, end_t;
 
     up.x = up.y = 0.0f;
     up.z = 1.0f;
     RR_vec3Sub(v0, v1, &dir);
-    len = RR_vec3Normalize(&dir);
-    RR_vec3Cross(&up, &dir, n);
-    // d: distance in front of the face, e: distance past the v1 end (the v0 end is at -len).
-    RR_vec3Sub(p, v1, &w);
-    d0 = RR_vec3Dot(&w, n);
-    e0 = -RR_vec3Dot(&w, &dir);
-    RR_vec3Sub(a, v1, &w);
-    d1 = RR_vec3Dot(&w, n);
-    e1 = -RR_vec3Dot(&w, &dir);
+    length = RR_vec3Normalize(&dir);
+    RR_vec3Cross(&up, &dir, normal);
+    // Before and after the step. face_dist: in front of the face (the back is at -thickness); end_dist: past the v1 end
+    // (the v0 end is at -length). face_t and end_t: when the sphere reaches that face or end.
+    RR_vec3Sub(from, v1, &from_v1);
+    face_dist0 = RR_vec3Dot(&from_v1, normal);
+    end_dist0 = -RR_vec3Dot(&from_v1, &dir);
+    RR_vec3Sub(to, v1, &from_v1);
+    face_dist1 = RR_vec3Dot(&from_v1, normal);
+    end_dist1 = -RR_vec3Dot(&from_v1, &dir);
     *depth = 0.0f;
-    if (r < d0) {
-        if (r < d1) {
-            return -99.0f;
+    if (radius < face_dist0) {
+        // Starts in front of the box.
+        if (radius < face_dist1) {
+            return SWEEP_MISS;
         }
-        t = (r - d0) / (d1 - d0);
-        if (r < e0) {
-            if (r < e1) {
-                return -99.0f;
+        face_t = (radius - face_dist0) / (face_dist1 - face_dist0);
+        if (radius < end_dist0) {
+            if (radius < end_dist1) {
+                return SWEEP_MISS;
             }
-            u = (r - e0) / (e1 - e0);
-            if (u < t) {
-                return t;
+            end_t = (radius - end_dist0) / (end_dist1 - end_dist0);
+            if (end_t < face_t) {
+                return face_t;
             }
-            RR_vec3Cross(&up, n, n);
-            return u;
-        } else if (e0 < -(len + r)) {
-            if (e1 < -(len + r)) {
-                return -99.0f;
+            RR_vec3Cross(&up, normal, normal);
+            return end_t;
+        } else if (end_dist0 < -(length + radius)) {
+            if (end_dist1 < -(length + radius)) {
+                return SWEEP_MISS;
             }
-            u = (-(len + r) - e0) / (e1 - e0);
-            if (u < t) {
-                return t;
+            end_t = (-(length + radius) - end_dist0) / (end_dist1 - end_dist0);
+            if (end_t < face_t) {
+                return face_t;
             }
-            RR_vec3Cross(n, &up, n);
-            return u;
-        } else if (r < e1) {
-            u = (r - e0) / (e1 - e0);
-            if (t < u) {
-                return t;
+            RR_vec3Cross(normal, &up, normal);
+            return end_t;
+        } else if (radius < end_dist1) {
+            end_t = (radius - end_dist0) / (end_dist1 - end_dist0);
+            if (face_t < end_t) {
+                return face_t;
             }
-            return -99.0f;
-        } else if (e1 < -(len + r)) {
-            u = (-(len + r) - e0) / (e1 - e0);
-            if (t < u) {
-                return t;
+            return SWEEP_MISS;
+        } else if (end_dist1 < -(length + radius)) {
+            end_t = (-(length + radius) - end_dist0) / (end_dist1 - end_dist0);
+            if (face_t < end_t) {
+                return face_t;
             }
-            return -99.0f;
+            return SWEEP_MISS;
         }
-        return t;
-    } else if (d0 < -(r + k)) {
-        if (d1 < -(r + k)) {
-            return -99.0f;
+        return face_t;
+    } else if (face_dist0 < -(radius + thickness)) {
+        // Starts behind it.
+        if (face_dist1 < -(radius + thickness)) {
+            return SWEEP_MISS;
         }
-        t = (-(r + k) - d0) / (d1 - d0);
-        if (r < e0) {
-            if (r < e1) {
-                return -99.0f;
+        face_t = (-(radius + thickness) - face_dist0) / (face_dist1 - face_dist0);
+        if (radius < end_dist0) {
+            if (radius < end_dist1) {
+                return SWEEP_MISS;
             }
-            u = (r - e0) / (e1 - e0);
-            if (u < t) {
-                RR_vec3Scale(n, n, -1.0f);
-                return t;
+            end_t = (radius - end_dist0) / (end_dist1 - end_dist0);
+            if (end_t < face_t) {
+                RR_vec3Scale(normal, normal, -1.0f);
+                return face_t;
             }
-            RR_vec3Cross(&up, n, n);
-            return u;
-        } else if (e0 < -(len + r)) {
-            if (e1 < -(len + r)) {
-                return -99.0f;
+            RR_vec3Cross(&up, normal, normal);
+            return end_t;
+        } else if (end_dist0 < -(length + radius)) {
+            if (end_dist1 < -(length + radius)) {
+                return SWEEP_MISS;
             }
-            u = (-(len + r) - e0) / (e1 - e0);
-            if (u < t) {
-                RR_vec3Scale(n, n, -1.0f);
-                return t;
+            end_t = (-(length + radius) - end_dist0) / (end_dist1 - end_dist0);
+            if (end_t < face_t) {
+                RR_vec3Scale(normal, normal, -1.0f);
+                return face_t;
             }
-            RR_vec3Cross(n, &up, n);
-            return u;
-        } else if (r < e1) {
-            u = (r - e0) / (e1 - e0);
-            if (t < u) {
-                RR_vec3Scale(n, n, -1.0f);
-                return t;
+            RR_vec3Cross(normal, &up, normal);
+            return end_t;
+        } else if (radius < end_dist1) {
+            end_t = (radius - end_dist0) / (end_dist1 - end_dist0);
+            if (face_t < end_t) {
+                RR_vec3Scale(normal, normal, -1.0f);
+                return face_t;
             }
-            return -99.0f;
-        } else if (e1 < -(len + r)) {
-            u = (-(len + r) - e0) / (e1 - e0);
-            if (t < u) {
-                RR_vec3Scale(n, n, -1.0f);
-                return t;
+            return SWEEP_MISS;
+        } else if (end_dist1 < -(length + radius)) {
+            end_t = (-(length + radius) - end_dist0) / (end_dist1 - end_dist0);
+            if (face_t < end_t) {
+                RR_vec3Scale(normal, normal, -1.0f);
+                return face_t;
             }
-            return -99.0f;
+            return SWEEP_MISS;
         }
-        RR_vec3Scale(n, n, -1.0f);
-        return t;
+        RR_vec3Scale(normal, normal, -1.0f);
+        return face_t;
     }
-    // In line with the box's thickness: t is when the sphere leaves that band.
-    if (r < d1) {
-        t = (r - d0) / (d1 - d0);
-    } else if (d1 < -(r + k)) {
-        t = (-(r + k) - d0) / (d1 - d0);
+    // Starts beside it, in line with its thickness: face_t is when the sphere leaves that band.
+    if (radius < face_dist1) {
+        face_t = (radius - face_dist0) / (face_dist1 - face_dist0);
+    } else if (face_dist1 < -(radius + thickness)) {
+        face_t = (-(radius + thickness) - face_dist0) / (face_dist1 - face_dist0);
     } else {
-        t = 99.0f;
+        face_t = 99.0f;
     }
-    if (r < e0) {
-        if (r < e1) {
-            return -99.0f;
+    if (radius < end_dist0) {
+        if (radius < end_dist1) {
+            return SWEEP_MISS;
         }
-        u = (r - e0) / (e1 - e0);
-        if (u < t) {
-            RR_vec3Cross(&up, n, n);
-            return u;
+        end_t = (radius - end_dist0) / (end_dist1 - end_dist0);
+        if (end_t < face_t) {
+            RR_vec3Cross(&up, normal, normal);
+            return end_t;
         }
-        return -99.0f;
-    } else if (e0 < -(len + r)) {
-        if (e1 < -(len + r)) {
-            return -99.0f;
+        return SWEEP_MISS;
+    } else if (end_dist0 < -(length + radius)) {
+        if (end_dist1 < -(length + radius)) {
+            return SWEEP_MISS;
         }
-        u = (-(len + r) - e0) / (e1 - e0);
-        if (u < t) {
-            RR_vec3Cross(n, &up, n);
-            return u;
+        end_t = (-(length + radius) - end_dist0) / (end_dist1 - end_dist0);
+        if (end_t < face_t) {
+            RR_vec3Cross(normal, &up, normal);
+            return end_t;
         }
-        return -99.0f;
+        return SWEEP_MISS;
     }
     // Already touching: push out through the nearest side.
-    if (0.0f < e0) {
-        if (d0 < -k && -(d0 + k) < e0) {
-            *depth = d0 + r + k;
-            RR_vec3Scale(n, n, -1.0f);
-        } else if (0.0f < d0 && d0 < e0) {
-            *depth = r - d0;
+    if (0.0f < end_dist0) {
+        if (face_dist0 < -thickness && -(face_dist0 + thickness) < end_dist0) {
+            *depth = face_dist0 + radius + thickness;
+            RR_vec3Scale(normal, normal, -1.0f);
+        } else if (0.0f < face_dist0 && face_dist0 < end_dist0) {
+            *depth = radius - face_dist0;
         } else {
-            *depth = r - e0;
-            RR_vec3Cross(&up, n, n);
+            *depth = radius - end_dist0;
+            RR_vec3Cross(&up, normal, normal);
         }
-    } else if (e0 < -len) {
-        if (d0 < -k && -(d0 + k) < -(e0 + len)) {
-            *depth = d0 + r + k;
-            RR_vec3Scale(n, n, -1.0f);
-        } else if (0.0f < d0 && d0 < -(e0 + len)) {
-            *depth = r - d0;
+    } else if (end_dist0 < -length) {
+        if (face_dist0 < -thickness && -(face_dist0 + thickness) < -(end_dist0 + length)) {
+            *depth = face_dist0 + radius + thickness;
+            RR_vec3Scale(normal, normal, -1.0f);
+        } else if (0.0f < face_dist0 && face_dist0 < -(end_dist0 + length)) {
+            *depth = radius - face_dist0;
         } else {
-            *depth = e0 + r + len;
-            RR_vec3Cross(n, &up, n);
+            *depth = end_dist0 + radius + length;
+            RR_vec3Cross(normal, &up, normal);
         }
-    } else if (d0 < -k) {
-        *depth = d0 + r + k;
-        RR_vec3Scale(n, n, -1.0f);
-    } else if (0.0f < d0) {
-        *depth = r - d0;
+    } else if (face_dist0 < -thickness) {
+        *depth = face_dist0 + radius + thickness;
+        RR_vec3Scale(normal, normal, -1.0f);
+    } else if (0.0f < face_dist0) {
+        *depth = radius - face_dist0;
     } else {
-        RR_vec3Zero(n);
+        RR_vec3Zero(normal);
         *depth = 0.0f;
-        return -137.314163f;
+        return SWEEP_INSIDE_BOX;
     }
     return 0.0f;
 }
 
-// A body's spheres against an upright box: face v0 - v1, height hgt, thickness k. Applies an
-// impulse for each sphere that touches it and returns the largest one.
-f32 RR_bodyHitBox(Body *a, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
-    BodySpheres *bs = &a->params.spheres;
-    s32 *n = &bs->count;
-    SphereSet *prev = &a->prev;
-    SphereSet *cur = &a->cur;
-    Hit h;
-    Hit *hp = &h;
-    Vec3f c, q, nrm, nn;
+// A body's spheres against an upright box: face v0 - v1, height, thickness. Applies an impulse for each sphere that
+// touches it and returns the largest one.
+f32 RR_bodyHitBox(Body *body, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
+    BodySpheres *spheres = &body->params.spheres;
+    s32 *count = &spheres->count;
+    SphereSet *prev = &body->prev;
+    SphereSet *cur = &body->cur;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec3f hit_center, center, sphere_normal, normal;
     f32 depth;
-    f32 max = 0.0f;
+    f32 max_impulse = 0.0f;
     s32 i;
-    f32 t, imp;
+    f32 t, impulse;
 
-    t = RR_sphereBoxSweepTime(&a->pos, &a->pos_next, a->params.max_radius, v0, v1, k, &nn, &depth);
+    t = RR_sphereBoxSweepTime(&body->pos, &body->pos_next, body->params.max_radius, v0, v1, thickness, &normal, &depth);
     if (t < 0.0f || 1.0f < t) {
-        return max;
+        return max_impulse;
     }
-    if (a->spheres_ready == 0) {
-        RR_bodySpheresUpdate(a);
+    if (body->spheres_ready == 0) {
+        RR_bodySpheresUpdate(body);
     }
-    for (i = 0; i < *n; i++) {
-        t = RR_sphereBoxSweepTime(&a->prev.p[i], &a->cur.p[i], bs->r[i], v0, v1, k, &nrm, &depth);
+    for (i = 0; i < *count; i++) {
+        t = RR_sphereBoxSweepTime(
+            &body->prev.p[i], &body->cur.p[i], spheres->r[i], v0, v1, thickness, &sphere_normal, &depth);
         if (0.0f <= t && t < 1.0f) {
-            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
-            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
-            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
-            if (v0->z - bs->r[i] <= q.z && q.z <= v0->z + hgt + bs->r[i]) {
-                hp->t = t;
-                RR_vec3Copy(&q, &c);
-                hp->i = i;
-                RR_vec3Copy(&nrm, &hp->normal);
-                RR_vec3Copy(&nrm, &nn);
-                hp->pos.x = c.x - nrm.x * bs->r[i];
-                hp->pos.y = c.y - nrm.y * bs->r[i];
-                hp->pos.z = c.z;
+            center.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            center.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            center.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            if (v0->z - spheres->r[i] <= center.z && center.z <= v0->z + height + spheres->r[i]) {
+                hit->t = t;
+                RR_vec3Copy(&center, &hit_center);
+                hit->i = i;
+                RR_vec3Copy(&sphere_normal, &hit->normal);
+                RR_vec3Copy(&sphere_normal, &normal);
+                hit->pos.x = hit_center.x - sphere_normal.x * spheres->r[i];
+                hit->pos.y = hit_center.y - sphere_normal.y * spheres->r[i];
+                hit->pos.z = hit_center.z;
                 if (t == 0.0f) {
-                    hp->depth = depth;
+                    hit->depth = depth;
                 } else {
-                    hp->depth = 0.0f;
+                    hit->depth = 0.0f;
                 }
-                RR_vec3Copy(&nn, &hp->normal);
-                imp = RR_bodyImpulse(a, hp, 1.02f);
-                if (max < imp) {
-                    max = imp;
+                RR_vec3Copy(&normal, &hit->normal);
+                impulse = RR_bodyImpulse(body, hit, 1.02f);
+                if (max_impulse < impulse) {
+                    max_impulse = impulse;
                 }
             }
         }
     }
-    return max;
+    return max_impulse;
 }
 
-// The bike's version of RR_bodyHitBox. Spheres 1 and 2 see the box 0.15 lower. A bike in the
-// air or on its rear wheel (RR_bikeCanHopOver) that comes over the top is thrown up and back once (hop_step) instead of just bouncing off.
-f32 RR_bikeHitWallBox(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
-    Body *b = &bk->body;
-    s32 *n = &b->params.spheres.count;
-    SphereSet *prev = &b->prev;
-    SphereSet *cur = &b->cur;
-    Hit h;
-    Hit *hp = &h;
-    Vec3f c, q, nrm, nn, iv, old;
+// The bike's version of RR_bodyHitBox. The wheels see the box 0.15 lower. A bike in the air or on its rear wheel
+// (RR_bikeCanHopOver) that comes over the top is thrown up and back once (hop_step) instead of just bouncing off.
+f32 RR_bikeHitWallBox(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
+    Body *body = &bike->body;
+    s32 *count = &body->params.spheres.count;
+    SphereSet *prev = &body->prev;
+    SphereSet *cur = &body->cur;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec3f hit_center, center, sphere_normal, normal, impulse_vec, old_impulse;
     f32 depth;
-    f32 max = 0.0f;
+    f32 max_impulse = 0.0f;
     s32 i;
-    f32 t, imp, full;
+    f32 t, impulse, full_height;
 
-    t = RR_sphereBoxSweepTime(&b->pos, &b->pos_next, b->params.max_radius, v0, v1, k, &nn, &depth);
+    t = RR_sphereBoxSweepTime(&body->pos, &body->pos_next, body->params.max_radius, v0, v1, thickness, &normal, &depth);
     if (t < 0.0f || 1.0f < t) {
-        return max;
+        return max_impulse;
     }
-    if (b->spheres_ready == 0) {
-        RR_bodySpheresUpdate(b);
+    if (body->spheres_ready == 0) {
+        RR_bodySpheresUpdate(body);
     }
-    full = hgt;
-    for (i = 0; i < *n; i++) {
-        if (i == 1 || i == 2) {
-            hgt = full - 0.15f;
+    full_height = height;
+    for (i = 0; i < *count; i++) {
+        if (i == BIKE_SPHERE_FRONT_WHEEL || i == BIKE_SPHERE_REAR_WHEEL) {
+            height = full_height - 0.15f;
         } else {
-            hgt = full;
+            height = full_height;
         }
-        t = RR_sphereBoxSweepTime(&b->prev.p[i], &b->cur.p[i], bodyRadii(b)[i], v0, v1, k, &nrm, &depth);
+        t = RR_sphereBoxSweepTime(
+            &body->prev.p[i], &body->cur.p[i], bodyRadii(body)[i], v0, v1, thickness, &sphere_normal, &depth);
         if (0.0f <= t && t < 1.0f) {
-            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
-            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
-            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
-            if (v0->z - bodyRadii(b)[i] <= q.z && q.z <= v0->z + hgt + bodyRadii(b)[i]) {
-                hp->t = t;
-                RR_vec3Copy(&q, &c);
-                hp->i = i;
-                RR_vec3Copy(&nrm, &hp->normal);
-                RR_vec3Copy(&nrm, &nn);
-                hp->pos.x = c.x - nrm.x * bodyRadii(b)[i];
-                hp->pos.y = c.y - nrm.y * bodyRadii(b)[i];
-                hp->pos.z = c.z;
+            center.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            center.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            center.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            if (v0->z - bodyRadii(body)[i] <= center.z && center.z <= v0->z + height + bodyRadii(body)[i]) {
+                hit->t = t;
+                RR_vec3Copy(&center, &hit_center);
+                hit->i = i;
+                RR_vec3Copy(&sphere_normal, &hit->normal);
+                RR_vec3Copy(&sphere_normal, &normal);
+                hit->pos.x = hit_center.x - sphere_normal.x * bodyRadii(body)[i];
+                hit->pos.y = hit_center.y - sphere_normal.y * bodyRadii(body)[i];
+                hit->pos.z = hit_center.z;
                 if (t == 0.0f) {
-                    hp->depth = depth;
+                    hit->depth = depth;
                 } else {
-                    hp->depth = 0.0f;
+                    hit->depth = 0.0f;
                 }
-                RR_vec3Copy(&nn, &hp->normal);
-                if ((RR_vec3Dot(&nn, &bk->forward_axis) <= s_hop_max_facing || v0->z + hgt < b->pos.z || bk->hop_step != 0)
-                    && v0->z + hgt < b->pos.z + s_hop_reach && RR_bikeCanHopOver(bk)) {
-                    if (bk->hop_step != 0) {
+                RR_vec3Copy(&normal, &hit->normal);
+                // Over the top, or off the side.
+                if ((RR_vec3Dot(&normal, &bike->forward_axis) <= s_hop_max_facing || v0->z + height < body->pos.z ||
+                        bike->hop_step != 0) &&
+                    v0->z + height < body->pos.z + s_hop_reach && RR_bikeCanHopOver(bike)) {
+                    if (bike->hop_step != 0) {
                         continue;
                     }
-                    imp = -RR_vec3Dot(&bk->body.vel, &hp->normal);
-                    if (imp < 0.0f) {
-                        imp = 0.0f;
+                    impulse = -RR_vec3Dot(&bike->body.vel, &hit->normal);
+                    if (impulse < 0.0f) {
+                        impulse = 0.0f;
                     }
-                    imp = s_hop_min_speed + s_hop_speed_factor * imp;
-                    imp *= b->params.mass;
-                    nn.z = s_hop_up;
-                    RR_vec3Normalize(&nn);
-                    RR_vec3Scale(&nn, &iv, imp);
-                    iv.z -= b->params.mass * b->vel.z;
-                    if (iv.z < 0.0f) {
-                        imp = 0.0f;
+                    impulse = s_hop_min_speed + s_hop_speed_factor * impulse;
+                    impulse *= body->params.mass;
+                    normal.z = s_hop_up;
+                    RR_vec3Normalize(&normal);
+                    RR_vec3Scale(&normal, &impulse_vec, impulse);
+                    impulse_vec.z -= body->params.mass * body->vel.z;
+                    if (impulse_vec.z < 0.0f) {
+                        impulse = 0.0f;
                     } else {
-                        imp = RR_vec3Length(&iv);
+                        impulse = RR_vec3Length(&impulse_vec);
                     }
-                    RR_vec3Scale(&nn, &iv, imp);
-                    RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
-                    bk->hop_step = 1;
-                } else if (i == 0) {
-                    if (RR_instNearView(bk->inst)) {
-                        RR_scrapeSparksAdd(&hp->pos, &b->vel, &hp->normal, bk->racer->is_cpu);
+                    RR_vec3Scale(&normal, &impulse_vec, impulse);
+                    RR_vec3AddMaxLength(&body->impulse, &impulse_vec, &body->impulse);
+                    bike->hop_step = 1;
+                } else if (i == BIKE_SPHERE_BODY) {
+                    if (RR_instNearView(bike->inst)) {
+                        RR_scrapeSparksAdd(&hit->pos, &body->vel, &hit->normal, bike->racer->is_cpu);
                     }
-                    RR_vec3Copy(&b->impulse, &old);
-                    imp = RR_bodyImpulse(b, hp, 1.02f);
-                    RR_vec3Sub(&b->impulse, &old, &iv);
-                    RR_vec3Add(&bk->hit_impulse, &iv, &bk->hit_impulse);
+                    RR_vec3Copy(&body->impulse, &old_impulse);
+                    impulse = RR_bodyImpulse(body, hit, 1.02f);
+                    RR_vec3Sub(&body->impulse, &old_impulse, &impulse_vec);
+                    RR_vec3Add(&bike->hit_impulse, &impulse_vec, &bike->hit_impulse);
                 } else {
-                    imp = RR_bodyImpulse(b, hp, 1.02f);
+                    impulse = RR_bodyImpulse(body, hit, 1.02f);
                 }
-                if (max < imp) {
-                    max = imp;
+                if (max_impulse < impulse) {
+                    max_impulse = impulse;
                 }
             }
         }
     }
-    return max;
+    return max_impulse;
 }
 
-// RR_bikeHitWallBox with one height for all spheres. The sweep's special result -137.314163 counts as
-// a touch at t = 0 here, and the top's height is noted for that sphere (on_top, front_wheel_top - rear_top).
-f32 RR_bikeHitBox(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
-    Body *b = &bk->body;
-    BodySpheres *bs = &b->params.spheres;
-    s32 *n = &bs->count;
-    SphereSet *prev = &b->prev;
-    SphereSet *cur = &b->cur;
-    Hit h;
-    Hit *hp = &h;
-    Vec3f c, q, nrm, nn, iv, old;
+// RR_bikeHitWallBox with one height for all spheres. A sphere already inside the box counts as a touch at t = 0 here,
+// and the top's height is noted for it (on_top, front_wheel_top - rear_top).
+f32 RR_bikeHitBox(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
+    Body *body = &bike->body;
+    BodySpheres *spheres = &body->params.spheres;
+    s32 *count = &spheres->count;
+    SphereSet *prev = &body->prev;
+    SphereSet *cur = &body->cur;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec3f hit_center, center, sphere_normal, normal, impulse_vec, old_impulse;
     f32 depth;
-    f32 max = 0.0f;
+    f32 max_impulse = 0.0f;
     s32 i;
-    f32 t, imp;
+    f32 t, impulse;
 
-    t = RR_sphereBoxSweepTime(&b->pos, &b->pos_next, b->params.max_radius, v0, v1, k, &nn, &depth);
-    if ((t < 0.0f || 1.0f < t) && t != -137.314163f) {
-        return max;
+    t = RR_sphereBoxSweepTime(&body->pos, &body->pos_next, body->params.max_radius, v0, v1, thickness, &normal, &depth);
+    if ((t < 0.0f || 1.0f < t) && t != SWEEP_INSIDE_BOX) {
+        return max_impulse;
     }
-    if (b->spheres_ready == 0) {
-        RR_bodySpheresUpdate(b);
+    if (body->spheres_ready == 0) {
+        RR_bodySpheresUpdate(body);
     }
-    for (i = 0; i < *n; i++) {
-        t = RR_sphereBoxSweepTime(&prev->p[i], &cur->p[i], bs->r[i], v0, v1, k, &nrm, &depth);
-        if (t == -137.314163f) {
+    for (i = 0; i < *count; i++) {
+        t = RR_sphereBoxSweepTime(&prev->p[i], &cur->p[i], spheres->r[i], v0, v1, thickness, &sphere_normal, &depth);
+        if (t == SWEEP_INSIDE_BOX) {
             t = 0.0f;
-            if (i == 0) {
-                bk->on_top[BIKE_POINT_BODY] = 1;
-                bk->body_top = v0->z + hgt;
-            } else if (i == 1) {
-                bk->on_top[BIKE_POINT_FRONT_WHEEL] = 1;
-                bk->on_top[BIKE_POINT_FRONT_END] = 1;
-                bk->front_wheel_top = v0->z + hgt;
-                bk->front_top = v0->z + hgt;
-            } else if (i == 2) {
-                bk->on_top[BIKE_POINT_REAR_WHEEL] = 1;
-                bk->on_top[BIKE_POINT_REAR_END] = 1;
-                bk->rear_wheel_top = v0->z + hgt;
-                bk->rear_top = v0->z + hgt;
+            if (i == BIKE_SPHERE_BODY) {
+                bike->on_top[BIKE_POINT_BODY] = 1;
+                bike->body_top = v0->z + height;
+            } else if (i == BIKE_SPHERE_FRONT_WHEEL) {
+                bike->on_top[BIKE_POINT_FRONT_WHEEL] = 1;
+                bike->on_top[BIKE_POINT_FRONT_END] = 1;
+                bike->front_wheel_top = v0->z + height;
+                bike->front_top = v0->z + height;
+            } else if (i == BIKE_SPHERE_REAR_WHEEL) {
+                bike->on_top[BIKE_POINT_REAR_WHEEL] = 1;
+                bike->on_top[BIKE_POINT_REAR_END] = 1;
+                bike->rear_wheel_top = v0->z + height;
+                bike->rear_top = v0->z + height;
             }
         }
         if (0.0f <= t && t < 1.0f) {
-            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
-            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
-            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
-            if (v0->z - bs->r[i] <= q.z && q.z <= v0->z + hgt + bs->r[i]) {
-                hp->t = t;
-                RR_vec3Copy(&q, &c);
-                hp->i = i;
-                RR_vec3Copy(&nrm, &hp->normal);
-                RR_vec3Copy(&nrm, &nn);
-                hp->pos.x = c.x - nrm.x * bs->r[i];
-                hp->pos.y = c.y - nrm.y * bs->r[i];
-                hp->pos.z = c.z;
+            center.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            center.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            center.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            if (v0->z - spheres->r[i] <= center.z && center.z <= v0->z + height + spheres->r[i]) {
+                hit->t = t;
+                RR_vec3Copy(&center, &hit_center);
+                hit->i = i;
+                RR_vec3Copy(&sphere_normal, &hit->normal);
+                RR_vec3Copy(&sphere_normal, &normal);
+                hit->pos.x = hit_center.x - sphere_normal.x * spheres->r[i];
+                hit->pos.y = hit_center.y - sphere_normal.y * spheres->r[i];
+                hit->pos.z = hit_center.z;
                 if (t == 0.0f) {
-                    hp->depth = depth;
+                    hit->depth = depth;
                 } else {
-                    hp->depth = 0.0f;
+                    hit->depth = 0.0f;
                 }
-                RR_vec3Copy(&nn, &hp->normal);
-                if ((RR_vec3Dot(&nn, &bk->forward_axis) <= s_hop_max_facing || v0->z + hgt < b->pos.z || bk->hop_step != 0)
-                    && v0->z + hgt < b->pos.z + s_hop_reach && RR_bikeCanHopOver(bk)) {
-                    if (bk->hop_step != 0) {
+                RR_vec3Copy(&normal, &hit->normal);
+                // Over the top, or off the side.
+                if ((RR_vec3Dot(&normal, &bike->forward_axis) <= s_hop_max_facing || v0->z + height < body->pos.z ||
+                        bike->hop_step != 0) &&
+                    v0->z + height < body->pos.z + s_hop_reach && RR_bikeCanHopOver(bike)) {
+                    if (bike->hop_step != 0) {
                         continue;
                     }
-                    imp = -RR_vec3Dot(&bk->body.vel, &hp->normal);
-                    if (imp < 0.0f) {
-                        imp = 0.0f;
+                    impulse = -RR_vec3Dot(&bike->body.vel, &hit->normal);
+                    if (impulse < 0.0f) {
+                        impulse = 0.0f;
                     }
-                    imp = s_hop_min_speed + s_hop_speed_factor * imp;
-                    imp *= b->params.mass;
-                    nn.z = s_hop_up;
-                    RR_vec3Normalize(&nn);
-                    RR_vec3Scale(&nn, &iv, imp);
-                    iv.z -= b->params.mass * b->vel.z;
-                    if (iv.z < 0.0f) {
-                        imp = 0.0f;
+                    impulse = s_hop_min_speed + s_hop_speed_factor * impulse;
+                    impulse *= body->params.mass;
+                    normal.z = s_hop_up;
+                    RR_vec3Normalize(&normal);
+                    RR_vec3Scale(&normal, &impulse_vec, impulse);
+                    impulse_vec.z -= body->params.mass * body->vel.z;
+                    if (impulse_vec.z < 0.0f) {
+                        impulse = 0.0f;
                     } else {
-                        imp = RR_vec3Length(&iv);
+                        impulse = RR_vec3Length(&impulse_vec);
                     }
-                    RR_vec3Scale(&nn, &iv, imp);
-                    RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
-                    bk->hop_step = 1;
-                } else if (i == 0) {
-                    if (RR_instNearView(bk->inst)) {
-                        RR_scrapeSparksAdd(&hp->pos, &b->vel, &hp->normal, bk->racer->is_cpu);
+                    RR_vec3Scale(&normal, &impulse_vec, impulse);
+                    RR_vec3AddMaxLength(&body->impulse, &impulse_vec, &body->impulse);
+                    bike->hop_step = 1;
+                } else if (i == BIKE_SPHERE_BODY) {
+                    if (RR_instNearView(bike->inst)) {
+                        RR_scrapeSparksAdd(&hit->pos, &body->vel, &hit->normal, bike->racer->is_cpu);
                     }
-                    RR_vec3Copy(&b->impulse, &old);
-                    imp = RR_bodyImpulse(b, hp, 1.02f);
-                    RR_vec3Sub(&b->impulse, &old, &iv);
-                    RR_vec3Add(&bk->hit_impulse, &iv, &bk->hit_impulse);
+                    RR_vec3Copy(&body->impulse, &old_impulse);
+                    impulse = RR_bodyImpulse(body, hit, 1.02f);
+                    RR_vec3Sub(&body->impulse, &old_impulse, &impulse_vec);
+                    RR_vec3Add(&bike->hit_impulse, &impulse_vec, &bike->hit_impulse);
                 } else {
-                    imp = RR_bodyImpulse(b, hp, 1.02f);
+                    impulse = RR_bodyImpulse(body, hit, 1.02f);
                 }
-                if (max < imp) {
-                    max = imp;
+                if (max_impulse < impulse) {
+                    max_impulse = impulse;
                 }
             }
         }
     }
-    return max;
+    return max_impulse;
 }
 
-// RR_bodyHitBox against a box on a moving vehicle: the body is put into the vehicle's frame of
-// reference (step and velocity taken off) for the test and put back afterwards. Unlike there,
-// the impulse is along the normal of the whole body's sweep (nn), not of the sphere's own.
-f32 RR_bodyHitVehicle(Body *a, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
-    BodySpheres *bs = &a->params.spheres;
-    s32 *n = &bs->count;
-    SphereSet *prev = &a->prev;
-    SphereSet *cur = &a->cur;
-    Hit h;
-    Hit *hp = &h;
-    Vec3f c, q, nrm, nn;
+// RR_bodyHitBox against a box on a moving vehicle: the body is put into the vehicle's frame of reference (step and
+// velocity taken off) for the test and put back afterwards. Unlike there, the impulse is along the normal of the whole
+// body's sweep, not of the sphere's own.
+f32 RR_bodyHitVehicle(Body *body, Traffic *traffic, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
+    BodySpheres *spheres = &body->params.spheres;
+    s32 *count = &spheres->count;
+    SphereSet *prev = &body->prev;
+    SphereSet *cur = &body->cur;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec3f hit_center, center, sphere_normal, normal;
     f32 depth;
-    f32 max = 0.0f;
+    f32 max_impulse = 0.0f;
     s32 i;
-    f32 t, imp;
+    f32 t, impulse;
 
-    RR_vec3Sub(&a->step, &v->body.step, &a->step);
-    RR_vec3Sub(&a->pos_next, &v->body.step, &a->pos_next);
-    RR_vec3Sub(&a->vel, &v->body.vel, &a->vel);
-    RR_vec3Sub(&a->vel_next, &v->body.vel, &a->vel_next);
-    t = RR_sphereBoxSweepTime(&a->pos, &a->pos_next, a->params.max_radius, v0, v1, k, &nn, &depth);
+    // Into the vehicle's frame of reference.
+    RR_vec3Sub(&body->step, &traffic->body.step, &body->step);
+    RR_vec3Sub(&body->pos_next, &traffic->body.step, &body->pos_next);
+    RR_vec3Sub(&body->vel, &traffic->body.vel, &body->vel);
+    RR_vec3Sub(&body->vel_next, &traffic->body.vel, &body->vel_next);
+    t = RR_sphereBoxSweepTime(&body->pos, &body->pos_next, body->params.max_radius, v0, v1, thickness, &normal, &depth);
     if (t < 0.0f || 1.0f < t) {
-        RR_vec3Add(&a->step, &v->body.step, &a->step);
-        RR_vec3Add(&a->pos_next, &v->body.step, &a->pos_next);
-        RR_vec3Add(&a->vel, &v->body.vel, &a->vel);
-        RR_vec3Add(&a->vel_next, &v->body.vel, &a->vel_next);
-        return max;
+        RR_vec3Add(&body->step, &traffic->body.step, &body->step);
+        RR_vec3Add(&body->pos_next, &traffic->body.step, &body->pos_next);
+        RR_vec3Add(&body->vel, &traffic->body.vel, &body->vel);
+        RR_vec3Add(&body->vel_next, &traffic->body.vel, &body->vel_next);
+        return max_impulse;
     }
-    if (a->spheres_ready == 0) {
-        RR_bodySpheresUpdate(a);
+    if (body->spheres_ready == 0) {
+        RR_bodySpheresUpdate(body);
     } else {
-        for (i = 0; i < a->params.spheres.count; i++) {
-            RR_vec3Sub(&a->cur.p[i], &v->body.step, &a->cur.p[i]);
+        for (i = 0; i < body->params.spheres.count; i++) {
+            RR_vec3Sub(&body->cur.p[i], &traffic->body.step, &body->cur.p[i]);
         }
     }
-    for (i = 0; i < *n; i++) {
-        t = RR_sphereBoxSweepTime(&prev->p[i], &cur->p[i], bs->r[i], v0, v1, k, &nrm, &depth);
+    for (i = 0; i < *count; i++) {
+        t = RR_sphereBoxSweepTime(&prev->p[i], &cur->p[i], spheres->r[i], v0, v1, thickness, &sphere_normal, &depth);
         if (0.0f <= t && t < 1.0f) {
-            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
-            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
-            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
-            if (v0->z - bs->r[i] <= q.z && q.z <= v0->z + hgt + bs->r[i]) {
-                hp->t = t;
-                RR_vec3Copy(&q, &c);
-                hp->i = i;
-                RR_vec3Copy(&nrm, &hp->normal);
-                hp->pos.x = c.x - nrm.x * bs->r[i];
-                hp->pos.y = c.y - nrm.y * bs->r[i];
-                hp->pos.z = c.z;
+            center.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            center.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            center.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            if (v0->z - spheres->r[i] <= center.z && center.z <= v0->z + height + spheres->r[i]) {
+                hit->t = t;
+                RR_vec3Copy(&center, &hit_center);
+                hit->i = i;
+                RR_vec3Copy(&sphere_normal, &hit->normal);
+                hit->pos.x = hit_center.x - sphere_normal.x * spheres->r[i];
+                hit->pos.y = hit_center.y - sphere_normal.y * spheres->r[i];
+                hit->pos.z = hit_center.z;
                 if (t == 0.0f) {
-                    hp->depth = depth;
+                    hit->depth = depth;
                 } else {
-                    hp->depth = 0.0f;
+                    hit->depth = 0.0f;
                 }
-                RR_vec3Copy(&nn, &hp->normal);
-                imp = RR_bodyImpulse(a, hp, 1.02f);
-                if (max < imp) {
-                    max = imp;
+                RR_vec3Copy(&normal, &hit->normal);
+                impulse = RR_bodyImpulse(body, hit, 1.02f);
+                if (max_impulse < impulse) {
+                    max_impulse = impulse;
                 }
             }
         }
     }
-    RR_vec3Add(&a->step, &v->body.step, &a->step);
-    RR_vec3Add(&a->pos_next, &v->body.step, &a->pos_next);
-    RR_vec3Add(&a->vel, &v->body.vel, &a->vel);
-    RR_vec3Add(&a->vel_next, &v->body.vel, &a->vel_next);
-    for (i = 0; i < a->params.spheres.count; i++) {
-        RR_vec3Add(&a->cur.p[i], &v->body.step, &a->cur.p[i]);
+    // And back.
+    RR_vec3Add(&body->step, &traffic->body.step, &body->step);
+    RR_vec3Add(&body->pos_next, &traffic->body.step, &body->pos_next);
+    RR_vec3Add(&body->vel, &traffic->body.vel, &body->vel);
+    RR_vec3Add(&body->vel_next, &traffic->body.vel, &body->vel_next);
+    for (i = 0; i < body->params.spheres.count; i++) {
+        RR_vec3Add(&body->cur.p[i], &traffic->body.step, &body->cur.p[i]);
     }
-    return max;
+    return max_impulse;
 }
 
 // The bike's version of RR_bodyHitVehicle (and RR_bikeHitBox against a moving vehicle). Spheres
 // already inside the box note the vehicle (vehicle_under). A bike that comes over the vehicle
 // (in the air, on its rear wheel or already inside) is thrown along the normal, and
 // RACER_EVENT_RODE_OVER_VEHICLE is counted.
-f32 RR_bikeHitVehicle(Bike *bk, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
-    Body *b = &bk->body;
-    BodySpheres *bs = &b->params.spheres;
-    s32 *n = &bs->count;
-    SphereSet *prev = &b->prev;
-    SphereSet *cur = &b->cur;
-    Hit h;
-    Hit *hp = &h;
-    Vec3f c, q, nrm, nn, iv, d, old;
+f32 RR_bikeHitVehicle(Bike *bike, Traffic *traffic, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
+    Body *body = &bike->body;
+    BodySpheres *spheres = &body->params.spheres;
+    s32 *count = &spheres->count;
+    SphereSet *prev = &body->prev;
+    SphereSet *cur = &body->cur;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec3f hit_center, center, sphere_normal, normal, impulse_vec, added_impulse, old_impulse;
     f32 depth;
-    f32 max = 0.0f;
+    f32 max_impulse = 0.0f;
     s32 i, inside;
-    f32 t, imp;
+    f32 t, impulse;
 
-    RR_vec3Sub(&b->step, &v->body.step, &b->step);
-    RR_vec3Sub(&b->pos_next, &v->body.step, &b->pos_next);
-    RR_vec3Sub(&b->vel, &v->body.vel, &b->vel);
-    RR_vec3Sub(&b->vel_next, &v->body.vel, &b->vel_next);
-    t = RR_sphereBoxSweepTime(&b->pos, &b->pos_next, b->params.max_radius, v0, v1, k, &nn, &depth);
-    if ((t < 0.0f || 1.0f < t) && t != -137.314163f) {
-        RR_vec3Add(&b->step, &v->body.step, &b->step);
-        RR_vec3Add(&b->pos_next, &v->body.step, &b->pos_next);
-        RR_vec3Add(&b->vel, &v->body.vel, &b->vel);
-        RR_vec3Add(&b->vel_next, &v->body.vel, &b->vel_next);
-        return max;
+    // Into the vehicle's frame of reference.
+    RR_vec3Sub(&body->step, &traffic->body.step, &body->step);
+    RR_vec3Sub(&body->pos_next, &traffic->body.step, &body->pos_next);
+    RR_vec3Sub(&body->vel, &traffic->body.vel, &body->vel);
+    RR_vec3Sub(&body->vel_next, &traffic->body.vel, &body->vel_next);
+    t = RR_sphereBoxSweepTime(&body->pos, &body->pos_next, body->params.max_radius, v0, v1, thickness, &normal, &depth);
+    if ((t < 0.0f || 1.0f < t) && t != SWEEP_INSIDE_BOX) {
+        RR_vec3Add(&body->step, &traffic->body.step, &body->step);
+        RR_vec3Add(&body->pos_next, &traffic->body.step, &body->pos_next);
+        RR_vec3Add(&body->vel, &traffic->body.vel, &body->vel);
+        RR_vec3Add(&body->vel_next, &traffic->body.vel, &body->vel_next);
+        return max_impulse;
     }
-    if (b->spheres_ready == 0) {
-        RR_bodySpheresUpdate(b);
+    if (body->spheres_ready == 0) {
+        RR_bodySpheresUpdate(body);
     } else {
-        for (i = 0; i < b->params.spheres.count; i++) {
-            RR_vec3Sub(&b->cur.p[i], &v->body.step, &b->cur.p[i]);
+        for (i = 0; i < body->params.spheres.count; i++) {
+            RR_vec3Sub(&body->cur.p[i], &traffic->body.step, &body->cur.p[i]);
         }
     }
-    for (i = 0; i < *n; i++) {
-        t = RR_sphereBoxSweepTime(&prev->p[i], &cur->p[i], bs->r[i], v0, v1, k, &nrm, &depth);
+    for (i = 0; i < *count; i++) {
+        t = RR_sphereBoxSweepTime(&prev->p[i], &cur->p[i], spheres->r[i], v0, v1, thickness, &sphere_normal, &depth);
         inside = 0;
-        if (t == -137.314163f) {
+        if (t == SWEEP_INSIDE_BOX) {
             t = 0.0f;
             inside = 1;
-            if (i == 0) {
-                bk->vehicle_under[BIKE_POINT_BODY] = v;
-            } else if (i == 1) {
-                bk->vehicle_under[BIKE_POINT_FRONT_WHEEL] = v;
-                bk->vehicle_under[BIKE_POINT_FRONT_END] = v;
-            } else if (i == 2) {
-                bk->vehicle_under[BIKE_POINT_REAR_WHEEL] = v;
-                bk->vehicle_under[BIKE_POINT_REAR_END] = v;
+            if (i == BIKE_SPHERE_BODY) {
+                bike->vehicle_under[BIKE_POINT_BODY] = traffic;
+            } else if (i == BIKE_SPHERE_FRONT_WHEEL) {
+                bike->vehicle_under[BIKE_POINT_FRONT_WHEEL] = traffic;
+                bike->vehicle_under[BIKE_POINT_FRONT_END] = traffic;
+            } else if (i == BIKE_SPHERE_REAR_WHEEL) {
+                bike->vehicle_under[BIKE_POINT_REAR_WHEEL] = traffic;
+                bike->vehicle_under[BIKE_POINT_REAR_END] = traffic;
             }
         }
         if (0.0f <= t && t < 1.0f) {
-            q.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
-            q.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
-            q.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
-            if (v0->z - bs->r[i] <= q.z && q.z <= v0->z + hgt + bs->r[i]) {
-                hp->t = t;
-                RR_vec3Copy(&q, &c);
-                hp->i = i;
-                RR_vec3Copy(&nrm, &hp->normal);
-                RR_vec3Copy(&nrm, &nn);
-                hp->pos.x = c.x - nrm.x * bs->r[i];
-                hp->pos.y = c.y - nrm.y * bs->r[i];
-                hp->pos.z = c.z;
+            center.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
+            center.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
+            center.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
+            if (v0->z - spheres->r[i] <= center.z && center.z <= v0->z + height + spheres->r[i]) {
+                hit->t = t;
+                RR_vec3Copy(&center, &hit_center);
+                hit->i = i;
+                RR_vec3Copy(&sphere_normal, &hit->normal);
+                RR_vec3Copy(&sphere_normal, &normal);
+                hit->pos.x = hit_center.x - sphere_normal.x * spheres->r[i];
+                hit->pos.y = hit_center.y - sphere_normal.y * spheres->r[i];
+                hit->pos.z = hit_center.z;
                 if (t == 0.0f) {
-                    hp->depth = depth;
+                    hit->depth = depth;
                 } else {
-                    hp->depth = 0.0f;
+                    hit->depth = 0.0f;
                 }
-                RR_vec3Copy(&nn, &hp->normal);
-                if ((RR_vec3Dot(&nn, &bk->body.axis_x) <= 0.0f || bk->hop_step != 0)
-                    && (v->height < s_hop_vehicle_max_height || v->body.pos.z + v->height < b->pos.z + s_hop_vehicle_reach)
-                    && (RR_bikeCanHopOver(bk) || inside)) {
-                    if (bk->hop_step != 0) {
+                RR_vec3Copy(&normal, &hit->normal);
+                // Over the top, or off the side.
+                if ((RR_vec3Dot(&normal, &bike->body.axis_x) <= 0.0f || bike->hop_step != 0) &&
+                    (traffic->height < s_hop_vehicle_max_height ||
+                        traffic->body.pos.z + traffic->height < body->pos.z + s_hop_vehicle_reach) &&
+                    (RR_bikeCanHopOver(bike) || inside)) {
+                    if (bike->hop_step != 0) {
                         continue;
                     }
-                    imp = -RR_vec3Dot(&bk->body.vel, &hp->normal);
-                    if (imp < 0.0f) {
-                        imp = 0.0f;
+                    impulse = -RR_vec3Dot(&bike->body.vel, &hit->normal);
+                    if (impulse < 0.0f) {
+                        impulse = 0.0f;
                     }
-                    imp = s_hop_vehicle_min_speed + s_hop_vehicle_speed_factor * imp;
-                    imp *= b->params.mass;
-                    nn.z = s_hop_up;
-                    RR_vec3Normalize(&nn);
-                    RR_vec3Scale(&nn, &iv, imp);
-                    RR_vec3Scale(&nn, &iv, imp);
-                    RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
-                    bk->hop_step = 1;
-                    RR_racerEventAdd(&bk->racer->events, RACER_EVENT_RODE_OVER_VEHICLE, bk->racer->name, v->kind);
-                } else if (i == 0) {
-                    if (RR_instNearView(bk->inst)) {
-                        RR_scrapeSparksAdd(&hp->pos, &b->vel, &hp->normal, bk->racer->is_cpu);
+                    impulse = s_hop_vehicle_min_speed + s_hop_vehicle_speed_factor * impulse;
+                    impulse *= body->params.mass;
+                    normal.z = s_hop_up;
+                    RR_vec3Normalize(&normal);
+                    RR_vec3Scale(&normal, &impulse_vec, impulse);       // twice in the ROM too
+                    RR_vec3Scale(&normal, &impulse_vec, impulse);
+                    RR_vec3AddMaxLength(&body->impulse, &impulse_vec, &body->impulse);
+                    bike->hop_step = 1;
+                    RR_racerEventAdd(
+                        &bike->racer->events, RACER_EVENT_RODE_OVER_VEHICLE, bike->racer->name, traffic->kind);
+                } else if (i == BIKE_SPHERE_BODY) {
+                    if (RR_instNearView(bike->inst)) {
+                        RR_scrapeSparksAdd(&hit->pos, &body->vel, &hit->normal, bike->racer->is_cpu);
                     }
-                    RR_vec3Copy(&b->impulse, &old);
-                    imp = RR_bodyImpulse(b, hp, 1.02f);
-                    RR_vec3Sub(&b->impulse, &old, &d);
-                    RR_vec3Add(&bk->hit_impulse, &d, &bk->hit_impulse);
+                    RR_vec3Copy(&body->impulse, &old_impulse);
+                    impulse = RR_bodyImpulse(body, hit, 1.02f);
+                    RR_vec3Sub(&body->impulse, &old_impulse, &added_impulse);
+                    RR_vec3Add(&bike->hit_impulse, &added_impulse, &bike->hit_impulse);
                 } else {
-                    imp = RR_bodyImpulse(b, hp, 1.02f);
+                    impulse = RR_bodyImpulse(body, hit, 1.02f);
                 }
-                if (max < imp) {
-                    max = imp;
+                if (max_impulse < impulse) {
+                    max_impulse = impulse;
                 }
             }
         }
     }
-    RR_vec3Add(&b->step, &v->body.step, &b->step);
-    RR_vec3Add(&b->pos_next, &v->body.step, &b->pos_next);
-    RR_vec3Add(&b->vel, &v->body.vel, &b->vel);
-    RR_vec3Add(&b->vel_next, &v->body.vel, &b->vel_next);
-    for (i = 0; i < b->params.spheres.count; i++) {
-        RR_vec3Add(&b->cur.p[i], &v->body.step, &b->cur.p[i]);
+    // And back.
+    RR_vec3Add(&body->step, &traffic->body.step, &body->step);
+    RR_vec3Add(&body->pos_next, &traffic->body.step, &body->pos_next);
+    RR_vec3Add(&body->vel, &traffic->body.vel, &body->vel);
+    RR_vec3Add(&body->vel_next, &traffic->body.vel, &body->vel_next);
+    for (i = 0; i < body->params.spheres.count; i++) {
+        RR_vec3Add(&body->cur.p[i], &traffic->body.step, &body->cur.p[i]);
     }
-    return max;
+    return max_impulse;
 }
 
-f32 RR_bikeHitBody(Bike *bk, Body *b) {
-    Body *a = &bk->body;
-    s32 *na = &a->params.spheres.count;
-    s32 *nb = &b->params.spheres.count;
-    SphereSet *pa = &a->prev;
-    SphereSet *pb = &b->prev;
-    SphereSet *ca = &a->cur;
-    SphereSet *cb = &b->cur;
-    Hit h;
-    Hit *hp = &h;
-    Vec3f qa, qb, iv;
-    f32 max = 0.0f;
+// The bike against a body that may lie under it: a fallen rider, bike or prop. It hops over a lower one.
+f32 RR_bikeHitBody(Bike *bike, Body *other) {
+    Body *bike_body = &bike->body;
+    s32 *count_a = &bike_body->params.spheres.count;
+    s32 *count_b = &other->params.spheres.count;
+    SphereSet *prev_a = &bike_body->prev;
+    SphereSet *prev_b = &other->prev;
+    SphereSet *cur_a = &bike_body->cur;
+    SphereSet *cur_b = &other->cur;
+    Hit hit_data;
+    Hit *hit = &hit_data;
+    Vec3f center_a, center_b, impulse_vec;
+    f32 max_impulse = 0.0f;
     s32 i, j;
-    f32 t, d, imp;
+    f32 t, dist, impulse;
 
-    if (a->spheres_ready == 0) {
-        RR_bodySpheresUpdate(a);
+    if (bike_body->spheres_ready == 0) {
+        RR_bodySpheresUpdate(bike_body);
     }
-    if (b->spheres_ready == 0) {
-        RR_bodySpheresUpdate(b);
+    if (other->spheres_ready == 0) {
+        RR_bodySpheresUpdate(other);
     }
-    for (i = 0; i < *na; i++) {
-        for (j = 0; j < *nb; j++) {
-            if (bk->hop_step != 0) {
+    for (i = 0; i < *count_a; i++) {
+        for (j = 0; j < *count_b; j++) {
+            if (bike->hop_step != 0) {
                 continue;
             }
-            d = RR_vec3DistanceSq(&pa->p[i], &pb->p[j]);
-            if (d < (a->params.spheres.r[i] + b->params.spheres.r[j]) * (a->params.spheres.r[i] + b->params.spheres.r[j])) {
+            // Squared here, the root is only taken if they overlap.
+            dist = RR_vec3DistanceSq(&prev_a->p[i], &prev_b->p[j]);
+            if (dist < (bike_body->params.spheres.r[i] + other->params.spheres.r[j]) *
+                    (bike_body->params.spheres.r[i] + other->params.spheres.r[j])) {
                 t = 0.0f;
             } else {
-                t = RR_sphereSweepTime(&pa->p[i], &ca->p[i], bodyRadii(a)[i], &pb->p[j], &cb->p[j], bodyRadii(b)[j]);
+                t = RR_sphereSweepTime(&prev_a->p[i], &cur_a->p[i], bodyRadii(bike_body)[i], &prev_b->p[j],
+                    &cur_b->p[j], bodyRadii(other)[j]);
             }
             if (0.0f <= t && t < 1.0f) {
-                hp->i = i;
-                hp->j = j;
-                hp->t = t;
-                RR_vec3Lerp(&pa->p[i], &ca->p[i], &qa, t);
-                RR_vec3Lerp(&pb->p[j], &cb->p[j], &qb, t);
-                RR_vec3Lerp(&qa, &qb, &hp->pos, a->params.spheres.r[i] / (a->params.spheres.r[i] + b->params.spheres.r[j]));
-                RR_vec3Sub(&qa, &qb, &hp->normal);
-                RR_vec3Normalize(&hp->normal);
-                if (hp->t == 0.0f) {
-                    d = sqrtf(d);
-                    hp->depth = bodyRadii(a)[i] + bodyRadii(b)[j] - d;
+                hit->i = i;
+                hit->j = j;
+                hit->t = t;
+                RR_vec3Lerp(&prev_a->p[i], &cur_a->p[i], &center_a, t);
+                RR_vec3Lerp(&prev_b->p[j], &cur_b->p[j], &center_b, t);
+                RR_vec3Lerp(&center_a, &center_b, &hit->pos,
+                    bike_body->params.spheres.r[i] / (bike_body->params.spheres.r[i] + other->params.spheres.r[j]));
+                RR_vec3Sub(&center_a, &center_b, &hit->normal);
+                RR_vec3Normalize(&hit->normal);
+                if (hit->t == 0.0f) {
+                    dist = sqrtf(dist);
+                    hit->depth = bodyRadii(bike_body)[i] + bodyRadii(other)[j] - dist;
                 } else {
-                    hp->depth = 0.0f;
+                    hit->depth = 0.0f;
                 }
-                if (a->pos.z > b->pos.z && RR_bikeCanHopOver(bk)) {
-                    imp = RR_vec3Dot(&b->vel_next, &hp->normal) - RR_vec3Dot(&a->vel_next, &hp->normal);
-                    if (imp < 0.0f) {
-                        imp = 0.0f;
+                if (bike_body->pos.z > other->pos.z && RR_bikeCanHopOver(bike)) {
+                    impulse =
+                        RR_vec3Dot(&other->vel_next, &hit->normal) - RR_vec3Dot(&bike_body->vel_next, &hit->normal);
+                    if (impulse < 0.0f) {
+                        impulse = 0.0f;
                     }
-                    imp += 0.125f;
-                    imp *= 2.0f * s_hop_speed_factor;
-                    imp *= a->params.mass;
-                    hp->normal.z = s_hop_up;
-                    RR_vec3Normalize(&hp->normal);
-                    RR_vec3Scale(&hp->normal, &iv, imp);
-                    RR_vec3AddMaxLength(&a->impulse, &iv, &a->impulse);
-                    RR_vec3Scale(&hp->normal, &iv, -imp);
-                    RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
-                    bk->hop_step = 1;
+                    impulse += 0.125f;
+                    impulse *= 2.0f * s_hop_speed_factor;
+                    impulse *= bike_body->params.mass;
+                    hit->normal.z = s_hop_up;
+                    RR_vec3Normalize(&hit->normal);
+                    RR_vec3Scale(&hit->normal, &impulse_vec, impulse);
+                    RR_vec3AddMaxLength(&bike_body->impulse, &impulse_vec, &bike_body->impulse);
+                    RR_vec3Scale(&hit->normal, &impulse_vec, -impulse);
+                    RR_vec3AddMaxLength(&other->impulse, &impulse_vec, &other->impulse);
+                    bike->hop_step = 1;
                 } else {
-                    imp = RR_bodyPairImpulse(a, b, hp);
+                    impulse = RR_bodyPairImpulse(bike_body, other, hit);
                 }
-                if (max < imp) {
-                    max = imp;
+                if (max_impulse < impulse) {
+                    max_impulse = impulse;
                 }
             }
         }
     }
-    return max;
+    return max_impulse;
 }
 
-void RR_bodySpheresUpdate(Body *c) {
+// Works out where a body's spheres are now (prev) and after this step (cur).
+void RR_bodySpheresUpdate(Body *body) {
     s32 i;
-    s32 *n = &c->params.spheres.count;
+    s32 *count = &body->params.spheres.count;
 
-    for (i = 0; i < *n; i++) {
-        RR_vec3Transform(&c->params.spheres.p[i], &c->axis_x, &c->axis_y, &c->axis_z, &c->prev.p[i]);
-        RR_vec3Transform(&c->params.spheres.p[i], &c->axis_x_next, &c->axis_y_next, &c->axis_z_next, &c->cur.p[i]);
-        RR_vec3Add(&c->pos, &c->prev.p[i], &c->prev.p[i]);
-        RR_vec3Add(&c->pos_next, &c->cur.p[i], &c->cur.p[i]);
+    for (i = 0; i < *count; i++) {
+        RR_vec3Transform(&body->params.spheres.p[i], &body->axis_x, &body->axis_y, &body->axis_z, &body->prev.p[i]);
+        RR_vec3Transform(
+            &body->params.spheres.p[i], &body->axis_x_next, &body->axis_y_next, &body->axis_z_next, &body->cur.p[i]);
+        RR_vec3Add(&body->pos, &body->prev.p[i], &body->prev.p[i]);
+        RR_vec3Add(&body->pos_next, &body->cur.p[i], &body->cur.p[i]);
     }
-    c->spheres_ready = 1;
+    body->spheres_ready = 1;
 }

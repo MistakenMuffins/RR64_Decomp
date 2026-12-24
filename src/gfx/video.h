@@ -43,6 +43,6 @@ extern OSMesg g_pi_dma_msgs[1];
 void RR_videoInit(void);
 void RR_renderThreadStart(void);
 void RR_gfxBufferSwap(void);
-void RR_frameDtSmooth(f32 t);
+void RR_frameDtSmooth(f32 frame_time);
 
 #endif

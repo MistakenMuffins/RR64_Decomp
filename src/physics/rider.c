@@ -25,6 +25,17 @@ s32 g_racer_skins[SKIN_COP_LAST + 1] = {
     40, 41, 42, 43, 44,
 };
 
+// Where the ground is looked for: below his feet and his head, this far from his middle along axis_z. Obj coordinates
+// are in quarters, hence the 4.0 and 0.25 below.
+#define RIDER_END_OFFSET 0.6f
+#define RIDER_END_RADIUS 0.3f
+
+// Index in Rider.obj and Rider.depth.
+enum {
+    FEET = 0,
+    HEAD = 1
+};
+
 // By PICKUP_: the seconds it lasts. Only the two damage ones are read.
 static f32 s_pickup_time[PICKUP_CHAIN + 1] = {
     0.0f,
@@ -34,597 +45,624 @@ static f32 s_pickup_time[PICKUP_CHAIN + 1] = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // the weapons
 };
 
-void RR_bikeRiderGetOff(Bike *k, Rider *r);
+void RR_bikeRiderGetOff(Bike *bike, Rider *rider);
 
-void RR_riderBodyParams(Body *b, s32 kind) {
-    b->params.mass = 40.0f;
-    b->params.radius = 0.3f;
-    b->params.max_radius = 0.9f;
-    b->params.inertia.x = 28.0f;
-    b->params.inertia.y = 28.0f;
-    b->params.inertia.z = 7.0f;
-    b->params.inv_inertia.x = 0.035714287f;
-    b->params.inv_inertia.y = 0.035714287f;
-    b->params.inv_inertia.z = 0.14285715f;
-    b->params.friction_kind = 1;
-    b->params.drag_scale = 0.25f;
+// The body of a rider off the bike: mass, inertia and two spheres, placed for the way he sits (RIDER_KIND_).
+void RR_riderBodyParams(Body *body, s32 kind) {
+    body->params.mass = 40.0f;
+    body->params.radius = 0.3f;
+    body->params.max_radius = 0.9f;
+    body->params.inertia.x = 28.0f;
+    body->params.inertia.y = 28.0f;
+    body->params.inertia.z = 7.0f;
+    body->params.inv_inertia.x = 0.035714287f;
+    body->params.inv_inertia.y = 0.035714287f;
+    body->params.inv_inertia.z = 0.14285715f;
+    body->params.friction_kind = FRICTION_KIND_PERSON;
+    body->params.drag_scale = 0.25f;
     if (kind == RIDER_KIND_SPORT) {
-        b->params.spheres.count = 2;
-        b->params.spheres.p[0].y = 0.0f;
-        b->params.spheres.p[0].z = 0.0f;
-        b->params.spheres.r[0] = 0.3f;
-        b->params.spheres.p[1].y = 0.0f;
-        b->params.spheres.r[1] = 0.25f;
-        b->params.spheres.p[0].x = -0.01f;
-        b->params.spheres.p[1].x = 0.22f;
-        b->params.spheres.p[1].z = 0.32f;
+        body->params.spheres.count = 2;
+        body->params.spheres.p[0].y = 0.0f;
+        body->params.spheres.p[0].z = 0.0f;
+        body->params.spheres.r[0] = 0.3f;
+        body->params.spheres.p[1].y = 0.0f;
+        body->params.spheres.r[1] = 0.25f;
+        body->params.spheres.p[0].x = -0.01f;
+        body->params.spheres.p[1].x = 0.22f;
+        body->params.spheres.p[1].z = 0.32f;
     } else if (kind == RIDER_KIND_CRUISER) {
-        b->params.spheres.count = 2;
-        b->params.spheres.p[0].y = 0.0f;
-        b->params.spheres.r[0] = 0.3f;
-        b->params.spheres.p[1].y = 0.0f;
-        b->params.spheres.r[1] = 0.25f;
-        b->params.spheres.p[0].x = -0.06f;
-        b->params.spheres.p[0].z = 0.08f;
-        b->params.spheres.p[1].x = 0.11f;
-        b->params.spheres.p[1].z = 0.42f;
+        body->params.spheres.count = 2;
+        body->params.spheres.p[0].y = 0.0f;
+        body->params.spheres.r[0] = 0.3f;
+        body->params.spheres.p[1].y = 0.0f;
+        body->params.spheres.r[1] = 0.25f;
+        body->params.spheres.p[0].x = -0.06f;
+        body->params.spheres.p[0].z = 0.08f;
+        body->params.spheres.p[1].x = 0.11f;
+        body->params.spheres.p[1].z = 0.42f;
     }
 }
 
-void RR_riderBodyReset(Body *b, s32 kind) {
-    RR_riderBodyParams(b, kind);
-    b->flags = 0;
-    RR_vec3Zero(&b->pos);
-    RR_vec3Zero(&b->vel);
-    b->speed = 0.0f;
-    RR_vec3Zero(&b->accel);
-    RR_vec3Zero(&b->pos_next);
-    RR_vec3Zero(&b->vel_next);
-    b->speed_next = 0.0f;
-    RR_vec3Zero(&b->ang_vel_next);
-    RR_vec3Zero(&b->euler_next);
-    b->axis_x_next.x = 1.0f;
-    b->axis_x_next.y = 0.0f;
-    b->axis_x_next.z = 0.0f;
-    b->axis_z_next.x = 0.0f;
-    b->axis_z_next.y = 0.0f;
-    b->axis_z_next.z = 1.0f;
-    b->axis_y_next.x = 0.0f;
-    b->axis_y_next.y = 1.0f;
-    b->axis_y_next.z = 0.0f;
-    b->quat_next.x = 0.0f;
-    b->quat_next.y = 0.0f;
-    b->quat_next.z = 0.0f;
-    b->quat_next.w = 1.0f;
-    RR_vec3Zero(&b->force);
-    RR_vec3Zero(&b->impulse);
-    RR_vec3Zero(&b->euler);
-    b->axis_x.x = 1.0f;
-    b->axis_x.y = 0.0f;
-    b->axis_x.z = 0.0f;
-    b->axis_z.x = 0.0f;
-    b->axis_z.y = 0.0f;
-    b->axis_z.z = 1.0f;
-    b->axis_y.x = 0.0f;
-    b->axis_y.y = 1.0f;
-    b->axis_y.z = 0.0f;
-    b->quat.x = 0.0f;
-    b->quat.y = 0.0f;
-    b->quat.z = 0.0f;
-    b->quat.w = 1.0f;
-    RR_vec3Zero(&b->ang_vel);
-    RR_vec3Zero(&b->ang_mom);
-    RR_vec3Zero(&b->torque);
-    RR_vec3Zero(&b->ang_impulse);
-    RR_vec3Zero(&b->step);
-    b->spheres_ready = 0;
+// Such a body at the origin, upright and without motion.
+void RR_riderBodyReset(Body *body, s32 kind) {
+    RR_riderBodyParams(body, kind);
+    body->flags = 0;
+    RR_vec3Zero(&body->pos);
+    RR_vec3Zero(&body->vel);
+    body->speed = 0.0f;
+    RR_vec3Zero(&body->accel);
+    RR_vec3Zero(&body->pos_next);
+    RR_vec3Zero(&body->vel_next);
+    body->speed_next = 0.0f;
+    RR_vec3Zero(&body->ang_vel_next);
+    RR_vec3Zero(&body->euler_next);
+    body->axis_x_next.x = 1.0f;
+    body->axis_x_next.y = 0.0f;
+    body->axis_x_next.z = 0.0f;
+    body->axis_z_next.x = 0.0f;
+    body->axis_z_next.y = 0.0f;
+    body->axis_z_next.z = 1.0f;
+    body->axis_y_next.x = 0.0f;
+    body->axis_y_next.y = 1.0f;
+    body->axis_y_next.z = 0.0f;
+    body->quat_next.x = 0.0f;
+    body->quat_next.y = 0.0f;
+    body->quat_next.z = 0.0f;
+    body->quat_next.w = 1.0f;
+    RR_vec3Zero(&body->force);
+    RR_vec3Zero(&body->impulse);
+    RR_vec3Zero(&body->euler);
+    body->axis_x.x = 1.0f;
+    body->axis_x.y = 0.0f;
+    body->axis_x.z = 0.0f;
+    body->axis_z.x = 0.0f;
+    body->axis_z.y = 0.0f;
+    body->axis_z.z = 1.0f;
+    body->axis_y.x = 0.0f;
+    body->axis_y.y = 1.0f;
+    body->axis_y.z = 0.0f;
+    body->quat.x = 0.0f;
+    body->quat.y = 0.0f;
+    body->quat.z = 0.0f;
+    body->quat.w = 1.0f;
+    RR_vec3Zero(&body->ang_vel);
+    RR_vec3Zero(&body->ang_mom);
+    RR_vec3Zero(&body->torque);
+    RR_vec3Zero(&body->ang_impulse);
+    RR_vec3Zero(&body->step);
+    body->spheres_ready = 0;
 }
 
-void RR_riderReset(Rider *r) {
-    r->state = RIDER_STATE_AIR;
-    r->new_state = RIDER_STATE_AIR;
-    RR_riderBodyReset(&r->body, r->kind);
-    r->ground_normal.x = 0.0f;
-    r->ground_normal.y = 0.0f;
-    r->ground_normal.z = 1.0f;
-    r->depth[0] = 0.0f;
-    r->depth[1] = 0.0f;
-    RR_objInit(&r->obj[0]);
-    RR_objInit(&r->obj[1]);
-    r->off_world = 0;
-    r->health = r->max_health;
-    r->nearest = NULL;
-    r->nearest_dist = 3.4028235e38f;
-    r->next_nearest = NULL;
-    r->next_nearest_dist = 3.4028235e38f;
-    RR_vec3Zero(&r->blow_dir);
-    r->blow_speed = 30.0f;
-    r->attack_side = 1.0f;
-    r->hold_from = 0.0f;
-    r->attack_timer = 0.0f;
-    r->attack_time = 0.0f;
-    r->attack_anim_time = 0.0f;
-    r->move = &g_attack_moves[r->kind][ATTACK_MOVE_PUNCH_TAP];
-    r->combo_window = 0.2f;
-    r->attacking = 0;
-    r->can_attack = 1;
-    r->blow_released = 0;
-    r->blow_live = 0;
-    r->has_hit = 0;
-    r->blow_done = 0;
-    r->on_bike = 0;
-    r->launch_me = 0;
-    r->bike = NULL;
-    r->link[0].type = COLLIDE_TYPE_RIDER;
-    r->link[0].owner = r;
-    r->link[0].next = 0;
-    r->link[1].type = COLLIDE_TYPE_RIDER;
-    r->link[1].owner = r;
-    r->link[1].next = 0;
-    r->show_weapon = 0;
-    r->weapon_posed = 0;
-    r->weapon_model = -1;
-    r->daze_timer = 0.0f;
-    r->blind_time = 0.0f;
-    r->stun_time = 0.0f;
-    r->fall_pose = FALL_POSE_FLYING;
-    r->lying = 0;
-    RR_vec3Zero(&r->draw_pos);
-    RR_effectHide(r->weapon_effect);
-    r->weapon_effect = NULL;
+// Back to full health, doing nothing and off the bike; who he is and his power-up stay.
+void RR_riderReset(Rider *rider) {
+    rider->state = RIDER_STATE_AIR;
+    rider->new_state = RIDER_STATE_AIR;
+    RR_riderBodyReset(&rider->body, rider->kind);
+    rider->ground_normal.x = 0.0f;
+    rider->ground_normal.y = 0.0f;
+    rider->ground_normal.z = 1.0f;
+    rider->depth[FEET] = 0.0f;
+    rider->depth[HEAD] = 0.0f;
+    RR_objInit(&rider->obj[FEET]);
+    RR_objInit(&rider->obj[HEAD]);
+    rider->off_world = 0;
+    rider->health = rider->max_health;
+    rider->nearest = NULL;
+    rider->nearest_dist = FLT_MAX;
+    rider->next_nearest = NULL;
+    rider->next_nearest_dist = FLT_MAX;
+    RR_vec3Zero(&rider->blow_dir);
+    rider->blow_speed = 30.0f;
+    rider->attack_side = 1.0f;
+    rider->hold_from = 0.0f;
+    rider->attack_timer = 0.0f;
+    rider->attack_time = 0.0f;
+    rider->attack_anim_time = 0.0f;
+    rider->move = &g_attack_moves[rider->kind][ATTACK_MOVE_PUNCH_TAP];
+    rider->combo_window = 0.2f;
+    rider->attacking = 0;
+    rider->can_attack = 1;
+    rider->blow_released = 0;
+    rider->blow_live = 0;
+    rider->has_hit = 0;
+    rider->blow_done = 0;
+    rider->on_bike = 0;
+    rider->launch_me = 0;
+    rider->bike = NULL;
+    rider->link[0].type = COLLIDE_TYPE_RIDER;
+    rider->link[0].owner = rider;
+    rider->link[0].next = 0;
+    rider->link[1].type = COLLIDE_TYPE_RIDER;
+    rider->link[1].owner = rider;
+    rider->link[1].next = 0;
+    rider->show_weapon = 0;
+    rider->weapon_posed = 0;
+    rider->weapon_model = -1;
+    rider->daze_timer = 0.0f;
+    rider->blind_time = 0.0f;
+    rider->stun_time = 0.0f;
+    rider->fall_pose = FALL_POSE_FLYING;
+    rider->lying = 0;
+    RR_vec3Zero(&rider->draw_pos);
+    RR_effectHide(rider->weapon_effect);
+    rider->weapon_effect = NULL;
 }
 
-void RR_riderInit(Rider *r, s32 racer, s32 character) {
-    r->character = character;
-    r->racer = &g_racers[racer];
-    r->power_up = POWER_UP_NONE;
-    r->power_up_time = 0.0f;
-    r->weapon_node = NULL;
-    r->weapon_effect = NULL;
-    r->max_health = 1100.0f;
-    RR_riderReset(r);
+// Sets a rider up for place racer in g_racers.
+void RR_riderInit(Rider *rider, s32 racer, s32 character) {
+    rider->character = character;
+    rider->racer = &g_racers[racer];
+    rider->power_up = POWER_UP_NONE;
+    rider->power_up_time = 0.0f;
+    rider->weapon_node = NULL;
+    rider->weapon_effect = NULL;
+    rider->max_health = 1100.0f;
+    RR_riderReset(rider);
 }
 
-void RR_riderSpheresLying(Body *b) {
-    b->params.spheres.count = 2;
-    b->params.spheres.r[0] = 0.35f;
-    b->params.spheres.r[1] = 0.35f;
-    b->params.spheres.p[0].x = 0.04f;
-    b->params.spheres.p[1].x = 0.04f;
+// Wider spheres for a rider who lies on the ground.
+void RR_riderSpheresLying(Body *body) {
+    body->params.spheres.count = 2;
+    body->params.spheres.r[0] = 0.35f;
+    body->params.spheres.r[1] = 0.35f;
+    body->params.spheres.p[0].x = 0.04f;
+    body->params.spheres.p[1].x = 0.04f;
 }
 
-void RR_riderGroundContacts(Rider *r) {
-    Body *b;
-    Vec3f p;
-    Vec3f q;
-    Vec3f s;
-    Vec3f n;
-    Vec3f c;
-    Vec3f d;
-    f32 h0;
-    f32 h1;
-    f32 hit;
+// A rider off the bike meets the ground: pushes him off it where his feet or head are too deep in, lifts him out, and
+// sets new_state.
+void RR_riderGroundContacts(Rider *rider) {
+    Body *body;
+    Vec3f feet;
+    Vec3f head;
+    Vec3f impulse_vec;
+    Vec3f normal;
+    Vec3f turn;
+    Vec3f arm;
+    f32 feet_depth;
+    f32 head_depth;
+    f32 max_impulse;
     f32 depth;
 
-    b = &r->body;
-    RR_vec3Copy(&r->body.pos, &p);
-    p.x += b->axis_z.x * -0.6f;
-    p.y += b->axis_z.y * -0.6f;
-    p.z += b->axis_z.z * -0.6f;
-    r->obj[0].x = p.x * 4.0f;
-    r->obj[0].y = p.y * 4.0f;
-    r->obj[0].z = (p.z + b->params.max_radius) * 4.0f;
-    if (RR_objUpdateGround(&r->obj[0])) {
-        h0 = r->obj[0].z * 0.25f - (p.z - 0.3f);
-        r->off_world = 0;
+    body = &rider->body;
+    // How deep are his feet and his head in the ground?
+    RR_vec3Copy(&rider->body.pos, &feet);
+    feet.x += body->axis_z.x * -RIDER_END_OFFSET;
+    feet.y += body->axis_z.y * -RIDER_END_OFFSET;
+    feet.z += body->axis_z.z * -RIDER_END_OFFSET;
+    rider->obj[FEET].x = feet.x * 4.0f;
+    rider->obj[FEET].y = feet.y * 4.0f;
+    rider->obj[FEET].z = (feet.z + body->params.max_radius) * 4.0f;
+    if (RR_objUpdateGround(&rider->obj[FEET])) {
+        feet_depth = rider->obj[FEET].z * 0.25f - (feet.z - RIDER_END_RADIUS);
+        rider->off_world = 0;
     } else {
-        h0 = 0.0f - (p.z - 0.3f);
-        r->off_world = 1;
+        feet_depth = 0.0f - (feet.z - RIDER_END_RADIUS);
+        rider->off_world = 1;
     }
-    RR_vec3Copy(&b->pos, &q);
-    q.x += b->axis_z.x * 0.6f;
-    q.y += b->axis_z.y * 0.6f;
-    q.z += b->axis_z.z * 0.6f;
-    r->obj[1].x = q.x * 4.0f;
-    r->obj[1].y = q.y * 4.0f;
-    r->obj[1].z = (q.z + b->params.max_radius) * 4.0f;
-    if (RR_objUpdateGround(&r->obj[1])) {
-        if (r->off_world) {
-            h0 = 0.0f;
+    RR_vec3Copy(&body->pos, &head);
+    head.x += body->axis_z.x * RIDER_END_OFFSET;
+    head.y += body->axis_z.y * RIDER_END_OFFSET;
+    head.z += body->axis_z.z * RIDER_END_OFFSET;
+    rider->obj[HEAD].x = head.x * 4.0f;
+    rider->obj[HEAD].y = head.y * 4.0f;
+    rider->obj[HEAD].z = (head.z + body->params.max_radius) * 4.0f;
+    if (RR_objUpdateGround(&rider->obj[HEAD])) {
+        if (rider->off_world) {
+            feet_depth = 0.0f;
         }
-        h1 = r->obj[1].z * 0.25f - (q.z - 0.3f);
-        r->off_world = 0;
-    } else if (r->off_world) {
-        h1 = 0.0f - (q.z - 0.3f);
+        head_depth = rider->obj[HEAD].z * 0.25f - (head.z - RIDER_END_RADIUS);
+        rider->off_world = 0;
+    } else if (rider->off_world) {
+        head_depth = 0.0f - (head.z - RIDER_END_RADIUS);
     } else {
-        h1 = 0.0f;
+        head_depth = 0.0f;
     }
-    hit = 0.0f;
-    if (h0 > 0.15f) {
-        f32 imp;
+    // Push him off where they are too deep, first the feet, then the head.
+    max_impulse = 0.0f;
+    if (feet_depth > 0.15f) {
+        f32 impulse;
 
-        RR_vec3Sub(&p, &b->pos, &d);
-        RR_vec3Copy(&r->obj[0].normal, &n);
-        imp = RR_bodyContactImpulse(b, &n, &d, 0.85f, 0);
-        hit = (hit < imp) ? imp : hit;
-        RR_vec3Scale(&n, &s, imp);
-        RR_vec3AddMaxLength(&b->impulse, &s, &b->impulse);
-        RR_vec3Cross(&d, &s, &c);
-        RR_vec3Scale(&c, &c, 0.25f);
-        RR_vec3AddMaxLength(&b->ang_impulse, &c, &b->ang_impulse);
-        if (RR_instNearView(r->inst)) {
-            RR_wheelSprayAdd(&p, &b->vel, &n, r->obj[0].surface, r->racer->is_cpu);
+        RR_vec3Sub(&feet, &body->pos, &arm);
+        RR_vec3Copy(&rider->obj[FEET].normal, &normal);
+        impulse = RR_bodyContactImpulse(body, &normal, &arm, 0.85f, 0);
+        max_impulse = (max_impulse < impulse) ? impulse : max_impulse;
+        RR_vec3Scale(&normal, &impulse_vec, impulse);
+        RR_vec3AddMaxLength(&body->impulse, &impulse_vec, &body->impulse);
+        RR_vec3Cross(&arm, &impulse_vec, &turn);
+        RR_vec3Scale(&turn, &turn, 0.25f);
+        RR_vec3AddMaxLength(&body->ang_impulse, &turn, &body->ang_impulse);
+        if (RR_instNearView(rider->inst)) {
+            RR_wheelSprayAdd(&feet, &body->vel, &normal, rider->obj[FEET].surface, rider->racer->is_cpu);
         }
     }
-    if (h1 > 0.15f) {
-        f32 imp;
+    if (head_depth > 0.15f) {
+        f32 impulse;
 
-        RR_vec3Sub(&q, &b->pos, &d);
-        RR_vec3Copy(&r->obj[1].normal, &n);
-        imp = RR_bodyContactImpulse(b, &n, &d, 0.85f, 0);
-        hit = (hit < imp) ? imp : hit;
-        RR_vec3Scale(&n, &s, imp);
-        RR_vec3AddMaxLength(&b->impulse, &s, &b->impulse);
-        RR_vec3Cross(&d, &s, &c);
-        RR_vec3Scale(&c, &c, 0.25f);
-        RR_vec3AddMaxLength(&b->ang_impulse, &c, &b->ang_impulse);
-        if (RR_instNearView(r->inst)) {
-            RR_wheelSprayAdd(&q, &b->vel, &n, r->obj[1].surface, r->racer->is_cpu);
+        RR_vec3Sub(&head, &body->pos, &arm);
+        RR_vec3Copy(&rider->obj[HEAD].normal, &normal);
+        impulse = RR_bodyContactImpulse(body, &normal, &arm, 0.85f, 0);
+        max_impulse = (max_impulse < impulse) ? impulse : max_impulse;
+        RR_vec3Scale(&normal, &impulse_vec, impulse);
+        RR_vec3AddMaxLength(&body->impulse, &impulse_vec, &body->impulse);
+        RR_vec3Cross(&arm, &impulse_vec, &turn);
+        RR_vec3Scale(&turn, &turn, 0.25f);
+        RR_vec3AddMaxLength(&body->ang_impulse, &turn, &body->ang_impulse);
+        if (RR_instNearView(rider->inst)) {
+            RR_wheelSprayAdd(&head, &body->vel, &normal, rider->obj[HEAD].surface, rider->racer->is_cpu);
         }
-        r->lying = 1;
-        RR_riderSpheresLying(b);
+        rider->lying = 1;
+        RR_riderSpheresLying(body);
     }
-    if (hit > 20.0f) {
-        RR_sfxRiderImpact(r, hit);
+    if (max_impulse > 20.0f) {
+        RR_sfxRiderImpact(rider, max_impulse);
     }
-    if (h0 > 10.0f && h1 < 8.0f) {
-        h0 = 0.0f;
-    } else if (h1 > 10.0f && h0 < 8.0f) {
-        h1 = 0.0f;
+    // One end far below the ground and the other not: that ground is above him, do not lift him onto it.
+    if (feet_depth > 10.0f && head_depth < 8.0f) {
+        feet_depth = 0.0f;
+    } else if (head_depth > 10.0f && feet_depth < 8.0f) {
+        head_depth = 0.0f;
     }
-    depth = (h0 > h1) ? h0 : h1;
-    if (depth < -0.3f) {
+    // Lift him by the deeper of the two.
+    depth = (feet_depth > head_depth) ? feet_depth : head_depth;
+    if (depth < GROUND_DEPTH_AIR) {
         depth = 0.0f;
-        r->new_state = RIDER_STATE_AIR;
-    } else if (r->state == RIDER_STATE_AIR && depth > 0.0f) {
-        r->new_state = RIDER_STATE_GROUND;
+        rider->new_state = RIDER_STATE_AIR;
+    } else if (rider->state == RIDER_STATE_AIR && depth > 0.0f) {
+        rider->new_state = RIDER_STATE_GROUND;
     }
     if (depth < 0.15f) {
         depth *= 0.5f;
-        b->pos.z += depth;
+        body->pos.z += depth;
     } else {
         depth -= 0.15f;
-        b->pos.z += depth;
+        body->pos.z += depth;
     }
 }
 
-void RR_riderGroundHeights(Rider *r) {
-    Body *b;
-    Vec3f p;
-    Vec3f q;
+// How deep his feet and head will be in the ground after this step (Rider.depth, < 0: above it). If one end finds
+// ground far above it and the other does not, the first is taken for both and both look afresh next time.
+void RR_riderGroundHeights(Rider *rider) {
+    Body *body;
+    Vec3f feet;
+    Vec3f head;
 
-    b = &r->body;
-    RR_vec3Copy(&r->body.pos_next, &p);
-    p.x += b->axis_z_next.x * -0.6f;
-    p.y += b->axis_z_next.y * -0.6f;
-    p.z += b->axis_z_next.z * -0.6f;
-    r->obj[0].x = p.x * 4.0f;
-    r->obj[0].y = p.y * 4.0f;
-    r->obj[0].z = (p.z + b->params.max_radius) * 4.0f;
-    RR_objUpdateGround(&r->obj[0]);
-    RR_vec3Copy(&r->obj[0].normal, &r->ground_normal);
-    r->depth[0] = r->obj[0].z * 0.25f - (p.z - 0.3f);
-    RR_vec3Copy(&r->body.pos_next, &q);
-    q.x += b->axis_z_next.x * 0.6f;
-    q.y += b->axis_z_next.y * 0.6f;
-    q.z += b->axis_z_next.z * 0.6f;
-    r->obj[1].x = q.x * 4.0f;
-    r->obj[1].y = q.y * 4.0f;
-    r->obj[1].z = (q.z + b->params.max_radius) * 4.0f;
-    RR_objUpdateGround(&r->obj[1]);
-    r->depth[1] = r->obj[1].z * 0.25f - (q.z - 0.3f);
-    if (r->depth[0] > 8.0f && r->depth[1] < 2.0f) {
-        r->depth[1] = r->depth[0];
-        r->obj[0].same_cell = 0;
-        r->obj[0].prev_tri[0] = NULL;
-        r->obj[1].same_cell = 0;
-        r->obj[1].prev_tri[0] = NULL;
-    } else if (r->depth[1] > 8.0f && r->depth[0] < 2.0f) {
-        r->depth[0] = r->depth[1];
-        r->obj[0].same_cell = 0;
-        r->obj[0].prev_tri[0] = NULL;
-        r->obj[1].same_cell = 0;
-        r->obj[1].prev_tri[0] = NULL;
+    body = &rider->body;
+    RR_vec3Copy(&rider->body.pos_next, &feet);
+    feet.x += body->axis_z_next.x * -RIDER_END_OFFSET;
+    feet.y += body->axis_z_next.y * -RIDER_END_OFFSET;
+    feet.z += body->axis_z_next.z * -RIDER_END_OFFSET;
+    rider->obj[FEET].x = feet.x * 4.0f;
+    rider->obj[FEET].y = feet.y * 4.0f;
+    rider->obj[FEET].z = (feet.z + body->params.max_radius) * 4.0f;
+    RR_objUpdateGround(&rider->obj[FEET]);
+    RR_vec3Copy(&rider->obj[FEET].normal, &rider->ground_normal);
+    rider->depth[FEET] = rider->obj[FEET].z * 0.25f - (feet.z - RIDER_END_RADIUS);
+    RR_vec3Copy(&rider->body.pos_next, &head);
+    head.x += body->axis_z_next.x * RIDER_END_OFFSET;
+    head.y += body->axis_z_next.y * RIDER_END_OFFSET;
+    head.z += body->axis_z_next.z * RIDER_END_OFFSET;
+    rider->obj[HEAD].x = head.x * 4.0f;
+    rider->obj[HEAD].y = head.y * 4.0f;
+    rider->obj[HEAD].z = (head.z + body->params.max_radius) * 4.0f;
+    RR_objUpdateGround(&rider->obj[HEAD]);
+    rider->depth[HEAD] = rider->obj[HEAD].z * 0.25f - (head.z - RIDER_END_RADIUS);
+    if (rider->depth[FEET] > 8.0f && rider->depth[HEAD] < 2.0f) {
+        rider->depth[HEAD] = rider->depth[FEET];
+        rider->obj[FEET].same_cell = 0;
+        rider->obj[FEET].prev_tri[0] = NULL;
+        rider->obj[HEAD].same_cell = 0;
+        rider->obj[HEAD].prev_tri[0] = NULL;
+    } else if (rider->depth[HEAD] > 8.0f && rider->depth[FEET] < 2.0f) {
+        rider->depth[FEET] = rider->depth[HEAD];
+        rider->obj[FEET].same_cell = 0;
+        rider->obj[FEET].prev_tri[0] = NULL;
+        rider->obj[HEAD].same_cell = 0;
+        rider->obj[HEAD].prev_tri[0] = NULL;
     }
 }
 
 // Ground forces on a rider who is off the bike: ground reaction and friction at his deeper end
 // (cancelling the downward force), then a spring force and its friction for each end (feet, head)
 // within 0.3 of the ground.
-void RR_riderGroundForcesOneEnd(Rider *rd) {
-    Body *b;
-    Vec3f n;
-    Vec3f r;
-    Vec3f v;
-    Vec3f w;
-    Vec3f c;
+void RR_riderGroundForcesOneEnd(Rider *rider) {
+    Body *body;
+    Vec3f normal;
+    Vec3f arm;
+    Vec3f slide_dir;
+    Vec3f torque_x_arm;
+    Vec3f spin_vel;
     Vec3f push;
     Vec3f drag;
     Vec3f push_torque;
     Vec3f drag_torque;
-    f32 mu;
-    f32 im;
-    f32 rr;
-    f32 nr;
-    f32 vr;
-    f32 den;
-    f32 f;
-    f32 fric;
+    f32 friction_factor;
+    f32 mass_over_inertia;
+    f32 arm_sq;
+    f32 normal_arm;
+    f32 slide_arm;
+    f32 denom;
+    f32 load;
+    f32 friction;
 
-    b = &rd->body;
-    if (rd->depth[0] > rd->depth[1]) {
-        RR_vec3Copy(&rd->obj[0].normal, &n);
-        r.x = rd->obj[0].x * 0.25f - rd->body.pos_next.x;
-        r.y = rd->obj[0].y * 0.25f - rd->body.pos_next.y;
-        r.z = rd->obj[0].z * 0.25f - rd->body.pos_next.z;
-        mu = g_surface_props[rd->obj[0].surface].friction[FRICTION_SLIDE] *
-            g_physics.slide_friction[b->params.friction_kind];
-        RR_vec3Copy(&rd->body.vel_next, &v);
+    body = &rider->body;
+    // The deeper end: normal, arm from the middle of the body, friction.
+    if (rider->depth[FEET] > rider->depth[HEAD]) {
+        RR_vec3Copy(&rider->obj[FEET].normal, &normal);
+        arm.x = rider->obj[FEET].x * 0.25f - rider->body.pos_next.x;
+        arm.y = rider->obj[FEET].y * 0.25f - rider->body.pos_next.y;
+        arm.z = rider->obj[FEET].z * 0.25f - rider->body.pos_next.z;
+        friction_factor = g_surface_props[rider->obj[FEET].surface].friction[FRICTION_SLIDE] *
+            g_physics.slide_friction[body->params.friction_kind];
+        RR_vec3Copy(&rider->body.vel_next, &slide_dir);
     } else {
-        RR_vec3Copy(&rd->obj[1].normal, &n);
-        r.x = rd->obj[1].x * 0.25f - rd->body.pos_next.x;
-        r.y = rd->obj[1].y * 0.25f - rd->body.pos_next.y;
-        r.z = rd->obj[1].z * 0.25f - rd->body.pos_next.z;
-        mu = g_surface_props[rd->obj[1].surface].friction[FRICTION_SLIDE] *
-            g_physics.slide_friction[b->params.friction_kind];
-        RR_vec3Copy(&rd->body.vel_next, &v);
+        RR_vec3Copy(&rider->obj[HEAD].normal, &normal);
+        arm.x = rider->obj[HEAD].x * 0.25f - rider->body.pos_next.x;
+        arm.y = rider->obj[HEAD].y * 0.25f - rider->body.pos_next.y;
+        arm.z = rider->obj[HEAD].z * 0.25f - rider->body.pos_next.z;
+        friction_factor = g_surface_props[rider->obj[HEAD].surface].friction[FRICTION_SLIDE] *
+            g_physics.slide_friction[body->params.friction_kind];
+        RR_vec3Copy(&rider->body.vel_next, &slide_dir);
     }
-    RR_vec3Cross(&b->ang_vel_next, &r, &c);
-    RR_vec3Add(&v, &c, &v);
-    RR_vec3Cross(&b->torque, &r, &w);
-    RR_vec3Reject(&v, &n, &v);
-    RR_vec3Normalize(&v);
-    im = b->params.mass * b->params.inv_inertia.y;
-    rr = im * RR_vec3Dot(&r, &r);
-    nr = RR_vec3Dot(&n, &r);
-    vr = RR_vec3Dot(&v, &r);
-    den = n.z - mu * v.z + rr * n.z - im * nr * r.z - rr * mu * v.z + im * mu * vr * r.z;
-    f = -b->force.z - im * w.z;
-    if (den != 0.0f) {
-        f /= den;
+    // The direction it slides in.
+    RR_vec3Cross(&body->ang_vel_next, &arm, &spin_vel);
+    RR_vec3Add(&slide_dir, &spin_vel, &slide_dir);
+    RR_vec3Cross(&body->torque, &arm, &torque_x_arm);
+    RR_vec3Reject(&slide_dir, &normal, &slide_dir);
+    RR_vec3Normalize(&slide_dir);
+    // The force along the normal that, with its friction, keeps the end from being pushed down.
+    mass_over_inertia = body->params.mass * body->params.inv_inertia.y;
+    arm_sq = mass_over_inertia * RR_vec3Dot(&arm, &arm);
+    normal_arm = RR_vec3Dot(&normal, &arm);
+    slide_arm = RR_vec3Dot(&slide_dir, &arm);
+    denom = normal.z - friction_factor * slide_dir.z + arm_sq * normal.z - mass_over_inertia * normal_arm * arm.z -
+        arm_sq * friction_factor * slide_dir.z + mass_over_inertia * friction_factor * slide_arm * arm.z;
+    load = -body->force.z - mass_over_inertia * torque_x_arm.z;
+    if (denom != 0.0f) {
+        load /= denom;
     }
-    if (f < 0.0f) {
-        f = 0.0f;
+    if (load < 0.0f) {
+        load = 0.0f;
     }
-    push.x = f * n.x;
-    push.y = f * n.y;
-    push.z = f * n.z;
-    fric = g_physics.slide_friction[b->params.friction_kind] * f;
-    RR_vec3Add(&b->force, &push, &b->force);
-    RR_vec3Cross(&r, &push, &push_torque);
-    RR_vec3Add(&b->torque, &push_torque, &b->torque);
-    drag.x = -fric * v.x;
-    drag.y = -fric * v.y;
-    drag.z = -fric * v.z;
-    RR_vec3Add(&b->force, &drag, &b->force);
-    RR_vec3Cross(&r, &drag, &drag_torque);
-    RR_vec3Add(&b->torque, &drag_torque, &b->torque);
-    if (rd->depth[0] > -0.3f) {
-        r.x = rd->obj[0].x * 0.25f - rd->body.pos_next.x;
-        r.y = rd->obj[0].y * 0.25f - rd->body.pos_next.y;
-        r.z = rd->obj[0].z * 0.25f - rd->body.pos_next.z;
-        f = RR_groundSpringForce(rd->depth[0], &rd->obj[0].normal, b->params.mass);
-        RR_vec3Scale(&rd->obj[0].normal, &push, f);
-        RR_vec3Cross(&r, &push, &push_torque);
-        RR_vec3Add(&b->force, &push, &b->force);
-        RR_vec3Add(&b->torque, &push_torque, &b->torque);
-        if (f > 0.0f) {
-            RR_vec3Copy(&b->vel_next, &v);
-            RR_vec3Copy(&rd->obj[0].normal, &n);
-            RR_vec3Cross(&b->ang_vel_next, &r, &c);
-            RR_vec3Add(&v, &c, &v);
-            RR_vec3Reject(&v, &n, &v);
-            RR_vec3Normalize(&v);
-            fric = g_surface_props[rd->obj[0].surface].friction[FRICTION_SLIDE] *
-                g_physics.slide_friction[b->params.friction_kind] * f;
-            RR_vec3Scale(&v, &drag, -fric);
-            RR_vec3Add(&b->force, &drag, &b->force);
-            RR_vec3Cross(&r, &drag, &drag_torque);
-            RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+    push.x = load * normal.x;
+    push.y = load * normal.y;
+    push.z = load * normal.z;
+    friction = g_physics.slide_friction[body->params.friction_kind] * load;
+    RR_vec3Add(&body->force, &push, &body->force);
+    RR_vec3Cross(&arm, &push, &push_torque);
+    RR_vec3Add(&body->torque, &push_torque, &body->torque);
+    drag.x = -friction * slide_dir.x;
+    drag.y = -friction * slide_dir.y;
+    drag.z = -friction * slide_dir.z;
+    RR_vec3Add(&body->force, &drag, &body->force);
+    RR_vec3Cross(&arm, &drag, &drag_torque);
+    RR_vec3Add(&body->torque, &drag_torque, &body->torque);
+    // The spring force and its friction, at the feet.
+    if (rider->depth[FEET] > GROUND_DEPTH_AIR) {
+        arm.x = rider->obj[FEET].x * 0.25f - rider->body.pos_next.x;
+        arm.y = rider->obj[FEET].y * 0.25f - rider->body.pos_next.y;
+        arm.z = rider->obj[FEET].z * 0.25f - rider->body.pos_next.z;
+        load = RR_groundSpringForce(rider->depth[FEET], &rider->obj[FEET].normal, body->params.mass);
+        RR_vec3Scale(&rider->obj[FEET].normal, &push, load);
+        RR_vec3Cross(&arm, &push, &push_torque);
+        RR_vec3Add(&body->force, &push, &body->force);
+        RR_vec3Add(&body->torque, &push_torque, &body->torque);
+        if (load > 0.0f) {
+            RR_vec3Copy(&body->vel_next, &slide_dir);
+            RR_vec3Copy(&rider->obj[FEET].normal, &normal);
+            RR_vec3Cross(&body->ang_vel_next, &arm, &spin_vel);
+            RR_vec3Add(&slide_dir, &spin_vel, &slide_dir);
+            RR_vec3Reject(&slide_dir, &normal, &slide_dir);
+            RR_vec3Normalize(&slide_dir);
+            friction = g_surface_props[rider->obj[FEET].surface].friction[FRICTION_SLIDE] *
+                g_physics.slide_friction[body->params.friction_kind] * load;
+            RR_vec3Scale(&slide_dir, &drag, -friction);
+            RR_vec3Add(&body->force, &drag, &body->force);
+            RR_vec3Cross(&arm, &drag, &drag_torque);
+            RR_vec3Add(&body->torque, &drag_torque, &body->torque);
         }
     }
-    if (rd->depth[1] > -0.3f) {
-        r.x = rd->obj[1].x * 0.25f - rd->body.pos_next.x;
-        r.y = rd->obj[1].y * 0.25f - rd->body.pos_next.y;
-        r.z = rd->obj[1].z * 0.25f - rd->body.pos_next.z;
-        f = RR_groundSpringForce(rd->depth[1], &rd->obj[1].normal, b->params.mass);
-        RR_vec3Scale(&rd->obj[1].normal, &push, f);
-        RR_vec3Cross(&r, &push, &push_torque);
-        RR_vec3Add(&b->force, &push, &b->force);
-        RR_vec3Add(&b->torque, &push_torque, &b->torque);
-        if (f > 0.0f) {
-            RR_vec3Copy(&r, &r);
-            RR_vec3Copy(&b->vel_next, &v);
-            RR_vec3Copy(&rd->obj[1].normal, &n);
-            RR_vec3Cross(&b->ang_vel_next, &r, &c);
-            RR_vec3Add(&v, &c, &v);
-            RR_vec3Reject(&v, &n, &v);
-            RR_vec3Normalize(&v);
-            fric = g_surface_props[rd->obj[1].surface].friction[FRICTION_SLIDE] *
-                g_physics.slide_friction[b->params.friction_kind] * f;
-            RR_vec3Scale(&v, &drag, -fric);
-            RR_vec3Add(&b->force, &drag, &b->force);
-            RR_vec3Cross(&r, &drag, &drag_torque);
-            RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+    // And at the head.
+    if (rider->depth[HEAD] > GROUND_DEPTH_AIR) {
+        arm.x = rider->obj[HEAD].x * 0.25f - rider->body.pos_next.x;
+        arm.y = rider->obj[HEAD].y * 0.25f - rider->body.pos_next.y;
+        arm.z = rider->obj[HEAD].z * 0.25f - rider->body.pos_next.z;
+        load = RR_groundSpringForce(rider->depth[HEAD], &rider->obj[HEAD].normal, body->params.mass);
+        RR_vec3Scale(&rider->obj[HEAD].normal, &push, load);
+        RR_vec3Cross(&arm, &push, &push_torque);
+        RR_vec3Add(&body->force, &push, &body->force);
+        RR_vec3Add(&body->torque, &push_torque, &body->torque);
+        if (load > 0.0f) {
+            RR_vec3Copy(&arm, &arm);
+            RR_vec3Copy(&body->vel_next, &slide_dir);
+            RR_vec3Copy(&rider->obj[HEAD].normal, &normal);
+            RR_vec3Cross(&body->ang_vel_next, &arm, &spin_vel);
+            RR_vec3Add(&slide_dir, &spin_vel, &slide_dir);
+            RR_vec3Reject(&slide_dir, &normal, &slide_dir);
+            RR_vec3Normalize(&slide_dir);
+            friction = g_surface_props[rider->obj[HEAD].surface].friction[FRICTION_SLIDE] *
+                g_physics.slide_friction[body->params.friction_kind] * load;
+            RR_vec3Scale(&slide_dir, &drag, -friction);
+            RR_vec3Add(&body->force, &drag, &body->force);
+            RR_vec3Cross(&arm, &drag, &drag_torque);
+            RR_vec3Add(&body->torque, &drag_torque, &body->torque);
         }
     }
 }
 
-// The same with feet and head both near the ground: shares the downward force between the two ends
-// so that it is cancelled without pitching the body, then adds friction, a spring force for each
-// end within 0.3 of the ground and that force's friction.
-void RR_riderGroundForces(Rider *rd) {
-    Body *b;
-    Vec3f n[2];
-    Vec3f r[2];
-    Vec3f v[2];
-    Vec3f w[2];
+// The same with feet and head both near the ground: shares the downward force between the two ends, then adds friction,
+// a spring force for each end within 0.3 of the ground and that force's friction.
+// ROM quirk: the shares are meant to cancel the pitching torque too, but pitch_torque has the wrong sign for that and
+// they double it. The head's unit_torque also uses the ground's normal at the feet.
+void RR_riderGroundForces(Rider *rider) {
+    Body *body;
+    Vec3f normal[2];
     Vec3f arm[2];
-    Vec3f c[2];
+    Vec3f slide_dir[2];
+    Vec3f torque_x_arm[2];
+    Vec3f unit_torque[2];
+    Vec3f spin_vel[2];
     Vec3f push[2];
     Vec3f drag[2];
     Vec3f push_torque[2];
     Vec3f drag_torque[2];
     Vec3f side;
     Vec3f up;
-    f32 speed[2];
-    f32 f[2];
-    f32 fric[2];
-    f32 rr[2];
-    f32 im;
-    f32 load;
-    f32 a0;
-    f32 a1;
-    f32 pitch;
-    f32 den;
-    f32 inv;
+    f32 speed[2];       // never read, nor is arm_sq
+    f32 load[2];
+    f32 friction[2];
+    f32 arm_sq[2];
+    f32 mass_over_inertia;
+    f32 total_load;
+    f32 pitch_arm_feet;
+    f32 pitch_arm_head;
+    f32 pitch_torque;
+    f32 denom;
+    f32 inv_denom;
     s32 i;
-    Obj *wheel;
-    f32 *grip;
-    f32 *mu;
+    Obj *ground;
+    f32 *surface_friction;
+    f32 *body_friction;
 
-    b = &rd->body;
-    if (rd->depth[0] < -0.15f || rd->depth[1] < -0.15f) {
-        RR_riderGroundForcesOneEnd(rd);
+    body = &rider->body;
+    if (rider->depth[FEET] < -0.15f || rider->depth[HEAD] < -0.15f) {
+        RR_riderGroundForcesOneEnd(rider);
         return;
     }
-    RR_vec3Copy(&rd->obj[0].normal, &n[0]);
-    r[0].x = rd->obj[0].x * 0.25f - rd->body.pos_next.x;
-    r[0].y = rd->obj[0].y * 0.25f - rd->body.pos_next.y;
-    r[0].z = rd->obj[0].z * 0.25f - rd->body.pos_next.z;
-    RR_vec3Copy(&rd->body.vel_next, &v[0]);
-    RR_vec3Cross(&rd->body.axis_z_next, &n[0], &arm[0]);
-    RR_vec3Scale(&arm[0], &arm[0], 0.6f);
-    RR_vec3Copy(&rd->obj[1].normal, &n[1]);
-    r[1].x = rd->obj[1].x * 0.25f - rd->body.pos_next.x;
-    r[1].y = rd->obj[1].y * 0.25f - rd->body.pos_next.y;
-    r[1].z = rd->obj[1].z * 0.25f - rd->body.pos_next.z;
-    RR_vec3Copy(&rd->body.vel_next, &v[1]);
-    RR_vec3Cross(&rd->body.axis_z_next, &n[0], &arm[1]);
-    RR_vec3Scale(&arm[1], &arm[1], -0.6f);
-    RR_vec3Add(&n[0], &n[1], &up);
+    // Each end's normal, arm from the middle of the body, and torque per unit of force.
+    RR_vec3Copy(&rider->obj[FEET].normal, &normal[FEET]);
+    arm[FEET].x = rider->obj[FEET].x * 0.25f - rider->body.pos_next.x;
+    arm[FEET].y = rider->obj[FEET].y * 0.25f - rider->body.pos_next.y;
+    arm[FEET].z = rider->obj[FEET].z * 0.25f - rider->body.pos_next.z;
+    RR_vec3Copy(&rider->body.vel_next, &slide_dir[FEET]);
+    RR_vec3Cross(&rider->body.axis_z_next, &normal[FEET], &unit_torque[FEET]);
+    RR_vec3Scale(&unit_torque[FEET], &unit_torque[FEET], RIDER_END_OFFSET);
+    RR_vec3Copy(&rider->obj[HEAD].normal, &normal[HEAD]);
+    arm[HEAD].x = rider->obj[HEAD].x * 0.25f - rider->body.pos_next.x;
+    arm[HEAD].y = rider->obj[HEAD].y * 0.25f - rider->body.pos_next.y;
+    arm[HEAD].z = rider->obj[HEAD].z * 0.25f - rider->body.pos_next.z;
+    RR_vec3Copy(&rider->body.vel_next, &slide_dir[HEAD]);
+    RR_vec3Cross(&rider->body.axis_z_next, &normal[FEET], &unit_torque[HEAD]);
+    RR_vec3Scale(&unit_torque[HEAD], &unit_torque[HEAD], -RIDER_END_OFFSET);
+    RR_vec3Add(&normal[FEET], &normal[HEAD], &up);
     RR_vec3Normalize(&up);
-    RR_vec3Cross(&up, &rd->body.axis_z_next, &side);
-    RR_vec3Cross(&rd->body.ang_vel_next, &r[0], &c[0]);
-    RR_vec3Cross(&rd->body.ang_vel_next, &r[1], &c[1]);
-    RR_vec3Add(&v[0], &c[0], &v[0]);
-    RR_vec3Add(&v[1], &c[1], &v[1]);
-    RR_vec3Cross(&rd->body.torque, &r[0], &w[0]);
-    RR_vec3Cross(&rd->body.torque, &r[1], &w[1]);
-    RR_vec3Reject(&v[0], &n[0], &v[0]);
-    RR_vec3Reject(&v[1], &n[1], &v[1]);
-    im = b->params.mass * b->params.inv_inertia.y;
-    rr[0] = im * RR_vec3Dot(&r[0], &r[0]);
-    rr[1] = im * RR_vec3Dot(&r[1], &r[1]);
-    speed[0] = RR_vec3Normalize(&v[0]);
-    speed[1] = RR_vec3Normalize(&v[1]);
-    load = -RR_vec3Dot(&rd->body.force, &up);
-    a0 = RR_vec3Dot(&arm[0], &side);
-    a1 = RR_vec3Dot(&arm[1], &side);
-    pitch = -RR_vec3Dot(&rd->body.torque, &side);
-    den = a1 - a0;
-    if (den != 0.0f) {
-        inv = 1.0f / den;
-        f[0] = (a1 * load - pitch) * inv;
-        f[1] = (pitch - a0 * load) * inv;
+    RR_vec3Cross(&up, &rider->body.axis_z_next, &side);
+    // The directions they slide in.
+    RR_vec3Cross(&rider->body.ang_vel_next, &arm[FEET], &spin_vel[FEET]);
+    RR_vec3Cross(&rider->body.ang_vel_next, &arm[HEAD], &spin_vel[HEAD]);
+    RR_vec3Add(&slide_dir[FEET], &spin_vel[FEET], &slide_dir[FEET]);
+    RR_vec3Add(&slide_dir[HEAD], &spin_vel[HEAD], &slide_dir[HEAD]);
+    RR_vec3Cross(&rider->body.torque, &arm[FEET], &torque_x_arm[FEET]);
+    RR_vec3Cross(&rider->body.torque, &arm[HEAD], &torque_x_arm[HEAD]);
+    RR_vec3Reject(&slide_dir[FEET], &normal[FEET], &slide_dir[FEET]);
+    RR_vec3Reject(&slide_dir[HEAD], &normal[HEAD], &slide_dir[HEAD]);
+    mass_over_inertia = body->params.mass * body->params.inv_inertia.y;
+    arm_sq[FEET] = mass_over_inertia * RR_vec3Dot(&arm[FEET], &arm[FEET]);
+    arm_sq[HEAD] = mass_over_inertia * RR_vec3Dot(&arm[HEAD], &arm[HEAD]);
+    speed[FEET] = RR_vec3Normalize(&slide_dir[FEET]);
+    speed[HEAD] = RR_vec3Normalize(&slide_dir[HEAD]);
+    // Two equations for the two loads: their sum is total_load, their torque pitch_torque.
+    total_load = -RR_vec3Dot(&rider->body.force, &up);
+    pitch_arm_feet = RR_vec3Dot(&unit_torque[FEET], &side);
+    pitch_arm_head = RR_vec3Dot(&unit_torque[HEAD], &side);
+    pitch_torque = -RR_vec3Dot(&rider->body.torque, &side);
+    denom = pitch_arm_head - pitch_arm_feet;
+    if (denom != 0.0f) {
+        inv_denom = 1.0f / denom;
+        load[FEET] = (pitch_arm_head * total_load - pitch_torque) * inv_denom;
+        load[HEAD] = (pitch_torque - pitch_arm_feet * total_load) * inv_denom;
     } else {
-        f[1] = f[0] = load * 0.5f;
+        load[HEAD] = load[FEET] = total_load * 0.5f;
     }
+    // The loads and their friction.
     for (i = 0; i < 2; i++) {
-        if (f[i] < 0.0f) {
-            f[i] = 0.0f;
+        if (load[i] < 0.0f) {
+            load[i] = 0.0f;
         }
-        fric[i] = g_physics.slide_friction[b->params.friction_kind] * f[i];
-        push[i].x = f[i] * n[i].x;
-        push[i].y = f[i] * n[i].y;
-        push[i].z = f[i] * n[i].z;
-        RR_vec3Add(&b->force, &push[i], &b->force);
-        RR_vec3Cross(&r[i], &push[i], &push_torque[i]);
-        RR_vec3Add(&b->torque, &push_torque[i], &b->torque);
-        drag[i].x = -fric[i] * v[i].x;
-        drag[i].y = -fric[i] * v[i].y;
-        drag[i].z = -fric[i] * v[i].z;
-        RR_vec3Add(&b->force, &drag[i], &b->force);
-        RR_vec3Cross(&r[i], &drag[i], &drag_torque[i]);
-        RR_vec3Add(&b->torque, &drag_torque[i], &b->torque);
+        friction[i] = g_physics.slide_friction[body->params.friction_kind] * load[i];
+        push[i].x = load[i] * normal[i].x;
+        push[i].y = load[i] * normal[i].y;
+        push[i].z = load[i] * normal[i].z;
+        RR_vec3Add(&body->force, &push[i], &body->force);
+        RR_vec3Cross(&arm[i], &push[i], &push_torque[i]);
+        RR_vec3Add(&body->torque, &push_torque[i], &body->torque);
+        drag[i].x = -friction[i] * slide_dir[i].x;
+        drag[i].y = -friction[i] * slide_dir[i].y;
+        drag[i].z = -friction[i] * slide_dir[i].z;
+        RR_vec3Add(&body->force, &drag[i], &body->force);
+        RR_vec3Cross(&arm[i], &drag[i], &drag_torque[i]);
+        RR_vec3Add(&body->torque, &drag_torque[i], &body->torque);
     }
+    // The spring forces and theirs.
     for (i = 0; i < 2; i++) {
-        if (rd->depth[i] > -0.3f) {
-            r[i].x = rd->obj[i].x * 0.25f - rd->body.pos_next.x;
-            r[i].y = rd->obj[i].y * 0.25f - rd->body.pos_next.y;
-            r[i].z = rd->obj[i].z * 0.25f - rd->body.pos_next.z;
-            f[i] = RR_groundSpringForce(rd->depth[i], &rd->obj[i].normal, b->params.mass);
-            RR_vec3Scale(&rd->obj[i].normal, &push[i], f[i]);
-            RR_vec3Add(&b->force, &push[i], &b->force);
-            RR_vec3Cross(&r[i], &push[i], &push_torque[i]);
-            RR_vec3Add(&b->torque, &push_torque[i], &b->torque);
-            if (f[i] > 0.0f) {
-                wheel = &rd->obj[i];
-                grip = &g_surface_props[wheel->surface].friction[FRICTION_SLIDE];
-                mu = &g_physics.slide_friction[b->params.friction_kind];
-                fric[i] = *grip * *mu * f[i];
-                RR_vec3Scale(&v[i], &drag[i], -fric[i]);
-                RR_vec3Add(&b->force, &drag[i], &b->force);
-                RR_vec3Cross(&r[i], &drag[i], &drag_torque[i]);
-                RR_vec3Add(&b->torque, &drag_torque[i], &b->torque);
+        if (rider->depth[i] > GROUND_DEPTH_AIR) {
+            arm[i].x = rider->obj[i].x * 0.25f - rider->body.pos_next.x;
+            arm[i].y = rider->obj[i].y * 0.25f - rider->body.pos_next.y;
+            arm[i].z = rider->obj[i].z * 0.25f - rider->body.pos_next.z;
+            load[i] = RR_groundSpringForce(rider->depth[i], &rider->obj[i].normal, body->params.mass);
+            RR_vec3Scale(&rider->obj[i].normal, &push[i], load[i]);
+            RR_vec3Add(&body->force, &push[i], &body->force);
+            RR_vec3Cross(&arm[i], &push[i], &push_torque[i]);
+            RR_vec3Add(&body->torque, &push_torque[i], &body->torque);
+            if (load[i] > 0.0f) {
+                ground = &rider->obj[i];
+                surface_friction = &g_surface_props[ground->surface].friction[FRICTION_SLIDE];
+                body_friction = &g_physics.slide_friction[body->params.friction_kind];
+                friction[i] = *surface_friction * *body_friction * load[i];
+                RR_vec3Scale(&slide_dir[i], &drag[i], -friction[i]);
+                RR_vec3Add(&body->force, &drag[i], &body->force);
+                RR_vec3Cross(&arm[i], &drag[i], &drag_torque[i]);
+                RR_vec3Add(&body->torque, &drag_torque[i], &body->torque);
             }
         }
     }
 }
 
-void RR_riderGravityDrag(Rider *r) {
-    Body *b;
-    Vec3f v;
-    f32 len;
-    f32 f;
+// Gravity, drag and ground forces of a rider off the bike. On it, the bike's are used (RR_bikeForces).
+void RR_riderGravityDrag(Rider *rider) {
+    Body *body;
+    Vec3f dir;
+    f32 speed;
+    f32 drag;
 
-    b = &r->body;
-    if (r->on_bike == 0) {
-        if (r->state == RIDER_STATE_AIR) {
-            b->force.z -= r->body.params.mass * g_physics.air_gravity;
+    body = &rider->body;
+    if (rider->on_bike == 0) {
+        if (rider->state == RIDER_STATE_AIR) {
+            body->force.z -= rider->body.params.mass * g_physics.air_gravity;
         } else {
-            b->force.z -= r->body.params.mass * g_physics.gravity;
-            RR_vec3Copy(&r->body.vel_next, &v);
-            len = RR_vec3Normalize(&v);
-            f = (g_physics.drag * len + g_physics.drag_sq * len * len);
-            f *= b->params.drag_scale;
-            b->force.x -= f * v.x;
-            b->force.y -= f * v.y;
-            b->force.z -= f * v.z;
-            RR_vec3Copy(&r->body.ang_vel_next, &v);
-            len = RR_vec3Normalize(&v);
-            f = (g_physics.drag * len + g_physics.drag_sq * len * len);
-            f *= b->params.drag_scale;
-            b->torque.x -= f * v.x;
-            b->torque.y -= f * v.y;
-            b->torque.z -= f * v.z;
+            body->force.z -= rider->body.params.mass * g_physics.gravity;
+            RR_vec3Copy(&rider->body.vel_next, &dir);
+            speed = RR_vec3Normalize(&dir);
+            drag = (g_physics.drag * speed + g_physics.drag_sq * speed * speed);
+            drag *= body->params.drag_scale;
+            body->force.x -= drag * dir.x;
+            body->force.y -= drag * dir.y;
+            body->force.z -= drag * dir.z;
+            RR_vec3Copy(&rider->body.ang_vel_next, &dir);
+            speed = RR_vec3Normalize(&dir);
+            drag = (g_physics.drag * speed + g_physics.drag_sq * speed * speed);
+            drag *= body->params.drag_scale;
+            body->torque.x -= drag * dir.x;
+            body->torque.y -= drag * dir.y;
+            body->torque.z -= drag * dir.z;
         }
-        if (r->state != RIDER_STATE_AIR) {
-            RR_riderGroundForces(r);
+        if (rider->state != RIDER_STATE_AIR) {
+            RR_riderGroundForces(rider);
         }
     }
 }
 
-void RR_riderImpulsesToBike(Rider *r, Bike *k) {
-    Vec3f d;
-    Vec3f c;
+// The pushes a rider got on his bike also move the bike, unless it is hopping over something.
+void RR_riderImpulsesToBike(Rider *rider, Bike *bike) {
+    Vec3f offset;
+    Vec3f turn;
 
-    if (k->hop_step == 0) {
-        RR_vec3Sub(&r->body.pos_next, &k->body.pos_next, &d);
-        RR_vec3Cross(&d, &r->body.impulse, &c);
-        RR_vec3AddMaxLength(&r->body.impulse, &k->body.impulse, &k->body.impulse);
-        RR_vec3AddMaxLength(&r->body.ang_impulse, &k->body.ang_impulse, &k->body.ang_impulse);
-        RR_vec3AddMaxLength(&c, &k->body.ang_impulse, &k->body.ang_impulse);
+    if (bike->hop_step == 0) {
+        RR_vec3Sub(&rider->body.pos_next, &bike->body.pos_next, &offset);
+        RR_vec3Cross(&offset, &rider->body.impulse, &turn);
+        RR_vec3AddMaxLength(&rider->body.impulse, &bike->body.impulse, &bike->body.impulse);
+        RR_vec3AddMaxLength(&rider->body.ang_impulse, &bike->body.ang_impulse, &bike->body.ang_impulse);
+        RR_vec3AddMaxLength(&turn, &bike->body.ang_impulse, &bike->body.ang_impulse);
     }
 }
 
@@ -632,382 +670,405 @@ void RR_riderImpulsesToBike(Rider *r, Bike *k) {
 // or health ran out, otherwise he copies the bike's body. Off it: integrates his own body, ground
 // contacts and prediction. Then the heights of his feet and head, a torque that turns him flat on
 // his back or front, and how he falls or lies (fall_pose).
-void RR_riderUpdate(Rider *r) {
-    Body *b;
-    Bike *k;
+void RR_riderUpdate(Rider *rider) {
+    Body *body;
+    Bike *bike;
     Vec3f lift;
-    Vec3f d;
-    Vec3f t;
-    Vec3f c;
-    AttackMove *data;
+    Vec3f diff_vel;
+    Vec3f up_vel;
+    Vec3f turn;
+    AttackMove *move;
     f32 half;
-    f32 f;
+    f32 scale;
     f32 up;
     f32 pitch;
     f32 roll;
 
-    b = &r->body;
-    k = r->bike;
+    body = &rider->body;
+    bike = rider->bike;
     half = 0.5f;
-    if (r->on_bike) {
-        RR_vec3Sub(&k->body.vel, &r->body.vel_next, &d);
-        RR_vec3Scale(&k->body.axis_z, &t, RR_vec3Dot(&d, &k->body.axis_z) * half);
-        RR_vec3Sub(&d, &t, &d);
-        if (RR_vec3Normalize(&d) >= g_frame_vblanks * 20.0f) {
-            r->launch_me = 1;
-            RR_vec3Scale(&d, &d, r->body.params.mass * half * 20.0f);
-            RR_vec3Add(&r->body.impulse, &d, &r->body.impulse);
-            if (r->bike->blame.racer == NULL) {
-                r->bike->blame.racer = r->racer;
-                r->bike->blame.chain = 0;
+    // Does he fly off? Up and down the difference in speed counts for half.
+    if (rider->on_bike) {
+        RR_vec3Sub(&bike->body.vel, &rider->body.vel_next, &diff_vel);
+        RR_vec3Scale(&bike->body.axis_z, &up_vel, RR_vec3Dot(&diff_vel, &bike->body.axis_z) * half);
+        RR_vec3Sub(&diff_vel, &up_vel, &diff_vel);
+        if (RR_vec3Normalize(&diff_vel) >= g_frame_vblanks * 20.0f) {
+            rider->launch_me = 1;
+            RR_vec3Scale(&diff_vel, &diff_vel, rider->body.params.mass * half * 20.0f);
+            RR_vec3Add(&rider->body.impulse, &diff_vel, &rider->body.impulse);
+            if (rider->bike->blame.racer == NULL) {
+                rider->bike->blame.racer = rider->racer;
+                rider->bike->blame.chain = 0;
             }
         }
     }
-    if (r->health == 0.0f) {
-        r->launch_me = 1;
+    if (rider->health == 0.0f) {
+        rider->launch_me = 1;
     }
-    if (r->on_bike) {
-        if (r->launch_me) {
-            RR_bikeRiderGetOff(r->bike, r);
-        } else if (r->bike->state != BIKE_STATE_AIRBORNE && r->stun_time <= 0.0f && r->blind_time <= 0.0f &&
-                   r->bike->slide_timer <= 0.0f) {
-            RR_hitInfoTick(&r->bike->blame);
-            RR_hitInfoTick(&r->blame);
+    if (rider->on_bike) {
+        if (rider->launch_me) {
+            RR_bikeRiderGetOff(rider->bike, rider);
+        } else if (rider->bike->state != BIKE_STATE_AIRBORNE && rider->stun_time <= 0.0f && rider->blind_time <= 0.0f &&
+                   rider->bike->slide_timer <= 0.0f) {
+            RR_hitInfoTick(&rider->bike->blame);
+            RR_hitInfoTick(&rider->blame);
         }
     }
-    if (r->blind_time > 0.0f && r->daze_timer > r->blind_time) {
-        r->blind_time = r->daze_timer = 0.0f;
-    } else if (r->stun_time > 0.0f && r->daze_timer > r->stun_time) {
-        r->stun_time = r->daze_timer = 0.0f;
+    // Stunned or blinded long enough?
+    if (rider->blind_time > 0.0f && rider->daze_timer > rider->blind_time) {
+        rider->blind_time = rider->daze_timer = 0.0f;
+    } else if (rider->stun_time > 0.0f && rider->daze_timer > rider->stun_time) {
+        rider->stun_time = rider->daze_timer = 0.0f;
     }
-    if (r->on_bike && !r->launch_me) {
-        RR_vec4Copy(&k->body.quat, &b->quat);
-        RR_vec3Copy(&k->body.euler, &b->euler);
-        RR_vec3Copy(&k->body.axis_x, &b->axis_x);
-        RR_vec3Copy(&k->body.axis_z, &b->axis_z);
-        RR_vec3Copy(&k->body.axis_y, &b->axis_y);
-        RR_vec3Copy(&k->body.euler_next, &b->euler_next);
-        RR_vec3Copy(&k->body.axis_x_next, &b->axis_x_next);
-        RR_vec3Copy(&k->body.axis_z_next, &b->axis_z_next);
-        RR_vec3Copy(&k->body.axis_y_next, &b->axis_y_next);
-        RR_vec3Copy(&k->body.vel, &b->vel);
-        RR_vec3Copy(&k->body.vel_next, &b->vel_next);
-        RR_vec3Copy(&k->body.ang_vel, &b->ang_vel);
-        RR_vec3Copy(&k->body.ang_vel_next, &b->ang_vel_next);
-        b->pos.x = k->body.pos.x + half * (k->params.rider_height * k->body.axis_z.x) + k->params.rider_x * k->body.axis_x.x;
-        b->pos.y = k->body.pos.y + half * (k->params.rider_height * k->body.axis_z.y) + k->params.rider_x * k->body.axis_x.y;
-        b->pos.z = k->body.pos.z + half * (k->params.rider_height * k->body.axis_z.z) + k->params.rider_x * k->body.axis_x.z;
-        b->pos_next.x = k->body.pos_next.x + half * (k->params.rider_height * k->body.axis_z_next.x) + k->params.rider_x * k->body.axis_x_next.x;
-        b->pos_next.y = k->body.pos_next.y + half * (k->params.rider_height * k->body.axis_z_next.y) + k->params.rider_x * k->body.axis_x_next.y;
-        b->pos_next.z = k->body.pos_next.z + half * (k->params.rider_height * k->body.axis_z_next.z) + k->params.rider_x * k->body.axis_x_next.z;
+    // Moves with the bike, or on his own.
+    if (rider->on_bike && !rider->launch_me) {
+        RR_vec4Copy(&bike->body.quat, &body->quat);
+        RR_vec3Copy(&bike->body.euler, &body->euler);
+        RR_vec3Copy(&bike->body.axis_x, &body->axis_x);
+        RR_vec3Copy(&bike->body.axis_z, &body->axis_z);
+        RR_vec3Copy(&bike->body.axis_y, &body->axis_y);
+        RR_vec3Copy(&bike->body.euler_next, &body->euler_next);
+        RR_vec3Copy(&bike->body.axis_x_next, &body->axis_x_next);
+        RR_vec3Copy(&bike->body.axis_z_next, &body->axis_z_next);
+        RR_vec3Copy(&bike->body.axis_y_next, &body->axis_y_next);
+        RR_vec3Copy(&bike->body.vel, &body->vel);
+        RR_vec3Copy(&bike->body.vel_next, &body->vel_next);
+        RR_vec3Copy(&bike->body.ang_vel, &body->ang_vel);
+        RR_vec3Copy(&bike->body.ang_vel_next, &body->ang_vel_next);
+        body->pos.x = bike->body.pos.x + half * (bike->params.rider_height * bike->body.axis_z.x) +
+            bike->params.rider_x * bike->body.axis_x.x;
+        body->pos.y = bike->body.pos.y + half * (bike->params.rider_height * bike->body.axis_z.y) +
+            bike->params.rider_x * bike->body.axis_x.y;
+        body->pos.z = bike->body.pos.z + half * (bike->params.rider_height * bike->body.axis_z.z) +
+            bike->params.rider_x * bike->body.axis_x.z;
+        body->pos_next.x = bike->body.pos_next.x + half * (bike->params.rider_height * bike->body.axis_z_next.x) +
+            bike->params.rider_x * bike->body.axis_x_next.x;
+        body->pos_next.y = bike->body.pos_next.y + half * (bike->params.rider_height * bike->body.axis_z_next.y) +
+            bike->params.rider_x * bike->body.axis_x_next.y;
+        body->pos_next.z = bike->body.pos_next.z + half * (bike->params.rider_height * bike->body.axis_z_next.z) +
+            bike->params.rider_x * bike->body.axis_x_next.z;
     } else {
-        RR_bodyIntegrateLinear(b);
-        RR_bodyIntegrateAngular(b);
-        if (r->state != RIDER_STATE_AIR && b->speed < 2.0f) {
-            f = 0.9f;
-            RR_vec3Scale(&b->vel, &b->vel, f);
-            RR_vec3Scale(&b->ang_vel, &b->ang_vel, f);
-            RR_vec3Scale(&b->ang_mom, &b->ang_mom, f);
+        RR_bodyIntegrateLinear(body);
+        RR_bodyIntegrateAngular(body);
+        if (rider->state != RIDER_STATE_AIR && body->speed < 2.0f) {
+            scale = 0.9f;
+            RR_vec3Scale(&body->vel, &body->vel, scale);
+            RR_vec3Scale(&body->ang_vel, &body->ang_vel, scale);
+            RR_vec3Scale(&body->ang_mom, &body->ang_mom, scale);
         } else {
-            RR_vec3Scale(&b->vel, &b->vel, 0.99f);
+            RR_vec3Scale(&body->vel, &body->vel, 0.99f);
         }
-        if (r->state == RIDER_STATE_AIR) {
-            f = 0.99f;
-            RR_vec3Scale(&b->ang_vel, &b->ang_vel, f);
-            RR_vec3Scale(&b->ang_mom, &b->ang_mom, f);
-            RR_vec3Scale(&b->ang_vel_next, &b->ang_vel_next, f);
+        if (rider->state == RIDER_STATE_AIR) {
+            scale = 0.99f;
+            RR_vec3Scale(&body->ang_vel, &body->ang_vel, scale);
+            RR_vec3Scale(&body->ang_mom, &body->ang_mom, scale);
+            RR_vec3Scale(&body->ang_vel_next, &body->ang_vel_next, scale);
         } else {
-            f = 0.98f;
-            RR_vec3Scale(&b->ang_vel, &b->ang_vel, f);
-            RR_vec3Scale(&b->ang_mom, &b->ang_mom, f);
-            RR_vec3Scale(&b->ang_vel_next, &b->ang_vel_next, f);
+            scale = 0.98f;
+            RR_vec3Scale(&body->ang_vel, &body->ang_vel, scale);
+            RR_vec3Scale(&body->ang_mom, &body->ang_mom, scale);
+            RR_vec3Scale(&body->ang_vel_next, &body->ang_vel_next, scale);
         }
     }
-    if (r->health < r->max_health && r->on_bike) {
-        r->health += g_frame_dt * 25.0f;
+    // Gets better on the bike; what he picked up wears off.
+    if (rider->health < rider->max_health && rider->on_bike) {
+        rider->health += g_frame_dt * 25.0f;
     }
-    if (r->power_up_time > 0.0f) {
-        r->power_up_time -= g_frame_dt;
-        if (r->power_up_time <= 0.0f) {
-            r->power_up = POWER_UP_NONE;
-            r->power_up_time = 0.0f;
+    if (rider->power_up_time > 0.0f) {
+        rider->power_up_time -= g_frame_dt;
+        if (rider->power_up_time <= 0.0f) {
+            rider->power_up = POWER_UP_NONE;
+            rider->power_up_time = 0.0f;
         }
     }
-    RR_bodyClearImpulses(b);
-    if (!r->on_bike) {
-        RR_riderGroundContacts(r);
-        RR_vec3Scale(&b->axis_x, &lift, 0.24f);
-        RR_vec3Add(&b->pos, &lift, &r->draw_pos);
-        r->state = r->new_state;
-        if (r->state == RIDER_STATE_AIR) {
-            b->flags = BODY_FLAG_NO_REST;
+    RR_bodyClearImpulses(body);
+    if (!rider->on_bike) {
+        RR_riderGroundContacts(rider);
+        RR_vec3Scale(&body->axis_x, &lift, 0.24f);
+        RR_vec3Add(&body->pos, &lift, &rider->draw_pos);
+        rider->state = rider->new_state;
+        if (rider->state == RIDER_STATE_AIR) {
+            body->flags = BODY_FLAG_NO_REST;
         } else {
-            b->flags &= ~BODY_FLAG_NO_REST;
+            body->flags &= ~BODY_FLAG_NO_REST;
         }
-        RR_bodyPredictLinear(b);
-        RR_bodyPredictAngular(b);
+        RR_bodyPredictLinear(body);
+        RR_bodyPredictAngular(body);
     } else {
-        RR_vec3Copy(&b->pos, &r->draw_pos);
+        RR_vec3Copy(&body->pos, &rider->draw_pos);
     }
-    data = r->move;
-    if (data->blinds) {
-        if (r->attack_time >= data->hit_start - 0.1f) {
-            RR_weaponBodyUpdate(r);
+    // The weapon's body, shortly before the blow is live and after.
+    move = rider->move;
+    if (move->blinds) {
+        if (rider->attack_time >= move->hit_start - 0.1f) {
+            RR_weaponBodyUpdate(rider);
         }
-    } else if (data->stuns) {
-        if (r->attack_time >= data->hold_time) {
-            RR_weaponBodyUpdate(r);
+    } else if (move->stuns) {
+        if (rider->attack_time >= move->hold_time) {
+            RR_weaponBodyUpdate(rider);
         }
-    } else if (r->attacking) {
-        if (r->attack_time >= data->hit_start - 0.25f) {
-            RR_weaponBodyUpdate(r);
+    } else if (rider->attacking) {
+        if (rider->attack_time >= move->hit_start - 0.25f) {
+            RR_weaponBodyUpdate(rider);
         }
     }
-    RR_bodyStepDelta(b);
-    RR_bodyClearForces(b);
-    RR_riderGroundHeights(r);
-    if (!r->on_bike) {
-        up = RR_vec3Dot(&r->obj[1].normal, &b->axis_x_next);
+    RR_bodyStepDelta(body);
+    RR_bodyClearForces(body);
+    RR_riderGroundHeights(rider);
+    if (!rider->on_bike) {
+        // Turn him flat on his back (up > 0) or his front.
+        up = RR_vec3Dot(&rider->obj[HEAD].normal, &body->axis_x_next);
         if (up > 0.0f) {
             if (up < 0.985f) {
-                b->flags &= ~BODY_FLAG_AT_REST;
+                body->flags &= ~BODY_FLAG_AT_REST;
             }
             if (up > 0.9f) {
-                f = (1.0f - up) * 10.0f;
+                scale = (1.0f - up) * 10.0f;
             } else {
-                f = 1.0f;
+                scale = 1.0f;
             }
-            RR_vec3Cross(&b->axis_x_next, &r->obj[1].normal, &c);
-            RR_vec3Scale(&c, &c, f * 72.0f);
-            RR_vec3Add(&b->torque, &c, &b->torque);
+            RR_vec3Cross(&body->axis_x_next, &rider->obj[HEAD].normal, &turn);
+            RR_vec3Scale(&turn, &turn, scale * 72.0f);
+            RR_vec3Add(&body->torque, &turn, &body->torque);
         } else if (up < -0.0f) {
             if (up > -0.985f) {
-                b->flags &= ~BODY_FLAG_AT_REST;
+                body->flags &= ~BODY_FLAG_AT_REST;
             }
-            RR_vec3Cross(&b->axis_x_next, &r->obj[1].normal, &c);
-            RR_vec3Scale(&c, &c, -64.0f);
-            RR_vec3Add(&b->torque, &c, &b->torque);
+            RR_vec3Cross(&body->axis_x_next, &rider->obj[HEAD].normal, &turn);
+            RR_vec3Scale(&turn, &turn, -64.0f);
+            RR_vec3Add(&body->torque, &turn, &body->torque);
         }
-        if (b->flags & BODY_FLAG_AT_REST) {
-            if (!r->lying) {
-                r->fall_pose = FALL_POSE_AT_REST;
+        // Which way he falls or lies.
+        if (body->flags & BODY_FLAG_AT_REST) {
+            if (!rider->lying) {
+                rider->fall_pose = FALL_POSE_AT_REST;
             }
-        } else if (b->flags & BODY_FLAG_NO_REST) {
-            r->fall_pose = FALL_POSE_FLYING;
-        } else if (RR_vec3Dot(&b->axis_x_next, &b->ang_vel_next) > 3.15f) {
-            r->fall_pose = FALL_POSE_FLYING;
-        } else if (r->fall_pose < FALL_POSE_SLIDING_1 || r->fall_pose > FALL_POSE_SLIDING_3) {
-            roll = fabsf(RR_vec3Dot(&b->axis_z_next, &b->ang_vel_next));
-            pitch = fabsf(RR_vec3Dot(&b->axis_y_next, &b->ang_vel_next));
-            if (r->lying || roll < pitch) {
-                r->fall_pose = FALL_POSE_SLIDING_3;
-                if (!r->lying) {
-                    r->lying = 1;
-                    RR_riderSpheresLying(b);
+        } else if (body->flags & BODY_FLAG_NO_REST) {
+            rider->fall_pose = FALL_POSE_FLYING;
+        } else if (RR_vec3Dot(&body->axis_x_next, &body->ang_vel_next) > 3.15f) {
+            rider->fall_pose = FALL_POSE_FLYING;
+        } else if (rider->fall_pose < FALL_POSE_SLIDING_1 || rider->fall_pose > FALL_POSE_SLIDING_3) {
+            roll = fabsf(RR_vec3Dot(&body->axis_z_next, &body->ang_vel_next));
+            pitch = fabsf(RR_vec3Dot(&body->axis_y_next, &body->ang_vel_next));
+            if (rider->lying || roll < pitch) {
+                rider->fall_pose = FALL_POSE_SLIDING_3;
+                if (!rider->lying) {
+                    rider->lying = 1;
+                    RR_riderSpheresLying(body);
                 }
             } else {
-                r->fall_pose = RR_randI(2) + FALL_POSE_SLIDING_1;
+                rider->fall_pose = RR_randI(2) + FALL_POSE_SLIDING_1;
             }
         }
     }
 }
 
-void RR_bikeRiderSplitMass(Bike *k, Rider *r) {
-    f32 s;
+// Undoes RR_bikeRiderMergeMass: rider and bike get their own masses back, and their forces are scaled to them. The
+// rider also gets a third sphere: they now cover his whole length.
+void RR_bikeRiderSplitMass(Bike *bike, Rider *rider) {
+    f32 scale;
 
-    s = 1.0f / r->body.params.mass;
-    RR_riderBodyParams(&r->body, r->kind);
-    s *= r->body.params.mass;
-    r->body.params.spheres.count = 3;
-    r->body.params.spheres.p[0].x = 0.0f;
-    r->body.params.spheres.r[0] = 0.32f;
-    r->body.params.spheres.p[0].y = 0.0f;
-    r->body.params.spheres.p[0].z = 0.0f;
-    r->body.params.spheres.p[1].x = 0.0f;
-    r->body.params.spheres.p[1].z = 0.6f;
-    r->body.params.spheres.p[1].y = 0.0f;
-    r->body.params.spheres.p[2].x = 0.0f;
-    r->body.params.spheres.r[1] = 0.3f;
-    r->body.params.spheres.p[2].z = -0.6f;
-    r->body.params.spheres.p[2].y = 0.0f;
-    r->body.params.spheres.r[2] = 0.28f;
-    RR_vec3Scale(&r->body.force, &r->body.force, s);
-    RR_vec3Scale(&r->body.impulse, &r->body.impulse, s);
-    RR_vec3Scale(&r->body.torque, &r->body.torque, s);
-    RR_vec3Scale(&r->body.ang_impulse, &r->body.ang_impulse, s);
-    s = 1.0f / k->body.params.mass;
-    RR_bodyLoadParams(&k->body, k->kind);
-    s *= k->body.params.mass;
-    RR_vec3Scale(&k->body.force, &k->body.force, s);
-    RR_vec3Scale(&k->body.impulse, &k->body.impulse, s);
-    RR_vec3Scale(&k->body.torque, &k->body.torque, s);
-    RR_vec3Scale(&k->body.ang_impulse, &k->body.ang_impulse, s);
+    // scale: new mass / old mass.
+    scale = 1.0f / rider->body.params.mass;
+    RR_riderBodyParams(&rider->body, rider->kind);
+    scale *= rider->body.params.mass;
+    rider->body.params.spheres.count = 3;
+    rider->body.params.spheres.p[0].x = 0.0f;
+    rider->body.params.spheres.r[0] = 0.32f;
+    rider->body.params.spheres.p[0].y = 0.0f;
+    rider->body.params.spheres.p[0].z = 0.0f;
+    rider->body.params.spheres.p[1].x = 0.0f;
+    rider->body.params.spheres.p[1].z = 0.6f;
+    rider->body.params.spheres.p[1].y = 0.0f;
+    rider->body.params.spheres.p[2].x = 0.0f;
+    rider->body.params.spheres.r[1] = 0.3f;
+    rider->body.params.spheres.p[2].z = -0.6f;
+    rider->body.params.spheres.p[2].y = 0.0f;
+    rider->body.params.spheres.r[2] = 0.28f;
+    RR_vec3Scale(&rider->body.force, &rider->body.force, scale);
+    RR_vec3Scale(&rider->body.impulse, &rider->body.impulse, scale);
+    RR_vec3Scale(&rider->body.torque, &rider->body.torque, scale);
+    RR_vec3Scale(&rider->body.ang_impulse, &rider->body.ang_impulse, scale);
+    scale = 1.0f / bike->body.params.mass;
+    RR_bodyLoadParams(&bike->body, bike->kind);
+    scale *= bike->body.params.mass;
+    RR_vec3Scale(&bike->body.force, &bike->body.force, scale);
+    RR_vec3Scale(&bike->body.impulse, &bike->body.impulse, scale);
+    RR_vec3Scale(&bike->body.torque, &bike->body.torque, scale);
+    RR_vec3Scale(&bike->body.ang_impulse, &bike->body.ang_impulse, scale);
 }
 
 // The rider comes off: each gets its own mass back, and the rider gets the bike's spin.
-void RR_bikeRiderGetOff(Bike *k, Rider *r) {
-    Vec3f off;
-    Vec3f t;
-    f32 h;
-    f32 a;
+void RR_bikeRiderGetOff(Bike *bike, Rider *rider) {
+    Vec3f offset;
+    Vec3f spin_vel;
+    f32 up;
+    f32 forward;
     f32 half;
-    s32 n;
+    s32 choice;
 
-    RR_bikeRiderSplitMass(k, r);
-    r->bike->health -= 19.0f;
+    RR_bikeRiderSplitMass(bike, rider);
+    rider->bike->health -= 19.0f;
     half = 0.5f;
-    h = k->params.rider_height * half;
-    a = k->params.rider_x;
-    off.x = h * k->body.axis_z.x + a * k->body.axis_x.x;
-    off.y = h * k->body.axis_z.y + a * k->body.axis_x.y;
-    off.z = h * k->body.axis_z.z + a * k->body.axis_x.z;
-    RR_vec3Cross(&k->body.ang_vel, &off, &t);
-    RR_vec3Add(&r->body.vel, &t, &r->body.vel);
-    r->body.vel.x += r->body.impulse.x / r->body.params.mass;
-    r->body.vel.y += r->body.impulse.y / r->body.params.mass;
-    r->body.vel.z += r->body.impulse.z / r->body.params.mass;
-    RR_vec3Copy(&r->body.vel, &r->body.vel_next);
-    RR_vec3Copy(&k->body.ang_vel, &r->body.ang_vel);
-    RR_vec3Copy(&r->body.ang_vel, &r->body.ang_vel_next);
-    r->body.ang_mom.x = r->body.params.inertia.x * r->body.ang_vel.x;
-    r->body.ang_mom.y = r->body.params.inertia.y * r->body.ang_vel.y;
-    r->body.ang_mom.z = r->body.params.inertia.z * r->body.ang_vel.z;
-    RR_vec3Add(&r->body.ang_impulse, &r->body.ang_mom, &r->body.ang_mom);
-    r->body.ang_vel.x = r->body.ang_vel.x * r->body.params.inv_inertia.x;
-    r->body.ang_vel.y = r->body.ang_vel.y * r->body.params.inv_inertia.y;
-    r->body.ang_vel.z = r->body.ang_vel.z * r->body.params.inv_inertia.z;
-    RR_vec4Copy(&k->body.quat, &r->body.quat);
-    RR_vec4Copy(&k->body.quat_next, &r->body.quat_next);
-    k->tumbling = 1;
-    k->rider_on = 0;
-    r->on_bike = 0;
-    RR_bodyClearForces(&r->body);
-    RR_bodyClearImpulses(&r->body);
-    r->attacking = 0;
-    r->can_attack = 0;
-    r->blow_live = 0;
-    r->attack_time = 0.0f;
-    r->attack_anim_time = 0.0f;
-    r->state = RIDER_STATE_AIR;
-    r->new_state = RIDER_STATE_AIR;
-    r->body.flags = BODY_FLAG_NO_REST;
-    r->health = 0.0f;
-    if (r->racer->view >= 0) {
-        n = RR_randI(350) / 100;
-        if (n == 0) {
-            g_camera_mode[r->racer->view] = CAMERA_MODE_RIDER_TO_BIKE;
-        } else if (n == 1) {
-            g_camera_mode[r->racer->view] = CAMERA_MODE_ORBIT_SLOW;
+    up = bike->params.rider_height * half;
+    forward = bike->params.rider_x;
+    // Where he sits, and how fast the bike's spin moves that place.
+    offset.x = up * bike->body.axis_z.x + forward * bike->body.axis_x.x;
+    offset.y = up * bike->body.axis_z.y + forward * bike->body.axis_x.y;
+    offset.z = up * bike->body.axis_z.z + forward * bike->body.axis_x.z;
+    RR_vec3Cross(&bike->body.ang_vel, &offset, &spin_vel);
+    RR_vec3Add(&rider->body.vel, &spin_vel, &rider->body.vel);
+    rider->body.vel.x += rider->body.impulse.x / rider->body.params.mass;
+    rider->body.vel.y += rider->body.impulse.y / rider->body.params.mass;
+    rider->body.vel.z += rider->body.impulse.z / rider->body.params.mass;
+    RR_vec3Copy(&rider->body.vel, &rider->body.vel_next);
+    RR_vec3Copy(&bike->body.ang_vel, &rider->body.ang_vel);
+    RR_vec3Copy(&rider->body.ang_vel, &rider->body.ang_vel_next);
+    rider->body.ang_mom.x = rider->body.params.inertia.x * rider->body.ang_vel.x;
+    rider->body.ang_mom.y = rider->body.params.inertia.y * rider->body.ang_vel.y;
+    rider->body.ang_mom.z = rider->body.params.inertia.z * rider->body.ang_vel.z;
+    RR_vec3Add(&rider->body.ang_impulse, &rider->body.ang_mom, &rider->body.ang_mom);
+    // ROM quirk: this should start from ang_mom. ang_vel is worked out again from ang_mom in the next step.
+    rider->body.ang_vel.x = rider->body.ang_vel.x * rider->body.params.inv_inertia.x;
+    rider->body.ang_vel.y = rider->body.ang_vel.y * rider->body.params.inv_inertia.y;
+    rider->body.ang_vel.z = rider->body.ang_vel.z * rider->body.params.inv_inertia.z;
+    RR_vec4Copy(&bike->body.quat, &rider->body.quat);
+    RR_vec4Copy(&bike->body.quat_next, &rider->body.quat_next);
+    bike->tumbling = 1;
+    bike->rider_on = 0;
+    rider->on_bike = 0;
+    RR_bodyClearForces(&rider->body);
+    RR_bodyClearImpulses(&rider->body);
+    rider->attacking = 0;
+    rider->can_attack = 0;
+    rider->blow_live = 0;
+    rider->attack_time = 0.0f;
+    rider->attack_anim_time = 0.0f;
+    rider->state = RIDER_STATE_AIR;
+    rider->new_state = RIDER_STATE_AIR;
+    rider->body.flags = BODY_FLAG_NO_REST;
+    rider->health = 0.0f;
+    // A player's camera shows the fall: 0 and 1 have 100 chances in 350 each.
+    if (rider->racer->view >= 0) {
+        choice = RR_randI(350) / 100;
+        if (choice == 0) {
+            g_camera_mode[rider->racer->view] = CAMERA_MODE_RIDER_TO_BIKE;
+        } else if (choice == 1) {
+            g_camera_mode[rider->racer->view] = CAMERA_MODE_ORBIT_SLOW;
         } else {
-            g_camera_mode[r->racer->view] = CAMERA_MODE_BIKE_TO_RIDER;
+            g_camera_mode[rider->racer->view] = CAMERA_MODE_BIKE_TO_RIDER;
         }
     }
 }
 
-void RR_bikeRiderMergeMass(Bike *k, Rider *r) {
-    f32 m;
-    f32 total;
+// Bike and rider become one body with the mass of both; the inertia grows by the same ratio.
+void RR_bikeRiderMergeMass(Bike *bike, Rider *rider) {
+    f32 ratio;
+    f32 total_mass;
 
-    m = k->body.params.mass;
-    total = m + r->body.params.mass;
-    k->body.params.mass = total;
-    m = total / m;
-    RR_vec3Scale(&k->body.params.inertia, &k->body.params.inertia, m);
-    RR_vec3Scale(&k->body.params.inv_inertia, &k->body.params.inv_inertia, 1.0f / m);
-    r->body.params.mass = k->body.params.mass;
-    RR_vec3Copy(&k->body.params.inertia, &r->body.params.inertia);
-    RR_vec3Copy(&k->body.params.inv_inertia, &r->body.params.inv_inertia);
+    ratio = bike->body.params.mass;     // the bike's own mass for now
+    total_mass = ratio + rider->body.params.mass;
+    bike->body.params.mass = total_mass;
+    ratio = total_mass / ratio;
+    RR_vec3Scale(&bike->body.params.inertia, &bike->body.params.inertia, ratio);
+    RR_vec3Scale(&bike->body.params.inv_inertia, &bike->body.params.inv_inertia, 1.0f / ratio);
+    rider->body.params.mass = bike->body.params.mass;
+    RR_vec3Copy(&bike->body.params.inertia, &rider->body.params.inertia);
+    RR_vec3Copy(&bike->body.params.inv_inertia, &rider->body.params.inv_inertia);
 }
 
-void RR_bikeRiderGetOn(Bike *k, Rider *r) {
-    k->rider_on = 1;
-    k->rider = r;
-    r->on_bike = 1;
-    r->bike = k;
-    r->launch_me = 0;
-    RR_hitInfoClear(&r->blame);
-    RR_bikeRiderMergeMass(k, r);
-    RR_vec3Copy(&k->body.vel, &r->body.vel_next);
-    RR_riderUpdate(r);
+// Puts a rider on a bike.
+void RR_bikeRiderGetOn(Bike *bike, Rider *rider) {
+    bike->rider_on = 1;
+    bike->rider = rider;
+    rider->on_bike = 1;
+    rider->bike = bike;
+    rider->launch_me = 0;
+    RR_hitInfoClear(&rider->blame);
+    RR_bikeRiderMergeMass(bike, rider);
+    RR_vec3Copy(&bike->body.vel, &rider->body.vel_next);
+    RR_riderUpdate(rider);
 }
 
-s32 RR_riderAddWeapon(Rider *r, s32 n) {
-    Bike *k = r->bike;
+// Gives a rider a weapon and selects it. Returns 0 if he has WEAPON_MAX_CARRIED of the kind already.
+s32 RR_riderAddWeapon(Rider *rider, s32 weapon) {
+    Bike *bike = rider->bike;
 
-    if (k->weapon_count[n] < WEAPON_MAX_CARRIED) {
-        k->weapon_count[n] = k->weapon_count[n] + 1;
-        r->weapon_selected = n;
+    if (bike->weapon_count[weapon] < WEAPON_MAX_CARRIED) {
+        bike->weapon_count[weapon] = bike->weapon_count[weapon] + 1;
+        rider->weapon_selected = weapon;
         return 1;
     }
     return 0;
 }
 
-s32 RR_riderEvent(Rider *r, s32 event) {
-    s32 n = WEAPON_NONE;
-    s32 ok;
+// A rider picks something up (PICKUP_). Returns whether he could take it.
+s32 RR_riderTakePickup(Rider *rider, s32 pickup) {
+    s32 weapon = WEAPON_NONE;
+    s32 taken;
 
-    switch (event) {
+    switch (pickup) {
         case PICKUP_DOUBLE_DAMAGE:
-            r->power_up = POWER_UP_DOUBLE_DAMAGE;
-            r->power_up_time = s_pickup_time[PICKUP_DOUBLE_DAMAGE];
+            rider->power_up = POWER_UP_DOUBLE_DAMAGE;
+            rider->power_up_time = s_pickup_time[PICKUP_DOUBLE_DAMAGE];
             break;
         case PICKUP_QUAD_DAMAGE:
-            r->power_up = POWER_UP_QUAD_DAMAGE;
-            r->power_up_time = s_pickup_time[PICKUP_QUAD_DAMAGE];
+            rider->power_up = POWER_UP_QUAD_DAMAGE;
+            rider->power_up_time = s_pickup_time[PICKUP_QUAD_DAMAGE];
             break;
         case PICKUP_REPAIR:
-            r->bike->health += 38.0f;
-            if (r->bike->health > r->bike->max_health) {
-                r->bike->health = r->bike->max_health;
+            rider->bike->health += 38.0f;
+            if (rider->bike->health > rider->bike->max_health) {
+                rider->bike->health = rider->bike->max_health;
             }
             break;
         case PICKUP_BANANA:
-            n = WEAPON_BANANA;
+            weapon = WEAPON_BANANA;
             break;
         case PICKUP_BASEBALL_BAT:
-            n = WEAPON_BASEBALL_BAT;
+            weapon = WEAPON_BASEBALL_BAT;
             break;
         case PICKUP_BATON:
-            n = WEAPON_BATON;
+            weapon = WEAPON_BATON;
             break;
         case PICKUP_CATTLE_PROD:
-            n = WEAPON_CATTLE_PROD;
+            weapon = WEAPON_CATTLE_PROD;
             break;
         case PICKUP_CHAIN:
-            n = WEAPON_CHAIN;
+            weapon = WEAPON_CHAIN;
             break;
         case PICKUP_HAMMER:
-            n = WEAPON_HAMMER;
+            weapon = WEAPON_HAMMER;
             break;
         case PICKUP_LEAD_PIPE:
-            n = WEAPON_LEAD_PIPE;
+            weapon = WEAPON_LEAD_PIPE;
             break;
         case PICKUP_NUNCHAKU:
-            n = WEAPON_NUNCHAKU;
+            weapon = WEAPON_NUNCHAKU;
             break;
         case PICKUP_PIPE_WRENCH:
-            n = WEAPON_PIPE_WRENCH;
+            weapon = WEAPON_PIPE_WRENCH;
             break;
         case PICKUP_POOL_CUE:
-            n = WEAPON_POOL_CUE;
+            weapon = WEAPON_POOL_CUE;
             break;
         case PICKUP_MACE_SPRAY:
-            n = WEAPON_MACE_SPRAY;
+            weapon = WEAPON_MACE_SPRAY;
             break;
         case PICKUP_TAZER:
-            n = WEAPON_TAZER;
+            weapon = WEAPON_TAZER;
             break;
         case PICKUP_SPIKED_CLUB:
-            n = WEAPON_SPIKED_CLUB;
+            weapon = WEAPON_SPIKED_CLUB;
             break;
     }
-    if (n != WEAPON_NONE) {
-        ok = RR_riderAddWeapon(r, n);
+    if (weapon != WEAPON_NONE) {
+        taken = RR_riderAddWeapon(rider, weapon);
     } else {
-        ok = 1;
+        taken = 1;
     }
-    if (ok) {
-        RR_sfxWeaponGet(WEAPON_GET_FOUND, r);
+    if (taken) {
+        RR_sfxWeaponGet(WEAPON_GET_FOUND, rider);
     }
-    return ok;
+    return taken;
 }

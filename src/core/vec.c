@@ -1,4 +1,6 @@
-// 2D and 3D vector helpers (0x80012870 - 0x8001447C). The original file may start earlier.
+// 2D, 3D and 4D vectors, angles and triangles (0x80012870 - 0x8001447C). The original file may start earlier.
+// Functions without a comment do what their name says, one axis at a time: out is the result. Sq: squared, without
+// the root. Lerp: a at t = 0, b at t = 1. Angles are in radians.
 
 #include "common.h"
 #include "ultra.h"
@@ -62,6 +64,7 @@ void RR_vec3ToVec2(Vec3f *src, Vec2f *dst) {
     dst->y = src->y;
 }
 
+// Same code as RR_vec2Copy. Sets the x and y of a 3D vector, passed as a Vec2f.
 void RR_vec3SetXy(Vec2f *src, Vec2f *dst) {
     dst->x = src->x;
     dst->y = src->y;
@@ -187,6 +190,7 @@ void RR_vec3Zero(Vec3f *v) {
     v->x = v->y = v->z = 0.0f;
 }
 
+// The direction up, 0, 0, 1.
 void RR_vec3SetUp(Vec3f *v) {
     v->x = v->y = 0.0f;
     v->z = 1.0f;
@@ -234,17 +238,17 @@ void RR_vec3RotateZ(Vec3f *v, Vec3f *out, f32 angle) {
 
 // Rotates v by angle around axis: turn the axis onto Z, rotate, turn back.
 void RR_vec3RotateAxis(Vec3f *v, Vec3f *out, Vec3f *axis, f32 angle) {
-    Vec3f a;
-    Vec3f b;
+    Vec3f turned;
+    Vec3f turned_2;
     f32 yaw = RR_angleWrap(RR_atan2Fast(axis->x, axis->z));
     f32 pitch;
 
-    RR_vec3RotateY(v, &a, -yaw);
+    RR_vec3RotateY(v, &turned, -yaw);
     pitch = RR_angleWrap(RR_atan2Fast(axis->y, sqrtf(axis->x * axis->x + axis->z * axis->z)));
-    RR_vec3RotateX(&a, &b, pitch);
-    RR_vec3RotateZ(&b, &a, angle);
-    RR_vec3RotateX(&a, &b, -pitch);
-    RR_vec3RotateY(&b, out, yaw);
+    RR_vec3RotateX(&turned, &turned_2, pitch);
+    RR_vec3RotateZ(&turned_2, &turned, angle);
+    RR_vec3RotateX(&turned, &turned_2, -pitch);
+    RR_vec3RotateY(&turned_2, out, yaw);
 }
 
 void RR_vec3Lerp(Vec3f *a, Vec3f *b, Vec3f *out, f32 t) {
@@ -255,12 +259,12 @@ void RR_vec3Lerp(Vec3f *a, Vec3f *b, Vec3f *out, f32 t) {
 
 // Lerp between two packed vectors (-127..127), result as floats in -1..1.
 void RR_vec3sLerp(Vec3s *a, Vec3s *b, Vec3f *out, f32 t) {
-    f32 ta = (1.0f - t) * ONE_OVER_127;
-    f32 tb = t * ONE_OVER_127;
+    f32 a_weight = (1.0f - t) * ONE_OVER_127;
+    f32 b_weight = t * ONE_OVER_127;
 
-    out->x = ta * a->x + tb * b->x;
-    out->y = ta * a->y + tb * b->y;
-    out->z = ta * a->z + tb * b->z;
+    out->x = a_weight * a->x + b_weight * b->x;
+    out->y = a_weight * a->y + b_weight * b->y;
+    out->z = a_weight * a->z + b_weight * b->z;
 }
 
 // Same code as RR_vec3Normalize.
@@ -281,6 +285,7 @@ f32 RR_vec3Length2(Vec3f *v) {
     return sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
 }
 
+// The quaternion that turns nothing.
 void RR_vec4Identity(Vec4f *q) {
     q->x = q->y = q->z = 0.0f;
     q->w = 1.0f;
@@ -334,23 +339,23 @@ void RR_vec4Scale(Vec4f *v, Vec4f *out, f32 s) {
 }
 
 // Wraps an angle in radians into -PI..PI.
-f32 RR_angleWrap(f32 a) {
-    s32 n;
+f32 RR_angleWrap(f32 angle) {
+    s32 half_turns;
 
-    if (a > PI) {
-        n = a * (1.0f / PI);
-        a -= n * PI;
-        if (n & 1) {
-            a -= PI;
+    if (angle > PI) {
+        half_turns = angle * (1.0f / PI);
+        angle -= half_turns * PI;
+        if (half_turns & 1) {
+            angle -= PI;
         }
-    } else if (a <= -PI) {
-        n = -a * (1.0f / PI);
-        a += n * PI;
-        if (n & 1) {
-            a += PI;
+    } else if (angle <= -PI) {
+        half_turns = -angle * (1.0f / PI);
+        angle += half_turns * PI;
+        if (half_turns & 1) {
+            angle += PI;
         }
     }
-    return a;
+    return angle;
 }
 
 // Signed difference a - b, wrapped into -PI..PI.
@@ -401,10 +406,12 @@ f32 RR_vec3Dot2(Vec3f *a, Vec3f *b) {
     return a->x * b->x + a->y * b->y + a->z * b->z;
 }
 
+// 1 if all four are the same.
 s32 RR_vec4Equal(Vec4f *a, Vec4f *b) {
     return a->x == b->x && a->y == b->y && a->z == b->z && a->w == b->w;
 }
 
+// Whole numbers to floats, not scaled.
 void RR_vec3sToVec3fRaw(Vec3s *in, Vec3f *out) {
     out->x = in->x;
     out->y = in->y;
@@ -418,6 +425,7 @@ void RR_vec3sToVec3fRaw2(Vec3s *in, Vec3f *out) {
     out->z = in->z;
 }
 
+// Floats to whole numbers, cut off.
 void RR_vec3fToVec3s(Vec3f *in, Vec3s *out) {
     out->x = in->x;
     out->y = in->y;
@@ -446,46 +454,46 @@ void RR_vtxCopyPosColor(Vtx *src, Vtx *dst) {
 f32 RR_vec3LineDistance(Vec3f *a, Vec3f *b, Vec3f *p) {
     Vec3f ab;
     Vec3f ap;
-    f32 t;
-    f32 d;
+    f32 along_sq;
+    f32 dist_sq;
 
     RR_vec3Sub(b, a, &ab);
     RR_vec3Sub(p, a, &ap);
-    t = RR_vec3Dot(&ab, &ap);
-    t *= t;
-    t /= RR_vec3Dot(&ab, &ab);
-    d = RR_vec3Dot(&ap, &ap) - t;
-    if (d < 0.0f) {
-        d = 0.0f;
+    along_sq = RR_vec3Dot(&ab, &ap);
+    along_sq *= along_sq;
+    along_sq /= RR_vec3Dot(&ab, &ab);
+    dist_sq = RR_vec3Dot(&ap, &ap) - along_sq;
+    if (dist_sq < 0.0f) {
+        dist_sq = 0.0f;
     }
-    return sqrtf(d);
+    return sqrtf(dist_sq);
 }
 
 // Distance from p to the line segment a-b.
 f32 RR_vec3SegmentDistance(Vec3f *a, Vec3f *b, Vec3f *p) {
     Vec3f ab;
     Vec3f ap;
-    f32 t;
+    f32 along_sq;
     f32 len_sq;
-    f32 d;
+    f32 dist_sq;
 
     RR_vec3Sub(b, a, &ab);
     RR_vec3Sub(p, a, &ap);
-    t = RR_vec3Dot(&ab, &ap);
-    if (t < 0.0f) {
+    along_sq = RR_vec3Dot(&ab, &ap);
+    if (along_sq < 0.0f) {
         return RR_vec3Distance(a, p);
     }
-    t *= t;
+    along_sq *= along_sq;
     len_sq = RR_vec3Dot(&ab, &ab);
-    t /= len_sq;
-    if (t > len_sq) {
+    along_sq /= len_sq;
+    if (along_sq > len_sq) {
         return RR_vec3Distance(b, p);
     }
-    d = RR_vec3Dot(&ap, &ap) - t;
-    if (d < 0.0f) {
-        d = 0.0f;
+    dist_sq = RR_vec3Dot(&ap, &ap) - along_sq;
+    if (dist_sq < 0.0f) {
+        dist_sq = 0.0f;
     }
-    return sqrtf(d);
+    return sqrtf(dist_sq);
 }
 
 // 1 if (x, y) is inside triangle a-b-c (edge-crossing test).
@@ -520,10 +528,11 @@ s32 RR_vec3sTriangleUv(Vec3s *p, Vec3s *o, Vec3s *q, f32 x, f32 y, f32 *u, f32 *
     f32 det = qy * px - py * qx;
     f32 dx = (f32)o->x - x;
     f32 dy = (f32)o->y - y;
-    s32 ret;
-    ret = 1;
+    s32 inside;
+
+    inside = 1;
     if (det == 0.0f) {
-        ret = 0;
+        inside = 0;
     } else {
         *u = dy * qx - dx * qy;
         *v = py * dx - px * dy;
@@ -532,10 +541,10 @@ s32 RR_vec3sTriangleUv(Vec3s *p, Vec3s *o, Vec3s *q, f32 x, f32 y, f32 *u, f32 *
             *u *= det;
             *v *= det;
         } else {
-            ret = 0;
+            inside = 0;
         }
     }
-    return ret;
+    return inside;
 }
 
 // Height and lit colour at (x, y) on triangle p-o-q. Returns 1 if the point
@@ -550,9 +559,10 @@ s32 RR_vtxTriangleSample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *
     f32 dy = (f32)o->ob[1] - y;
     f32 u;
     f32 v;
-    u8 *pc;
-    u8 *oc;
-    u8 *qc;
+    u8 *p_color;
+    u8 *o_color;
+    u8 *q_color;
+
     if (det != 0.0f) {
         u = dy * qx - dx * qy;
         v = py * dx - px * dy;
@@ -561,12 +571,13 @@ s32 RR_vtxTriangleSample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *
             u *= det;
             v *= det;
             *height = RR_barycentric(p->ob[2], o->ob[2], q->ob[2], u, v);
-            pc = p->cn;
-            oc = o->cn;
-            qc = q->cn;
-            color[0] = RR_barycentric(pc[0], oc[0], qc[0], u, v);
-            color[1] = RR_barycentric(pc[1], oc[1], qc[1], u, v);
-            color[2] = RR_barycentric(pc[2], oc[2], qc[2], u, v);
+            p_color = p->cn;
+            o_color = o->cn;
+            q_color = q->cn;
+            color[0] = RR_barycentric(p_color[0], o_color[0], q_color[0], u, v);
+            color[1] = RR_barycentric(p_color[1], o_color[1], q_color[1], u, v);
+            color[2] = RR_barycentric(p_color[2], o_color[2], q_color[2], u, v);
+            // From 0 - 255 to 64 - 255.
             color[0] = ((color[0] * 3) >> 2) + 64;
             color[1] = ((color[1] * 3) >> 2) + 64;
             color[2] = ((color[2] * 3) >> 2) + 64;
@@ -605,40 +616,40 @@ s32 RR_vec2InTriangleUv(Vec2f *p, Vec2f *o, Vec2f *q, Vec2f *pt) {
 }
 
 // Distance of v from a plane (normal x, y, z and offset w); 0 within 1 of it.
-f32 RR_planeDistance(Vec4f *p, Vec3f *v) {
-    f32 d = p->x * v->x + p->y * v->y + p->z * v->z + p->w;
+f32 RR_planeDistance(Vec4f *plane, Vec3f *point) {
+    f32 dist = plane->x * point->x + plane->y * point->y + plane->z * point->z + plane->w;
 
-    if (d < 1.0f && d > -1.0f) {
+    if (dist < 1.0f && dist > -1.0f) {
         return 0.0f;
     }
-    return d;
+    return dist;
 }
 
 // The same code again.
-f32 RR_planeDistance2(Vec4f *p, Vec3f *v) {
-    f32 d = p->x * v->x + p->y * v->y + p->z * v->z + p->w;
+f32 RR_planeDistance2(Vec4f *plane, Vec3f *point) {
+    f32 dist = plane->x * point->x + plane->y * point->y + plane->z * point->z + plane->w;
 
-    if (d < 1.0f && d > -1.0f) {
+    if (dist < 1.0f && dist > -1.0f) {
         return 0.0f;
     }
-    return d;
+    return dist;
 }
 
 // The same for a point in whole numbers.
-f32 RR_planeDistanceVec3s(Vec4f *p, Vec3s *v) {
-    f32 d = p->x * v->x + p->y * v->y + p->z * v->z + p->w;
+f32 RR_planeDistanceVec3s(Vec4f *plane, Vec3s *point) {
+    f32 dist = plane->x * point->x + plane->y * point->y + plane->z * point->z + plane->w;
 
-    if (d < 1.0f && d > -1.0f) {
+    if (dist < 1.0f && dist > -1.0f) {
         return 0.0f;
     }
-    return d;
+    return dist;
 }
 
 // 1 if v is in front of the plane, or less than 1 behind it.
-s32 RR_planeInFrontVec3s(Vec4f *p, Vec3s *v) {
-    f32 d = p->x * v->x + p->y * v->y + p->z * v->z + p->w;
+s32 RR_planeInFrontVec3s(Vec4f *plane, Vec3s *point) {
+    f32 dist = plane->x * point->x + plane->y * point->y + plane->z * point->z + plane->w;
 
-    if (d > -1.0f) {
+    if (dist > -1.0f) {
         return 1;
     }
     return 0;
@@ -646,9 +657,9 @@ s32 RR_planeInFrontVec3s(Vec4f *p, Vec3s *v) {
 
 // 1 if a and b point away from each other (dot product -0.01 or less).
 s32 RR_vec3Opposed(Vec3f *a, Vec3f *b) {
-    f32 d = a->x * b->x + a->y * b->y + a->z * b->z;
+    f32 dot = a->x * b->x + a->y * b->y + a->z * b->z;
 
-    if (d > -0.01f) {
+    if (dot > -0.01f) {
         return 0;
     }
     return 1;

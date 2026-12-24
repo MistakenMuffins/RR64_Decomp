@@ -1,4 +1,5 @@
-// Tables about the gangs and the kinds of race; no code (.data 0x800A21E0 - 0x800A24D0, between path.c's and fight.c's).
+// Tables about the gangs and the kinds of race; no code (.data 0x800A21E0 - 0x800A24D0, between path.c's and
+// fight.c's).
 #include "common.h"
 #include "ai/gang.h"
 #include "ai/fight.h"

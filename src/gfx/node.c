@@ -6,6 +6,7 @@
 #include "gfx/node.h"
 #include "world/link.h"
 
+// Joins polysets (NODE_TYPE_SHAPE); it has no transform and gets no node.
 typedef struct N64Shape {
     u32 type;
     u8 pad4[8];
@@ -15,19 +16,20 @@ typedef struct N64Shape {
 } N64Shape;
 
 void RR_nodeAddObj(ModelObj *obj, s32 depth);
-s32 RR_nodeCountXforms(Node *n);
+s32 RR_nodeCountXforms(Node *node);
 void RR_xformBufInit(Xform *buf, s32 count);
 void RR_xformBufFill(ModelObj *obj, s32 depth, Xform *buf);
-void RR_nodeAssignXforms(Node *n, Xform *buf);
+void RR_nodeAssignXforms(Node *node, Xform *buf);
 
 static Node *s_node_pool = NULL;
-static s32 s_node_used = 0;
-static s32 s_xform_fill_count = 0;
+static s32 s_node_used = 0;             // nodes handed out
+static s32 s_xform_fill_count = 0;      // transforms copied by RR_xformBufFill
 
 static Node *s_node_free;
-static Node *s_node_list_last;
+static Node *s_node_list_last;          // of the list being built
 static Node *s_node_list_first;
 
+// The link that leads from one node to another: how far it is, in 8-byte units; 0 if to is NULL.
 s16 RR_nodeLink(Node *from, Node *to) {
     if (to != NULL) {
         return ((u32)to >> 3) - ((u32)from >> 3);
@@ -35,22 +37,25 @@ s16 RR_nodeLink(Node *from, Node *to) {
     return 0;
 }
 
-Node *RR_nodeFollow(Node *n, s16 link) {
+// The node a link leads to; NULL for 0.
+Node *RR_nodeFollow(Node *node, s16 link) {
     if (link > 0) {
-        return (Node *)((u8 *)n + link * 8);
+        return (Node *)((u8 *)node + link * 8);
     }
     if (link < 0) {
-        return (Node *)((u8 *)n - (s16)-link * 8);
+        return (Node *)((u8 *)node - (s16)-link * 8);
     }
     return NULL;
 }
 
-void RR_xformReset(Xform *x) {
-    x->pos.x = x->pos.y = x->pos.z = 0.0f;
-    x->rot.x = x->rot.y = x->rot.z = 0.0f;
-    x->rot.w = 1.0f;
+// No move and no turn.
+void RR_xformReset(Xform *xform) {
+    xform->pos.x = xform->pos.y = xform->pos.z = 0.0f;
+    xform->rot.x = xform->rot.y = xform->rot.z = 0.0f;
+    xform->rot.w = 1.0f;
 }
 
+// Makes the pool, with every node on the free list.
 void RR_nodePoolInit(void) {
     s16 i;
 
@@ -80,46 +85,49 @@ void RR_nodePoolInit(void) {
     s_node_pool[g_node_pool_size - 1].xform = NULL;
 }
 
-void RR_nodeFree(Node *n) {
+// Gives a node back. A model's first node also frees the transforms of the whole model.
+void RR_nodeFree(Node *node) {
     Node *head;
 
     s_node_used--;
-    if (n == NULL || n->type == NODE_TYPE_NONE) {
+    if (node == NULL || node->type == NODE_TYPE_NONE) {
         return;
     }
-    if (n->type == NODE_TYPE_ENTITY) {
-        RR_heapFree(HEAP_GENERAL, n->xform);
+    if (node->type == NODE_TYPE_ENTITY) {
+        RR_heapFree(HEAP_GENERAL, node->xform);
     }
     head = s_node_free;
-    n->type = NODE_TYPE_NONE;
-    n->data = NULL;
-    n->prev = 0;
-    n->next = RR_nodeLink(n, head);
-    n->flags = 0;
-    n->texture = NULL;
-    n->xform = NULL;
-    n->next_same_depth = 0;
-    n->next_group = 0;
-    s_node_free = n;
+    node->type = NODE_TYPE_NONE;
+    node->data = NULL;
+    node->prev = 0;
+    node->next = RR_nodeLink(node, head);
+    node->flags = 0;
+    node->texture = NULL;
+    node->xform = NULL;
+    node->next_same_depth = 0;
+    node->next_group = 0;
+    s_node_free = node;
 }
 
+// Takes a node from the free list; NULL if there is none left.
 Node *RR_nodeAlloc(void) {
-    Node *n;
+    Node *node;
 
     s_node_used++;
-    n = s_node_free;
-    if (n != NULL) {
-        s_node_free = RR_nodeFollow(n, n->next);
-        n->next = 0;
+    node = s_node_free;
+    if (node != NULL) {
+        s_node_free = RR_nodeFollow(node, node->next);
+        node->next = 0;
     }
-    return n;
+    return node;
 }
 
-void RR_nodeRemove(Node *n) {
-    Node *next = RR_nodeFollow(n, n->next);
-    Node *prev = RR_nodeFollow(n, n->prev);
+// Takes a node out of its list and frees it.
+void RR_nodeRemove(Node *node) {
+    Node *next = RR_nodeFollow(node, node->next);
+    Node *prev = RR_nodeFollow(node, node->prev);
 
-    RR_nodeFree(n);
+    RR_nodeFree(node);
     if (next != NULL) {
         next->prev = RR_nodeLink(next, prev);
     }
@@ -128,47 +136,53 @@ void RR_nodeRemove(Node *n) {
     }
 }
 
-void RR_nodeRemoveList(Node *n) {
-    while (n->next != 0) {
-        RR_nodeRemove(RR_nodeFollow(n, n->next));
+// Frees node and all that come after it.
+void RR_nodeRemoveList(Node *node) {
+    while (node->next != 0) {
+        RR_nodeRemove(RR_nodeFollow(node, node->next));
     }
-    RR_nodeRemove(n);
+    RR_nodeRemove(node);
 }
 
+// Makes the node list of a model from its tree and returns the first node: the nodes in the order they are drawn, each
+// with links to the next one of the same depth and to the next group, and the transforms in one buffer.
 Node *RR_nodeListBuild(ModelObj *obj) {
-    Node *n;
-    Node *m;
+    Node *node;
+    Node *later;
     s32 count;
     Xform *buf;
 
     s_node_list_last = NULL;
     s_node_list_first = NULL;
     RR_nodeAddObj(obj, 0);
-    for (n = s_node_list_first; n != NULL; n = RR_nodeFollow(n, n->next)) {
-        for (m = RR_nodeFollow(n, n->next); m != NULL; m = RR_nodeFollow(m, m->next)) {
-            if (n->next_same_depth == m->next_same_depth) {
+    // next_same_depth: from the depth to a link.
+    for (node = s_node_list_first; node != NULL; node = RR_nodeFollow(node, node->next)) {
+        for (later = RR_nodeFollow(node, node->next); later != NULL; later = RR_nodeFollow(later, later->next)) {
+            if (node->next_same_depth == later->next_same_depth) {
                 break;
             }
         }
-        if (m == NULL) {
-            n->next_same_depth = 0;
+        if (later == NULL) {
+            node->next_same_depth = 0;
         } else {
-            n->next_same_depth = RR_nodeLink(n, m);
+            node->next_same_depth = RR_nodeLink(node, later);
         }
-        n->next_group = 0;
+        node->next_group = 0;
     }
-    for (n = s_node_list_first; n != NULL; n = m) {
-        for (m = RR_nodeFollow(n, n->next); m != NULL; m = RR_nodeFollow(m, m->next)) {
-            if (m->type == NODE_TYPE_GROUP) {
+    // next_group.
+    for (node = s_node_list_first; node != NULL; node = later) {
+        for (later = RR_nodeFollow(node, node->next); later != NULL; later = RR_nodeFollow(later, later->next)) {
+            if (later->type == NODE_TYPE_GROUP) {
                 break;
             }
         }
-        if (m == NULL) {
-            n->next_group = 0;
+        if (later == NULL) {
+            node->next_group = 0;
         } else {
-            n->next_group = RR_nodeLink(n, m);
+            node->next_group = RR_nodeLink(node, later);
         }
     }
+    // The transforms.
     count = RR_nodeCountXforms(s_node_list_first);
     buf = RR_heapAlloc(HEAP_GENERAL, count * sizeof(Xform));
     RR_xformBufInit(buf, count);
@@ -177,40 +191,44 @@ Node *RR_nodeListBuild(ModelObj *obj) {
     return s_node_list_first;
 }
 
+// The same, but next_group leads to the next wheel only.
 Node *RR_nodeListBuildB(ModelObj *obj) {
-    Node *n;
-    Node *m;
+    Node *node;
+    Node *later;
     s32 count;
     Xform *buf;
 
     s_node_list_last = NULL;
     s_node_list_first = NULL;
     RR_nodeAddObj(obj, 0);
-    for (n = s_node_list_first; n != NULL; n = RR_nodeFollow(n, n->next)) {
-        for (m = RR_nodeFollow(n, n->next); m != NULL; m = RR_nodeFollow(m, m->next)) {
-            if (n->next_same_depth == m->next_same_depth) {
+    // next_same_depth: from the depth to a link.
+    for (node = s_node_list_first; node != NULL; node = RR_nodeFollow(node, node->next)) {
+        for (later = RR_nodeFollow(node, node->next); later != NULL; later = RR_nodeFollow(later, later->next)) {
+            if (node->next_same_depth == later->next_same_depth) {
                 break;
             }
         }
-        if (m == NULL) {
-            n->next_same_depth = 0;
+        if (later == NULL) {
+            node->next_same_depth = 0;
         } else {
-            n->next_same_depth = RR_nodeLink(n, m);
+            node->next_same_depth = RR_nodeLink(node, later);
         }
-        n->next_group = 0;
+        node->next_group = 0;
     }
-    for (n = s_node_list_first; n != NULL; n = m) {
-        for (m = RR_nodeFollow(n, n->next); m != NULL; m = RR_nodeFollow(m, m->next)) {
-            if (m->type == NODE_TYPE_GROUP && ((N64Group *)m->data)->is_wheel == 1) {
+    // next_group.
+    for (node = s_node_list_first; node != NULL; node = later) {
+        for (later = RR_nodeFollow(node, node->next); later != NULL; later = RR_nodeFollow(later, later->next)) {
+            if (later->type == NODE_TYPE_GROUP && ((N64Group *)later->data)->is_wheel == 1) {
                 break;
             }
         }
-        if (m == NULL) {
-            n->next_group = 0;
+        if (later == NULL) {
+            node->next_group = 0;
         } else {
-            n->next_group = RR_nodeLink(n, m);
+            node->next_group = RR_nodeLink(node, later);
         }
     }
+    // The transforms.
     count = RR_nodeCountXforms(s_node_list_first);
     buf = RR_heapAlloc(HEAP_GENERAL, count * sizeof(Xform));
     RR_xformBufInit(buf, count);
@@ -219,45 +237,47 @@ Node *RR_nodeListBuildB(ModelObj *obj) {
     return s_node_list_first;
 }
 
-void RR_nodeSetObj(ModelObj *obj, Node *n) {
+// Makes node stand for obj.
+void RR_nodeSetObj(ModelObj *obj, Node *node) {
     u32 type = obj->type;
 
     switch (type) {
         case NODE_TYPE_ENTITY:
-            n->flags = NODE_FLAG_ENTITY;
-            n->type = type;
-            n->data = obj;
+            node->flags = NODE_FLAG_ENTITY;
+            node->type = type;
+            node->data = obj;
             break;
         case NODE_TYPE_GROUP:
-            n->flags = NODE_FLAG_GROUP;
-            n->type = type;
-            n->data = obj;
+            node->flags = NODE_FLAG_GROUP;
+            node->type = type;
+            node->data = obj;
             break;
         case NODE_TYPE_SHAPE:
-            n->type = type;
-            n->data = obj;
+            node->type = type;
+            node->data = obj;
             break;
         case NODE_TYPE_POLYSET:
-            n->type = type;
-            n->data = obj;
+            node->type = type;
+            node->data = obj;
             break;
     }
 }
 
+// Adds obj and all below it to the list being built. next_same_depth holds the depth for now.
 void RR_nodeAddObj(ModelObj *obj, s32 depth) {
-    Node *n;
+    Node *node;
     ObjRef *ref;
     s32 i;
     s32 count;
 
     switch (obj->type) {
         case NODE_TYPE_ENTITY:
-            n = RR_nodeAlloc();
+            node = RR_nodeAlloc();
             ref = ((N64Entity *)obj)->children;
-            s_node_list_first = n;
-            s_node_list_last = n;
-            RR_nodeSetObj(obj, n);
-            n->next_same_depth = depth;
+            s_node_list_first = node;
+            s_node_list_last = node;
+            RR_nodeSetObj(obj, node);
+            node->next_same_depth = depth;
             count = ((N64Entity *)obj)->count;
             for (i = 0; i < count; i++) {
                 ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
@@ -265,12 +285,12 @@ void RR_nodeAddObj(ModelObj *obj, s32 depth) {
             }
             break;
         case NODE_TYPE_GROUP:
-            n = RR_nodeAlloc();
-            RR_nodeSetObj(obj, n);
-            n->next_same_depth = depth;
-            n->prev = RR_nodeLink(n, s_node_list_last);
-            s_node_list_last->next = RR_nodeLink(s_node_list_last, n);
-            s_node_list_last = n;
+            node = RR_nodeAlloc();
+            RR_nodeSetObj(obj, node);
+            node->next_same_depth = depth;
+            node->prev = RR_nodeLink(node, s_node_list_last);
+            s_node_list_last->next = RR_nodeLink(s_node_list_last, node);
+            s_node_list_last = node;
             count = ((N64Group *)obj)->count;
             ref = (ObjRef *)((u8 *)obj + (sizeof(N64Group) + ((N64Group *)obj)->count_18 * 0x18
                                      + ((N64Group *)obj)->count_10 * 0x10));
@@ -289,27 +309,29 @@ void RR_nodeAddObj(ModelObj *obj, s32 depth) {
             }
             break;
         case NODE_TYPE_POLYSET:
-            n = RR_nodeAlloc();
-            RR_nodeSetObj(obj, n);
-            n->next_same_depth = depth;
-            n->prev = RR_nodeLink(n, s_node_list_last);
-            s_node_list_last->next = RR_nodeLink(s_node_list_last, n);
-            s_node_list_last = n;
+            node = RR_nodeAlloc();
+            RR_nodeSetObj(obj, node);
+            node->next_same_depth = depth;
+            node->prev = RR_nodeLink(node, s_node_list_last);
+            s_node_list_last->next = RR_nodeLink(s_node_list_last, node);
+            s_node_list_last = node;
             break;
     }
 }
 
-s32 RR_nodeCountXforms(Node *n) {
+// How many nodes of the list have a transform.
+s32 RR_nodeCountXforms(Node *node) {
     s32 count = 0;
 
-    for (; n != NULL; n = RR_nodeFollow(n, n->next)) {
-        if (n->type == NODE_TYPE_GROUP || n->type == NODE_TYPE_ENTITY) {
+    for (; node != NULL; node = RR_nodeFollow(node, node->next)) {
+        if (node->type == NODE_TYPE_GROUP || node->type == NODE_TYPE_ENTITY) {
             count++;
         }
     }
     return count;
 }
 
+// Resets the count transforms of buf.
 void RR_xformBufInit(Xform *buf, s32 count) {
     s32 i;
 
@@ -363,17 +385,18 @@ void RR_xformBufFill(ModelObj *obj, s32 depth, Xform *buf) {
     }
 }
 
-void RR_nodeAssignXforms(Node *n, Xform *buf) {
-    Xform *p;
+// Gives the nodes their transforms in buf, in the order RR_xformBufFill put them there.
+void RR_nodeAssignXforms(Node *node, Xform *buf) {
+    Xform *xform;
 
-    if (n != NULL) {
-        p = buf;
+    if (node != NULL) {
+        xform = buf;
         do {
-            if (n->type == NODE_TYPE_GROUP || n->type == NODE_TYPE_ENTITY) {
-                n->xform = p;
-                p++;
+            if (node->type == NODE_TYPE_GROUP || node->type == NODE_TYPE_ENTITY) {
+                node->xform = xform;
+                xform++;
             }
-            n = RR_nodeFollow(n, n->next);
-        } while (n != NULL);
+            node = RR_nodeFollow(node, node->next);
+        } while (node != NULL);
     }
 }

@@ -17,6 +17,6 @@ void RR_quatFromDir2(f32 x, f32 y, Vec4f *q);   // turns +x towards (x, y)
 void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 m[4][4]);
 void RR_quatToAxes(Vec4f *q, Vec3f *x, Vec3f *y, Vec3f *z);
 void RR_axesToEuler(Vec3f *x, Vec3f *y, Vec3f *z, Vec3f *out);
-void RR_eulerToQuat(Vec3f *e, Vec4f *q);
+void RR_eulerToQuat(Vec3f *euler, Vec4f *q);
 
 #endif

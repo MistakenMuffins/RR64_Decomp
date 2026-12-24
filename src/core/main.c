@@ -20,12 +20,14 @@ static OSMesgQueue s_pi_queue;  // PI manager's queue
 
 void RR_idleThread(void *arg);
 
+// The first C function: called by the entry point.
 void RR_bootMain(void) {
     osInitialize();
     osCreateThread(&s_idle_thread, 1, RR_idleThread, NULL, &s_idle_stack[0x200], 8);
     osStartThread(&s_idle_thread);
 }
 
+// Starts all other threads, then does nothing at the lowest priority.
 void RR_idleThread(void *arg) {
     osCreatePiManager(0x96, &s_pi_queue, s_pi_msgs, 8);
     RR_schedInit(&g_sched, 2, 1);

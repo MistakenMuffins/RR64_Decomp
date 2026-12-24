@@ -35,7 +35,7 @@ typedef struct SceneryBlock {
 typedef struct SceneryCell {
     SceneryBlock *data;
     u32 rom;
-    s32 state;              // 1: may be loaded, 2: none, 5: loaded
+    s32 state;              // LOAD_STATE_...
     s32 size;
 } SceneryCell;
 

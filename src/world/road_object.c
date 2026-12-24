@@ -20,6 +20,7 @@ s32 g_model_group_sizes[6] = {
 DfEnt *g_road_object_defs[300];
 static DfFile *s_road_object_file;
 
+// Loads the file and fills g_road_object_defs: each record follows the one before it, their sizes differ.
 void RR_roadObjectDefsLoad(void) {
     s32 i;
     DfEnt *ent;

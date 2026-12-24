@@ -5,7 +5,7 @@
 #include "common.h"
 #include "physics/bike.h"
 
-void RR_cpuPickOffset(Racer *r);
-f32 RR_cpuRandOffset(Racer *r);     // anywhere between the road's edges
+void RR_cpuPickOffset(Racer *racer);
+f32 RR_cpuRandOffset(Racer *racer);     // anywhere between the road's edges
 
 #endif

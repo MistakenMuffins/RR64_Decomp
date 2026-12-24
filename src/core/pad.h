@@ -9,14 +9,14 @@
 #define COMPANY_CODE 0x3738         // "78"
 #define GAME_CODE 0x4E524F45        // "NROE"
 
-extern u16 g_controller_buttons[4];     // held now
-extern u16 g_controller_pressed[4];     // changed since the last frame
-extern u16 g_menu_buttons[4];           // changed and held: just pressed
-extern s8 g_stick_x[4];
-extern s8 g_stick_y[4];
+extern u16 g_controller_buttons[MAX_PLAYERS];     // held now
+extern u16 g_controller_changed[MAX_PLAYERS];     // changed since the last frame
+extern u16 g_menu_buttons[MAX_PLAYERS];           // changed and held: just pressed
+extern s8 g_stick_x[MAX_PLAYERS];
+extern s8 g_stick_y[MAX_PLAYERS];
 extern u8 g_cont_pattern;               // osContInit's bit pattern (bit n: controller n+1 present)
-extern s16 g_rumble[4];                 // frames left to rumble
-extern u16 g_has_controller_pak[4];     // 1: Controller Pak in the slot
+extern s16 g_rumble[MAX_PLAYERS];                 // frames left to rumble
+extern u16 g_has_controller_pak[MAX_PLAYERS];     // 1: Controller Pak in the slot
 
 void RR_padInit(void);
 void RR_padUpdate(u32 mask);

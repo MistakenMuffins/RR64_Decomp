@@ -16,6 +16,7 @@ Decal *g_decal_oldest;
 Node *g_bike_shadows[MAX_RACERS];
 Node *g_rider_shadows[MAX_RACERS];
 
+// Allocates the pool and puts all of it on the free list.
 void RR_decalPoolInit(void) {
     s16 i;
 
@@ -36,8 +37,10 @@ void RR_decalPoolInit(void) {
         s_decal_pool[i].next = &s_decal_pool[i + 1];
     }
     s_decal_pool[g_decal_pool_size - 1].type = 0;
-    s_decal_pool[g_decal_pool_size - 1].pos.x = s_decal_pool[g_decal_pool_size - 1].pos.y = s_decal_pool[g_decal_pool_size - 1].pos.z = 0.0f;
-    s_decal_pool[g_decal_pool_size - 1].rot.x = s_decal_pool[g_decal_pool_size - 1].rot.y = s_decal_pool[g_decal_pool_size - 1].rot.z = 0.0f;
+    s_decal_pool[g_decal_pool_size - 1].pos.x = s_decal_pool[g_decal_pool_size - 1].pos.y =
+        s_decal_pool[g_decal_pool_size - 1].pos.z = 0.0f;
+    s_decal_pool[g_decal_pool_size - 1].rot.x = s_decal_pool[g_decal_pool_size - 1].rot.y =
+        s_decal_pool[g_decal_pool_size - 1].rot.z = 0.0f;
     s_decal_pool[g_decal_pool_size - 1].rot.w = 1.0f;
     s_decal_pool[g_decal_pool_size - 1].frames_left = -1;
     s_decal_pool[g_decal_pool_size - 1].model = NULL;
@@ -46,62 +49,66 @@ void RR_decalPoolInit(void) {
     s_decal_pool[g_decal_pool_size - 1].next = NULL;
 }
 
-void RR_decalFree(Decal *p) {
+// Clears a decal with its model and puts it back on the free list.
+void RR_decalFree(Decal *decal) {
     s_decal_used--;
-    if (p != NULL && p->type != 0) {
-        p->type = 0;
-        p->pos.x = p->pos.y = p->pos.z = 0.0f;
-        p->rot.x = p->rot.y = p->rot.z = 0.0f;
-        p->rot.w = 1.0f;
-        p->frames_left = -1;
-        RR_nodeRemoveList(p->model);
-        p->model = NULL;
-        p->unused = 0;
-        p->prev = NULL;
-        p->next = s_decal_free;
-        s_decal_free = p;
+    if (decal != NULL && decal->type != 0) {
+        decal->type = 0;
+        decal->pos.x = decal->pos.y = decal->pos.z = 0.0f;
+        decal->rot.x = decal->rot.y = decal->rot.z = 0.0f;
+        decal->rot.w = 1.0f;
+        decal->frames_left = -1;
+        RR_nodeRemoveList(decal->model);
+        decal->model = NULL;
+        decal->unused = 0;
+        decal->prev = NULL;
+        decal->next = s_decal_free;
+        s_decal_free = decal;
     }
 }
 
+// Takes a decal off the free list (NULL: none left).
 Decal *RR_decalAlloc(void) {
-    Decal *p;
+    Decal *decal;
 
     s_decal_used++;
-    p = s_decal_free;
-    if (p != NULL) {
-        s_decal_free = p->next;
-        p->next = NULL;
+    decal = s_decal_free;
+    if (decal != NULL) {
+        s_decal_free = decal->next;
+        decal->next = NULL;
     }
-    return p;
+    return decal;
 }
 
-void RR_decalRemove(Decal **p) {
-    Decal *d = *p;
-    s32 last = d == g_decal_oldest;
+// Takes a decal out of its list and frees it. If decal_ptr is the list's head, that then points to the next one.
+void RR_decalRemove(Decal **decal_ptr) {
+    Decal *decal = *decal_ptr;
+    s32 was_oldest = decal == g_decal_oldest;
     Decal *prev = NULL;
     Decal *next;
 
-    if (d->prev != NULL) {
-        next = d->next;
-        prev = d->prev;
-        RR_decalFree(d);
+    if (decal->prev != NULL) {
+        next = decal->next;
+        prev = decal->prev;
+        RR_decalFree(decal);
         if (next != NULL) {
             next->prev = prev;
         }
         prev->next = next;
     } else {
-        next = d->next;
-        RR_decalFree(d);
-        *p = next;
+        next = decal->next;
+        RR_decalFree(decal);
+        *decal_ptr = next;
         if (next != NULL) {
             next->prev = NULL;
         }
     }
-    if (last) {
+    if (was_oldest) {
         g_decal_oldest = prev;
     }
 }
 
+// Frees a whole list; nothing calls it.
 void RR_decalListFree(Decal *list) {
     while (list->next != NULL) {
         RR_decalRemove(&list->next);
@@ -109,18 +116,19 @@ void RR_decalListFree(Decal *list) {
     RR_decalRemove(&list);
 }
 
-void RR_decalPush(Decal **list, Decal *p) {
+// Puts a decal at the head of a list.
+void RR_decalPush(Decal **list, Decal *decal) {
     Decal *old = *list;
 
     if (old != NULL) {
-        *list = p;
-        p->prev = NULL;
+        *list = decal;
+        decal->prev = NULL;
         (*list)->next = old;
-        old->prev = p;
+        old->prev = decal;
     } else {
-        g_decal_oldest = p;
-        *list = p;
-        p->prev = NULL;
+        g_decal_oldest = decal;
+        *list = decal;
+        decal->prev = NULL;
         (*list)->next = NULL;
     }
 }

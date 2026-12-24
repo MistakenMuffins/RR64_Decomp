@@ -45,12 +45,15 @@
 #include "world/road.h"
 #include "world/spawn.h"
 
+#define STAT_LINES 20               // most lines the statistics can have
+
 static s32 s_unused_800A65F0 = 0;
 f32 g_last_finish_time = -1.0f;
 f32 g_opponent_skill = 0.5f;
 static f32 s_police_car_share = 0.0f;       // share of police cars among the vehicles
 s32 g_countdown = -1;
-static Event *s_front_events = NULL;        // the same by distance along the track: of the first racer that is no cop (RacerInfo.is_cop)
+// Events whose time is a distance along the track:
+static Event *s_front_events = NULL;        // of the first racer that is no cop (RacerInfo.is_cop)
 static Event *s_leader_events = NULL;       // and of the leader (RaceState.leader)
 static char *s_countdown_words[5] = {"3", "2", "1", "Go!", "Oops."};    // nothing uses them
 s32 g_level_weapon[8][2] = {
@@ -72,37 +75,42 @@ static f32 s_stat_line_time = 1.5f;
 static char s_stat_end_one[] = ".";
 static char s_stat_end_many[] = "s!";
 
-static char s_finish_place_text[14][40];    // place at the finish, by racer
-static char s_finish_time_text[14][40];     // time at the finish, by racer
+static char s_finish_place_text[MAX_RACERS][40];    // place at the finish, by racer
+static char s_finish_time_text[MAX_RACERS][40];     // time at the finish, by racer
 static u8 s_unused_800D8210[0x260];
-static u8 s_stat_line_shown[20];            // lines of the statistics that have been shown
+static u8 s_stat_line_shown[STAT_LINES];    // lines of the statistics that have been shown
 static RepeatEvent s_pickup_spawns;
 static RepeatEvent s_pedestrian_spawns;
 static RepeatEvent s_cop_spawns;
 static RepeatEvent s_traffic_spawns;
 
-#define FLT_MAX 3.4028235e38f
+
+#define PLACE_NAME_LAST 13          // "Last" in g_place_names
+#define LEVEL_TRACKS 38             // tracks 0 - 37 are those of the levels' races
+#define CIRCUIT_GAP 0.23f           // part of a round (RR_raceTick)
+#define COUNTDOWN_STEP 0.85f        // seconds
+#define TRAFFIC_LANE_OFFSET 2.75f   // from the middle of the road to the middle of a lane
 
 // Puts a racer (a cop) at the edge of the road at a distance along the track. Returns 0 if the
 // path node there won't do (its type and flags; see RR_roadSpotFind).
-s32 RR_racerPlaceRoadside(Racer *r, f32 dist) {
+s32 RR_racerPlaceRoadside(Racer *racer, f32 dist) {
     Vec2f pos;
-    Vec2f tan;
-    Vec2f norm;
-    Vec2f out;
+    Vec2f tangent;
+    Vec2f normal;
+    Vec2f crossing;
     s32 node;
     f32 t;
-    Rider *rd = r->rider;
-    PathPos *f0 = r->path;
-    Bike *bk = r->bike;
-    RacerStatus *ec = r->status;
-    RacerInfo *info = r->info;
-    PathNode *a;
-    PathNode *b;
-    PathNode *c;
-    f32 w;
+    Rider *rider = racer->rider;
+    PathPos *path = racer->path;
+    Bike *bike = racer->bike;
+    RacerStatus *status = racer->status;
+    RacerInfo *info = racer->info;
+    PathNode *from;
+    PathNode *to;
+    PathNode *control;
+    f32 offset;
 
-    RR_riderReset(rd);
+    RR_riderReset(rider);
     RR_racerInfoReset(info);
     RR_racerInfoPlaceAt(dist, g_path_nodes, info, &node, &t);
     RR_racerInfoAdvance(g_path_nodes, info, node, t);
@@ -113,25 +121,26 @@ s32 RR_racerPlaceRoadside(Racer *r, f32 dist) {
     if (g_path_nodes[node + 1].flags & PATH_NODE_FLAG_NO_PLACING) {
         return 0;
     }
-    a = &g_path_nodes[node];
-    b = &g_path_nodes[node + 2];
-    c = &g_path_nodes[node + 1];
-    RR_bezier2Point(&a->pos, &b->pos, &c->pos, &pos, t);
-    RR_bezier2Tangent(&a->pos, &b->pos, &c->pos, &tan, t);
-    RR_bezier2Normal(&a->pos, &b->pos, &c->pos, &norm, t);
-    w = g_path_nodes[node].right_width * 0.15f + 0.5f;
-    pos.x -= w * norm.x;
-    pos.y -= w * norm.y;
-    RR_bikeReset(bk);
-    RR_bikePlace(bk, &pos, RR_angleWrap(RR_angleWrap(RR_atan2Fast(tan.y, tan.x)) + 0.17453292f), 0.0f);
-    RR_bikeRiderGetOn(bk, rd);
-    if (r->is_cpu) {
-        RR_cpuReset(r);
+    from = &g_path_nodes[node];
+    to = &g_path_nodes[node + 2];
+    control = &g_path_nodes[node + 1];
+    RR_bezier2Point(&from->pos, &to->pos, &control->pos, &pos, t);
+    RR_bezier2Tangent(&from->pos, &to->pos, &control->pos, &tangent, t);
+    RR_bezier2Normal(&from->pos, &to->pos, &control->pos, &normal, t);
+    offset = g_path_nodes[node].right_width * 0.15f + 0.5f;
+    pos.x -= offset * normal.x;
+    pos.y -= offset * normal.y;
+    RR_bikeReset(bike);
+    // 10 degrees off the road's direction
+    RR_bikePlace(bike, &pos, RR_angleWrap(RR_angleWrap(RR_atan2Fast(tangent.y, tangent.x)) + 0.17453292f), 0.0f);
+    RR_bikeRiderGetOn(bike, rider);
+    if (racer->is_cpu) {
+        RR_cpuReset(racer);
     }
-    RR_racerPathReset(r);
-    ec->node = info->node;
-    f0->seg = RR_pathSegOfNode(r, info->node);
-    RR_pathCross(r, (Vec2f *)&bk->body.pos, &f0->seg, &f0->offset, &f0->t, &out, &f0->normal);
+    RR_racerPathReset(racer);
+    status->node = info->node;
+    path->seg = RR_pathSegOfNode(racer, info->node);
+    RR_pathCross(racer, (Vec2f *)&bike->body.pos, &path->seg, &path->offset, &path->t, &crossing, &path->normal);
     return 1;
 }
 
@@ -154,20 +163,20 @@ s32 RR_roadSpotFind(f32 dist, s32 *node, f32 *t) {
 void RR_trafficPlace(Traffic *car, s32 node, f32 t) {
     RacerInfo info;
     Vec2f pos;
-    Vec2f tan;
-    Vec2f norm;
-    PathNode *a;
-    PathNode *b;
-    PathNode *c;
+    Vec2f tangent;
+    Vec2f normal;
+    PathNode *from;
+    PathNode *to;
+    PathNode *control;
 
     RR_racerInfoReset(&info);
     RR_racerInfoAdvance(g_path_nodes, &info, node, t);
-    a = &g_path_nodes[node];
-    b = &g_path_nodes[node + 2];
-    c = &g_path_nodes[node + 1];
-    RR_bezier2Point(&a->pos, &b->pos, &c->pos, &pos, t);
-    RR_bezier2Tangent(&a->pos, &b->pos, &c->pos, &tan, t);
-    RR_bezier2Normal(&a->pos, &b->pos, &c->pos, &norm, t);
+    from = &g_path_nodes[node];
+    to = &g_path_nodes[node + 2];
+    control = &g_path_nodes[node + 1];
+    RR_bezier2Point(&from->pos, &to->pos, &control->pos, &pos, t);
+    RR_bezier2Tangent(&from->pos, &to->pos, &control->pos, &tangent, t);
+    RR_bezier2Normal(&from->pos, &to->pos, &control->pos, &normal, t);
     car->node = info.node;
     car->t = info.t;
     car->node_length = info.node_length;
@@ -175,67 +184,67 @@ void RR_trafficPlace(Traffic *car, s32 node, f32 t) {
     car->dist = info.node_dist + info.t * info.node_length;
     g_traffic_order[g_traffic_count] = car;
     car->index = g_traffic_count++;
-    g_police_car_count++;
+    g_police_car_count++;       // ROM quirk: counts every vehicle; RR_trafficSort counts them right
     car->dir = 1.0f;
     if (car->kind != TRAFFIC_KIND_POLICE_CAR && RR_randI(100) < 50) {
         car->dir = -1.0f;
-        tan.x = -tan.x;
-        tan.y = -tan.y;
+        tangent.x = -tangent.x;
+        tangent.y = -tangent.y;
     }
-    pos.x -= norm.x * 2.75f * car->dir;
-    pos.y -= norm.y * 2.75f * car->dir;
-    RR_trafficPlaceAt(car, &pos, &tan);
+    pos.x -= normal.x * TRAFFIC_LANE_OFFSET * car->dir;
+    pos.y -= normal.y * TRAFFIC_LANE_OFFSET * car->dir;
+    RR_trafficPlaceAt(car, &pos, &tangent);
 }
 
 // Puts a pedestrian beside the road, on either side or (1 in 5) in the middle.
-void RR_propPlace(Prop *p, f32 dist) {
+void RR_propPlace(Prop *prop, f32 dist) {
     RacerInfo info;
     Vec2f pos;
-    Vec2f tan;
-    Vec2f norm;
+    Vec2f tangent;
+    Vec2f normal;
     s32 node;
     f32 t;
-    PathNode *a;
-    PathNode *b;
-    PathNode *c;
-    s32 r;
-    f32 w;
+    PathNode *from;
+    PathNode *to;
+    PathNode *control;
+    s32 roll;
+    f32 offset;
     f32 yaw;
 
     RR_racerInfoReset(&info);
     RR_racerInfoPlaceAt(dist, g_path_nodes, &info, &node, &t);
-    a = &g_path_nodes[node];
-    b = &g_path_nodes[node + 2];
-    c = &g_path_nodes[node + 1];
-    RR_bezier2Point(&a->pos, &b->pos, &c->pos, &pos, t);
-    RR_bezier2Tangent(&a->pos, &b->pos, &c->pos, &tan, t);
-    RR_bezier2Normal(&a->pos, &b->pos, &c->pos, &norm, t);
-    // from here on dist is the side of the road
-    r = RR_randI(100);
-    if (r < 40) {
-        w = g_path_nodes[node + 1].right_width * 0.15f +
+    from = &g_path_nodes[node];
+    to = &g_path_nodes[node + 2];
+    control = &g_path_nodes[node + 1];
+    RR_bezier2Point(&from->pos, &to->pos, &control->pos, &pos, t);
+    RR_bezier2Tangent(&from->pos, &to->pos, &control->pos, &tangent, t);
+    RR_bezier2Normal(&from->pos, &to->pos, &control->pos, &normal, t);
+    // From here on dist is the side of the road: 1 right, -1 left.
+    roll = RR_randI(100);
+    if (roll < 40) {
+        offset = g_path_nodes[node + 1].right_width * 0.15f +
             RR_minF(0.5f, (g_path_nodes[node + 1].right_shoulder & PATH_SHOULDER_INNER_MASK) * 0.3f * 0.5f);
         dist = 1.0f;
-        p->start_state = PROP_STATE_WALKING;
-    } else if (r < 80) {
-        w = g_path_nodes[node + 1].left_width * 0.15f +
+        prop->start_state = PROP_STATE_WALKING;
+    } else if (roll < 80) {
+        offset = g_path_nodes[node + 1].left_width * 0.15f +
             RR_minF(0.5f, (g_path_nodes[node + 1].left_shoulder & PATH_SHOULDER_INNER_MASK) * 0.3f * 0.5f);
         dist = -1.0f;
-        p->start_state = PROP_STATE_WALKING;
+        prop->start_state = PROP_STATE_WALKING;
     } else {
         dist = 1.0f;
-        w = 0.0f;
-        p->start_state = PROP_STATE_WALKING;
+        offset = 0.0f;
+        prop->start_state = PROP_STATE_WALKING;
     }
-    pos.x -= dist * w * norm.x;
-    pos.y -= dist * w * norm.y;
-    yaw = RR_angleWrap(RR_atan2Fast(tan.y, tan.x));
-    RR_vec3SetXy(&tan, (Vec2f *)&p->road_dir);
-    p->road_dir.z = 0.0f;
-    RR_vec3SetXy(&pos, (Vec2f *)&p->home_pos);
-    p->home_pos.z = 0.0f;
-    RR_vec3Copy(&p->home_pos, &p->body.pos);
-    p->body.euler.z = yaw;
+    pos.x -= dist * offset * normal.x;
+    pos.y -= dist * offset * normal.y;
+    yaw = RR_angleWrap(RR_atan2Fast(tangent.y, tangent.x));
+    RR_vec3SetXy(&tangent, (Vec2f *)&prop->road_dir);
+    prop->road_dir.z = 0.0f;
+    RR_vec3SetXy(&pos, (Vec2f *)&prop->home_pos);
+    prop->home_pos.z = 0.0f;
+    RR_vec3Copy(&prop->home_pos, &prop->body.pos);
+    prop->body.euler.z = yaw;
 }
 
 // Puts the first cop that isn't out on the road, or has been off the bike for a while, at a
@@ -247,7 +256,7 @@ void RR_copSpawn(f32 dist) {
         if (g_racers[i].gang == GANG_COPS &&
             (!g_racers[i].active || (g_racers[i].bike->tumbling && g_racers[i].bike->crash_timer > 5.0f))) {
             if (RR_racerPlaceRoadside(&g_racers[i], dist)) {
-                g_racers[i].filter_controls = RR_racerControlsWaitForPlayer;
+                g_racers[i].filter_controls = RR_racerControlsWaitForLeader;
                 g_racers[i].bike->engine_off = 1;
                 g_racers[i].active = 1;
             }
@@ -263,7 +272,7 @@ void RR_trafficSpawn(f32 dist) {
     Traffic *car;
     s32 police;
 
-    if (dist > g_race.path_length - 100.0f || g_traffic_count == 20) {
+    if (dist > g_race.path_length - 100.0f || g_traffic_count == TRAFFIC_MAX) {
         return;
     }
     if (RR_roadSpotFind(dist, &node, &t)) {
@@ -291,13 +300,13 @@ void RR_trafficSpawn(f32 dist) {
 
 // Puts a pedestrian at a distance along the track.
 void RR_propSpawn(f32 dist) {
-    Prop *p = RR_propAlloc();
+    Prop *prop = RR_propAlloc();
 
-    if (p != NULL) {
-        RR_propInit(p, s_props_spawned++, 0);
-        RR_instAddProp(p, 0);
-        RR_propPlace(p, dist);
-        p->can_be_hit = 1;
+    if (prop != NULL) {
+        RR_propInit(prop, s_props_spawned++, 0);
+        RR_instAddProp(prop, 0);
+        RR_propPlace(prop, dist);
+        prop->can_be_hit = 1;
     }
 }
 
@@ -305,75 +314,76 @@ void RR_propSpawn(f32 dist) {
 void RR_pickupSpot(Vec3f *out, f32 dist) {
     RacerInfo info;
     Vec2f pos;
-    Vec2f norm;
-    Obj o;
+    Vec2f normal;
+    Obj obj;
     s32 node;
     f32 t;
-    PathNode *a;
-    PathNode *b;
-    PathNode *c;
-    f32 w;
+    PathNode *from;
+    PathNode *to;
+    PathNode *control;
+    f32 offset;
 
     RR_racerInfoReset(&info);
     RR_racerInfoPlaceAt(dist, g_path_nodes, &info, &node, &t);
-    a = &g_path_nodes[node];
-    b = &g_path_nodes[node + 2];
-    c = &g_path_nodes[node + 1];
-    RR_bezier2Point(&a->pos, &b->pos, &c->pos, &pos, t);
-    RR_bezier2Normal(&a->pos, &b->pos, &c->pos, &norm, t);
-    w = RR_randF(11.0f) - 5.5f;
-    pos.x += w * norm.x;
-    pos.y += w * norm.y;
-    RR_objInit(&o);
-    o.x = pos.x * 4.0f;
-    o.y = pos.y * 4.0f;
-    o.z = -1000.0f;
-    RR_objUpdateGround(&o);
+    from = &g_path_nodes[node];
+    to = &g_path_nodes[node + 2];
+    control = &g_path_nodes[node + 1];
+    RR_bezier2Point(&from->pos, &to->pos, &control->pos, &pos, t);
+    RR_bezier2Normal(&from->pos, &to->pos, &control->pos, &normal, t);
+    offset = RR_randF(11.0f) - 5.5f;
+    pos.x += offset * normal.x;
+    pos.y += offset * normal.y;
+    RR_objInit(&obj);
+    obj.x = pos.x * 4.0f;
+    obj.y = pos.y * 4.0f;
+    obj.z = -1000.0f;
+    RR_objUpdateGround(&obj);
     out->x = pos.x;
     out->y = pos.y;
-    out->z = o.z * 0.25f + 1.0f;
+    out->z = obj.z * 0.25f + 1.0f;
 }
 
 // Puts up one more thing to pick up at a distance along the track.
 void RR_pickupSpawn(f32 dist) {
-    SpawnPoint p;
+    SpawnPoint spot;
 
     if (g_pickup_count < g_pickup_max) {
-        RR_pickupSpot(&p.pos, dist);
+        RR_pickupSpot(&spot.pos, dist);
         if (g_damage_x4_all) {
-            p.kind = RR_randI(14) + PICKUP_REPAIR;
+            spot.kind = RR_randI(14) + PICKUP_REPAIR;
         } else if (g_damage_x2_all) {
-            p.kind = RR_randI(15) + PICKUP_QUAD_DAMAGE;
+            spot.kind = RR_randI(15) + PICKUP_QUAD_DAMAGE;
         } else {
-            p.kind = RR_randI(16) + PICKUP_DOUBLE_DAMAGE;
-            if (p.kind == (f32)PICKUP_REPAIR && g_race_setup.mode - GAME_MODE_PED_HUNT < 4) {
-                p.kind = (f32)PICKUP_QUAD_DAMAGE;
+            spot.kind = RR_randI(16) + PICKUP_DOUBLE_DAMAGE;
+            // no repairs in the modes from Ped Hunt to Cop Mode
+            if (spot.kind == (f32)PICKUP_REPAIR && g_race_setup.mode - GAME_MODE_PED_HUNT < 4) {
+                spot.kind = (f32)PICKUP_QUAD_DAMAGE;
             }
         }
-        RR_instAddPickup(RR_linkAlloc(), &p);
+        RR_instAddPickup(RR_linkAlloc(), &spot);
         g_pickup_count++;
     }
 }
 
-// Divides the racers over the grid's columns.
-#define GRID_COLUMNS(n)                                                                            \
-    if (g_grid_columns == 2) {                                                                     \
-        g_race_setup.count[0] = ((n) + 1) / 2;                                                     \
-        g_race_setup.count[1] = (n) / 2;                                                           \
-        g_race_setup.count[2] = 0;                                                                 \
-        g_race_setup.count[3] = 0;                                                                 \
-    } else if (g_grid_columns == 3) {                                                              \
-        g_race_setup.count[0] = ((n) + 2) / 3;                                                     \
-        g_race_setup.count[1] = ((n) + 1) / 3;                                                     \
-        g_race_setup.count[2] = 0;                                                                 \
-        g_race_setup.count[3] = (n) / 3;                                                           \
-    } else if (g_grid_columns == 4) {                                                              \
-        g_race_setup.count[0] = ((n) + 3) / 4;                                                     \
-        g_race_setup.count[1] = ((n) + 2) / 4;                                                     \
-        g_race_setup.count[2] = ((n) + 1) / 4;                                                     \
-        g_race_setup.count[3] = (n) / 4;                                                           \
-    }                                                                                              \
-    g_race_setup.count[6] = g_cop_count;                                                           \
+// Divides the racers that are no cops over the grid's columns, a gang each.
+#define GRID_COLUMNS(n)                                \
+    if (g_grid_columns == 2) {                         \
+        g_race_setup.count[0] = ((n) + 1) / 2;         \
+        g_race_setup.count[1] = (n) / 2;               \
+        g_race_setup.count[2] = 0;                     \
+        g_race_setup.count[3] = 0;                     \
+    } else if (g_grid_columns == 3) {                  \
+        g_race_setup.count[0] = ((n) + 2) / 3;         \
+        g_race_setup.count[1] = ((n) + 1) / 3;         \
+        g_race_setup.count[2] = 0;                     \
+        g_race_setup.count[3] = (n) / 3;               \
+    } else if (g_grid_columns == 4) {                  \
+        g_race_setup.count[0] = ((n) + 3) / 4;         \
+        g_race_setup.count[1] = ((n) + 2) / 4;         \
+        g_race_setup.count[2] = ((n) + 1) / 4;         \
+        g_race_setup.count[3] = (n) / 4;               \
+    }                                                  \
+    g_race_setup.count[RACE_GROUP_COPS] = g_cop_count; \
     g_race_setup.count[7] = 0
 
 // A player's gang goes by the bike.
@@ -389,21 +399,21 @@ void RR_pickupSpawn(f32 dist) {
 // Sets up a race for one player.
 void RR_raceSetupSingle(void) {
     s32 i;
-    s32 n;
+    s32 noncops;
 
     g_pickup_extra = 0;
     if (g_race_setup.mode == GAME_MODE_COP) {
         g_pickup_extra = 3;
         g_pickup_max += 3;
     }
-    g_controller_mask = 15;
+    g_controller_mask = CONTROLLERS_ALL;
     g_player_count = 1;
     g_racer_count = g_noncop_count + g_cop_count;
     g_race_setup.level = g_speed_class = g_level_speed_class[g_cur_level];
     RR_raceTakeRacers();
     RR_cameraResetModes();
     RR_strCopy(g_racers[0].name, "Player 1");
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < RACE_PRIZES; i++) {
         g_race_setup.prize[i] = 0;
     }
     if (g_cheats[CHEAT_MOSTLY_COPS]) {
@@ -415,29 +425,29 @@ void RR_raceSetupSingle(void) {
             g_race_setup.cops_per_km = 1.0f;
         }
     }
-    n = g_noncop_count;
-    GRID_COLUMNS(n);
+    noncops = g_noncop_count;
+    GRID_COLUMNS(noncops);
     GANG_BY_BIKE(g_racers[0]);
     RR_raceGridSetup();
 }
 
-// Fills in the players that take part, and with three of them who the fourth view shows.
+// Fills in the players that take part, and with three of them who the view of the one missing shows.
 void RR_racePlayersTake(void) {
     s32 i;
     s32 j;
-    s32 n = 0;
+    s32 player = 0;
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < MAX_PLAYERS; i++) {
         if (g_pad_playing[i]) {
-            g_racers[n].bike_kind = g_racer_bikes[i];
-            g_racers[n].skin = g_racer_skins[i];
-            g_racers[n].port = i;
-            RR_strCopy(g_racers[n].name, g_player_names[i]);
-            n++;
+            g_racers[player].bike_kind = g_racer_bikes[i];
+            g_racers[player].skin = g_racer_skins[i];
+            g_racers[player].port = i;
+            RR_strCopy(g_racers[player].name, g_player_names[i]);
+            player++;
         }
     }
     if (g_player_count == 3) {
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < MAX_PLAYERS; i++) {
             for (j = 0; j < g_racer_count; j++) {
                 if (g_racers[j].port == i) {
                     g_view_racer[i] = j;
@@ -460,34 +470,35 @@ void RR_racePlayersTake(void) {
 // Sets up a race for several players.
 void RR_raceSetupMulti(void) {
     s32 i;
-    s32 n;
-    f32 len;
+    s32 noncops;
+    f32 first_curve_length;
 
-    n = g_noncop_count < g_player_count ? g_player_count : g_noncop_count;
+    noncops = g_noncop_count < g_player_count ? g_player_count : g_noncop_count;
     g_pickup_extra = 3;
     g_pickup_max += 3;
-    g_controller_mask = 15;
-    g_racer_count = n + g_cop_count;
+    g_controller_mask = CONTROLLERS_ALL;
+    g_racer_count = noncops + g_cop_count;
     RR_raceTakeRacers();
     RR_racePlayersTake();
     RR_cameraResetModes();
     g_race_setup.mode = g_game_mode;
     g_race_setup.level = g_speed_class = g_level_speed_class[g_cur_level];
     g_race_setup.type = g_race_setup.level + 1;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < RACE_PRIZES; i++) {
         g_race_setup.prize[i] = 0;
     }
-    GRID_COLUMNS(n);
+    GRID_COLUMNS(noncops);
     for (i = 0; i < g_player_count; i++) {
         GANG_BY_BIKE(g_racers[i]);
     }
     RR_raceGridSetup();
-    len = RR_bezier2LengthRough(&g_path_nodes[0].pos, &g_path_nodes[2].pos, &g_path_nodes[1].pos);
+    first_curve_length = RR_bezier2LengthRough(&g_path_nodes[0].pos, &g_path_nodes[2].pos, &g_path_nodes[1].pos);
+    // Ped Hunt: four pedestrians to begin with.
     if (g_race_setup.mode == GAME_MODE_PED_HUNT) {
-        RR_propSpawn(len + 20.0f);
-        RR_propSpawn(len + 21.0f);
-        RR_propSpawn(len + 22.0f);
-        RR_propSpawn(len + 23.0f);
+        RR_propSpawn(first_curve_length + 20.0f);
+        RR_propSpawn(first_curve_length + 21.0f);
+        RR_propSpawn(first_curve_length + 22.0f);
+        RR_propSpawn(first_curve_length + 23.0f);
     }
 }
 
@@ -537,7 +548,7 @@ void RR_raceTakeRacers(void) {
             g_racers[1].view = -1;
         }
     }
-    for (i = g_racer_count; i < 14; i++) {
+    for (i = g_racer_count; i < MAX_RACERS; i++) {
         if (i < MAX_PLAYERS) {
             g_view_racer[i] = i % g_racer_count;
         }
@@ -551,37 +562,38 @@ void RR_raceTakeRacers(void) {
 }
 
 // Files an event; needs an Event *e.
-#define ADD_EVENT(list, when, what, where, val)                                                    \
-    e = RR_eventAlloc();                                                                           \
-    e->kind = what;                                                                                \
-    e->time = when;                                                                                \
-    e->target = where;                                                                             \
-    e->arg.val;                                                                                    \
-    list = RR_eventInsert(e, list)
+#define ADD_EVENT(list, when, what, where, val) \
+    event = RR_eventAlloc();                    \
+    event->kind = what;                         \
+    event->time = when;                         \
+    event->target = where;                      \
+    event->arg.val;                             \
+    list = RR_eventInsert(event, list)
 
-#define EVENTS_RESET()                                                                             \
-    RR_eventPoolReset();                                                                           \
-    g_time_events = RR_eventListInit();                                                            \
-    s_leader_events = RR_eventListInit();                                                          \
+// Empties all lists of events.
+#define EVENTS_RESET()                    \
+    RR_eventPoolReset();                  \
+    g_time_events = RR_eventListInit();   \
+    s_leader_events = RR_eventListInit(); \
     s_front_events = RR_eventListInit()
 
 // Picks the computer racers, resets everybody's standing, puts the racers on the grid and starts
 // the countdown.
 void RR_raceGridSetup(void) {
-    Event *e;
+    Event *event;
     Vec3f start;
     Vec3f look;
     Vec3f eye;
-    Vec2f place;
+    Vec2f grid_pos;
     Vec2f pos;
-    Vec4f view;
+    Vec4f lod_offsets;
     s32 i;
     s32 j;
-    s32 front;
-    s32 back;
+    s32 front_slot;
+    s32 back_slot;
 
-    view.x = view.y = 5.0f;
-    view.z = view.w = 0.0f;
+    lod_offsets.x = lod_offsets.y = 5.0f;
+    lod_offsets.z = lod_offsets.w = 0.0f;
     if (g_cheats[CHEAT_QUAD_DAMAGE]) {
         g_damage_x4_all = 1;
         g_damage_x2_all = 0;
@@ -592,10 +604,11 @@ void RR_raceGridSetup(void) {
         g_damage_x4_all = 0;
         g_damage_x2_all = 0;
     }
-    RR_instSetLodOffsets(&view);
+    RR_instSetLodOffsets(&lod_offsets);
     g_countdown = -1;
+    // Who the racers are.
     RR_cpuPickRiders(&g_race_setup, g_opponent_skill - 0.5f, g_opponent_skill + 0.5f, 1.0f, 2);
-    for (i = 0; i < g_racer_count && i < 4; i++) {
+    for (i = 0; i < g_racer_count && i < MAX_PLAYERS; i++) {
         if (!g_racers[i].is_cpu) {
             RR_racerPickProfile(&g_racers[i], i + PROFILE_TYPE_PLAYER_1);
             g_racers[i].profile->bike_kind = g_racers[i].bike_kind;
@@ -610,6 +623,7 @@ void RR_raceGridSetup(void) {
             g_cop_picture = COP_PICTURE_FEMALE;
         }
     }
+    // Their standing. Cops of the computer stay out until RR_copSpawn.
     for (i = 0; i < g_racer_count; i++) {
         g_racer_info[i].is_it = 0;
         g_racer_info[i].score = 0;
@@ -631,7 +645,7 @@ void RR_raceGridSetup(void) {
         g_score_order[i].racer = &g_racers[i];
         g_score_order[i].score = 0;
         g_race_order[i].racer = &g_racers[i];
-        if (i < g_racer_count) {
+        if (i < g_racer_count) {        // always
             g_race_order[i].dist = (i / 3) * -3.25f;
         } else {
             g_race_order[i].dist = -999.0f;
@@ -646,13 +660,15 @@ void RR_raceGridSetup(void) {
     } else if (g_race_setup.mode == GAME_MODE_COP) {
         g_racer_info[0].score = 0;
     }
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < TRAFFIC_MAX; i++) {
         g_traffic_order[i] = NULL;
     }
-    front = 0;
-    back = g_race.racers_left - 1;
+    // Bikes, riders, weapons and the grid: three to a row, the first five racers from the back, the others from the
+    // front.
+    front_slot = 0;
+    back_slot = g_race.racers_left - 1;
     if (g_race_setup.mode == GAME_MODE_COP) {
-        back = g_race.racers_left;
+        back_slot = g_race.racers_left;
     }
     for (i = 0; i < g_racer_count; i++) {
         RR_bikeInit(g_racers[i].bike, i, g_racers[i].profile->bike_kind);
@@ -672,12 +688,13 @@ void RR_raceGridSetup(void) {
             }
             if (g_state == GAME_STATE_LEVEL_COUNTDOWN) {
                 if (g_cheats[CHEAT_ALL_WEAPONS]) {
-                    for (j = 0; j < 15; j++) {
+                    // ROM quirk: this gives no weapon that the player doesn't have.
+                    for (j = 0; j < WEAPON_COUNT; j++) {
                         g_racers[i].bike->weapon_count[j] = RR_minI(1, g_player_info.weapon_count[j]);
                     }
                     g_racers[i].rider->weapon_selected = WEAPON_SPIKED_CLUB;
                 } else {
-                    for (j = 0; j < 15; j++) {
+                    for (j = 0; j < WEAPON_COUNT; j++) {
                         g_racers[i].bike->weapon_count[j] = g_player_info.weapon_count[j];
                     }
                     if (g_racers[i].bike->weapon_count[g_player_info.weapon] > 0) {
@@ -687,7 +704,7 @@ void RR_raceGridSetup(void) {
                     }
                 }
             } else if (g_cheats[CHEAT_ALL_WEAPONS]) {
-                for (j = 0; j < 15; j++) {
+                for (j = 0; j < WEAPON_COUNT; j++) {
                     g_racers[i].bike->weapon_count[j] = 1;
                 }
                 g_racers[i].rider->weapon_selected = WEAPON_SPIKED_CLUB;
@@ -705,13 +722,13 @@ void RR_raceGridSetup(void) {
         RR_riderReset(g_racers[i].rider);
         if (g_racers[i].active) {
             if (i >= 5) {
-                place.x = (front / 3) * -7.0f;
-                place.y = 2.5f - (front % 3) * 2.5f;
-                front++;
+                grid_pos.x = (front_slot / 3) * -7.0f;
+                grid_pos.y = 2.5f - (front_slot % 3) * 2.5f;
+                front_slot++;
             } else {
-                place.x = (back / 3) * -7.0f;
-                place.y = 2.5f - (back % 3) * 2.5f;
-                back--;
+                grid_pos.x = (back_slot / 3) * -7.0f;
+                grid_pos.y = 2.5f - (back_slot % 3) * 2.5f;
+                back_slot--;
             }
         }
         if (g_race.reverse) {
@@ -721,8 +738,8 @@ void RR_raceGridSetup(void) {
             RR_vec2Copy((Vec2f *)&g_race.route->start, (Vec2f *)&start);
             start.z = g_race.route->start.z;
         }
-        RR_vec2Rotate(&place, &place, start.z);
-        RR_vec2Add((Vec2f *)&start, &place, &pos);
+        RR_vec2Rotate(&grid_pos, &grid_pos, start.z);
+        RR_vec2Add((Vec2f *)&start, &grid_pos, &pos);
         RR_bikePlace(g_racers[i].bike, &pos, start.z, 0.0f);
         RR_bikeRiderGetOn(g_racers[i].bike, g_racers[i].rider);
         if (g_racers[i].is_cpu) {
@@ -742,12 +759,13 @@ void RR_raceGridSetup(void) {
         }
         g_racers[i].bike->engine_off = 1;
     }
+    // The countdown, then the race.
     EVENTS_RESET();
     ADD_EVENT(g_time_events, 0.01f, EVENT_KIND_SET_S32, &g_countdown, i = 0);
-    ADD_EVENT(g_time_events, 2 * 0.85f, EVENT_KIND_SET_S32, &g_countdown, i = 2);
-    ADD_EVENT(g_time_events, 0.85f, EVENT_KIND_SET_S32, &g_countdown, i = 1);
-    ADD_EVENT(g_time_events, 3 * 0.85f, EVENT_KIND_SET_S32, &g_countdown, i = 3);
-    ADD_EVENT(g_time_events, 3 * 0.85f, EVENT_KIND_CALL_S32, RR_stateSetNext, i = g_state_links[g_state].next);
+    ADD_EVENT(g_time_events, 2 * COUNTDOWN_STEP, EVENT_KIND_SET_S32, &g_countdown, i = 2);
+    ADD_EVENT(g_time_events, COUNTDOWN_STEP, EVENT_KIND_SET_S32, &g_countdown, i = 1);
+    ADD_EVENT(g_time_events, 3 * COUNTDOWN_STEP, EVENT_KIND_SET_S32, &g_countdown, i = 3);
+    ADD_EVENT(g_time_events, 3 * COUNTDOWN_STEP, EVENT_KIND_CALL_S32, RR_stateSetNext, i = g_state_links[g_state].next);
 }
 
 // Keeps the weapons the player has at the end of a race.
@@ -755,44 +773,44 @@ void RR_raceKeepWeapons(void) {
     s32 i;
 
     g_player_info.weapon = g_racers[0].rider->weapon_selected;
-    for (i = 0; i < 15; i++) {
+    for (i = 0; i < WEAPON_COUNT; i++) {
         g_player_info.weapon_count[i] = g_racers[0].bike->weapon_count[i];
     }
 }
 
 // Has func(dist) called n times over the length of the race; never, if n is 0. The event's time is
 // a distance along the track.
-#define REPEAT(ev, n, first, func, spread, dist)                                                   \
-    if (n) {                                                                                       \
-        ev.step = g_race.path_length / (n + 1);                                                    \
-        ev.count = 0;                                                                              \
-        ev.max = 1000;                                                                             \
-        ev.event.kind = EVENT_KIND_CALL_F32;                                                       \
-        ev.event.time = RR_randF(spread) + first;                                                  \
-        ev.event.target = func;                                                                    \
-        ev.event.arg.f = dist;                                                                     \
-    } else {                                                                                       \
-        REPEAT_NEVER(ev);                                                                          \
+#define REPEAT(ev, n, first, func, spread, dist)  \
+    if (n) {                                      \
+        ev.step = g_race.path_length / (n + 1);   \
+        ev.count = 0;                             \
+        ev.max = 1000;                            \
+        ev.event.kind = EVENT_KIND_CALL_F32;      \
+        ev.event.time = RR_randF(spread) + first; \
+        ev.event.target = func;                   \
+        ev.event.arg.f = dist;                    \
+    } else {                                      \
+        REPEAT_NEVER(ev);                         \
     }
 
-#define REPEAT_NEVER(ev)                                                                           \
-    ev.step = 0.0f;                                                                                \
-    ev.count = 0;                                                                                  \
-    ev.max = 0;                                                                                    \
+#define REPEAT_NEVER(ev) \
+    ev.step = 0.0f;      \
+    ev.count = 0;        \
+    ev.max = 0;          \
     ev.event.time = FLT_MAX
 
 // The race starts: gives the players their controls and works out where cops, vehicles,
 // pedestrians and things to pick up will appear.
 void RR_raceStart(void) {
-    Event *e;
-    Vec4f view;
+    Event *event;
+    Vec4f lod_offsets;
     s32 i;
     u32 cars;
     u32 people;
     u32 cops;
 
-    view.x = view.y = view.z = view.w = 0.0f;
-    RR_instSetLodOffsets(&view);
+    lod_offsets.x = lod_offsets.y = lod_offsets.z = lod_offsets.w = 0.0f;
+    RR_instSetLodOffsets(&lod_offsets);
     g_race.time = 0.0f;
     g_countdown = 3;
     for (i = 0; i < g_racer_count; i++) {
@@ -819,6 +837,7 @@ void RR_raceStart(void) {
     } else {
         REPEAT_NEVER(s_pickup_spawns);
     }
+    // Ped Hunt: four more pedestrians at the finish.
     if (g_race_setup.mode == GAME_MODE_PED_HUNT) {
         ADD_EVENT(s_front_events, g_race.path_length - 400.0f, EVENT_KIND_CALL_F32, RR_propSpawn,
                   f = g_race.path_length);
@@ -829,13 +848,14 @@ void RR_raceStart(void) {
         ADD_EVENT(s_front_events, g_race.path_length - 400.0f, EVENT_KIND_CALL_F32, RR_propSpawn,
                   f = g_race.path_length);
     }
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < TRAFFIC_MAX; i++) {
         g_traffic_order[i] = NULL;
     }
     g_traffic_count = 0;
     g_police_car_count = 0;
     if (cars) {
-        s_police_car_share = g_race_setup.cops_per_km * 0.25f / (g_race_setup.traffic_per_km + g_race_setup.cops_per_km * 0.25f);
+        s_police_car_share =
+            g_race_setup.cops_per_km * 0.25f / (g_race_setup.traffic_per_km + g_race_setup.cops_per_km * 0.25f);
     }
     REPEAT(s_traffic_spawns, cars, 400.0f, RR_trafficSpawn, 200.0f, 350.0f);
     ADD_EVENT(g_time_events, 1.5f, EVENT_KIND_SET_S32, &g_countdown, i = -1);
@@ -843,25 +863,25 @@ void RR_raceStart(void) {
 
 // A state that goes on to the next one after 4 seconds.
 void RR_attractFinishEnter(void) {
-    Event *e;
-    Vec4f view;
+    Event *event;
+    Vec4f lod_offsets;
 
-    view.x = view.y = 5.0f;
-    view.z = view.w = 0.0f;
-    RR_instSetLodOffsets(&view);
+    lod_offsets.x = lod_offsets.y = 5.0f;
+    lod_offsets.z = lod_offsets.w = 0.0f;
+    RR_instSetLodOffsets(&lod_offsets);
     EVENTS_RESET();
     ADD_EVENT(g_time_events, 4.0f, EVENT_KIND_CALL_S32, RR_stateSetNext, i = g_state_links[g_state].next);
 }
 
 // The end of the race: stops the events and changes the cameras.
 void RR_raceFinish(void) {
-    Vec4f view;
+    Vec4f lod_offsets;
     s32 i;
 
     EVENTS_RESET();
-    view.x = view.y = 5.0f;
-    view.z = view.w = 0.0f;
-    RR_instSetLodOffsets(&view);
+    lod_offsets.x = lod_offsets.y = 5.0f;
+    lod_offsets.z = lod_offsets.w = 0.0f;
+    RR_instSetLodOffsets(&lod_offsets);
     if (g_race_setup.mode == GAME_MODE_COP) {
         g_racers[0].filter_controls = RR_racerNoControls;
     }
@@ -874,12 +894,12 @@ void RR_raceFinish(void) {
 
 // A state that goes on to the next one after 10 seconds.
 void RR_stateWait10Enter(void) {
-    Event *e;
-    Vec4f view;
+    Event *event;
+    Vec4f lod_offsets;
 
-    view.x = view.y = 5.0f;
-    view.z = view.w = 0.0f;
-    RR_instSetLodOffsets(&view);
+    lod_offsets.x = lod_offsets.y = 5.0f;
+    lod_offsets.z = lod_offsets.w = 0.0f;
+    RR_instSetLodOffsets(&lod_offsets);
     ADD_EVENT(g_time_events, 10.0f, EVENT_KIND_CALL_S32, RR_stateSetNext, i = g_state_links[g_state].next);
 }
 
@@ -890,12 +910,12 @@ void RR_trafficSort(void) {
     s32 j;
     s32 swaps;
     Traffic *car;
-    Traffic *a;
-    Traffic *b;
+    Traffic *first;
+    Traffic *second;
 
     g_police_car_count = 0;
     g_traffic_count = 0;
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < TRAFFIC_MAX; i++) {
         car = list[i];
         if (car != NULL) {
             if (car->kind == TRAFFIC_KIND_POLICE_CAR) {
@@ -913,13 +933,13 @@ void RR_trafficSort(void) {
     for (i = 0; swaps > 0 && i < g_traffic_count; i++) {
         swaps = 0;
         for (j = g_traffic_count - 2; j >= i; j--) {
-            a = list[j];
-            b = list[j + 1];
-            if (a->dist < b->dist) {
-                list[j + 1] = a;
-                a->index = j + 1;
-                list[j] = b;
-                b->index = j;
+            first = list[j];
+            second = list[j + 1];
+            if (first->dist < second->dist) {
+                list[j + 1] = first;
+                first->index = j + 1;
+                list[j] = second;
+                second->index = j;
                 swaps++;
             }
         }
@@ -930,28 +950,28 @@ void RR_trafficSort(void) {
 void RR_scoreSort(void) {
     s32 i;
     s32 j;
-    s32 n;
+    s32 count;
     s32 swaps;
-    Racer *r;
+    Racer *racer;
     s32 score;
 
-    n = g_racer_count;
+    count = g_racer_count;
     if (g_race.is_over) {
         return;
     }
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < count; i++) {
         g_score_order[i].score = g_score_order[i].racer->info->score;
     }
     swaps = 1;
-    for (i = 0; swaps > 0 && i < n - 1; i++) {
+    for (i = 0; swaps > 0 && i < count - 1; i++) {
         swaps = 0;
-        for (j = n - 2; j >= i; j--) {
+        for (j = count - 2; j >= i; j--) {
             if (g_score_order[j].score < g_score_order[j + 1].score) {
-                r = g_score_order[j + 1].racer;
+                racer = g_score_order[j + 1].racer;
                 score = g_score_order[j + 1].score;
                 g_score_order[j + 1].racer = g_score_order[j].racer;
                 g_score_order[j + 1].score = g_score_order[j].score;
-                g_score_order[j].racer = r;
+                g_score_order[j].racer = racer;
                 g_score_order[j].score = score;
                 swaps++;
             }
@@ -963,28 +983,29 @@ void RR_scoreSort(void) {
 void RR_raceTick(void) {
     char str[40];
     s32 cheaters;
-    s32 count;
+    s32 first_racers;
     Racer *racers = g_racers;
-    s32 n = g_racer_count;
+    s32 racer_count = g_racer_count;
     TrackPos *order = g_race_order;
     s32 i;
     s32 j;
-    s32 k;
+    s32 other;
     s32 swaps;
     s32 finished;
     s32 place;
     f32 dist;
     RacerInfo *info;
-    Racer *r;
+    Racer *racer;
 
-    count = RR_minI(4, n);
+    first_racers = RR_minI(MAX_PLAYERS, racer_count);
     RR_trafficSort();
     if (g_race.has_score) {
         RR_scoreSort();
     }
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < racer_count; i++) {
         order[i].dist = RR_racerInfoDist(order[i].racer->info);
     }
+    // The middle of the pack; those still in the race count twice.
     RR_vec3Zero(&g_pack_center);
     g_pack_center_weight = 0.0f;
     for (i = 0; i < g_racer_count; i++) {
@@ -999,21 +1020,23 @@ void RR_raceTick(void) {
             RR_vec3Scale(&g_pack_center, &g_pack_center, 1.0f / g_pack_center_weight);
         }
     }
+    // Sorts the racers, the first in front; those who have finished keep their place.
     swaps = 1;
-    for (i = 0; swaps > 0 && i < n - 1; i++) {
+    for (i = 0; swaps > 0 && i < racer_count - 1; i++) {
         swaps = 0;
-        for (j = n - 2; j >= i; j--) {
+        for (j = racer_count - 2; j >= i; j--) {
             if (order[j].dist < order[j + 1].dist && order[j].racer->info->finished == 0) {
-                r = order[j + 1].racer;
+                racer = order[j + 1].racer;
                 dist = order[j + 1].dist;
                 order[j + 1].racer = order[j].racer;
                 order[j + 1].dist = order[j].dist;
-                order[j].racer = r;
+                order[j].racer = racer;
                 order[j].dist = dist;
                 swaps++;
             }
         }
     }
+    // Events that are due, by the clock and by how far the racers are.
     g_time_events = RR_eventsRun(g_state_time, g_time_events);
     for (i = 0; i < g_racer_count; i++) {
         if (order[i].racer->info->is_cop == 0) {
@@ -1026,7 +1049,8 @@ void RR_raceTick(void) {
     RR_eventRepeat(&s_pedestrian_spawns, order[g_race.leader].dist);
     RR_eventRepeat(&s_traffic_spawns, order[g_race.leader].dist);
     RR_eventRepeat(&s_cop_spawns, order[g_race.leader].dist);
-    for (i = 0; i < 4; i++) {
+    // The arrows that show the players the way.
+    for (i = 0; i < MAX_PLAYERS; i++) {
         if (i >= g_racer_count) {
             break;
         }
@@ -1038,9 +1062,10 @@ void RR_raceTick(void) {
             }
         }
     }
+    // Everybody's place, neighbours and finish. Cheaters who have finished don't count for the others' places.
     finished = 0;
     cheaters = 0;
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < racer_count; i++) {
         if (order[i].racer->info->finished) {
             finished++;
             if (order[i].racer->events.count[RACER_EVENT_SHORTCUT_LARGE]) {
@@ -1051,7 +1076,7 @@ void RR_raceTick(void) {
     g_race.front = -1;
     g_race.leader = -1;
     g_race.mean_player = 0.0f;
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < racer_count; i++) {
         info = order[i].racer->info;
         if (info->finished || info->cop_finished) {
             continue;
@@ -1067,18 +1092,18 @@ void RR_raceTick(void) {
             g_race.mean_player += i;
         }
         if (i == 0) {
-            if (n > 1) {
+            if (racer_count > 1) {
                 info->behind_gap = order[1].dist - order[0].dist;
                 info->behind = order[1].racer;
                 info->nearest_gap = info->behind_gap;
                 info->nearest = info->behind;
             } else {
-                info->behind_gap = 3.40282347e+38f;
+                info->behind_gap = FLT_MAX;
                 info->behind = NULL;
-                info->nearest_gap = 3.40282347e+38f;
+                info->nearest_gap = FLT_MAX;
                 info->nearest = NULL;
             }
-        } else if (i == n - 1) {
+        } else if (i == racer_count - 1) {
             info->ahead_gap = order[i - 1].dist - order[i].dist;
             info->ahead = order[i - 1].racer;
             info->nearest_gap = info->ahead_gap;
@@ -1098,6 +1123,7 @@ void RR_raceTick(void) {
         }
         info->order = i;
         info->place = place;
+        // Over the finish line, or the race is over for all.
         if (info->racing) {
             finished++;
             if (g_race.is_over || (order[i].dist >= g_race.finish_dist && info->lap > g_race.laps)) {
@@ -1106,7 +1132,7 @@ void RR_raceTick(void) {
 
                 info->finished = 1;
                 info->racing = 0;
-                if (order[i].racer->bike->tumbling && place < 3) {
+                if (order[i].racer->bike->tumbling && place < QUALIFY_PLACES) {
                     RR_racerEventAdd(&order[i].racer->events, RACER_EVENT_DRAMATIC_FINISH, order[i].racer->name, place);
                 }
                 if (order[i].racer->view >= 0) {
@@ -1125,23 +1151,25 @@ void RR_raceTick(void) {
                 g_last_finish_time = g_clock;
                 g_race.racers_left--;
                 g_race.finished++;
-                info->pose = -1;
+                info->pose = FINISH_POSE_NONE;
                 if (g_player_count >= 2) {
                     if (g_race.finished == 1 || g_race.players_left == g_player_count - 1) {
-                        info->pose = 1;
+                        info->pose = FINISH_POSE_FRONT;
                     }
                 } else if (info->order < 2) {
-                    info->pose = RR_randI(2) + 1;
+                    info->pose = RR_randI(2) + FINISH_POSE_FRONT;
                 }
                 if (g_race.finished >= 2 && g_race.racers_left == 0) {
-                    info->pose = RR_randI(2) + 4;
-                    sprintf(s_finish_place_text[order[i].racer->id], "%s", g_place_names[13]);
+                    info->pose = RR_randI(2) + FINISH_POSE_LAST;
+                    sprintf(s_finish_place_text[order[i].racer->id], "%s", g_place_names[PLACE_NAME_LAST]);
                 } else {
                     if (g_race.racers_left == 1 && g_race.finished >= 6) {
-                        info->pose = RR_randI(2) + 4;
+                        info->pose = RR_randI(2) + FINISH_POSE_LAST;
                     }
                     sprintf(s_finish_place_text[order[i].racer->id], "%s", g_place_names[order[i].racer->info->place]);
                 }
+                // The time within the frame: t is how far past the line he is (at 100 units a second), at most the
+                // whole frame.
                 time = g_race.time;
                 t = (order[i].dist - g_race.finish_dist) * 0.01f;
                 if (i == 0) {
@@ -1177,27 +1205,29 @@ void RR_raceTick(void) {
     } else {
         g_race.mean_player = 0.0f;
     }
+    // Round and round without a finish: the leader is the first player who has a gap of more than CIRCUIT_GAP of the
+    // round to the next one, the front the last racer in the row ahead of him within that.
     if (g_race.has_finish == 0) {
         g_race.leader = 0;
-        for (i = 0; i < count; i++) {
-            k = (i + 1) % count;
-            dist = order[racers[k].info->order].dist - order[racers[i].info->order].dist;
+        for (i = 0; i < first_racers; i++) {
+            other = (i + 1) % first_racers;
+            dist = order[racers[other].info->order].dist - order[racers[i].info->order].dist;
             if (dist < 0.0f) {
                 dist += g_race.path_length;
             }
-            if (dist > g_race.path_length * 0.23f) {
+            if (dist > g_race.path_length * CIRCUIT_GAP) {
                 g_race.leader = racers[i].info->order;
                 break;
             }
         }
         for (i = 0; i < g_racer_count; i++) {
-            k = (g_race.leader + i) % g_racer_count;
-            dist = order[k].dist - order[g_race.leader].dist;
+            other = (g_race.leader + i) % g_racer_count;
+            dist = order[other].dist - order[g_race.leader].dist;
             if (dist < 0.0f) {
                 dist += g_race.path_length;
             }
-            if (dist < g_race.path_length * 0.23f) {
-                g_race.front = k;
+            if (dist < g_race.path_length * CIRCUIT_GAP) {
+                g_race.front = other;
             } else {
                 break;
             }
@@ -1209,6 +1239,7 @@ void RR_raceTick(void) {
     }
 }
 
+// The pause menu, the race's clock and, a while after the race is over, the next state.
 void RR_racePost(void) {
     g_menu_up = RR_pauseUpdate();
     if (g_paused == 0) {
@@ -1235,6 +1266,7 @@ void RR_racePost(void) {
     }
 }
 
+// The countdown: only the pause menu and its cameras.
 void RR_raceIntroPost(void) {
     g_menu_up = RR_pauseUpdate();
     if (g_pause_camera_adjust) {
@@ -1251,10 +1283,10 @@ void RR_raceIntroPost(void) {
 void RR_raceResultsDraw(void) {
     char str[40];
     s32 total;
-    s32 n = 0;
+    s32 shown = 0;
     s16 x = 72;
     s16 y = 36;
-    u8 a = 240;
+    u8 alpha = 240;
     s32 players = g_player_count;
     s32 i;
     u8 g;
@@ -1269,10 +1301,10 @@ void RR_raceResultsDraw(void) {
     // on entry as if n were unknown, and egcs only does that when n is set again on this path.
     if (total > 10) {
         total = 10;
-        n = i = 0;
+        shown = i = 0;
     }
     i = 0;
-    while (n < total - players) {
+    while (shown < total - players) {
         if (g_race_order[i].racer->is_cpu == 0) {
             players--;
             g = 100;
@@ -1284,28 +1316,28 @@ void RR_raceResultsDraw(void) {
         if (g_race_order[i].racer->info->finished) {
             if (g_race_order[i].racer->events.count[RACER_EVENT_SHORTCUT_LARGE]) {
                 sprintf(str, "Cheater   %s", g_race_order[i].racer->name);
-                n++;
+                shown++;
             } else {
-                sprintf(str, "%s   %s   %s", g_place_names[n], s_finish_time_text[g_race_order[i].racer->id],
+                sprintf(str, "%s   %s   %s", g_place_names[shown], s_finish_time_text[g_race_order[i].racer->id],
                         g_race_order[i].racer->name);
-                n++;
+                shown++;
             }
-            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, a, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
+            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, alpha, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
             y += 15;
         } else if (g_race_order[i].racer->info->busted) {
             sprintf(str, "Busted    %s", g_race_order[i].racer->name);
-            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, a, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
-            n++;
+            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, alpha, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
+            shown++;
             y += 15;
         } else if (g_race_order[i].racer->info->wrecked) {
             sprintf(str, "Wrecked   %s", g_race_order[i].racer->name);
-            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, a, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
-            n++;
+            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, alpha, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
+            shown++;
             y += 15;
         } else if (g_race_order[i].racer->info->racing) {
             sprintf(str, "Missing   %s", g_race_order[i].racer->name);
-            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, a, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
-            n++;
+            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, alpha, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
+            shown++;
             y += 15;
         }
         i++;
@@ -1321,15 +1353,15 @@ void RR_raceResultsDraw(void) {
                     sprintf(str, "%s   %s   %s", g_place_names[g_race_order[i].racer->info->place],
                             s_finish_time_text[g_race_order[i].racer->id], g_race_order[i].racer->name);
                 }
-                RR_textDrawEx(str, x * sx, y * sy, 255, g, b, a, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
+                RR_textDrawEx(str, x * sx, y * sy, 255, g, b, alpha, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
                 y += 15;
             } else if (g_race_order[i].racer->info->busted) {
                 sprintf(str, "Busted    %s", g_race_order[i].racer->name);
-                RR_textDrawEx(str, x * sx, y * sy, 255, g, b, a, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
+                RR_textDrawEx(str, x * sx, y * sy, 255, g, b, alpha, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
                 y += 15;
             } else if (g_race_order[i].racer->info->wrecked) {
                 sprintf(str, "Wrecked   %s", g_race_order[i].racer->name);
-                RR_textDrawEx(str, x * sx, y * sy, 255, g, b, a, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
+                RR_textDrawEx(str, x * sx, y * sy, 255, g, b, alpha, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
                 y += 15;
             }
         }
@@ -1340,10 +1372,10 @@ void RR_raceResultsDraw(void) {
 void RR_copResultsDraw(void) {
     char str[40];
     s32 total;
-    s32 n = 0;
+    s32 shown = 0;
     s16 x = 72;
     s16 y = 36;
-    u8 a = 240;
+    u8 alpha = 240;
     s32 i;
     s32 g;
     s32 b;
@@ -1356,28 +1388,28 @@ void RR_copResultsDraw(void) {
     if (total > 11) {
         total = 11;
     }
-    for (i = 0; n < total; i++) {
+    for (i = 0; shown < total; i++) {
         g = 255;
         b = 50;
         if (g_race_order[i].racer->info->finished) {
             sprintf(str, "Escaped   %s", g_race_order[i].racer->name);
-            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, a, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
-            n++;
+            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, alpha, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
+            shown++;
             y += 15;
         } else if (g_race_order[i].racer->info->busted) {
             sprintf(str, "Busted    %s", g_race_order[i].racer->name);
-            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, a, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
-            n++;
+            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, alpha, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
+            shown++;
             y += 15;
         } else if (g_race_order[i].racer->info->wrecked) {
             sprintf(str, "Busted    %s", g_race_order[i].racer->name);
-            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, a, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
-            n++;
+            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, alpha, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
+            shown++;
             y += 15;
         } else if (g_race_order[i].racer->info->racing) {
             sprintf(str, "Escaped   %s", g_race_order[i].racer->name);
-            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, a, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
-            n++;
+            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, alpha, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
+            shown++;
             y += 15;
         }
     }
@@ -1387,10 +1419,10 @@ void RR_copResultsDraw(void) {
 void RR_scoreResultsDraw(void) {
     char str[40];
     s32 total;
-    s32 n = 0;
+    s32 shown = 0;
     s16 x = 72;
     s16 y = 36;
-    u8 a = 240;
+    u8 alpha = 240;
     s32 players = g_player_count;
     s32 i;
     u8 g;
@@ -1404,7 +1436,7 @@ void RR_scoreResultsDraw(void) {
     if (total > 10) {
         total = 10;
     }
-    for (i = 0; n < total - players; i++) {
+    for (i = 0; shown < total - players; i++) {
         if (g_score_order[i].racer->is_cpu == 0) {
             players--;
             g = 100;
@@ -1413,27 +1445,29 @@ void RR_scoreResultsDraw(void) {
             g = 255;
             b = 50;
         }
-        sprintf(str, "%s   %ld   %s", g_place_names[n], g_score_order[i].score, g_score_order[i].racer->name);
-        RR_textDrawEx(str, x * sx, y * sy, 255, g, b, a, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
+        sprintf(str, "%s   %ld   %s", g_place_names[shown], g_score_order[i].score, g_score_order[i].racer->name);
+        RR_textDrawEx(str, x * sx, y * sy, 255, g, b, alpha, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
         y += 15;
-        n++;
+        shown++;
     }
     g = 100;
     b = 0;
     for (; i < g_racer_count; i++) {
         if (g_score_order[i].racer->is_cpu == 0) {
-            if (n == total - 1) {
+            if (shown == total - 1) {
                 sprintf(str, "Lame   %ld   %s", g_score_order[i].score, g_score_order[i].racer->name);
             } else {
-                sprintf(str, "%s   %ld   %s", g_place_names[n], g_score_order[i].score, g_score_order[i].racer->name);
+                sprintf(str, "%s   %ld   %s", g_place_names[shown], g_score_order[i].score,
+                        g_score_order[i].racer->name);
             }
-            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, a, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
+            RR_textDrawEx(str, x * sx, y * sy, 255, g, b, alpha, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
             y += 15;
-            n++;
+            shown++;
         }
     }
 }
 
+// The results after the finish, until A or Start is pressed.
 void RR_raceResultsPost(void) {
     if (g_menu_up == 0) {
         if (g_race.has_score) {
@@ -1452,29 +1486,29 @@ void RR_raceResultsPost(void) {
     }
 }
 
-// The racer event a (and b, if not 0) happened to most often, and the next one after him.
+// The racer whose count of an event (and of event_2, if not 0) is the highest, and the next one after him.
 // Returns how often; -1: nobody.
-s32 RR_statTop(s32 a, s32 b, s32 *who, s32 *second, s32 *second_who) {
+s32 RR_statTop(s32 event, s32 event_2, s32 *who, s32 *second, s32 *second_who) {
     s32 i;
-    s32 n;
+    s32 count;
     s32 best = 0;
 
     *who = -1;
     *second = 0;
     *second_who = -1;
     for (i = 0; i < g_racer_count; i++) {
-        if (b) {
-            n = g_racers[i].events.count[a] + g_racers[i].events.count[b];
+        if (event_2) {
+            count = g_racers[i].events.count[event] + g_racers[i].events.count[event_2];
         } else {
-            n = g_racers[i].events.count[a];
+            count = g_racers[i].events.count[event];
         }
-        if (n > best) {
+        if (count > best) {
             *second = best;
             *second_who = *who;
-            best = n;
+            best = count;
             *who = i;
-        } else if (n > *second) {
-            *second = n;
+        } else if (count > *second) {
+            *second = count;
             *second_who = i;
         }
     }
@@ -1491,7 +1525,7 @@ s32 RR_statLineHidden(s32 line) {
 
 // 1 the first time a line is shown.
 s32 RR_statLineIsNew(s32 line) {
-    if (line >= 20) {
+    if (line >= STAT_LINES) {
         return 0;
     }
     if (s_stat_line_shown[line] == 0) {
@@ -1501,23 +1535,25 @@ s32 RR_statLineIsNew(s32 line) {
     return 0;
 }
 
+// All lines of the statistics are new again.
 void RR_statLinesReset(void) {
     s32 i;
 
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < STAT_LINES; i++) {
         s_stat_line_shown[i] = 0;
     }
 }
 
-#define DRAW_STAT_LINE(str, font)                                                                  \
-    RR_textDrawEx(str, *x, *y, g_menu_text_color[0], g_menu_text_color[1], g_menu_text_color[2], g_menu_text_color[3], 0, 0, 0, 0, \
-                  font, 0, 1, g_stat_text_scale);                                                  \
+// A line of the statistics; *y goes on to the next one.
+#define DRAW_STAT_LINE(str, font)                                                                \
+    RR_textDrawEx(str, *x, *y, g_menu_text_color[0], g_menu_text_color[1], g_menu_text_color[2], \
+                  g_menu_text_color[3], 0, 0, 0, 0, font, 0, 1, g_stat_text_scale);              \
     *y += g_stat_text_scale * 24.0f * sy
 
 // Statistics of the mode where the player is a cop.
 void RR_statsCopDraw(f32 *x, f32 *y, s32 *line) {
     char str[60];
-    s32 n;
+    s32 count;
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
 
@@ -1525,19 +1561,19 @@ void RR_statsCopDraw(f32 *x, f32 *y, s32 *line) {
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = g_race.busted + g_race.wrecked;
-    if (n > 0) {
+    count = g_race.busted + g_race.wrecked;
+    if (count > 0) {
         (*line)++;
-        sprintf(str, "Perps busted: %ld", n);
+        sprintf(str, "Perps busted: %ld", count);
         DRAW_STAT_LINE(str, FONT_LARGE);
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = g_racers[0].info->score;
+    count = g_racers[0].info->score;
     (*line)++;
-    if (n > 0) {
-        sprintf(str, "You got %ld of them!", n);
+    if (count > 0) {
+        sprintf(str, "You got %ld of them!", count);
     } else {
         sprintf(str, "You did not get any of them.");
     }
@@ -1545,13 +1581,13 @@ void RR_statsCopDraw(f32 *x, f32 *y, s32 *line) {
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = g_race.finished + g_race.racers_left;
-    if (n > 0) {
+    count = g_race.finished + g_race.racers_left;
+    if (count > 0) {
         (*line)++;
-        sprintf(str, "Suspects at large: %ld", n);
+        sprintf(str, "Suspects at large: %ld", count);
         DRAW_STAT_LINE(str, FONT_SMALL_2);
     }
-    if (n == 0) {
+    if (count == 0) {
         (*line)++;
         sprintf(str, "You have laid down the law!");
         DRAW_STAT_LINE(str, FONT_SMALL_2);
@@ -1564,7 +1600,7 @@ void RR_statsMultiDraw(f32 *x, f32 *y, s32 *line) {
     s32 who;
     s32 second;
     s32 second_who;
-    s32 n;
+    s32 count;
     s32 total = 0;
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -1573,67 +1609,67 @@ void RR_statsMultiDraw(f32 *x, f32 *y, s32 *line) {
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = RR_statTop(RACER_EVENT_HIT, 0, &who, &second, &second_who);
-    if (n > 0 && who < g_player_count) {
+    count = RR_statTop(RACER_EVENT_HIT, 0, &who, &second, &second_who);
+    if (count > 0 && who < g_player_count) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatBatteries();
         }
-        total += n;
-        sprintf(str, "Batteries: %ld by %s", n, g_racers[who].name);
+        total += count;
+        sprintf(str, "Batteries: %ld by %s", count, g_racers[who].name);
         DRAW_STAT_LINE(str, FONT_LARGE);
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = RR_statTop(RACER_EVENT_CRASHED_OTHER, RACER_EVENT_KO, &who, &second, &second_who);
-    if (n > 0 && who < g_player_count) {
+    count = RR_statTop(RACER_EVENT_CRASHED_OTHER, RACER_EVENT_KO, &who, &second, &second_who);
+    if (count > 0 && who < g_player_count) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatAccidents();
         }
-        sprintf(str, "Accidents caused: %ld by %s", n, g_racers[who].name);
+        sprintf(str, "Accidents caused: %ld by %s", count, g_racers[who].name);
         DRAW_STAT_LINE(str, FONT_LARGE);
-        total += n;
+        total += count;
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = RR_statTop(RACER_EVENT_PED_HIT, RACER_EVENT_PED_RUN_OVER, &who, &second, &second_who);
-    if (n > 0 && who < g_player_count) {
+    count = RR_statTop(RACER_EVENT_PED_HIT, RACER_EVENT_PED_RUN_OVER, &who, &second, &second_who);
+    if (count > 0 && who < g_player_count) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatHitAndRuns();
         }
-        sprintf(str, "Hit and runs: %ld by %s", n, g_racers[who].name);
+        sprintf(str, "Hit and runs: %ld by %s", count, g_racers[who].name);
         DRAW_STAT_LINE(str, FONT_LARGE);
-        total += n;
+        total += count;
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = RR_statTop(RACER_EVENT_HIT_BY_COP, 0, &who, &second, &second_who);
-    if (n > 0 && who < g_player_count) {
+    count = RR_statTop(RACER_EVENT_HIT_BY_COP, 0, &who, &second, &second_who);
+    if (count > 0 && who < g_player_count) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatResisted();
         }
-        sprintf(str, "Resisted arrest: %ld by %s", n, g_racers[who].name);
+        sprintf(str, "Resisted arrest: %ld by %s", count, g_racers[who].name);
         DRAW_STAT_LINE(str, FONT_LARGE);
-        total += n;
+        total += count;
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = RR_statTop(RACER_EVENT_HIT_COP, 0, &who, &second, &second_who);
-    if (n > 0 && who < g_player_count) {
+    count = RR_statTop(RACER_EVENT_HIT_COP, 0, &who, &second, &second_who);
+    if (count > 0 && who < g_player_count) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatAssaulted();
         }
-        sprintf(str, "Assaulted officer: %ld by %s", n, g_racers[who].name);
+        sprintf(str, "Assaulted officer: %ld by %s", count, g_racers[who].name);
         DRAW_STAT_LINE(str, FONT_LARGE);
-        total += n;
+        total += count;
     }
     if (total == 0) {
         (*line)++;
@@ -1645,7 +1681,7 @@ void RR_statsMultiDraw(f32 *x, f32 *y, s32 *line) {
 // Statistics of a race with one player.
 void RR_statsSoloDraw(f32 *x, f32 *y, s32 *line) {
     char str[60];
-    s32 n;
+    s32 count;
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
 
@@ -1653,63 +1689,63 @@ void RR_statsSoloDraw(f32 *x, f32 *y, s32 *line) {
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = g_racers[0].events.count[RACER_EVENT_HIT];
-    if (n > 0) {
+    count = g_racers[0].events.count[RACER_EVENT_HIT];
+    if (count > 0) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatBatteries();
         }
-        sprintf(str, "Batteries: %ld", n);
+        sprintf(str, "Batteries: %ld", count);
         DRAW_STAT_LINE(str, FONT_LARGE);
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = g_racers[0].events.count[RACER_EVENT_CRASHED_OTHER];
-    n += g_racers[0].events.count[RACER_EVENT_KO];
-    if (n > 0) {
+    count = g_racers[0].events.count[RACER_EVENT_CRASHED_OTHER];
+    count += g_racers[0].events.count[RACER_EVENT_KO];
+    if (count > 0) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatAccidents();
         }
-        sprintf(str, "Accidents caused: %ld", n);
+        sprintf(str, "Accidents caused: %ld", count);
         DRAW_STAT_LINE(str, FONT_LARGE);
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = g_racers[0].events.count[RACER_EVENT_PED_HIT];
-    n += g_racers[0].events.count[RACER_EVENT_PED_RUN_OVER];
-    if (n > 0) {
+    count = g_racers[0].events.count[RACER_EVENT_PED_HIT];
+    count += g_racers[0].events.count[RACER_EVENT_PED_RUN_OVER];
+    if (count > 0) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatHitAndRuns();
         }
-        sprintf(str, "Hit and runs: %ld", n);
+        sprintf(str, "Hit and runs: %ld", count);
         DRAW_STAT_LINE(str, FONT_LARGE);
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = g_racers[0].events.count[RACER_EVENT_HIT_BY_COP];
-    if (n > 0) {
+    count = g_racers[0].events.count[RACER_EVENT_HIT_BY_COP];
+    if (count > 0) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatResisted();
         }
-        sprintf(str, "Resisted arrest: %ld", n);
+        sprintf(str, "Resisted arrest: %ld", count);
         DRAW_STAT_LINE(str, FONT_LARGE);
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = g_racers[0].events.count[RACER_EVENT_HIT_COP];
-    if (n > 0) {
+    count = g_racers[0].events.count[RACER_EVENT_HIT_COP];
+    if (count > 0) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatAssaulted();
         }
-        sprintf(str, "Assaulted officer: %ld", n);
+        sprintf(str, "Assaulted officer: %ld", count);
         DRAW_STAT_LINE(str, FONT_LARGE);
     }
 }
@@ -1720,118 +1756,118 @@ void RR_statsAwardsDraw(f32 *x, f32 *y, s32 *line) {
     s32 who;
     s32 second;
     s32 second_who;
-    s32 n;
+    s32 count;
     char *end;
     f32 sy = g_screen_height / 240.0f;
 
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = RR_statTop(RACER_EVENT_KO_COP, RACER_EVENT_CRASHED_COP, &who, &second, &second_who);
-    if (n > 0 && who < g_player_count && *y < sy * 200.0f) {
+    count = RR_statTop(RACER_EVENT_KO_COP, RACER_EVENT_CRASHED_COP, &who, &second, &second_who);
+    if (count > 0 && who < g_player_count && *y < sy * 200.0f) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatMostWanted();
         }
-        if (n == 1) {
+        if (count == 1) {
             end = s_stat_end_one;
         } else {
             end = s_stat_end_many;
         }
         if (g_player_count >= 2) {
-            sprintf(str, "Most wanted: %s. Crashed %ld cop%s", g_racers[who].name, n, end);
+            sprintf(str, "Most wanted: %s. Crashed %ld cop%s", g_racers[who].name, count, end);
         } else {
-            sprintf(str, "Most wanted: Crashed %ld cop%s", n, end);
+            sprintf(str, "Most wanted: Crashed %ld cop%s", count, end);
         }
         DRAW_STAT_LINE(str, FONT_LARGE);
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = RR_statTop(RACER_EVENT_WAS_HIT, 0, &who, &second, &second_who);
-    if (n > 1 && who < g_player_count && *y < sy * 200.0f) {
+    count = RR_statTop(RACER_EVENT_WAS_HIT, 0, &who, &second, &second_who);
+    if (count > 1 && who < g_player_count && *y < sy * 200.0f) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatPunchingBag();
         }
         if (g_player_count >= 2) {
-            sprintf(str, "Punching bag: %s. Hit %ld times!", g_racers[who].name, n);
+            sprintf(str, "Punching bag: %s. Hit %ld times!", g_racers[who].name, count);
         } else {
-            sprintf(str, "Punching bag: Hit %ld times!", n);
+            sprintf(str, "Punching bag: Hit %ld times!", count);
         }
         DRAW_STAT_LINE(str, FONT_LARGE);
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = RR_statTop(RACER_EVENT_STOLE_WEAPON, 0, &who, &second, &second_who);
-    if (n > 0 && who < g_player_count && *y < sy * 200.0f) {
+    count = RR_statTop(RACER_EVENT_STOLE_WEAPON, 0, &who, &second, &second_who);
+    if (count > 0 && who < g_player_count && *y < sy * 200.0f) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatWeapons();
         }
-        if (n == 1) {
+        if (count == 1) {
             end = s_stat_end_one;
         } else {
             end = s_stat_end_many;
         }
         if (g_player_count >= 2) {
-            sprintf(str, "Master thief: %s. Stole %ld weapon%s", g_racers[who].name, n, end);
+            sprintf(str, "Master thief: %s. Stole %ld weapon%s", g_racers[who].name, count, end);
         } else {
-            sprintf(str, "Master thief: Stole %ld weapon%s", n, end);
+            sprintf(str, "Master thief: Stole %ld weapon%s", count, end);
         }
         DRAW_STAT_LINE(str, FONT_LARGE);
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = RR_statTop(RACER_EVENT_HIT_VEHICLE, 0, &who, &second, &second_who);
-    if (n > 1 && who < g_player_count && *y < sy * 200.0f) {
+    count = RR_statTop(RACER_EVENT_HIT_VEHICLE, 0, &who, &second, &second_who);
+    if (count > 1 && who < g_player_count && *y < sy * 200.0f) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatCageRattler();
         }
         if (g_player_count >= 2) {
-            sprintf(str, "Cage rattler: %s. Damaged %ld cars!", g_racers[who].name, n);
+            sprintf(str, "Cage rattler: %s. Damaged %ld cars!", g_racers[who].name, count);
         } else {
-            sprintf(str, "Cage rattler: Damaged %ld cars!", n);
+            sprintf(str, "Cage rattler: Damaged %ld cars!", count);
         }
         DRAW_STAT_LINE(str, FONT_LARGE);
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = RR_statTop(RACER_EVENT_LOST_WEAPON, 0, &who, &second, &second_who);
-    if (n > 0 && who < g_player_count && *y < sy * 200.0f) {
+    count = RR_statTop(RACER_EVENT_LOST_WEAPON, 0, &who, &second, &second_who);
+    if (count > 0 && who < g_player_count && *y < sy * 200.0f) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatWeapons();
         }
-        if (n == 1) {
+        if (count == 1) {
             end = s_stat_end_one;
         } else {
             end = s_stat_end_many;
         }
         if (g_player_count >= 2) {
-            sprintf(str, "Butterfingers: %s. Lost %ld weapon%s", g_racers[who].name, n, end);
+            sprintf(str, "Butterfingers: %s. Lost %ld weapon%s", g_racers[who].name, count, end);
         } else {
-            sprintf(str, "Butterfingers: Lost %ld weapon%s", n, end);
+            sprintf(str, "Butterfingers: Lost %ld weapon%s", count, end);
         }
         DRAW_STAT_LINE(str, FONT_LARGE);
     }
     if (RR_statLineHidden(*line)) {
         return;
     }
-    n = RR_statTop(RACER_EVENT_STUNNED, 0, &who, &second, &second_who);
-    if (n > 1 && who < g_player_count && *y < sy * 200.0f) {
+    count = RR_statTop(RACER_EVENT_STUNNED, 0, &who, &second, &second_who);
+    if (count > 1 && who < g_player_count && *y < sy * 200.0f) {
         (*line)++;
         if (RR_statLineIsNew(*line)) {
             RR_sfxStatLightningRod();
         }
         if (g_player_count >= 2) {
-            sprintf(str, "Lightning rod: %s. Shocked %ld times!", g_racers[who].name, n);
+            sprintf(str, "Lightning rod: %s. Shocked %ld times!", g_racers[who].name, count);
         } else {
-            sprintf(str, "Lightning rod: Shocked %ld times!", n);
+            sprintf(str, "Lightning rod: Shocked %ld times!", count);
         }
         DRAW_STAT_LINE(str, FONT_LARGE);
     }
@@ -1876,11 +1912,13 @@ void RR_statsPost(void) {
     }
 }
 
+// A single race ended with the bike wrecked.
 void RR_wreckedCardEnter(void) {
     RR_screenReset();
     RR_sfxWrecked();
 }
 
+// A single race ended with the player busted; picks a cop if none has done it.
 void RR_bustedCardEnter(void) {
     RR_screenReset();
     if (g_cop_picture == COP_PICTURE_NONE) {
@@ -1889,9 +1927,11 @@ void RR_bustedCardEnter(void) {
     RR_sfxBusted(g_cop_picture);
 }
 
+// Empty hook of GAME_STATE_WRECKED_CARD.
 void RR_wreckedCardPost(void) {
 }
 
+// Empty hook of GAME_STATE_BUSTED_CARD.
 void RR_bustedCardPost(void) {
 }
 
@@ -1899,21 +1939,24 @@ void RR_bustedCardPost(void) {
 s32 RR_attractNextTrack(s32 track) {
     g_attract_camera = (g_attract_camera + 1) % 2;
     track++;
-    if (track >= 38) {
+    if (track >= LEVEL_TRACKS) {
         track = 0;
     }
     return track;
 }
 
+// Loads the attract mode's next race.
 void RR_attractLoadEnter(void) {
     g_attract_race_type = g_track_index % 4 + PROFILE_TYPE_LEVEL_1;
     g_track_index = g_race_track = RR_attractNextTrack(g_track_index);
     RR_raceLoadEnter();
 }
 
+// Empty hook of GAME_STATE_ATTRACT_FINISH.
 void RR_attractFinishExit(void) {
 }
 
+// The attract mode's race: "Press Start". Start leads to the main menu, any other button to the other camera.
 void RR_attractRacePost(void) {
     RR_colorPulse(g_pulse_yellow, g_pulse_grey);
     g_press_start_shown = g_cheats[CHEAT_NO_PRESS_START] == 0;
@@ -1933,13 +1976,14 @@ void RR_attractRacePost(void) {
     }
     if (g_state_time > 500.0f || (g_menu_buttons[0] & CONTROLLER_BUTTON_START)) {
         RR_stateRequest(GAME_STATE_MAIN_MENU);
-        g_menu_cursor = 2;
+        g_menu_cursor = MAIN_MENU_BIG_GAME;
     } else if (g_menu_buttons[0]) {
         g_attract_camera = (g_attract_camera + 1) % 2;
         g_camera_mode[0] = g_attract_camera_modes[g_attract_camera];
     }
 }
 
+// "Press Start" on the title screen; also runs in the attract mode's countdown and finish.
 void RR_titlePost(void) {
     if (g_title_frames && g_intro_skip == 0) {
         if (!(g_cont_pattern & 1)) {
@@ -1949,17 +1993,18 @@ void RR_titlePost(void) {
             RR_textDraw("Press Start", 115.0f, 200.0f, g_pulse_color, FONT_SMALL_2, 1.0f);
             if (g_state_time > 500.0f || (g_menu_buttons[0] & CONTROLLER_BUTTON_START)) {
                 RR_stateRequest(GAME_STATE_MAIN_MENU);
-                g_menu_cursor = 2;
+                g_menu_cursor = MAIN_MENU_BIG_GAME;
             }
         }
     }
 }
 
+// Sets up the attract mode's race: only computer riders.
 void RR_attractRaceEnter(void) {
     s32 i;
 
     g_pickup_extra = 0;
-    g_controller_mask = 15;
+    g_controller_mask = CONTROLLERS_ALL;
     g_pickup_max += g_pickup_extra;   // inferred: the ROM loads g_pickup_max here and does nothing with it
     g_player_count = 0;
     if (g_noncop_count + g_cop_count > g_bike_pool_size) {
@@ -1972,7 +2017,7 @@ void RR_attractRaceEnter(void) {
     g_race_setup.level = LEVEL_1;
     g_race_setup.mode = GAME_MODE_THRASH;
     g_race_setup.track = g_race_track;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < RACE_PRIZES; i++) {
         g_race_setup.prize[i] = 0;
     }
     g_race_setup.type = g_attract_race_type;
@@ -1985,7 +2030,7 @@ void RR_attractRaceEnter(void) {
     g_race_setup.count[2] = 0;
     g_race_setup.count[3] = 0;
     g_race_setup.count[7] = 0;
-    g_race_setup.count[6] = g_cop_count;
+    g_race_setup.count[RACE_GROUP_COPS] = g_cop_count;
     g_racers[0].gang = GANG_THRASHERS;
     RR_raceGridSetup();
 }

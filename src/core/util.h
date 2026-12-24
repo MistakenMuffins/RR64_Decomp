@@ -15,7 +15,7 @@ f32 RR_outsideRange(f32 x, f32 lo, f32 hi);     // how far x is outside lo .. hi
 f32 RR_approxHypot(f32 a, f32 b);
 void RR_swapF(f32 *a, f32 *b);
 s32 RR_strCopy(char *dst, char *src);           // returns the length
-char *RR_strCopyN(char *dst, char *src, s32 n);
+char *RR_strCopyN(char *dst, char *src, s32 max_length);
 void RR_randSeed(u32 seed);
 f32 RR_randF(f32 max);                          // 0 .. max
 f32 RR_rand01(void);

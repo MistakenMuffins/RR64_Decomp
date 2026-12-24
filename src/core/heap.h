@@ -11,12 +11,14 @@ typedef struct HeapBlock {
     u8 pad;         // bytes between the header and the aligned payload
 } HeapBlock;
 
+#define HEAP_MAX 16     // heaps there is room for (HEAP_ numbers)
 #define HEADER_SIZE ((s32)sizeof(HeapBlock))
 #define BLOCK_NEXT(b) ((HeapBlock *)((u8 *)(b) + ((b)->size + HEADER_SIZE) + (b)->pad))
 
-extern HeapBlock *g_heap_base[16];
-extern s32 g_heap_size[16];
+extern HeapBlock *g_heap_base[HEAP_MAX];
+extern s32 g_heap_size[HEAP_MAX];
 
+// heap: HEAP_ number. Allocating never fails: when nothing is large enough it doesn't return.
 void RR_heapResetAll(void);
 void RR_heapInit(s32 heap, HeapBlock *base, s32 size, s32 align);
 void *RR_heapAlloc(s32 heap, u32 size);

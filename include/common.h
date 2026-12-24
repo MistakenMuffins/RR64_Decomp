@@ -45,6 +45,9 @@ typedef struct Vtx {
 } Vtx;
 
 #define PI 3.14159265f
+#define FLT_MAX 3.4028235e38f   // the largest f32
+
+#define ARRAY_COUNT(array) ((s32)(sizeof(array) / sizeof((array)[0])))
 
 #define fabsf(x) ((f32)__builtin_fabs(x))  // gives abs.s
 

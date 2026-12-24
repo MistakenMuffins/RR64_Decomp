@@ -16,7 +16,8 @@ typedef struct FontGlyph {
     s8 sheet;               // large font: which image
 } FontGlyph; // 0xC
 
-#define GLYPH_TAB 'c'       // what a tab becomes
+#define GLYPH_FIRST_CHAR 0x1F   // the character of glyph 0
+#define GLYPH_TAB 'c'           // what a tab becomes
 
 // The glyphs of each font, from character 0x1F on; the drawing turns small letters into capitals first.
 // This one ends after the digits.
@@ -224,20 +225,20 @@ static s32 s_font_loaded = FONT_SMALL;  // font in texture memory (FONT_...), -1
 
 // Render state for text.
 static Gfx s_text_setup_dl[] = {
-    {0xE7000000, 0x00000000},       // gsDPPipeSync()
-    {0xD7000002, 0x80008000},       // gsSPTexture(0x8000, 0x8000, 0, G_TX_RENDERTILE, G_ON)
-    {0xE3000A01, 0x00000000},       // gsDPSetCycleType(G_CYC_1CYCLE)
-    {0xE3000C00, 0x00000000},       // gsDPSetTexturePersp(G_TP_NONE)
-    {0xE3001001, 0x00000000},       // gsDPSetTextureLUT(G_TT_NONE)
-    {0xE3000F00, 0x00000000},       // gsDPSetTextureLOD(G_TL_TILE)
-    {0xE2001E01, 0x00000001},       // gsDPSetAlphaCompare(G_AC_THRESHOLD)
-    {0xE3001201, 0x00002000},       // gsDPSetTextureFilter(G_TF_BILERP)
-    {0xE200001C, 0x00504240},       // gsDPSetRenderMode(G_RM_XLU_SURF, G_RM_XLU_SURF2)
-    {0xE2001D00, 0x00000004},       // gsDPSetDepthSource(G_ZS_PRIM)
-    {0xFCFFB3FF, 0xFF65FEFF},       // gsDPSetCombine, as RR_textDrawString's for the letters
-    {0xFA000000, 0xFFFFFFFF},       // gsDPSetPrimColor(0, 0, 255, 255, 255, 255)
-    {0xF9000000, 0xFFFFFF00},       // gsDPSetBlendColor(255, 255, 255, 0)
-    {0xDF000000, 0x00000000},       // gsSPEndDisplayList()
+    gsDPPipeSync(),
+    gsSPTexture(0x8000, 0x8000, G_ON),
+    gsDPSetCycleType(G_CYC_1CYCLE),
+    gsDPSetTexturePersp(G_TP_NONE),
+    gsDPSetTextureLUT(G_TT_NONE),
+    gsDPSetTextureLOD(G_TL_TILE),
+    gsDPSetAlphaCompare(G_AC_THRESHOLD),
+    gsDPSetTextureFilter(G_TF_BILERP),
+    gsDPSetRenderMode(G_RM_XLU_SURF, G_RM_XLU_SURF2),
+    gsDPSetDepthSource(G_ZS_PRIM),
+    gsDPSetCombineMode(CC_TEXT, CC_TEXT),
+    gsDPSetPrimColor(255, 255, 255, 255),
+    gsDPSetBlendColor(255, 255, 255, 0),
+    gsSPEndDisplayList(),
 };
 
 static s32 s_font_sheet = -1;           // the large font's image that is loaded
@@ -263,7 +264,7 @@ void RR_fontLoadSmall(void) {
     tex = &g_font_image_small->tex;
     pixels = g_font_image_small->tex.texels;
     gfx = g_gfx_head;
-    gDPLoadTextureMask4(gfx++, pixels, 4, tex->width, tex->height, 7, 6);
+    gDPLoadTextureMask4(gfx++, pixels, G_IM_FMT_I, tex->width, tex->height, 7, 6);
     g_gfx_head = gfx;
 }
 
@@ -291,18 +292,18 @@ void RR_fontSelect(s8 font, s8 sheet, FontGlyph **glyphs, s16 *cell_w, s16 *cell
         *cell_h = 20;
         *glyphs = s_font_glyphs_large;
         switch (sheet) {
-            case 0:
-                tex = &g_font_image_large->tex;
-                pixels = g_font_image_large->tex.texels;
-                break;
-            case 1:
-                tex = &g_font_image_large_2->tex;
-                pixels = g_font_image_large_2->tex.texels;
-                break;
-            case 2:
-                tex = &g_font_image_large_3->tex;
-                pixels = g_font_image_large_3->tex.texels;
-                break;
+        case 0:
+            tex = &g_font_image_large->tex;
+            pixels = g_font_image_large->tex.texels;
+            break;
+        case 1:
+            tex = &g_font_image_large_2->tex;
+            pixels = g_font_image_large_2->tex.texels;
+            break;
+        case 2:
+            tex = &g_font_image_large_3->tex;
+            pixels = g_font_image_large_3->tex.texels;
+            break;
         }
         if (sheet != s_font_sheet) {
             s_font_sheet = sheet;
@@ -311,10 +312,11 @@ void RR_fontSelect(s8 font, s8 sheet, FontGlyph **glyphs, s16 *cell_w, s16 *cell
     }
     if (font != s_font_loaded) {
         s_font_loaded = font;
-        gDPLoadTextureMask4(g_gfx_head++, pixels, 4, tex->width, tex->height, 7, 6);
+        gDPLoadTextureMask4(g_gfx_head++, pixels, G_IM_FMT_I, tex->width, tex->height, 7, 6);
     }
 }
 
+// Of the letters, and the shadow's alpha.
 void RR_textSetColor(s16 r, s16 g, s16 b, s16 a) {
     s_text_color = r;
     s_text_color_g = g;
@@ -330,74 +332,75 @@ void RR_textSetBoxColor(s16 r, s16 g, s16 b, s16 a) {
 }
 
 // Draws one character as a texture rectangle, centred in its cell. x and y in pixels.
-void RR_fontDrawGlyph(s32 id, f32 x, f32 y, f32 scale, FontGlyph *glyphs, s16 cell_w, s16 cell_h) {
-    u32 step = 1024.0f / scale;
+void RR_fontDrawGlyph(s32 glyph, f32 x, f32 y, f32 scale, FontGlyph *glyphs, s16 cell_w, s16 cell_h) {
+    u32 step = 1024.0f / scale;     // texels per pixel, 1024 is one
     u32 h = 256;
-    u32 w = cell_w * 0.125f * h;
+    u32 w = cell_w * 0.125f * h;    // the cell in 1/32 texels, as s and t
     s32 s, t;
     s32 x0, y0, x1, y1;
 
     h = h * (cell_h * 0.125f);
-    x += (glyphs[id].width - cell_w) * scale;
-    s = w * glyphs[id].col;
-    t = h * glyphs[id].row;
+    x += (glyphs[glyph].width - cell_w) * scale;
+    s = w * glyphs[glyph].col;
+    t = h * glyphs[glyph].row;
     x0 = x * 4.0f;
-    y0 = (y + glyphs[id].y * scale) * 4.0f;
+    y0 = (y + glyphs[glyph].y * scale) * 4.0f;
     x1 = (x + cell_w * scale) * 4.0f;
-    y1 = (y + (cell_h + glyphs[id].y) * scale) * 4.0f;
+    y1 = (y + (cell_h + glyphs[glyph].y) * scale) * 4.0f;
     gSPScisTextureRectangle(g_gfx_head++, x0, y0, x1, y1, s, t, step, step);
 }
 
-// Draws a string. It is changed: letters become glyph numbers.
+// Draws a string. It is changed: its characters become glyph numbers.
 void RR_textDrawString(u8 *str, s16 font, f32 x, f32 y, f32 scale, u16 box, u16 shadow) {
     FontGlyph *glyphs = s_font_glyphs_small;
     s16 cell_w = 12;
     s16 cell_h = 12;
     f32 width = 0.0f;
-    u8 *p = str;
-    s32 tab = 0;
-    s32 n = 0;
+    u8 *c = str;
+    s32 tab_digits = 0;
+    s32 digits = 0;
 
     if (g_screen_height > 300) {
         scale *= s_text_scale_tall_screen;
     } else if (g_screen_height < 200) {
         scale *= s_text_scale_short_screen;
     }
+    // Glyph numbers instead of characters. Counts the digits (and minus signs) before the last tab.
     for (;;) {
-        if (*p >= 'a' && *p <= 'z') {
-            *p -= 0x20;
+        if (*c >= 'a' && *c <= 'z') {
+            *c -= 'a' - 'A';
         }
-        if (*p >= '0' && *p <= '9') {
-            n++;
+        if (*c >= '0' && *c <= '9') {
+            digits++;
         }
-        if (*p == '-') {
-            n++;
+        if (*c == '-') {
+            digits++;
         }
-        if (*p == 0) {
+        if (*c == 0) {
             break;
         }
-        if (*p != '\t') {
-            *p -= 0x1F;
+        if (*c != '\t') {
+            *c -= GLYPH_FIRST_CHAR;
         } else {
-            *p = GLYPH_TAB;
-            tab = n;
+            *c = GLYPH_TAB;
+            tab_digits = digits;
         }
-        p++;
+        c++;
     }
-    p = str;
+    c = str;
     RR_fontSelect(font, 0, &glyphs, &cell_w, &cell_h);
     // The box behind the string.
     if (box) {
         s32 x0, y0, x1, y1;
 
-        for (; *p != 0; p++) {
-            if (*p != GLYPH_TAB) {
-                width += glyphs[*p].width * scale;
+        for (; *c != 0; c++) {
+            if (*c != GLYPH_TAB) {
+                width += glyphs[*c].width * scale;
             } else {
-                f32 w = tab * 10.0f * scale;
+                f32 tab_width = tab_digits * 10.0f * scale;
 
-                if (width < w) {
-                    width = w;
+                if (width < tab_width) {
+                    width = tab_width;
                 }
             }
         }
@@ -408,39 +411,40 @@ void RR_textDrawString(u8 *str, s16 font, f32 x, f32 y, f32 scale, u16 box, u16 
         gDPPipeSync(g_gfx_head++);
         gDPSetPrimColor(g_gfx_head++, s_text_box_color, s_text_box_color_g, s_text_box_color_b, s_text_box_color_a);
         gDPSetCombineMode(g_gfx_head++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
-        gSPTexture(g_gfx_head++, 0x8000, 0x8000, 0);
+        gSPTexture(g_gfx_head++, 0x8000, 0x8000, G_OFF);
         gSPScisTextureRectangle(g_gfx_head++, x0, y0, x1, y1, 0, 0, 0, 0);
         gDPPipeSync(g_gfx_head++);
-        gSPTexture(g_gfx_head++, 0x8000, 0x8000, 2);
+        gSPTexture(g_gfx_head++, 0x8000, 0x8000, G_ON);
         gDPSetCombineMode(g_gfx_head++, CC_TEXT, CC_TEXT);
     }
-    // The shadow: black, one pixel down and to the right.
+    // The shadow: black, one pixel down and to the right. From here on width is where the next letter goes.
     if (shadow) {
-        p = str;
+        c = str;
         gDPSetPrimColor(g_gfx_head++, 0, 0, 0, s_text_color_a);
-        for (width = x; *p != 0; p++) {
-            if (*p != GLYPH_TAB) {
+        for (width = x; *c != 0; c++) {
+            if (*c != GLYPH_TAB) {
                 if (font == FONT_SMALL_2) {
-                    if (glyphs[*p].used) {
-                        RR_fontDrawGlyph(*p, width + 1.0f, y + 1.0f, scale, glyphs, cell_w, cell_h);
+                    if (glyphs[*c].used) {
+                        RR_fontDrawGlyph(*c, width + 1.0f, y + 1.0f, scale, glyphs, cell_w, cell_h);
                     }
-                    width += glyphs[*p].width * scale;
+                    width += glyphs[*c].width * scale;
                 } else {
-                    if (glyphs[*p].used) {
-                        RR_fontSelect(font, glyphs[*p].sheet, &glyphs, &cell_w, &cell_h);
-                        RR_fontDrawGlyph(*p, width + 1.0f, y + 1.0f, scale, glyphs, cell_w, cell_h);
+                    if (glyphs[*c].used) {
+                        RR_fontSelect(font, glyphs[*c].sheet, &glyphs, &cell_w, &cell_h);
+                        RR_fontDrawGlyph(*c, width + 1.0f, y + 1.0f, scale, glyphs, cell_w, cell_h);
                     }
-                    width += glyphs[*p].width * scale;
+                    width += glyphs[*c].width * scale;
                 }
             } else {
-                f32 w = tab * 10.0f * scale;
+                f32 tab_width = tab_digits * 10.0f * scale;
 
-                if (width - x < w) {
-                    width = x + w;
+                if (width - x < tab_width) {
+                    width = x + tab_width;
                 }
             }
         }
     }
+    // The letters.
     gDPPipeSync(g_gfx_head++);
     gDPSetPrimColor(g_gfx_head++, s_text_color, s_text_color_g, s_text_color_b, s_text_color_a);
     width = x;
@@ -459,10 +463,10 @@ void RR_textDrawString(u8 *str, s16 font, f32 x, f32 y, f32 scale, u16 box, u16 
                 width += glyphs[*str].width * scale;
             }
         } else {
-            f32 w = tab * 10.0f * scale;
+            f32 tab_width = tab_digits * 10.0f * scale;
 
-            if (width - x < w) {
-                width = x + w;
+            if (width - x < tab_width) {
+                width = x + tab_width;
             }
         }
     }

@@ -206,7 +206,8 @@ void guMtxIdent(struct Mtx *m);
 void guMtxF2L(f32 mf[4][4], struct Mtx *m);
 void guMtxL2F(f32 mf[4][4], struct Mtx *m);
 void guMtxCatF(f32 a[4][4], f32 b[4][4], f32 out[4][4]);
-void guLookAt(struct Mtx *m, f32 eye_x, f32 eye_y, f32 eye_z, f32 at_x, f32 at_y, f32 at_z, f32 up_x, f32 up_y, f32 up_z);
+void guLookAt(struct Mtx *m, f32 eye_x, f32 eye_y, f32 eye_z, f32 at_x, f32 at_y, f32 at_z,
+              f32 up_x, f32 up_y, f32 up_z);
 void guOrtho(struct Mtx *m, f32 l, f32 r, f32 b, f32 t, f32 n, f32 f, f32 scale);
 void guPerspective(struct Mtx *m, u16 *norm, f32 fov, f32 aspect, f32 near, f32 far, f32 scale);
 

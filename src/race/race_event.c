@@ -9,6 +9,9 @@
 #include "race/race_event.h"
 #include "race/race_load.h"
 
+// Alpha of a new message; it fades out in 4 seconds and is drawn while it is above a third.
+#define MESSAGE_ALPHA 255.0f
+
 // What a weapon does, by weapon.
 static char *s_weapon_hit_words[WEAPON_COUNT] = {
     "WT_NULL",     // none
@@ -28,380 +31,389 @@ static char *s_weapon_hit_words[WEAPON_COUNT] = {
     "Cracked",     // chain
 };
 
-void RR_eventMessageClear(EventMessage *p) {
-    p->is_on = 0;
-    p->top_x = 0;
-    p->top_y = 0;
-    p->bottom_x = 0;
-    p->bottom_y = 0;
-    p->top_alpha = 0.0f;
-    p->bottom_alpha = 0.0f;
+// Turns a racer's messages off, both lines empty.
+void RR_eventMessageClear(EventMessage *msg) {
+    msg->is_on = 0;
+    msg->top_x = 0;
+    msg->top_y = 0;
+    msg->bottom_x = 0;
+    msg->bottom_y = 0;
+    msg->top_alpha = 0.0f;
+    msg->bottom_alpha = 0.0f;
 }
 
 // Turns the messages on, for the upper (0) or lower (1) view.
-void RR_eventMessageOn(RacerEvents *e, s32 view) {
-    EventMessage *p = &e->msg;
+void RR_eventMessageOn(RacerEvents *events, s32 view) {
+    EventMessage *msg = &events->msg;
 
-    p->is_on = 1;
+    msg->is_on = 1;
     if (view == 0) {
-        p->top_x = 20;
-        p->top_y = 50;
-        p->bottom_x = 20;
-        p->bottom_y = 82;
+        msg->top_x = 20;
+        msg->top_y = 50;
+        msg->bottom_x = 20;
+        msg->bottom_y = 82;
     } else if (view == 1) {
-        p->top_x = 20;
-        p->top_y = 166;
-        p->bottom_x = 20;
-        p->bottom_y = 194;
+        msg->top_x = 20;
+        msg->top_y = 166;
+        msg->bottom_x = 20;
+        msg->bottom_y = 194;
     }
 }
 
-void RR_racerEventsClear(RacerEvents *e) {
+// Sets all of a racer's event counts to 0 and turns his messages off.
+void RR_racerEventsClear(RacerEvents *events) {
     s32 i;
 
-    for (i = 0; i < 45; i++) {
-        e->count[i] = 0;
+    for (i = 0; i < RACER_EVENT_COUNT; i++) {
+        events->count[i] = 0;
     }
-    RR_eventMessageClear(&e->msg);
+    RR_eventMessageClear(&events->msg);
 }
 
-void RR_hitInfoClear(HitInfo *p) {
-    p->last_hitter = NULL;
-    p->racer = NULL;
-    p->time = 0.0f;
-    p->chain = 0;
+// Nobody is to blame.
+void RR_hitInfoClear(HitInfo *blame) {
+    blame->last_hitter = NULL;
+    blame->racer = NULL;
+    blame->time = 0.0f;
+    blame->chain = 0;
 }
 
-void RR_hitInfoTick(HitInfo *p) {
-    if (p->time > 0.0f) {
-        p->time -= g_frame_dt;
-        if (p->time < 0.0f) {
-            p->last_hitter = NULL;
-            p->racer = NULL;
-            p->chain = 0;
-            p->time = 0.0f;
+// Counts the time down for which somebody is to blame.
+void RR_hitInfoTick(HitInfo *blame) {
+    if (blame->time > 0.0f) {
+        blame->time -= g_frame_dt;
+        if (blame->time < 0.0f) {
+            blame->last_hitter = NULL;
+            blame->racer = NULL;
+            blame->chain = 0;
+            blame->time = 0.0f;
         }
     }
 }
 
-// Writes the message for an event: name is the other racer's, n depends on the event (a weapon, an angle).
-void RR_eventMessageSet(RacerEvents *e, s32 event, char *name, s32 n) {
-    EventMessage *p = &e->msg;
+// Writes the message for an event: name is the other racer's; value is the weapon (WAS_HIT, HIT_BY_COP) or the angle
+// in degrees (ROTATION, ENDO, BARREL_ROLL).
+void RR_eventMessageSet(RacerEvents *events, s32 event, char *name, s32 value) {
+    EventMessage *msg = &events->msg;
 
-    if (p->is_on) {
+    if (msg->is_on) {
         switch (event) {
         case RACER_EVENT_HIT:
-            sprintf(p->top_text, "Hit %s!", name);
-            p->top_alpha = 255.0f;
+            sprintf(msg->top_text, "Hit %s!", name);
+            msg->top_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_HIT_COP:
-            sprintf(p->top_text, "Hit %s!", name);
-            p->top_alpha = 255.0f;
+            sprintf(msg->top_text, "Hit %s!", name);
+            msg->top_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_KO:
-            sprintf(p->top_text, "K.O.ed %s!", name);
-            p->top_alpha = 255.0f;
+            sprintf(msg->top_text, "K.O.ed %s!", name);
+            msg->top_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_KO_COP:
-            sprintf(p->top_text, "K.O.ed %s!", name);
-            p->top_alpha = 255.0f;
+            sprintf(msg->top_text, "K.O.ed %s!", name);
+            msg->top_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_CRASHED_OTHER:
-            sprintf(p->top_text, "Crashed %s!", name);
-            p->top_alpha = 255.0f;
+            sprintf(msg->top_text, "Crashed %s!", name);
+            msg->top_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_CRASHED_COP:
-            sprintf(p->top_text, "Crashed %s!", name);
-            p->top_alpha = 255.0f;
+            sprintf(msg->top_text, "Crashed %s!", name);
+            msg->top_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_TAG_TEAM:
-            sprintf(p->top_text, "Tag-teamed %s.", name);
-            p->top_alpha = 255.0f;
+            sprintf(msg->top_text, "Tag-teamed %s.", name);
+            msg->top_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_OUCH:
-            sprintf(p->top_text, "%s says ouch!", name);
-            p->top_alpha = 255.0f;
+            sprintf(msg->top_text, "%s says ouch!", name);
+            msg->top_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_THUD:
-            sprintf(p->top_text, "%s went thud!", name);
-            p->top_alpha = 255.0f;
+            sprintf(msg->top_text, "%s went thud!", name);
+            msg->top_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_WAS_HIT:
-            sprintf(p->bottom_text, "%s by %s", s_weapon_hit_words[n], name);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "%s by %s", s_weapon_hit_words[value], name);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_HIT_BY_COP:
-            sprintf(p->bottom_text, "%s by %s", s_weapon_hit_words[n], name);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "%s by %s", s_weapon_hit_words[value], name);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_STUNNED:
-            sprintf(p->bottom_text, "Stunned by %s", name);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "Stunned by %s", name);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_BLINDED:
-            sprintf(p->bottom_text, "Blinded by %s", name);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "Blinded by %s", name);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_WAS_KO:
-            sprintf(p->bottom_text, "K.O.ed by %s", name);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "K.O.ed by %s", name);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_WAS_CRASHED:
-            sprintf(p->bottom_text, "Crashed by %s", name);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "Crashed by %s", name);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_BIT_IT:
-            sprintf(p->bottom_text, "%s bit it.", name);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "%s bit it.", name);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_BUSTED:
-            sprintf(p->bottom_text, "Busted by %s", name);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "Busted by %s", name);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_SLIDE_START:
-            RR_strCopy(p->bottom_text, "Oh $/*+!");
-            p->bottom_alpha = 255.0f;
+            RR_strCopy(msg->bottom_text, "Oh $/*+!");
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_SLIDE_SAVED:
-            RR_strCopy(p->bottom_text, "Whew.");
-            p->bottom_alpha = 255.0f;
+            RR_strCopy(msg->bottom_text, "Whew.");
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_ROADKILL:
-            RR_strCopy(p->bottom_text, "You're roadkill!");
-            p->bottom_alpha = 255.0f;
+            RR_strCopy(msg->bottom_text, "You're roadkill!");
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_ROTATION:
-            sprintf(p->bottom_text, "%ld rotation!", (n + 45) / 90 * 90);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "%ld rotation!", (value + 45) / 90 * 90);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_ENDO:
-            sprintf(p->bottom_text, "%ld endo!", (n + 45) / 90 * 90);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "%ld endo!", (value + 45) / 90 * 90);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_BARREL_ROLL:
-            sprintf(p->bottom_text, "%ld barrel roll!", (n + 45) / 90 * 90);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "%ld barrel roll!", (value + 45) / 90 * 90);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_CASCADE:
-            sprintf(p->bottom_text, "Cascade!");
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "Cascade!");
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_JAMMED:
-            sprintf(p->top_text, "Jammed %s!", name);
-            p->top_alpha = 255.0f;
+            sprintf(msg->top_text, "Jammed %s!", name);
+            msg->top_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_WAS_JAMMED:
-            sprintf(p->bottom_text, "Wrenched by %s!", name);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "Wrenched by %s!", name);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_PED_HIT:
-            sprintf(p->top_text, "Splat!");
-            p->top_alpha = 255.0f;
-            sprintf(p->bottom_text, "Total: %d", e->count[RACER_EVENT_PED_HIT] + e->count[RACER_EVENT_PED_RUN_OVER]);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->top_text, "Splat!");
+            msg->top_alpha = MESSAGE_ALPHA;
+            sprintf(msg->bottom_text, "Total: %d",
+                    events->count[RACER_EVENT_PED_HIT] + events->count[RACER_EVENT_PED_RUN_OVER]);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_PED_RUN_OVER:
-            sprintf(p->top_text, "Bump.");
-            p->top_alpha = 255.0f;
-            sprintf(p->bottom_text, "Total: %d", e->count[RACER_EVENT_PED_HIT] + e->count[RACER_EVENT_PED_RUN_OVER]);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->top_text, "Bump.");
+            msg->top_alpha = MESSAGE_ALPHA;
+            sprintf(msg->bottom_text, "Total: %d",
+                    events->count[RACER_EVENT_PED_HIT] + events->count[RACER_EVENT_PED_RUN_OVER]);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_STOLE_WEAPON:
-            sprintf(p->bottom_text, "Stole weapon from %s!", name);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "Stole weapon from %s!", name);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_LOST_WEAPON:
-            sprintf(p->bottom_text, "Weapon swiped by %s!", name);
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "Weapon swiped by %s!", name);
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_SHORTCUT_SMALL:
-            sprintf(p->bottom_text, "Cheat much?");
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "Cheat much?");
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_SHORTCUT_MEDIUM:
-            sprintf(p->bottom_text, "Cheating is frowned upon.");
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "Cheating is frowned upon.");
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_SHORTCUT_LARGE:
-            sprintf(p->bottom_text, "Cheaters never prosper.");
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "Cheaters never prosper.");
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         case RACER_EVENT_DRAMATIC_FINISH:
-            sprintf(p->bottom_text, "Dramatic finish!");
-            p->bottom_alpha = 255.0f;
+            sprintf(msg->bottom_text, "Dramatic finish!");
+            msg->bottom_alpha = MESSAGE_ALPHA;
             break;
         }
     }
 }
 
-// Raises an event's count to n.
-void RR_racerEventRaise(RacerEvents *e, s32 event, s32 n) {
-    if (e->count[event] < n) {
-        e->count[event] = n;
-        RR_eventMessageSet(e, event, NULL, 0);
+// Raises an event's count to count, if it is lower.
+void RR_racerEventRaise(RacerEvents *events, s32 event, s32 count) {
+    if (events->count[event] < count) {
+        events->count[event] = count;
+        RR_eventMessageSet(events, event, NULL, 0);
     }
 }
 
 // Counts an event.
-void RR_racerEventAdd(RacerEvents *e, s32 event, char *name, s32 n) {
-    e->count[event]++;
-    RR_eventMessageSet(e, event, name, n);
+void RR_racerEventAdd(RacerEvents *events, s32 event, char *name, s32 value) {
+    events->count[event]++;
+    RR_eventMessageSet(events, event, name, value);
 }
 
-void RR_scoreCrash(Racer *a, Racer *b);
+void RR_scoreCrash(Racer *hitter, Racer *victim);
 
-// A racer has crashed: counts it for whoever hit it first and last, and for the racer itself.
-void RR_racerCrashCount(Racer *r) {
-    Bike *bk = r->bike;
-    Rider *rd = r->rider;
+// A racer has crashed: counts it for whoever is to blame, and for the racer itself. blame.last_hitter hit him last;
+// blame.racer, if there is one, started the chain of crashes.
+void RR_racerCrashCount(Racer *racer) {
+    Bike *bike = racer->bike;
+    Rider *rider = racer->rider;
 
-    if (bk->blame.last_hitter != NULL) {
-        if (bk->blame.racer != NULL) {
-            if (bk->blame.racer != bk->blame.last_hitter) {
-                if (bk->blame.racer == r) {
-                    RR_racerEventAdd(&bk->blame.last_hitter->events, RACER_EVENT_CRASHED_OTHER, r->name, 0);
-                    RR_scoreCrash(bk->blame.last_hitter, r);
+    if (bike->blame.last_hitter != NULL) {
+        if (bike->blame.racer != NULL) {
+            if (bike->blame.racer != bike->blame.last_hitter) {
+                if (bike->blame.racer == racer) {
+                    RR_racerEventAdd(&bike->blame.last_hitter->events, RACER_EVENT_CRASHED_OTHER, racer->name, 0);
+                    RR_scoreCrash(bike->blame.last_hitter, racer);
                 } else {
-                    RR_racerEventAdd(&bk->blame.racer->events, RACER_EVENT_CRASHED_OTHER, r->name, 0);
-                    RR_scoreCrash(bk->blame.racer, r);
-                    RR_racerEventAdd(&bk->blame.last_hitter->events, RACER_EVENT_THUD, r->name, 0);
+                    RR_racerEventAdd(&bike->blame.racer->events, RACER_EVENT_CRASHED_OTHER, racer->name, 0);
+                    RR_scoreCrash(bike->blame.racer, racer);
+                    RR_racerEventAdd(&bike->blame.last_hitter->events, RACER_EVENT_THUD, racer->name, 0);
                 }
-                if (r->gang == GANG_COPS) {
-                    RR_racerEventAdd(&bk->blame.last_hitter->events, RACER_EVENT_CRASHED_COP, r->name, 0);
-                } else if (r->gang == bk->blame.last_hitter->gang) {
-                    RR_racerEventAdd(&bk->blame.last_hitter->events, RACER_EVENT_DOWNED_OWN_GANG, r->name, 0);
+                if (racer->gang == GANG_COPS) {
+                    RR_racerEventAdd(&bike->blame.last_hitter->events, RACER_EVENT_CRASHED_COP, racer->name, 0);
+                } else if (racer->gang == bike->blame.last_hitter->gang) {
+                    RR_racerEventAdd(&bike->blame.last_hitter->events, RACER_EVENT_DOWNED_OWN_GANG, racer->name, 0);
                 } else {
-                    RR_racerEventAdd(&bk->blame.last_hitter->events, RACER_EVENT_DOWNED_OTHER_GANG, r->name, 0);
+                    RR_racerEventAdd(&bike->blame.last_hitter->events, RACER_EVENT_DOWNED_OTHER_GANG, racer->name, 0);
                 }
-                RR_racerEventAdd(&bk->blame.racer->events, RACER_EVENT_CHAIN_CRASH, r->name, 0);
-                RR_racerEventRaise(&bk->blame.racer->events, RACER_EVENT_CASCADE, bk->blame.chain);
-                if (bk->blame.racer == r) {
-                    RR_racerEventAdd(&r->events, RACER_EVENT_WAS_CRASHED, r->name, 0);
-                    RR_racerEventAdd(&r->events, RACER_EVENT_BIT_IT, r->name, 0);
+                RR_racerEventAdd(&bike->blame.racer->events, RACER_EVENT_CHAIN_CRASH, racer->name, 0);
+                RR_racerEventRaise(&bike->blame.racer->events, RACER_EVENT_CASCADE, bike->blame.chain);
+                if (bike->blame.racer == racer) {
+                    RR_racerEventAdd(&racer->events, RACER_EVENT_WAS_CRASHED, racer->name, 0);
+                    RR_racerEventAdd(&racer->events, RACER_EVENT_BIT_IT, racer->name, 0);
                 } else {
-                    RR_racerEventAdd(&r->events, RACER_EVENT_WAS_CRASHED, bk->blame.racer->name, 0);
+                    RR_racerEventAdd(&racer->events, RACER_EVENT_WAS_CRASHED, bike->blame.racer->name, 0);
                 }
             } else {
-                RR_racerEventAdd(&bk->blame.last_hitter->events, RACER_EVENT_CRASHED_OTHER, r->name, 0);
-                RR_scoreCrash(bk->blame.last_hitter, r);
-                if (r->gang == GANG_COPS) {
-                    RR_racerEventAdd(&bk->blame.last_hitter->events, RACER_EVENT_CRASHED_COP, r->name, 0);
-                } else if (r->gang == bk->blame.last_hitter->gang) {
-                    RR_racerEventAdd(&bk->blame.last_hitter->events, RACER_EVENT_DOWNED_OWN_GANG, r->name, 0);
+                RR_racerEventAdd(&bike->blame.last_hitter->events, RACER_EVENT_CRASHED_OTHER, racer->name, 0);
+                RR_scoreCrash(bike->blame.last_hitter, racer);
+                if (racer->gang == GANG_COPS) {
+                    RR_racerEventAdd(&bike->blame.last_hitter->events, RACER_EVENT_CRASHED_COP, racer->name, 0);
+                } else if (racer->gang == bike->blame.last_hitter->gang) {
+                    RR_racerEventAdd(&bike->blame.last_hitter->events, RACER_EVENT_DOWNED_OWN_GANG, racer->name, 0);
                 } else {
-                    RR_racerEventAdd(&bk->blame.last_hitter->events, RACER_EVENT_DOWNED_OTHER_GANG, r->name, 0);
+                    RR_racerEventAdd(&bike->blame.last_hitter->events, RACER_EVENT_DOWNED_OTHER_GANG, racer->name, 0);
                 }
-                RR_racerEventAdd(&r->events, RACER_EVENT_WAS_CRASHED, bk->blame.last_hitter->name, 0);
-                bk->blame.racer = bk->blame.last_hitter;
-                bk->blame.chain = 0;
-                rd->blame.racer = bk->blame.last_hitter;
-                rd->blame.chain = 0;
+                RR_racerEventAdd(&racer->events, RACER_EVENT_WAS_CRASHED, bike->blame.last_hitter->name, 0);
+                bike->blame.racer = bike->blame.last_hitter;
+                bike->blame.chain = 0;
+                rider->blame.racer = bike->blame.last_hitter;
+                rider->blame.chain = 0;
             }
         } else {
-            RR_racerEventAdd(&bk->blame.last_hitter->events, RACER_EVENT_CRASHED_OTHER, r->name, 0);
-            RR_scoreCrash(bk->blame.last_hitter, r);
-            if (r->gang == GANG_COPS) {
-                RR_racerEventAdd(&bk->blame.last_hitter->events, RACER_EVENT_CRASHED_COP, r->name, 0);
-            } else if (r->gang == bk->blame.last_hitter->gang) {
-                RR_racerEventAdd(&bk->blame.last_hitter->events, RACER_EVENT_DOWNED_OWN_GANG, r->name, 0);
+            RR_racerEventAdd(&bike->blame.last_hitter->events, RACER_EVENT_CRASHED_OTHER, racer->name, 0);
+            RR_scoreCrash(bike->blame.last_hitter, racer);
+            if (racer->gang == GANG_COPS) {
+                RR_racerEventAdd(&bike->blame.last_hitter->events, RACER_EVENT_CRASHED_COP, racer->name, 0);
+            } else if (racer->gang == bike->blame.last_hitter->gang) {
+                RR_racerEventAdd(&bike->blame.last_hitter->events, RACER_EVENT_DOWNED_OWN_GANG, racer->name, 0);
             } else {
-                RR_racerEventAdd(&bk->blame.last_hitter->events, RACER_EVENT_DOWNED_OTHER_GANG, r->name, 0);
+                RR_racerEventAdd(&bike->blame.last_hitter->events, RACER_EVENT_DOWNED_OTHER_GANG, racer->name, 0);
             }
-            RR_racerEventAdd(&r->events, RACER_EVENT_WAS_CRASHED, bk->blame.last_hitter->name, 0);
-            bk->blame.racer = bk->blame.last_hitter;
-            bk->blame.chain = 0;
-            rd->blame.racer = bk->blame.last_hitter;
-            rd->blame.chain = 0;
+            RR_racerEventAdd(&racer->events, RACER_EVENT_WAS_CRASHED, bike->blame.last_hitter->name, 0);
+            bike->blame.racer = bike->blame.last_hitter;
+            bike->blame.chain = 0;
+            rider->blame.racer = bike->blame.last_hitter;
+            rider->blame.chain = 0;
         }
     } else {
-        RR_racerEventAdd(&r->events, RACER_EVENT_WAS_CRASHED, r->name, 0);
-        RR_racerEventAdd(&r->events, RACER_EVENT_BIT_IT, r->name, 0);
-        RR_scoreCrash(r, r);
-        bk->blame.racer = r;
-        bk->blame.chain = 0;
-        rd->blame.racer = r;
-        rd->blame.chain = 0;
+        RR_racerEventAdd(&racer->events, RACER_EVENT_WAS_CRASHED, racer->name, 0);
+        RR_racerEventAdd(&racer->events, RACER_EVENT_BIT_IT, racer->name, 0);
+        RR_scoreCrash(racer, racer);
+        bike->blame.racer = racer;
+        bike->blame.chain = 0;
+        rider->blame.racer = racer;
+        rider->blame.chain = 0;
     }
 }
 
-// Draws the two message lines, each while its brightness (255 falling by 63.75 a second) is above a third.
-void RR_eventMessageDraw(EventMessage *p) {
-    if (p->is_on) {
-        if (p->top_alpha > 84.15f) {
-            RR_textDrawEx(p->top_text, p->top_x * g_screen_width / 320.0f, p->top_y * g_screen_height / 240.0f,
-                          255, 255, 255, p->top_alpha, 0, 255, 0, (u8)p->top_alpha / 2,
+// Draws the two message lines and lets them fade.
+void RR_eventMessageDraw(EventMessage *msg) {
+    if (msg->is_on) {
+        if (msg->top_alpha > 84.15f) {
+            RR_textDrawEx(msg->top_text, msg->top_x * g_screen_width / 320.0f, msg->top_y * g_screen_height / 240.0f,
+                          255, 255, 255, msg->top_alpha, 0, 255, 0, (u8)msg->top_alpha / 2,
                           FONT_SMALL_2, 1, 1, 0.75f);
         }
-        if (p->bottom_alpha > 84.15f) {
-            RR_textDrawEx(p->bottom_text, p->bottom_x * g_screen_width / 320.0f, p->bottom_y * g_screen_height / 240.0f,
-                          255, 255, 255, p->bottom_alpha, 255, 0, 0, (u8)p->bottom_alpha / 2,
-                          FONT_SMALL_2, 1, 1, 0.75f);
+        if (msg->bottom_alpha > 84.15f) {
+            RR_textDrawEx(msg->bottom_text, msg->bottom_x * g_screen_width / 320.0f,
+                          msg->bottom_y * g_screen_height / 240.0f, 255, 255, 255, msg->bottom_alpha, 255, 0, 0,
+                          (u8)msg->bottom_alpha / 2, FONT_SMALL_2, 1, 1, 0.75f);
         }
-        p->top_alpha -= g_frame_dt * 63.75f;
-        p->bottom_alpha -= g_frame_dt * 63.75f;
+        msg->top_alpha -= g_frame_dt * 63.75f;
+        msg->bottom_alpha -= g_frame_dt * 63.75f;
     }
 }
 
-// a has made b crash: scores it in the game modes that count that.
-void RR_scoreCrash(Racer *a, Racer *b) {
-    if (g_race.is_over == 0 && a != b) {
+// hitter has made victim crash: scores it in the game modes that count that.
+void RR_scoreCrash(Racer *hitter, Racer *victim) {
+    if (g_race.is_over == 0 && hitter != victim) {
         if (g_race_setup.mode == GAME_MODE_DEATHMATCH) {
-            a->info->score++;
+            hitter->info->score++;
         } else if (g_race_setup.mode == GAME_MODE_COP) {
-            if (b != &g_racers[0] && a == &g_racers[0] && b->info->racing) {
-                a->info->score++;
-                b->info->busted = 1;
-                b->info->racing = 0;
-                b->race_time += (u32)(g_race.time * 100.0f);
+            if (victim != &g_racers[0] && hitter == &g_racers[0] && victim->info->racing) {
+                hitter->info->score++;
+                victim->info->busted = 1;
+                victim->info->racing = 0;
+                victim->race_time += (u32)(g_race.time * 100.0f);
                 g_race.racers_left--;
                 g_race.busted++;
             }
         } else if (g_race_setup.mode == GAME_MODE_TAG) {
-            if (b->info->is_it) {
-                a->info->score++;
-            } else if (a->info->is_it) {
-                b->info->is_it = 1;
-                a->info->is_it = 0;
+            if (victim->info->is_it) {
+                hitter->info->score++;
+            } else if (hitter->info->is_it) {
+                victim->info->is_it = 1;
+                hitter->info->is_it = 0;
             }
         }
     }
 }
 
-// The same for knocking b out.
-void RR_scoreKnockout(Racer *a, Racer *b) {
-    if (g_race.is_over == 0 && a != b) {
+// The same for knocking victim out.
+void RR_scoreKnockout(Racer *hitter, Racer *victim) {
+    if (g_race.is_over == 0 && hitter != victim) {
         if (g_race_setup.mode == GAME_MODE_DEATHMATCH) {
-            a->info->score++;
+            hitter->info->score++;
         } else if (g_race_setup.mode == GAME_MODE_COP) {
-            if (b != &g_racers[0] && a == &g_racers[0] && b->info->racing) {
-                a->info->score++;
-                b->info->busted = 1;
-                b->info->racing = 0;
-                b->race_time += (u32)(g_race.time * 100.0f);
+            if (victim != &g_racers[0] && hitter == &g_racers[0] && victim->info->racing) {
+                hitter->info->score++;
+                victim->info->busted = 1;
+                victim->info->racing = 0;
+                victim->race_time += (u32)(g_race.time * 100.0f);
                 g_race.racers_left--;
                 g_race.busted++;
             }
         } else if (g_race_setup.mode == GAME_MODE_TAG) {
-            if (b->info->is_it) {
-                a->info->score++;
-            } else if (a->info->is_it) {
-                b->info->is_it = 1;
-                a->info->is_it = 0;
+            if (victim->info->is_it) {
+                hitter->info->score++;
+            } else if (hitter->info->is_it) {
+                victim->info->is_it = 1;
+                hitter->info->is_it = 0;
             }
         }
     }
 }
 
-// Tag mode: a passes "it" on to b.
-void RR_tagPass(Racer *a, Racer *b) {
-    if (g_race.is_over == 0 && g_race_setup.mode == GAME_MODE_TAG && a->info->is_it) {
-        a->info->is_it = 0;
-        b->info->is_it = 1;
+// Tag mode: from passes "it" on to to.
+void RR_tagPass(Racer *from, Racer *to) {
+    if (g_race.is_over == 0 && g_race_setup.mode == GAME_MODE_TAG && from->info->is_it) {
+        from->info->is_it = 0;
+        to->info->is_it = 1;
     }
 }
 
-void RR_scorePedHit(Racer *r) {
+// A racer has hit a pedestrian: a point in Ped Hunt.
+void RR_scorePedHit(Racer *racer) {
     if (g_race.is_over == 0 && g_race_setup.mode == GAME_MODE_PED_HUNT) {
-        r->info->score++;
+        racer->info->score++;
     }
 }

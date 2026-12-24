@@ -1,4 +1,20 @@
-// Bike contact forces (0x800415E0 - 0x8004602C, one original file).
+// Bike contact forces (0x800415E0 - 0x8004602C, one original file): what the ground does to a bike in a step, by
+// Bike.state. RR_bikeForces adds it to the body's force and torque.
+//
+// A wheel's force has three parts: force.x forward, force.y sideways, force.z along the ground's normal. The unknown
+// ones are those with which the bike keeps its balance on the ground. Each condition is a linear equation, and the few
+// of them are solved with Cramer's rule (det, inv_det). The names in all these functions:
+//  X_by_Y        what one unit of the wheel force Y adds to equation X.
+//  X_rhs         the right-hand side of equation X, from the forces and torques known already.
+//                X is normal, side or forward (forces along the bike's axes) or roll, pitch or yaw (torques about
+//                forward_axis, side_axis and normal_axis). With one wheel down, normal and forward are for the wheel's
+//                contact point, the turning of the bike included.
+//  arm_x_normal  cross product: here the torque of one unit of force along the normal.
+//  arm_normal    dot product. arm_sq: the arm times itself.
+//  spring        the force that holds a wheel at the ground's height (RR_groundSpringForce).
+//  slip          the way the tire moves over the ground.
+//  spike_prob    how likely a sliding wheel or part catches on the ground for a step, which also makes its friction
+//                spike_prob * 10 times as strong.
 #include "common.h"
 #include "ultra.h"
 #include "core/util.h"
@@ -10,1171 +26,1357 @@
 #include "physics/contact.h"
 #include "race/race_event.h"
 
-// Contact forces for a bike down on one point (BIKE_STATE_DOWN_...). Works out the
-// normal force at that point and its friction, with some random extra when the surface has just
-// changed, then pushes each of the three points that is in the ground back out.
-void RR_bikeForcesDown(Bike *k) {
-    SurfaceInfo *surf = g_surface_props;
-    Body *b = &k->body;
-    Vec3f n, arm, v, tq, vxa, axn, c, push, drag, push_torque, drag_torque;
-    f32 mu = 0.0f;
-    f32 rough = 0.0f;
-    f32 im, i, dn, dd, den, f, fric, d;
+#define MAX_WHEEL_FORCE 100000.0f   // more is taken for a system that has no good solution
 
-    if (k->state == BIKE_STATE_DOWN_FRONT) {
-        RR_vec3Copy(&k->obj[BIKE_POINT_FRONT_END].normal, &n);
-        mu = surf[k->obj[BIKE_POINT_FRONT_END].surface].friction[FRICTION_SLIDE] *
-            g_physics.slide_friction[b->params.friction_kind];
-        RR_vec3Copy(&k->front_arm, &arm);
-        RR_vec3Copy(&k->body.vel_next, &v);
-        if (k->prev_surface[BIKE_POINT_FRONT_END] != k->obj[BIKE_POINT_FRONT_END].surface) {
-            rough = 0.8f;
+// Contact forces for a bike that lies on one point (BIKE_STATE_DOWN_...). Works out the normal force that stops this
+// point and its friction (stronger by chance when the surface has just changed), then pushes each of the three points
+// that is in the ground back out.
+void RR_bikeForcesDown(Bike *bike) {
+    SurfaceInfo *surfaces = g_surface_props;
+    Body *body = &bike->body;
+    Vec3f normal, arm, vel, torque_x_arm, arm_x_vel, arm_x_normal, spin_vel, push, drag, push_torque, drag_torque;
+    f32 friction = 0.0f;
+    f32 spike_prob = 0.0f;
+    f32 mass_per_inertia, torque_inertia, arm_normal, arm_sq, normal_by_normal, normal_force, friction_force,
+        normal_speed;
+
+    // The point it lies on: its normal, arm, friction and velocity.
+    if (bike->state == BIKE_STATE_DOWN_FRONT) {
+        RR_vec3Copy(&bike->obj[BIKE_POINT_FRONT_END].normal, &normal);
+        friction = surfaces[bike->obj[BIKE_POINT_FRONT_END].surface].friction[FRICTION_SLIDE] *
+            g_physics.slide_friction[body->params.friction_kind];
+        RR_vec3Copy(&bike->front_arm, &arm);
+        RR_vec3Copy(&bike->body.vel_next, &vel);
+        if (bike->prev_surface[BIKE_POINT_FRONT_END] != bike->obj[BIKE_POINT_FRONT_END].surface) {
+            spike_prob = 0.8f;
         }
-    } else if (k->state == BIKE_STATE_DOWN_REAR) {
-        RR_vec3Copy(&k->obj[BIKE_POINT_REAR_END].normal, &n);
-        mu = surf[k->obj[BIKE_POINT_REAR_END].surface].friction[FRICTION_SLIDE] *
-            g_physics.slide_friction[b->params.friction_kind];
-        RR_vec3Copy(&k->rear_arm, &arm);
-        RR_vec3Copy(&k->body.vel_next, &v);
-        if (k->prev_surface[BIKE_POINT_REAR_END] != k->obj[BIKE_POINT_REAR_END].surface) {
-            rough = 0.8f;
+    } else if (bike->state == BIKE_STATE_DOWN_REAR) {
+        RR_vec3Copy(&bike->obj[BIKE_POINT_REAR_END].normal, &normal);
+        friction = surfaces[bike->obj[BIKE_POINT_REAR_END].surface].friction[FRICTION_SLIDE] *
+            g_physics.slide_friction[body->params.friction_kind];
+        RR_vec3Copy(&bike->rear_arm, &arm);
+        RR_vec3Copy(&bike->body.vel_next, &vel);
+        if (bike->prev_surface[BIKE_POINT_REAR_END] != bike->obj[BIKE_POINT_REAR_END].surface) {
+            spike_prob = 0.8f;
         }
-    } else if (k->state == BIKE_STATE_DOWN_BODY) {
-        RR_vec3Copy(&k->normal_axis, &n);
-        arm.x = -b->params.radius * k->normal_axis.x;
-        arm.y = -b->params.radius * k->normal_axis.y;
-        arm.z = -b->params.radius * k->normal_axis.z;
-        mu = surf[k->obj[BIKE_POINT_BODY].surface].friction[FRICTION_SLIDE] *
-            g_physics.slide_friction[b->params.friction_kind];
-        RR_vec3Copy(&k->body.vel_next, &v);
-        if (k->prev_surface[BIKE_POINT_BODY] != k->obj[BIKE_POINT_BODY].surface) {
-            rough = 0.8f;
+    } else if (bike->state == BIKE_STATE_DOWN_BODY) {
+        RR_vec3Copy(&bike->normal_axis, &normal);
+        arm.x = -body->params.radius * bike->normal_axis.x;
+        arm.y = -body->params.radius * bike->normal_axis.y;
+        arm.z = -body->params.radius * bike->normal_axis.z;
+        friction = surfaces[bike->obj[BIKE_POINT_BODY].surface].friction[FRICTION_SLIDE] *
+            g_physics.slide_friction[body->params.friction_kind];
+        RR_vec3Copy(&bike->body.vel_next, &vel);
+        if (bike->prev_surface[BIKE_POINT_BODY] != bike->obj[BIKE_POINT_BODY].surface) {
+            spike_prob = 0.8f;
         }
     }
-    RR_vec3Cross(&b->ang_vel_next, &arm, &c);
-    RR_vec3Add(&v, &c, &v);
-    RR_vec3Cross(&b->torque, &arm, &tq);
-    d = RR_vec3Dot(&v, &n);
-    v.x -= d * n.x;
-    v.y -= d * n.y;
-    v.z -= d * n.z;
-    RR_vec3Cross(&arm, &v, &vxa); // not used, in the ROM too
-    RR_vec3Cross(&arm, &n, &axn);
-    im = b->params.mass / RR_bodyInertiaAbout(b, &axn, 1);
-    i = RR_bodyInertiaAbout(b, &b->torque, 1);
-    dn = RR_vec3Dot(&arm, &n);
-    dd = RR_vec3Dot(&arm, &arm);
-    RR_vec3Normalize(&v);
-    den = im * (dd - dn * dn) + 1.0f;
-    f = -RR_vec3Dot(&b->force, &k->normal_axis) - b->params.mass / i * RR_vec3Dot(&tq, &k->normal_axis);
-    if (den != 0.0f) {
-        f /= den;
+    // The velocity of the point along the ground.
+    RR_vec3Cross(&body->ang_vel_next, &arm, &spin_vel);
+    RR_vec3Add(&vel, &spin_vel, &vel);
+    RR_vec3Cross(&body->torque, &arm, &torque_x_arm);
+    normal_speed = RR_vec3Dot(&vel, &normal);
+    vel.x -= normal_speed * normal.x;
+    vel.y -= normal_speed * normal.y;
+    vel.z -= normal_speed * normal.z;
+    RR_vec3Cross(&arm, &vel, &arm_x_vel); // not used, in the ROM too
+    RR_vec3Cross(&arm, &normal, &arm_x_normal);
+    // The normal force that keeps the point from moving into the ground, never a pull.
+    mass_per_inertia = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_normal, 1);
+    torque_inertia = RR_bodyInertiaAbout(body, &body->torque, 1);
+    arm_normal = RR_vec3Dot(&arm, &normal);
+    arm_sq = RR_vec3Dot(&arm, &arm);
+    RR_vec3Normalize(&vel);
+    normal_by_normal = mass_per_inertia * (arm_sq - arm_normal * arm_normal) + 1.0f;
+    normal_force = -RR_vec3Dot(&body->force, &bike->normal_axis) -
+        body->params.mass / torque_inertia * RR_vec3Dot(&torque_x_arm, &bike->normal_axis);
+    if (normal_by_normal != 0.0f) {
+        normal_force /= normal_by_normal;
     }
-    if (f < 0.0f) {
-        f = 0.0f;
+    if (normal_force < 0.0f) {
+        normal_force = 0.0f;
     }
-    fric = mu * f;
-    if (b->params.mass * b->speed_next < fabsf(fric * g_frame_dt)) {
-        if (0.0f < fric) {
-            fric = b->params.mass * b->speed_next * g_frame_rate;
+    // Friction, at most what stops the bike in this step.
+    friction_force = friction * normal_force;
+    if (body->params.mass * body->speed_next < fabsf(friction_force * g_frame_dt)) {
+        if (0.0f < friction_force) {
+            friction_force = body->params.mass * body->speed_next * g_frame_rate;
         } else {
-            fric = -b->params.mass * b->speed_next * g_frame_rate;
+            friction_force = -body->params.mass * body->speed_next * g_frame_rate;
         }
     }
-    if (RR_rand01() < rough) {
-        if (b->speed < 10.0f) {
-            rough *= b->speed * 0.1f;
+    if (RR_rand01() < spike_prob) {
+        if (body->speed < 10.0f) {
+            spike_prob *= body->speed * 0.1f;
         }
-        fric *= rough * 10.0f;
+        friction_force *= spike_prob * 10.0f;
     }
-    RR_vec3Scale(&n, &push, f);
-    RR_vec3Add(&b->force, &push, &b->force);
+    // Both act on the body at the point.
+    RR_vec3Scale(&normal, &push, normal_force);
+    RR_vec3Add(&body->force, &push, &body->force);
     RR_vec3Cross(&arm, &push, &push_torque);
-    RR_vec3Add(&b->torque, &push_torque, &b->torque);
-    RR_vec3Scale(&v, &drag, -fric);
-    RR_vec3Add(&b->force, &drag, &b->force);
+    RR_vec3Add(&body->torque, &push_torque, &body->torque);
+    RR_vec3Scale(&vel, &drag, -friction_force);
+    RR_vec3Add(&body->force, &drag, &body->force);
     RR_vec3Cross(&arm, &drag, &drag_torque);
-    RR_vec3Add(&b->torque, &drag_torque, &b->torque);
-    if (-0.3f < k->depth[BIKE_POINT_FRONT_END]) {
-        f = k->gravity_scale * RR_groundSpringForce(k->depth[BIKE_POINT_FRONT_END],
-                                                    &k->obj[BIKE_POINT_FRONT_END].normal, b->params.mass);
-        RR_vec3Scale(&k->obj[BIKE_POINT_FRONT_END].normal, &push, f);
-        RR_vec3Cross(&k->front_arm, &push, &push_torque);
-        RR_vec3Add(&b->force, &push, &b->force);
-        RR_vec3Add(&b->torque, &push_torque, &b->torque);
-        if (0.0f < f) {
-            RR_vec3Copy(&k->front_arm, &arm);
-            RR_vec3Copy(&b->vel_next, &v);
-            RR_vec3Copy(&k->obj[BIKE_POINT_FRONT_END].normal, &n);
-            RR_vec3Cross(&b->ang_vel_next, &arm, &c);
-            v.x += c.x;
-            v.y += c.y;
-            v.z += c.z;
-            fric = mu * f;
-            d = RR_vec3Dot(&v, &n);
-            v.x -= d * n.x;
-            v.y -= d * n.y;
-            v.z -= d * n.z;
-            RR_vec3Normalize(&v);
-            RR_vec3Scale(&v, &drag, -fric);
-            RR_vec3Add(&b->force, &drag, &b->force);
+    RR_vec3Add(&body->torque, &drag_torque, &body->torque);
+    // Each point in the ground is pushed out, with friction of its own.
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_FRONT_END]) {
+        normal_force = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_FRONT_END], &bike->obj[BIKE_POINT_FRONT_END].normal,
+                                 body->params.mass);
+        RR_vec3Scale(&bike->obj[BIKE_POINT_FRONT_END].normal, &push, normal_force);
+        RR_vec3Cross(&bike->front_arm, &push, &push_torque);
+        RR_vec3Add(&body->force, &push, &body->force);
+        RR_vec3Add(&body->torque, &push_torque, &body->torque);
+        if (0.0f < normal_force) {
+            RR_vec3Copy(&bike->front_arm, &arm);
+            RR_vec3Copy(&body->vel_next, &vel);
+            RR_vec3Copy(&bike->obj[BIKE_POINT_FRONT_END].normal, &normal);
+            RR_vec3Cross(&body->ang_vel_next, &arm, &spin_vel);
+            vel.x += spin_vel.x;
+            vel.y += spin_vel.y;
+            vel.z += spin_vel.z;
+            friction_force = friction * normal_force;
+            normal_speed = RR_vec3Dot(&vel, &normal);
+            vel.x -= normal_speed * normal.x;
+            vel.y -= normal_speed * normal.y;
+            vel.z -= normal_speed * normal.z;
+            RR_vec3Normalize(&vel);
+            RR_vec3Scale(&vel, &drag, -friction_force);
+            RR_vec3Add(&body->force, &drag, &body->force);
             RR_vec3Cross(&arm, &drag, &drag_torque);
-            RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+            RR_vec3Add(&body->torque, &drag_torque, &body->torque);
         }
     }
-    if (-0.3f < k->depth[BIKE_POINT_REAR_END]) {
-        f = k->gravity_scale * RR_groundSpringForce(k->depth[BIKE_POINT_REAR_END], &k->obj[BIKE_POINT_REAR_END].normal,
-                                                    b->params.mass);
-        RR_vec3Scale(&k->obj[BIKE_POINT_REAR_END].normal, &push, f);
-        RR_vec3Cross(&k->rear_arm, &push, &push_torque);
-        RR_vec3Add(&b->force, &push, &b->force);
-        RR_vec3Add(&b->torque, &push_torque, &b->torque);
-        if (0.0f < f) {
-            RR_vec3Copy(&k->rear_arm, &arm);
-            RR_vec3Copy(&b->vel_next, &v);
-            RR_vec3Copy(&k->obj[BIKE_POINT_REAR_END].normal, &n);
-            RR_vec3Cross(&b->ang_vel_next, &arm, &c);
-            v.x += c.x;
-            v.y += c.y;
-            v.z += c.z;
-            fric = mu * f;
-            d = RR_vec3Dot(&v, &n);
-            v.x -= d * n.x;
-            v.y -= d * n.y;
-            v.z -= d * n.z;
-            RR_vec3Normalize(&v);
-            RR_vec3Scale(&v, &drag, -fric);
-            RR_vec3Add(&b->force, &drag, &b->force);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_REAR_END]) {
+        normal_force = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_REAR_END], &bike->obj[BIKE_POINT_REAR_END].normal,
+                                 body->params.mass);
+        RR_vec3Scale(&bike->obj[BIKE_POINT_REAR_END].normal, &push, normal_force);
+        RR_vec3Cross(&bike->rear_arm, &push, &push_torque);
+        RR_vec3Add(&body->force, &push, &body->force);
+        RR_vec3Add(&body->torque, &push_torque, &body->torque);
+        if (0.0f < normal_force) {
+            RR_vec3Copy(&bike->rear_arm, &arm);
+            RR_vec3Copy(&body->vel_next, &vel);
+            RR_vec3Copy(&bike->obj[BIKE_POINT_REAR_END].normal, &normal);
+            RR_vec3Cross(&body->ang_vel_next, &arm, &spin_vel);
+            vel.x += spin_vel.x;
+            vel.y += spin_vel.y;
+            vel.z += spin_vel.z;
+            friction_force = friction * normal_force;
+            normal_speed = RR_vec3Dot(&vel, &normal);
+            vel.x -= normal_speed * normal.x;
+            vel.y -= normal_speed * normal.y;
+            vel.z -= normal_speed * normal.z;
+            RR_vec3Normalize(&vel);
+            RR_vec3Scale(&vel, &drag, -friction_force);
+            RR_vec3Add(&body->force, &drag, &body->force);
             RR_vec3Cross(&arm, &drag, &drag_torque);
-            RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+            RR_vec3Add(&body->torque, &drag_torque, &body->torque);
         }
     }
-    if (-0.3f < k->depth[BIKE_POINT_BODY]) {
-        f = k->gravity_scale * RR_groundSpringForce(k->depth[BIKE_POINT_BODY], &k->obj[BIKE_POINT_BODY].normal,
-                                                    b->params.mass);
-        RR_vec3Scale(&k->obj[BIKE_POINT_BODY].normal, &push, f);
-        RR_vec3Add(&b->force, &push, &b->force);
-        if (0.0f < f) {
-            arm.x = -b->params.radius * k->normal_axis.x;
-            arm.y = -b->params.radius * k->normal_axis.y;
-            arm.z = -b->params.radius * k->normal_axis.z;
-            RR_vec3Copy(&b->vel_next, &v);
-            RR_vec3Copy(&k->obj[BIKE_POINT_BODY].normal, &n);
-            RR_vec3Cross(&b->ang_vel_next, &arm, &c);
-            v.x += c.x;
-            v.y += c.y;
-            v.z += c.z;
-            fric = mu * f;
-            d = RR_vec3Dot(&v, &n);
-            v.x -= d * n.x;
-            v.y -= d * n.y;
-            v.z -= d * n.z;
-            RR_vec3Normalize(&v);
-            RR_vec3Scale(&v, &drag, -fric);
-            RR_vec3Add(&b->force, &drag, &b->force);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_BODY]) {
+        normal_force = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_BODY], &bike->obj[BIKE_POINT_BODY].normal, body->params.mass);
+        RR_vec3Scale(&bike->obj[BIKE_POINT_BODY].normal, &push, normal_force);
+        RR_vec3Add(&body->force, &push, &body->force);
+        if (0.0f < normal_force) {
+            arm.x = -body->params.radius * bike->normal_axis.x;
+            arm.y = -body->params.radius * bike->normal_axis.y;
+            arm.z = -body->params.radius * bike->normal_axis.z;
+            RR_vec3Copy(&body->vel_next, &vel);
+            RR_vec3Copy(&bike->obj[BIKE_POINT_BODY].normal, &normal);
+            RR_vec3Cross(&body->ang_vel_next, &arm, &spin_vel);
+            vel.x += spin_vel.x;
+            vel.y += spin_vel.y;
+            vel.z += spin_vel.z;
+            friction_force = friction * normal_force;
+            normal_speed = RR_vec3Dot(&vel, &normal);
+            vel.x -= normal_speed * normal.x;
+            vel.y -= normal_speed * normal.y;
+            vel.z -= normal_speed * normal.z;
+            RR_vec3Normalize(&vel);
+            RR_vec3Scale(&vel, &drag, -friction_force);
+            RR_vec3Add(&body->force, &drag, &body->force);
             RR_vec3Cross(&arm, &drag, &drag_torque);
-            RR_vec3Add(&b->torque, &drag_torque, &b->torque);
+            RR_vec3Add(&body->torque, &drag_torque, &body->torque);
         }
     }
 }
 
-// Contact forces with both wheels gripping. Solves for the normal (force.z) and sideways (force.y)
-// forces of both wheels, takes some of the drive off above speed 10, then checks grip: if a wheel
-// slides, the normal forces are solved again with its friction in proportion. Forces above 100000
-// are thrown away (and RR_bikeCrash called).
-void RR_bikeForcesRiding(Bike *k) {
-    Body *b = &k->body;
-    Vec3f a, c, d, e, g, h, lift, f0, f1;
-    f32 force1, limit1, force0, limit0;
-    f32 fx, fy, rhs1, rhs2, rhs3, a1, a2, b1, b2, c2, d2, n1, n2, ba;
-    SurfaceInfo *surf = g_surface_props;
-    f32 k0, k1, drive, t, brake, grip, f, c1, d1, c3, d3, rhs4, rhs5, p, m, det, inv;
+// Contact forces with both wheels gripping. Solves for the normal (force.z) and sideways (force.y) forces of both
+// wheels, then checks grip: if a wheel slides, the normal forces are solved again with its friction in proportion to
+// them. Above speed 10 a part of the brake's force acts on the body instead of the front wheel. Forces above
+// MAX_WHEEL_FORCE are thrown away and the bike crashes.
+void RR_bikeForcesRiding(Bike *bike) {
+    Body *body = &bike->body;
+    Vec3f front_arm_x_normal, front_arm_x_side, front_arm_x_forward, rear_arm_x_normal, rear_arm_x_side,
+        rear_arm_x_forward, body_brake_force, front_spring_torque, rear_spring_torque;
+    f32 rear_force, rear_limit, front_force, front_limit;
+    f32 forward_per_normal, side_per_normal, normal_rhs, pitch_rhs, roll_rhs, pitch_by_front_normal,
+        roll_by_front_normal, pitch_by_rear_normal, roll_by_rear_normal, roll_by_front_side, roll_by_rear_side,
+        normal_by_turn, side_by_turn, pitch_diff;
+    SurfaceInfo *surfaces = g_surface_props;
+    f32 front_spring, rear_spring, brake_force, body_brake, drive_force, rear_friction, steer_force,
+        pitch_by_front_forward, yaw_diff, pitch_by_rear, pitch_by_front, yaw_by_front_side, yaw_by_rear_side, side_rhs,
+        yaw_rhs, normal_det, side_det, det, inv_det;
 
-    if (-0.3f < k->depth[BIKE_POINT_FRONT_WHEEL]) {
-        k0 = k->gravity_scale * RR_groundSpringForce(k->depth[BIKE_POINT_FRONT_WHEEL],
-                                                     &k->wheel[WHEEL_FRONT].normal_axis, k->body.params.mass);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_FRONT_WHEEL]) {
+        front_spring = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_FRONT_WHEEL], &bike->wheel[WHEEL_FRONT].normal_axis,
+                                 bike->body.params.mass);
     } else {
-        k0 = 0.0f;
+        front_spring = 0.0f;
     }
-    if (k0 < 0.0f && 0.0f < k->wheelie_timer) {
-        k0 = 0.0f;
+    if (front_spring < 0.0f && 0.0f < bike->wheelie_timer) {
+        front_spring = 0.0f;
     }
-    if (-0.3f < k->depth[BIKE_POINT_REAR_WHEEL]) {
-        k1 = k->gravity_scale * RR_groundSpringForce(k->depth[BIKE_POINT_REAR_WHEEL], &k->wheel[WHEEL_REAR].normal_axis,
-                                                     b->params.mass);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_REAR_WHEEL]) {
+        rear_spring = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_REAR_WHEEL], &bike->wheel[WHEEL_REAR].normal_axis,
+                                 body->params.mass);
     } else {
-        k1 = 0.0f;
+        rear_spring = 0.0f;
     }
-    RR_vec3Cross(&k->wheel[WHEEL_FRONT].arm_next, &k->normal_axis, &a);
-    RR_vec3Cross(&k->wheel[WHEEL_FRONT].arm_next, &k->side_axis, &c);
-    RR_vec3Cross(&k->wheel[WHEEL_FRONT].arm_next, &k->forward_axis, &d);
-    RR_vec3Cross(&k->wheel[WHEEL_REAR].arm_next, &k->normal_axis, &e);
-    RR_vec3Cross(&k->wheel[WHEEL_REAR].arm_next, &k->side_axis, &g);
-    RR_vec3Cross(&k->wheel[WHEEL_REAR].arm_next, &k->forward_axis, &h);
-    RR_vec3Scale(&a, &f0, k0);
-    RR_vec3Scale(&e, &f1, k1);
-    drive = RR_bikeBrakeTorque(k) / k->wheel[WHEEL_FRONT].radius;
-    if (10.0f < b->speed) {
-        t = (b->speed_next - 10.0f) * 0.01f;
-        if (0.8f < t) {
-            t = 0.8f;
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->normal_axis, &front_arm_x_normal);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->side_axis, &front_arm_x_side);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->forward_axis, &front_arm_x_forward);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis, &rear_arm_x_normal);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->side_axis, &rear_arm_x_side);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->forward_axis, &rear_arm_x_forward);
+    RR_vec3Scale(&front_arm_x_normal, &front_spring_torque, front_spring);
+    RR_vec3Scale(&rear_arm_x_normal, &rear_spring_torque, rear_spring);
+    // Braking and driving forces.
+    brake_force = RR_bikeBrakeTorque(bike) / bike->wheel[WHEEL_FRONT].radius;
+    if (10.0f < body->speed) {
+        body_brake = (body->speed_next - 10.0f) * 0.01f;
+        if (0.8f < body_brake) {
+            body_brake = 0.8f;
         }
-        t *= drive;
-        drive -= t;
+        body_brake *= brake_force;
+        brake_force -= body_brake;
     } else {
-        t = 0.0f;
+        body_brake = 0.0f;
     }
-    RR_vec3Scale(&k->forward_axis, &lift, -t);
-    k->wheel[WHEEL_FRONT].force.x -= drive;
-    k->wheel[WHEEL_FRONT].torque = -drive * k->wheel[WHEEL_FRONT].radius;
-    brake = RR_bikeDriveForce(k);
-    k->wheel[WHEEL_REAR].force.x += brake;
-    k->wheel[WHEEL_REAR].torque = -brake * k->wheel[WHEEL_REAR].radius;
-    n1 = -RR_vec3Dot(&k->level_side, &k->normal_axis);
-    rhs1 = -RR_vec3Dot(&b->force, &k->normal_axis) + k0 + k1;
-    n2 = -RR_vec3Dot(&k->level_side, &k->side_axis);
-    rhs4 = -RR_vec3Dot(&b->force, &k->side_axis);
-    a1 = RR_vec3Dot(&a, &k->side_axis);
-    b1 = RR_vec3Dot(&e, &k->side_axis);
-    c1 = RR_vec3Dot(&d, &k->side_axis);
-    rhs2 = (-k->wheel[WHEEL_FRONT].force.x * c1 - k->wheel[WHEEL_REAR].force.x * RR_vec3Dot(&h, &k->side_axis)) * 0.5f -
-        RR_vec3Dot(&b->torque, &k->side_axis) + RR_vec3Dot(&f0, &k->side_axis) + RR_vec3Dot(&f1, &k->side_axis);
-    RR_bodyInertiaAbout(b, &k->side_axis, 1);
-    a2 = RR_vec3Dot(&a, &k->forward_axis);
-    b2 = RR_vec3Dot(&e, &k->forward_axis);
-    c2 = RR_vec3Dot(&c, &k->forward_axis);
-    d2 = RR_vec3Dot(&g, &k->forward_axis);
-    rhs3 = -RR_vec3Dot(&b->torque, &k->forward_axis) + RR_vec3Dot(&f0, &k->forward_axis) + RR_vec3Dot(&f1, &k->forward_axis);
-    c3 = -a1;
-    d3 = -b1;
-    rhs5 = (-k->wheel[WHEEL_FRONT].force.x * -a2 - k->wheel[WHEEL_REAR].force.x * -b2) * 0.5f -
-        RR_vec3Dot(&b->torque, &k->normal_axis);
-    m = d2 * c3 - d3 * c2;
-    p = a2 * b1 - a1 * b2;
-    c1 = c3 - d3;
-    ba = b1 - a1;
-    det = n1 * p * c1 + n2 * m * ba;
+    RR_vec3Scale(&bike->forward_axis, &body_brake_force, -body_brake);
+    bike->wheel[WHEEL_FRONT].force.x -= brake_force;
+    bike->wheel[WHEEL_FRONT].torque = -brake_force * bike->wheel[WHEEL_FRONT].radius;
+    drive_force = RR_bikeDriveForce(bike);
+    bike->wheel[WHEEL_REAR].force.x += drive_force;
+    bike->wheel[WHEEL_REAR].torque = -drive_force * bike->wheel[WHEEL_REAR].radius;
+    // Five equations: normal, side, pitch, roll and yaw. The fifth unknown is the force of the turn along level_side
+    // (_by_turn).
+    normal_by_turn = -RR_vec3Dot(&bike->level_side, &bike->normal_axis);
+    normal_rhs = -RR_vec3Dot(&body->force, &bike->normal_axis) + front_spring + rear_spring;
+    side_by_turn = -RR_vec3Dot(&bike->level_side, &bike->side_axis);
+    side_rhs = -RR_vec3Dot(&body->force, &bike->side_axis);
+    pitch_by_front_normal = RR_vec3Dot(&front_arm_x_normal, &bike->side_axis);
+    pitch_by_rear_normal = RR_vec3Dot(&rear_arm_x_normal, &bike->side_axis);
+    pitch_by_front_forward = RR_vec3Dot(&front_arm_x_forward, &bike->side_axis);
+    pitch_rhs = (-bike->wheel[WHEEL_FRONT].force.x * pitch_by_front_forward -
+                 bike->wheel[WHEEL_REAR].force.x * RR_vec3Dot(&rear_arm_x_forward, &bike->side_axis)) * 0.5f -
+        RR_vec3Dot(&body->torque, &bike->side_axis) + RR_vec3Dot(&front_spring_torque, &bike->side_axis) +
+        RR_vec3Dot(&rear_spring_torque, &bike->side_axis);
+    RR_bodyInertiaAbout(body, &bike->side_axis, 1); // not used, in the ROM too
+    roll_by_front_normal = RR_vec3Dot(&front_arm_x_normal, &bike->forward_axis);
+    roll_by_rear_normal = RR_vec3Dot(&rear_arm_x_normal, &bike->forward_axis);
+    roll_by_front_side = RR_vec3Dot(&front_arm_x_side, &bike->forward_axis);
+    roll_by_rear_side = RR_vec3Dot(&rear_arm_x_side, &bike->forward_axis);
+    roll_rhs = -RR_vec3Dot(&body->torque, &bike->forward_axis) + RR_vec3Dot(&front_spring_torque, &bike->forward_axis) +
+        RR_vec3Dot(&rear_spring_torque, &bike->forward_axis);
+    yaw_by_front_side = -pitch_by_front_normal;
+    yaw_by_rear_side = -pitch_by_rear_normal;
+    yaw_rhs = (-bike->wheel[WHEEL_FRONT].force.x * -roll_by_front_normal -
+               bike->wheel[WHEEL_REAR].force.x * -roll_by_rear_normal) * 0.5f -
+        RR_vec3Dot(&body->torque, &bike->normal_axis);
+    side_det = roll_by_rear_side * yaw_by_front_side - yaw_by_rear_side * roll_by_front_side;
+    normal_det = roll_by_front_normal * pitch_by_rear_normal - pitch_by_front_normal * roll_by_rear_normal;
+    yaw_diff = yaw_by_front_side - yaw_by_rear_side;
+    pitch_diff = pitch_by_rear_normal - pitch_by_front_normal;
+    det = normal_by_turn * normal_det * yaw_diff + side_by_turn * side_det * pitch_diff;
     if (det != 0.0f) {
-        inv = 1.0f / det;
-        k->wheel[WHEEL_FRONT].force.z = (n2 * (rhs1 * b1 - rhs2) * m +
-                                         n1 * (rhs4 * b1 * m + c1 * (rhs3 * b1 - rhs2 * b2) +
-                                               b1 * rhs5 * (d2 - c2))) * inv;
-        k->wheel[WHEEL_REAR].force.z = (n2 * (rhs2 - a1 * rhs1) * m +
-                                        n1 * (a1 * rhs4 * m + c1 * (rhs2 * a2 - a1 * rhs3) +
-                                              a1 * rhs5 * (c2 - d2))) * inv;
-        k->wheel[WHEEL_FRONT].force.y = (n2 * (d3 * rhs1 * p + ba * (rhs5 * d2 - rhs3 * d3) + rhs2 * d3 * (b2 - a2)) +
-                                         n1 * (rhs5 - d3 * rhs4) * p) * inv;
-        k->wheel[WHEEL_REAR].force.y = (n2 * (a1 * rhs1 * p + ba * (c3 * rhs3 - rhs5 * c2) + rhs2 * c3 * (a2 - b2)) +
-                                        n1 * (c3 * rhs4 - rhs5) * p) * inv;
+        inv_det = 1.0f / det;
+        // ROM quirk: solved by hand, the side_rhs * pitch_by_rear_normal * side_det term is negative.
+        bike->wheel[WHEEL_FRONT].force.z =
+            (side_by_turn * (normal_rhs * pitch_by_rear_normal - pitch_rhs) * side_det +
+             normal_by_turn * (side_rhs * pitch_by_rear_normal * side_det +
+                               yaw_diff * (roll_rhs * pitch_by_rear_normal - pitch_rhs * roll_by_rear_normal) +
+                               pitch_by_rear_normal * yaw_rhs * (roll_by_rear_side - roll_by_front_side))) * inv_det;
+        bike->wheel[WHEEL_REAR].force.z =
+            (side_by_turn * (pitch_rhs - pitch_by_front_normal * normal_rhs) * side_det +
+             normal_by_turn * (pitch_by_front_normal * side_rhs * side_det +
+                               yaw_diff * (pitch_rhs * roll_by_front_normal - pitch_by_front_normal * roll_rhs) +
+                               pitch_by_front_normal * yaw_rhs * (roll_by_front_side - roll_by_rear_side))) * inv_det;
+        bike->wheel[WHEEL_FRONT].force.y =
+            (side_by_turn * (yaw_by_rear_side * normal_rhs * normal_det +
+                             pitch_diff * (yaw_rhs * roll_by_rear_side - roll_rhs * yaw_by_rear_side) +
+                             pitch_rhs * yaw_by_rear_side * (roll_by_rear_normal - roll_by_front_normal)) +
+             normal_by_turn * (yaw_rhs - yaw_by_rear_side * side_rhs) * normal_det) * inv_det;
+        bike->wheel[WHEEL_REAR].force.y =
+            (side_by_turn * (pitch_by_front_normal * normal_rhs * normal_det +
+                             pitch_diff * (yaw_by_front_side * roll_rhs - yaw_rhs * roll_by_front_side) +
+                             pitch_rhs * yaw_by_front_side * (roll_by_front_normal - roll_by_rear_normal)) +
+             normal_by_turn * (yaw_by_front_side * side_rhs - yaw_rhs) * normal_det) * inv_det;
     } else {
-        k->wheel[WHEEL_REAR].force.z = k->wheel[WHEEL_FRONT].force.z = rhs1 * 0.5f;
+        bike->wheel[WHEEL_REAR].force.z = bike->wheel[WHEEL_FRONT].force.z = normal_rhs * 0.5f;
     }
-    if (100000.0f < fabsf(k->wheel[WHEEL_FRONT].force.z) || 100000.0f < fabsf(k->wheel[WHEEL_REAR].force.z)) {
-        u16 flag = k->tumbling;
-        Racer *racer = k->racer;
+    // No good solution: shares the weight, drops the other forces and crashes.
+    if (MAX_WHEEL_FORCE < fabsf(bike->wheel[WHEEL_FRONT].force.z) ||
+        MAX_WHEEL_FORCE < fabsf(bike->wheel[WHEEL_REAR].force.z)) {
+        u16 was_tumbling = bike->tumbling;
+        Racer *racer = bike->racer;
 
-        k->wheel[WHEEL_REAR].force.z = k->wheel[WHEEL_FRONT].force.z = rhs1 * 0.5f;
-        k->wheel[WHEEL_FRONT].force.y = 0.0f;
-        k->wheel[WHEEL_REAR].force.y = 0.0f;
-        k->wheel[WHEEL_FRONT].force.x = 0.0f;
-        k->wheel[WHEEL_REAR].force.x = 0.0f;
-        if (flag == 0) {
+        bike->wheel[WHEEL_REAR].force.z = bike->wheel[WHEEL_FRONT].force.z = normal_rhs * 0.5f;
+        bike->wheel[WHEEL_FRONT].force.y = 0.0f;
+        bike->wheel[WHEEL_REAR].force.y = 0.0f;
+        bike->wheel[WHEEL_FRONT].force.x = 0.0f;
+        bike->wheel[WHEEL_REAR].force.x = 0.0f;
+        if (was_tumbling == 0) {
             RR_racerCrashCount(racer);
-            RR_bikeCrash(k);
+            RR_bikeCrash(bike);
         }
     }
-    grip = RR_bikeWheelGrip(k, &k->wheel[WHEEL_REAR], &force1, &limit1);
-    RR_bikeWheelGrip(k, &k->wheel[WHEEL_FRONT], &force0, &limit0);
-    if (k->wheel[WHEEL_REAR].force.z < 0.0f) {
-        k->wheel[WHEEL_REAR].force.x = k->wheel[WHEEL_REAR].force.y = 0.0f;
+    // Do the tires hold that?
+    rear_friction = RR_bikeWheelGrip(bike, &bike->wheel[WHEEL_REAR], &rear_force, &rear_limit);
+    RR_bikeWheelGrip(bike, &bike->wheel[WHEEL_FRONT], &front_force, &front_limit);
+    if (bike->wheel[WHEEL_REAR].force.z < 0.0f) {
+        bike->wheel[WHEEL_REAR].force.x = bike->wheel[WHEEL_REAR].force.y = 0.0f;
     }
-    if (k->wheel[WHEEL_FRONT].force.z < 0.0f) {
-        k->wheel[WHEEL_FRONT].force.x = k->wheel[WHEEL_FRONT].force.y = 0.0f;
+    if (bike->wheel[WHEEL_FRONT].force.z < 0.0f) {
+        bike->wheel[WHEEL_FRONT].force.x = bike->wheel[WHEEL_FRONT].force.y = 0.0f;
     }
-    if (force1 > limit1) {
-        fy = grip * k->wheel[WHEEL_REAR].force.y / force1;
-        fx = k->wheel[WHEEL_REAR].grip_friction * surf[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_GRIP] *
-            k->wheel[WHEEL_REAR].force.x / force1;
-        c1 = b1 + RR_vec3Dot(&h, &k->side_axis) * fx;
-        rhs4 = -RR_vec3Dot(&b->torque, &k->side_axis) + RR_vec3Dot(&f0, &k->side_axis) + RR_vec3Dot(&f1, &k->side_axis);
-        d1 = a1;
-        // Reusing drive for the 1.0f coefficients is inferred from the register the ROM uses.
-        drive = 1.0f;
-        det = c1 * drive - d1 * drive;
+    // The rear wheel slides: its forward and sideways forces are fixed parts of its normal force. The front wheel's
+    // sideways force is cut to its limit.
+    if (rear_force > rear_limit) {
+        // Two variables are used again for something else, as in the ROM: side_rhs is now the right-hand side of the
+        // pitch equation, and brake_force the 1.0f that both wheels have in the normal one (inferred from its
+        // register).
+        side_per_normal = rear_friction * bike->wheel[WHEEL_REAR].force.y / rear_force;
+        forward_per_normal = bike->wheel[WHEEL_REAR].grip_friction *
+            surfaces[bike->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_GRIP] *
+            bike->wheel[WHEEL_REAR].force.x / rear_force;
+        pitch_by_rear = pitch_by_rear_normal + RR_vec3Dot(&rear_arm_x_forward, &bike->side_axis) * forward_per_normal;
+        side_rhs = -RR_vec3Dot(&body->torque, &bike->side_axis) + RR_vec3Dot(&front_spring_torque, &bike->side_axis) +
+            RR_vec3Dot(&rear_spring_torque, &bike->side_axis);
+        pitch_by_front = pitch_by_front_normal;
+        brake_force = 1.0f;
+        det = pitch_by_rear * brake_force - pitch_by_front * brake_force;
         if (det != 0.0f) {
-            inv = 1.0f / det;
-            k->wheel[WHEEL_FRONT].force.z = (c1 * rhs1 - rhs4) * inv;
-            k->wheel[WHEEL_REAR].force.z = (rhs4 - d1 * rhs1) * inv;
-            force0 = fabsf(k->wheel[WHEEL_FRONT].force.y);
-            limit0 = k->wheel[WHEEL_FRONT].grip_friction *
-                RR_maxF(k->wheel[WHEEL_FRONT].force.z, k->wheel[WHEEL_REAR].force.z) *
-                surf[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_GRIP];
-            if (limit0 < 0.0f) {
-                limit0 = 0.0f;
+            inv_det = 1.0f / det;
+            bike->wheel[WHEEL_FRONT].force.z = (pitch_by_rear * normal_rhs - side_rhs) * inv_det;
+            bike->wheel[WHEEL_REAR].force.z = (side_rhs - pitch_by_front * normal_rhs) * inv_det;
+            front_force = fabsf(bike->wheel[WHEEL_FRONT].force.y);
+            front_limit = bike->wheel[WHEEL_FRONT].grip_friction *
+                RR_maxF(bike->wheel[WHEEL_FRONT].force.z, bike->wheel[WHEEL_REAR].force.z) *
+                surfaces[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_GRIP];
+            if (front_limit < 0.0f) {
+                front_limit = 0.0f;
             }
-            if (limit0 < force0) {
-                k->wheel[WHEEL_FRONT].force.y /= force0;
-                k->wheel[WHEEL_FRONT].force.y *= limit0;
+            if (front_limit < front_force) {
+                bike->wheel[WHEEL_FRONT].force.y /= front_force;
+                bike->wheel[WHEEL_FRONT].force.y *= front_limit;
             }
-            k->wheel[WHEEL_REAR].force.y = fy * k->wheel[WHEEL_REAR].force.z;
-            k->wheel[WHEEL_REAR].force.x = fx * k->wheel[WHEEL_REAR].force.z;
+            bike->wheel[WHEEL_REAR].force.y = side_per_normal * bike->wheel[WHEEL_REAR].force.z;
+            bike->wheel[WHEEL_REAR].force.x = forward_per_normal * bike->wheel[WHEEL_REAR].force.z;
         }
     } else {
-        limit0 = RR_maxF(limit0,
-                         k->wheel[WHEEL_FRONT].grip_friction *
-                         surf[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_GRIP] *
-                         k->wheel[WHEEL_REAR].force.z);
-        if (limit0 < force0) {
-            fy = k->wheel[WHEEL_FRONT].grip_friction *
-                surf[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_GRIP] *
-                k->wheel[WHEEL_FRONT].force.y / force0;
-            fx = k->wheel[WHEEL_FRONT].grip_friction *
-                surf[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_GRIP] *
-                k->wheel[WHEEL_FRONT].force.x / force0;
-            d1 = a1 + RR_vec3Dot(&d, &k->side_axis) * fx;
-            rhs4 = -RR_vec3Dot(&b->torque, &k->side_axis) + RR_vec3Dot(&f0, &k->side_axis) + RR_vec3Dot(&f1, &k->side_axis);
-            c1 = b1;
-            drive = 1.0f;
-            det = c1 * drive - d1 * drive;
+        // The same for a front wheel that slides.
+        front_limit = RR_maxF(front_limit,
+                              bike->wheel[WHEEL_FRONT].grip_friction *
+                                  surfaces[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_GRIP] *
+                                  bike->wheel[WHEEL_REAR].force.z);
+        if (front_limit < front_force) {
+            side_per_normal = bike->wheel[WHEEL_FRONT].grip_friction *
+                surfaces[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_GRIP] *
+                bike->wheel[WHEEL_FRONT].force.y / front_force;
+            forward_per_normal = bike->wheel[WHEEL_FRONT].grip_friction *
+                surfaces[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_GRIP] *
+                bike->wheel[WHEEL_FRONT].force.x / front_force;
+            pitch_by_front = pitch_by_front_normal +
+                RR_vec3Dot(&front_arm_x_forward, &bike->side_axis) * forward_per_normal;
+            side_rhs = -RR_vec3Dot(&body->torque, &bike->side_axis) +
+                RR_vec3Dot(&front_spring_torque, &bike->side_axis) + RR_vec3Dot(&rear_spring_torque, &bike->side_axis);
+            pitch_by_rear = pitch_by_rear_normal;
+            brake_force = 1.0f;
+            det = pitch_by_rear * brake_force - pitch_by_front * brake_force;
             if (det != 0.0f) {
-                inv = 1.0f / det;
-                k->wheel[WHEEL_FRONT].force.z = (c1 * rhs1 - rhs4) * inv;
-                k->wheel[WHEEL_REAR].force.z = (rhs4 - d1 * rhs1) * inv;
-                k->wheel[WHEEL_FRONT].force.y = fy * k->wheel[WHEEL_FRONT].force.z;
-                k->wheel[WHEEL_FRONT].force.x = fx * k->wheel[WHEEL_FRONT].force.z;
+                inv_det = 1.0f / det;
+                bike->wheel[WHEEL_FRONT].force.z = (pitch_by_rear * normal_rhs - side_rhs) * inv_det;
+                bike->wheel[WHEEL_REAR].force.z = (side_rhs - pitch_by_front * normal_rhs) * inv_det;
+                bike->wheel[WHEEL_FRONT].force.y = side_per_normal * bike->wheel[WHEEL_FRONT].force.z;
+                bike->wheel[WHEEL_FRONT].force.x = forward_per_normal * bike->wheel[WHEEL_FRONT].force.z;
             }
         }
     }
-    if (100000.0f < RR_vec3Length(&k->wheel[WHEEL_FRONT].force) ||
-        100000.0f < RR_vec3Length(&k->wheel[WHEEL_REAR].force)) {
+    if (MAX_WHEEL_FORCE < RR_vec3Length(&bike->wheel[WHEEL_FRONT].force) ||
+        MAX_WHEEL_FORCE < RR_vec3Length(&bike->wheel[WHEEL_REAR].force)) {
         Racer *racer;
-        u16 flag;
+        u16 was_tumbling;
 
-        RR_vec3Zero(&k->wheel[WHEEL_FRONT].force);
-        RR_vec3Zero(&k->wheel[WHEEL_REAR].force);
-        flag = k->tumbling;
-        racer = k->racer;
-        if (flag == 0) {
+        RR_vec3Zero(&bike->wheel[WHEEL_FRONT].force);
+        RR_vec3Zero(&bike->wheel[WHEEL_REAR].force);
+        was_tumbling = bike->tumbling;
+        racer = bike->racer;
+        if (was_tumbling == 0) {
             RR_racerCrashCount(racer);
-            RR_bikeCrash(k);
+            RR_bikeCrash(bike);
         }
     }
-    RR_vec3Add(&b->force, &lift, &b->force);
-    f = -b->params.mass * RR_vec3Dot(&k->body.vel, &k->forward_axis) * tanf(k->turn_angle);
-    b->force.x += f * k->level_side.x;
-    b->force.y += f * k->level_side.y;
-    b->force.z += f * k->level_side.z;
-    k->wheel_force.x += f * k->level_side.x;
-    k->wheel_force.y += f * k->level_side.y;
-    k->wheel_force.z += f * k->level_side.z;
+    RR_vec3Add(&body->force, &body_brake_force, &body->force);
+    // The turned front wheel pushes the bike sideways.
+    steer_force = -body->params.mass * RR_vec3Dot(&bike->body.vel, &bike->forward_axis) * tanf(bike->turn_angle);
+    body->force.x += steer_force * bike->level_side.x;
+    body->force.y += steer_force * bike->level_side.y;
+    body->force.z += steer_force * bike->level_side.z;
+    bike->wheel_force.x += steer_force * bike->level_side.x;
+    bike->wheel_force.y += steer_force * bike->level_side.y;
+    bike->wheel_force.z += steer_force * bike->level_side.z;
 }
 
-void RR_bikeForcesWheelie(Bike *bk) {
-    Body *b = &bk->body;
-    Vec3f a, c, d, tc, f, g, m;
-    f32 o0, o1;
-    f32 k, i, x, dc, dd, dp, y, u, e, v, det, inv, t, q;
+// Contact forces with only the rear wheel on the ground. Solves for its normal (force.z) and sideways (force.y) forces:
+// the bike must not roll, and the wheel must not move into the ground.
+void RR_bikeForcesWheelie(Bike *bike) {
+    Body *body = &bike->body;
+    Vec3f arm_x_normal, arm_x_side, arm_x_forward, torque_x_arm, spring_torque, spring_torque_x_arm, mass_per_inertia;
+    f32 force, limit;
+    f32 spring_force, torque_inertia, roll_by_normal, arm_normal, arm_side, arm_sq, roll_by_side, roll_rhs,
+        normal_by_normal, normal_rhs, det, inv_det, drive_force, normal_by_side;
 
-    RR_vec3Cross(&b->torque, &bk->wheel[WHEEL_REAR].arm_next, &tc);
-    RR_vec3Cross(&bk->wheel[WHEEL_REAR].arm_next, &bk->normal_axis, &a);
-    RR_vec3Cross(&bk->wheel[WHEEL_REAR].arm_next, &bk->side_axis, &c);
-    RR_vec3Cross(&bk->wheel[WHEEL_REAR].arm_next, &bk->forward_axis, &d);
-    if (-0.3f < bk->depth[BIKE_POINT_REAR_WHEEL]) {
-        k = bk->gravity_scale * RR_groundSpringForce(bk->depth[BIKE_POINT_REAR_WHEEL],
-                                                     &bk->wheel[WHEEL_REAR].normal_axis, b->params.mass);
+    RR_vec3Cross(&body->torque, &bike->wheel[WHEEL_REAR].arm_next, &torque_x_arm);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis, &arm_x_normal);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->side_axis, &arm_x_side);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->forward_axis, &arm_x_forward);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_REAR_WHEEL]) {
+        spring_force = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_REAR_WHEEL], &bike->wheel[WHEEL_REAR].normal_axis,
+                                 body->params.mass);
     } else {
-        k = 0.0f;
+        spring_force = 0.0f;
     }
-    RR_vec3Scale(&a, &f, k);
-    RR_vec3Cross(&f, &bk->wheel[WHEEL_REAR].arm_next, &g);
-    dc = RR_vec3Dot(&bk->wheel[WHEEL_REAR].arm_next, &bk->normal_axis);
-    dd = RR_vec3Dot(&bk->wheel[WHEEL_REAR].arm_next, &bk->side_axis);
-    RR_vec3Dot(&bk->wheel[WHEEL_REAR].arm_next, &bk->forward_axis);
-    dp = RR_vec3Dot(&bk->wheel[WHEEL_REAR].arm_next, &bk->wheel[WHEEL_REAR].arm_next);
-    m.z = b->params.mass / RR_bodyInertiaAbout(b, &a, 1);
-    m.y = b->params.mass / RR_bodyInertiaAbout(b, &c, 1);
-    i = RR_bodyInertiaAbout(b, &b->torque, 1);
-    t = RR_bikeDriveForce(bk);
-    bk->wheel[WHEEL_REAR].force.x += t;
-    bk->wheel[WHEEL_REAR].torque = -t * bk->wheel[WHEEL_REAR].radius;
-    x = RR_vec3Dot(&a, &bk->forward_axis);
-    y = RR_vec3Dot(&c, &bk->forward_axis);
-    u = -RR_vec3Dot(&b->torque, &bk->forward_axis) + RR_vec3Dot(&f, &bk->forward_axis);
-    e = m.z * (dp - dc * dc) + 1.0f;
-    q = -m.y * dc * dd;
-    v = -RR_vec3Dot(&b->force, &bk->normal_axis) - b->params.mass / i * RR_vec3Dot(&tc, &bk->normal_axis) + k + b->params.mass / i * RR_vec3Dot(&g, &bk->normal_axis);
-    det = x * q - y * e;
+    RR_vec3Scale(&arm_x_normal, &spring_torque, spring_force);
+    RR_vec3Cross(&spring_torque, &bike->wheel[WHEEL_REAR].arm_next, &spring_torque_x_arm);
+    arm_normal = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis);
+    arm_side = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->side_axis);
+    RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->forward_axis); // not used, in the ROM too
+    arm_sq = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->wheel[WHEEL_REAR].arm_next);
+    mass_per_inertia.z = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_normal, 1);
+    mass_per_inertia.y = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_side, 1);
+    torque_inertia = RR_bodyInertiaAbout(body, &body->torque, 1);
+    drive_force = RR_bikeDriveForce(bike);
+    bike->wheel[WHEEL_REAR].force.x += drive_force;
+    bike->wheel[WHEEL_REAR].torque = -drive_force * bike->wheel[WHEEL_REAR].radius;
+    roll_by_normal = RR_vec3Dot(&arm_x_normal, &bike->forward_axis);
+    roll_by_side = RR_vec3Dot(&arm_x_side, &bike->forward_axis);
+    roll_rhs = -RR_vec3Dot(&body->torque, &bike->forward_axis) + RR_vec3Dot(&spring_torque, &bike->forward_axis);
+    normal_by_normal = mass_per_inertia.z * (arm_sq - arm_normal * arm_normal) + 1.0f;
+    normal_by_side = -mass_per_inertia.y * arm_normal * arm_side;
+    normal_rhs = -RR_vec3Dot(&body->force, &bike->normal_axis) -
+        body->params.mass / torque_inertia * RR_vec3Dot(&torque_x_arm, &bike->normal_axis) + spring_force +
+        body->params.mass / torque_inertia * RR_vec3Dot(&spring_torque_x_arm, &bike->normal_axis);
+    det = roll_by_normal * normal_by_side - roll_by_side * normal_by_normal;
     if (det != 0.0f) {
-        inv = 1.0f / det;
-        bk->wheel[WHEEL_REAR].force.z = (q * u - y * v) * inv;
-        bk->wheel[WHEEL_REAR].force.y = (x * v - e * u) * inv;
+        inv_det = 1.0f / det;
+        bike->wheel[WHEEL_REAR].force.z = (normal_by_side * roll_rhs - roll_by_side * normal_rhs) * inv_det;
+        bike->wheel[WHEEL_REAR].force.y = (roll_by_normal * normal_rhs - normal_by_normal * roll_rhs) * inv_det;
     } else {
-        bk->wheel[WHEEL_REAR].force.z = u;
+        // ROM quirk: a torque. RR_bikeForcesStoppie has normal_rhs here.
+        bike->wheel[WHEEL_REAR].force.z = roll_rhs;
     }
-    RR_bikeWheelGrip(bk, &bk->wheel[WHEEL_FRONT], &o0, &o1);
-    RR_bikeWheelGrip(bk, &bk->wheel[WHEEL_REAR], &o0, &o1);
+    RR_bikeWheelGrip(bike, &bike->wheel[WHEEL_FRONT], &force, &limit);
+    RR_bikeWheelGrip(bike, &bike->wheel[WHEEL_REAR], &force, &limit);
 }
 
-void RR_bikeForcesWheelie2(Bike *bk) {
-    Body *b = &bk->body;
-    Vec3f a, c, tc, f, g, m;
-    f32 k, i, x, dc, dd, dp, y, u, e, v, det, inv, t, q;
+// RR_bikeForcesWheelie without the grip check. Never called.
+void RR_bikeForcesWheelie2(Bike *bike) {
+    Body *body = &bike->body;
+    Vec3f arm_x_normal, arm_x_side, torque_x_arm, spring_torque, spring_torque_x_arm, mass_per_inertia;
+    f32 spring_force, torque_inertia, roll_by_normal, arm_normal, arm_side, arm_sq, roll_by_side, roll_rhs,
+        normal_by_normal, normal_rhs, det, inv_det, drive_force, normal_by_side;
 
-    RR_vec3Cross(&b->torque, &bk->wheel[WHEEL_REAR].arm_next, &tc);
-    RR_vec3Cross(&bk->wheel[WHEEL_REAR].arm_next, &bk->normal_axis, &a);
-    RR_vec3Cross(&bk->wheel[WHEEL_REAR].arm_next, &bk->side_axis, &c);
-    if (-0.3f < bk->depth[BIKE_POINT_REAR_WHEEL]) {
-        k = bk->gravity_scale * RR_groundSpringForce(bk->depth[BIKE_POINT_REAR_WHEEL],
-                                                     &bk->wheel[WHEEL_REAR].normal_axis, b->params.mass);
+    RR_vec3Cross(&body->torque, &bike->wheel[WHEEL_REAR].arm_next, &torque_x_arm);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis, &arm_x_normal);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->side_axis, &arm_x_side);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_REAR_WHEEL]) {
+        spring_force = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_REAR_WHEEL], &bike->wheel[WHEEL_REAR].normal_axis,
+                                 body->params.mass);
     } else {
-        k = 0.0f;
+        spring_force = 0.0f;
     }
-    RR_vec3Scale(&a, &f, k);
-    RR_vec3Cross(&f, &bk->wheel[WHEEL_REAR].arm_next, &g);
-    dc = RR_vec3Dot(&bk->wheel[WHEEL_REAR].arm_next, &bk->normal_axis);
-    dd = RR_vec3Dot(&bk->wheel[WHEEL_REAR].arm_next, &bk->side_axis);
-    RR_vec3Dot(&bk->wheel[WHEEL_REAR].arm_next, &bk->forward_axis);
-    dp = RR_vec3Dot(&bk->wheel[WHEEL_REAR].arm_next, &bk->wheel[WHEEL_REAR].arm_next);
-    m.z = b->params.mass / RR_bodyInertiaAbout(b, &a, 1);
-    m.y = b->params.mass / RR_bodyInertiaAbout(b, &c, 1);
-    i = RR_bodyInertiaAbout(b, &b->torque, 1);
-    t = RR_bikeDriveForce(bk);
-    bk->wheel[WHEEL_REAR].force.x += t;
-    bk->wheel[WHEEL_REAR].torque = -t * bk->wheel[WHEEL_REAR].radius;
-    x = RR_vec3Dot(&a, &bk->forward_axis);
-    y = RR_vec3Dot(&c, &bk->forward_axis);
-    u = -RR_vec3Dot(&b->torque, &bk->forward_axis) + RR_vec3Dot(&f, &bk->forward_axis);
-    e = m.z * (dp - dc * dc) + 1.0f;
-    q = -m.y * dc * dd;
-    v = -RR_vec3Dot(&b->force, &bk->normal_axis) - b->params.mass / i * RR_vec3Dot(&tc, &bk->normal_axis) + k + b->params.mass / i * RR_vec3Dot(&g, &bk->normal_axis);
-    det = x * q - y * e;
+    RR_vec3Scale(&arm_x_normal, &spring_torque, spring_force);
+    RR_vec3Cross(&spring_torque, &bike->wheel[WHEEL_REAR].arm_next, &spring_torque_x_arm);
+    arm_normal = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis);
+    arm_side = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->side_axis);
+    RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->forward_axis); // not used, in the ROM too
+    arm_sq = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->wheel[WHEEL_REAR].arm_next);
+    mass_per_inertia.z = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_normal, 1);
+    mass_per_inertia.y = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_side, 1);
+    torque_inertia = RR_bodyInertiaAbout(body, &body->torque, 1);
+    drive_force = RR_bikeDriveForce(bike);
+    bike->wheel[WHEEL_REAR].force.x += drive_force;
+    bike->wheel[WHEEL_REAR].torque = -drive_force * bike->wheel[WHEEL_REAR].radius;
+    roll_by_normal = RR_vec3Dot(&arm_x_normal, &bike->forward_axis);
+    roll_by_side = RR_vec3Dot(&arm_x_side, &bike->forward_axis);
+    roll_rhs = -RR_vec3Dot(&body->torque, &bike->forward_axis) + RR_vec3Dot(&spring_torque, &bike->forward_axis);
+    normal_by_normal = mass_per_inertia.z * (arm_sq - arm_normal * arm_normal) + 1.0f;
+    normal_by_side = -mass_per_inertia.y * arm_normal * arm_side;
+    normal_rhs = -RR_vec3Dot(&body->force, &bike->normal_axis) -
+        body->params.mass / torque_inertia * RR_vec3Dot(&torque_x_arm, &bike->normal_axis) + spring_force +
+        body->params.mass / torque_inertia * RR_vec3Dot(&spring_torque_x_arm, &bike->normal_axis);
+    det = roll_by_normal * normal_by_side - roll_by_side * normal_by_normal;
     if (det != 0.0f) {
-        inv = 1.0f / det;
-        bk->wheel[WHEEL_REAR].force.z = (q * u - y * v) * inv;
-        bk->wheel[WHEEL_REAR].force.y = (x * v - e * u) * inv;
+        inv_det = 1.0f / det;
+        bike->wheel[WHEEL_REAR].force.z = (normal_by_side * roll_rhs - roll_by_side * normal_rhs) * inv_det;
+        bike->wheel[WHEEL_REAR].force.y = (roll_by_normal * normal_rhs - normal_by_normal * roll_rhs) * inv_det;
     } else {
-        bk->wheel[WHEEL_REAR].force.z = u;
+        bike->wheel[WHEEL_REAR].force.z = roll_rhs;
     }
 }
 
-// Contact forces with only the front wheel gripping. Solves for its normal (force.z), sideways
-// (force.y) and forward (force.x) forces with Cramer's rule, then limits the forward force to what
-// the drive gives.
-void RR_bikeForcesStoppie(Bike *bk) {
-    Body *b = &bk->body;
-    Vec3f a, c, d, tc, f, g, m;
-    f32 n, sum;
-    f32 t, dd, k, i, x1, e, y1, q1, q3, q2, u, v, q4, inv, w, det, dp, db, dc, e2, zero;
+// Contact forces with only the front wheel on the ground. Solves for its normal (force.z), sideways (force.y) and
+// forward (force.x) forces, then limits the forward force to what the brake gives.
+void RR_bikeForcesStoppie(Bike *bike) {
+    Body *body = &bike->body;
+    Vec3f arm_x_normal, arm_x_side, arm_x_forward, torque_x_arm, spring_torque, spring_torque_x_arm, mass_per_inertia;
+    f32 normal_force, sum;
+    f32 brake_force, arm_side, spring_force, torque_inertia, roll_by_normal, normal_by_normal, roll_by_side,
+        normal_by_side, forward_by_side, normal_by_forward, roll_rhs, normal_rhs, forward_by_normal, inv_det,
+        forward_rhs, det, arm_sq, arm_forward, arm_normal, forward_by_forward, roll_by_forward;
 
-    RR_vec3Cross(&b->torque, &bk->wheel[WHEEL_FRONT].arm_next, &tc);
-    RR_vec3Cross(&bk->wheel[WHEEL_FRONT].arm_next, &bk->normal_axis, &a);
-    RR_vec3Cross(&bk->wheel[WHEEL_FRONT].arm_next, &bk->side_axis, &c);
-    RR_vec3Cross(&bk->wheel[WHEEL_FRONT].arm_next, &bk->forward_axis, &d);
-    if (-0.3f < bk->depth[BIKE_POINT_FRONT_WHEEL]) {
-        k = bk->gravity_scale * RR_groundSpringForce(bk->depth[BIKE_POINT_FRONT_WHEEL],
-                                                     &bk->wheel[WHEEL_FRONT].normal_axis, bk->body.params.mass);
+    RR_vec3Cross(&body->torque, &bike->wheel[WHEEL_FRONT].arm_next, &torque_x_arm);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->normal_axis, &arm_x_normal);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->side_axis, &arm_x_side);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->forward_axis, &arm_x_forward);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_FRONT_WHEEL]) {
+        spring_force = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_FRONT_WHEEL], &bike->wheel[WHEEL_FRONT].normal_axis,
+                                 bike->body.params.mass);
     } else {
-        k = 0.0f;
+        spring_force = 0.0f;
     }
-    RR_vec3Scale(&a, &f, k);
-    RR_vec3Cross(&f, &bk->wheel[WHEEL_FRONT].arm_next, &g);
-    dc = RR_vec3Dot(&bk->wheel[WHEEL_FRONT].arm_next, &bk->normal_axis);
-    dd = RR_vec3Dot(&bk->wheel[WHEEL_FRONT].arm_next, &bk->side_axis);
-    db = RR_vec3Dot(&bk->wheel[WHEEL_FRONT].arm_next, &bk->forward_axis);
-    dp = RR_vec3Dot(&bk->wheel[WHEEL_FRONT].arm_next, &bk->wheel[WHEEL_FRONT].arm_next);
-    m.z = b->params.mass / RR_bodyInertiaAbout(b, &a, 1);
-    m.y = b->params.mass / RR_bodyInertiaAbout(b, &c, 1);
-    m.x = b->params.mass / RR_bodyInertiaAbout(b, &d, 1);
-    i = RR_bodyInertiaAbout(b, &b->torque, 1);
-    t = RR_bikeBrakeTorque(bk) / bk->wheel[WHEEL_FRONT].radius;
-    zero = 0.0f;
-    x1 = RR_vec3Dot(&a, &bk->forward_axis);
-    y1 = RR_vec3Dot(&c, &bk->forward_axis);
-    u = -RR_vec3Dot(&b->torque, &bk->forward_axis) + RR_vec3Dot(&f, &bk->forward_axis);
-    e = m.z * (dp - dc * dc) + 1.0f;
-    q1 = -m.y * dc * dd;
-    q2 = -m.x * dc * db;
-    v = -RR_vec3Dot(&b->force, &bk->normal_axis) - b->params.mass / i * RR_vec3Dot(&tc, &bk->normal_axis) + k + b->params.mass / i * RR_vec3Dot(&g, &bk->normal_axis);
-    q4 = -m.z * db * dc;
-    q3 = -m.y * db * dd;
-    e2 = m.x * (dp - db * db) + 1.0f;
-    w = -RR_vec3Dot(&b->force, &bk->forward_axis) - b->params.mass / i * RR_vec3Dot(&tc, &bk->forward_axis) + b->params.mass / i * RR_vec3Dot(&g, &bk->forward_axis);
-    det = x1 * (q3 * q2 - q1 * e2) + e * (y1 * e2 - q3 * zero) + q4 * (q1 * zero - y1 * q2);
+    RR_vec3Scale(&arm_x_normal, &spring_torque, spring_force);
+    RR_vec3Cross(&spring_torque, &bike->wheel[WHEEL_FRONT].arm_next, &spring_torque_x_arm);
+    arm_normal = RR_vec3Dot(&bike->wheel[WHEEL_FRONT].arm_next, &bike->normal_axis);
+    arm_side = RR_vec3Dot(&bike->wheel[WHEEL_FRONT].arm_next, &bike->side_axis);
+    arm_forward = RR_vec3Dot(&bike->wheel[WHEEL_FRONT].arm_next, &bike->forward_axis);
+    arm_sq = RR_vec3Dot(&bike->wheel[WHEEL_FRONT].arm_next, &bike->wheel[WHEEL_FRONT].arm_next);
+    mass_per_inertia.z = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_normal, 1);
+    mass_per_inertia.y = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_side, 1);
+    mass_per_inertia.x = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_forward, 1);
+    torque_inertia = RR_bodyInertiaAbout(body, &body->torque, 1);
+    brake_force = RR_bikeBrakeTorque(bike) / bike->wheel[WHEEL_FRONT].radius;
+    // A forward force has no torque about forward_axis.
+    roll_by_forward = 0.0f;
+    roll_by_normal = RR_vec3Dot(&arm_x_normal, &bike->forward_axis);
+    roll_by_side = RR_vec3Dot(&arm_x_side, &bike->forward_axis);
+    roll_rhs = -RR_vec3Dot(&body->torque, &bike->forward_axis) + RR_vec3Dot(&spring_torque, &bike->forward_axis);
+    normal_by_normal = mass_per_inertia.z * (arm_sq - arm_normal * arm_normal) + 1.0f;
+    normal_by_side = -mass_per_inertia.y * arm_normal * arm_side;
+    normal_by_forward = -mass_per_inertia.x * arm_normal * arm_forward;
+    normal_rhs = -RR_vec3Dot(&body->force, &bike->normal_axis) -
+        body->params.mass / torque_inertia * RR_vec3Dot(&torque_x_arm, &bike->normal_axis) + spring_force +
+        body->params.mass / torque_inertia * RR_vec3Dot(&spring_torque_x_arm, &bike->normal_axis);
+    forward_by_normal = -mass_per_inertia.z * arm_forward * arm_normal;
+    forward_by_side = -mass_per_inertia.y * arm_forward * arm_side;
+    forward_by_forward = mass_per_inertia.x * (arm_sq - arm_forward * arm_forward) + 1.0f;
+    forward_rhs = -RR_vec3Dot(&body->force, &bike->forward_axis) -
+        body->params.mass / torque_inertia * RR_vec3Dot(&torque_x_arm, &bike->forward_axis) +
+        body->params.mass / torque_inertia * RR_vec3Dot(&spring_torque_x_arm, &bike->forward_axis);
+    det = roll_by_normal * (forward_by_side * normal_by_forward - normal_by_side * forward_by_forward) +
+        normal_by_normal * (roll_by_side * forward_by_forward - forward_by_side * roll_by_forward) +
+        forward_by_normal * (normal_by_side * roll_by_forward - roll_by_side * normal_by_forward);
     if (det != 0.0f) {
-        inv = 1.0f / det;
-        sum = u * (q3 * q2 - q1 * e2);
-        sum += v * (y1 * e2 - q3 * zero);
-        sum += w * (q1 * zero - y1 * q2);
-        n = sum;
-        n *= inv;
-        bk->wheel[WHEEL_FRONT].force.z = n;
-        bk->wheel[WHEEL_FRONT].force.y = (u * (e * e2 - q2 * q4) + v * (q4 * zero - x1 * e2) +
-                                          w * (x1 * q2 - e * zero)) * inv;
-        bk->wheel[WHEEL_FRONT].force.x = (u * (q1 * q4 - e * q3) + v * (x1 * q3 - y1 * q4) +
-                                          w * (e * y1 - x1 * q1)) * inv;
+        inv_det = 1.0f / det;
+        sum = roll_rhs * (forward_by_side * normal_by_forward - normal_by_side * forward_by_forward);
+        sum += normal_rhs * (roll_by_side * forward_by_forward - forward_by_side * roll_by_forward);
+        sum += forward_rhs * (normal_by_side * roll_by_forward - roll_by_side * normal_by_forward);
+        normal_force = sum;
+        normal_force *= inv_det;
+        bike->wheel[WHEEL_FRONT].force.z = normal_force;
+        bike->wheel[WHEEL_FRONT].force.y =
+            (roll_rhs * (normal_by_normal * forward_by_forward - normal_by_forward * forward_by_normal) +
+             normal_rhs * (forward_by_normal * roll_by_forward - roll_by_normal * forward_by_forward) +
+             forward_rhs * (roll_by_normal * normal_by_forward - normal_by_normal * roll_by_forward)) * inv_det;
+        bike->wheel[WHEEL_FRONT].force.x =
+            (roll_rhs * (normal_by_side * forward_by_normal - normal_by_normal * forward_by_side) +
+             normal_rhs * (roll_by_normal * forward_by_side - roll_by_side * forward_by_normal) +
+             forward_rhs * (normal_by_normal * roll_by_side - roll_by_normal * normal_by_side)) * inv_det;
     } else {
-        bk->wheel[WHEEL_FRONT].force.z = v;
-        bk->wheel[WHEEL_FRONT].force.x = bk->wheel[WHEEL_FRONT].force.y = 0.0f;
+        bike->wheel[WHEEL_FRONT].force.z = normal_rhs;
+        bike->wheel[WHEEL_FRONT].force.x = bike->wheel[WHEEL_FRONT].force.y = 0.0f;
     }
-    if (t < bk->wheel[WHEEL_FRONT].force.x) {
-        bk->wheel[WHEEL_FRONT].force.x = t;
-    } else if (bk->wheel[WHEEL_FRONT].force.x < -t) {
-        bk->wheel[WHEEL_FRONT].force.x = -t;
+    if (brake_force < bike->wheel[WHEEL_FRONT].force.x) {
+        bike->wheel[WHEEL_FRONT].force.x = brake_force;
+    } else if (bike->wheel[WHEEL_FRONT].force.x < -brake_force) {
+        bike->wheel[WHEEL_FRONT].force.x = -brake_force;
     }
-    bk->wheel[WHEEL_FRONT].torque = bk->wheel[WHEEL_FRONT].force.x * bk->wheel[WHEEL_FRONT].radius;
+    bike->wheel[WHEEL_FRONT].torque = bike->wheel[WHEEL_FRONT].force.x * bike->wheel[WHEEL_FRONT].radius;
 }
 
-void RR_bikeForcesAir(Bike *k) {
+// No ground, no contact forces.
+void RR_bikeForcesAir(Bike *bike) {
 }
 
-void RR_bikeForcesSliding(Bike *k) {
-    Body *b = &k->body;
-    Vec3f a, c, q0, q1, u0, u1, f1, f0;
-    f32 k0, k1, rhs, e0, e1, x, y, z, w, det, inv, s;
+// Contact forces with both wheels sliding. Friction works against the slip in proportion to the normal force, so only
+// the two normal forces have to be solved for.
+void RR_bikeForcesSliding(Bike *bike) {
+    Body *body = &bike->body;
+    Vec3f front_arm_x_normal, rear_arm_x_normal, front_arm_x_slip, rear_arm_x_slip, front_slip, rear_slip,
+        rear_spring_torque, front_spring_torque;
+    f32 front_spring, rear_spring, normal_rhs, pitch_by_front_normal, pitch_by_rear_normal, body_pitch,
+        rear_spring_pitch, front_spring_pitch, friction_force, det, inv_det, spike_prob;
 
-    RR_vec3Cross(&k->wheel[WHEEL_FRONT].arm_next, &k->normal_axis, &a);
-    RR_vec3Cross(&k->wheel[WHEEL_REAR].arm_next, &k->normal_axis, &c);
-    if (-0.3f < k->depth[BIKE_POINT_FRONT_WHEEL]) {
-        k0 = k->gravity_scale * RR_groundSpringForce(k->depth[BIKE_POINT_FRONT_WHEEL],
-                                                     &k->wheel[WHEEL_FRONT].normal_axis, k->body.params.mass);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->normal_axis, &front_arm_x_normal);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis, &rear_arm_x_normal);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_FRONT_WHEEL]) {
+        front_spring = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_FRONT_WHEEL], &bike->wheel[WHEEL_FRONT].normal_axis,
+                                 bike->body.params.mass);
     } else {
-        k0 = 0.0f;
+        front_spring = 0.0f;
     }
-    if (-0.3f < k->depth[BIKE_POINT_REAR_WHEEL]) {
-        k1 = k->gravity_scale * RR_groundSpringForce(k->depth[BIKE_POINT_REAR_WHEEL], &k->wheel[WHEEL_REAR].normal_axis,
-                                                     b->params.mass);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_REAR_WHEEL]) {
+        rear_spring = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_REAR_WHEEL], &bike->wheel[WHEEL_REAR].normal_axis,
+                                 body->params.mass);
     } else {
-        k1 = 0.0f;
+        rear_spring = 0.0f;
     }
-    RR_vec3Scale(&a, &f0, k0);
-    RR_vec3Scale(&c, &f1, k1);
-    u0.x = k->wheel[WHEEL_FRONT].vel_next.x - k->wheel[WHEEL_FRONT].omega * k->speed_scale *
-        k->wheel[WHEEL_FRONT].radius * k->forward_axis.x;
-    u0.y = k->wheel[WHEEL_FRONT].vel_next.y - k->wheel[WHEEL_FRONT].omega * k->speed_scale *
-        k->wheel[WHEEL_FRONT].radius * k->forward_axis.y;
-    u0.z = k->wheel[WHEEL_FRONT].vel_next.z - k->wheel[WHEEL_FRONT].omega * k->speed_scale *
-        k->wheel[WHEEL_FRONT].radius * k->forward_axis.z;
-    RR_vec3Reject(&u0, &k->normal_axis, &u0);
-    RR_vec3Normalize(&u0);
-    RR_vec3Cross(&k->wheel[WHEEL_FRONT].arm_next, &u0, &q0);
-    u1.x = k->wheel[WHEEL_REAR].vel_next.x - k->wheel[WHEEL_REAR].omega * k->speed_scale * k->wheel[WHEEL_REAR].radius *
-        k->forward_axis.x;
-    u1.y = k->wheel[WHEEL_REAR].vel_next.y - k->wheel[WHEEL_REAR].omega * k->speed_scale * k->wheel[WHEEL_REAR].radius *
-        k->forward_axis.y;
-    u1.z = k->wheel[WHEEL_REAR].vel_next.z - k->wheel[WHEEL_REAR].omega * k->speed_scale * k->wheel[WHEEL_REAR].radius *
-        k->forward_axis.z;
-    RR_vec3Reject(&u1, &k->normal_axis, &u1);
-    RR_vec3Normalize(&u1);
-    RR_vec3Cross(&k->wheel[WHEEL_REAR].arm_next, &u1, &q1);
-    rhs = -RR_vec3Dot(&b->force, &k->normal_axis) + k1 + k0;
-    e0 = RR_vec3Dot(&a, &k->side_axis) -
-        g_surface_props[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
-        k->wheel[WHEEL_FRONT].slide_friction * RR_vec3Dot(&q0, &k->side_axis);
-    e1 = RR_vec3Dot(&c, &k->side_axis) -
-        g_surface_props[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
-        k->wheel[WHEEL_REAR].slide_friction * RR_vec3Dot(&q1, &k->side_axis);
-    x = RR_vec3Dot(&b->torque, &k->side_axis);
-    y = RR_vec3Dot(&f1, &k->side_axis);
-    z = RR_vec3Dot(&f0, &k->side_axis);
-    w = -x + y + z;
-    det = e1 - e0;
+    RR_vec3Scale(&front_arm_x_normal, &front_spring_torque, front_spring);
+    RR_vec3Scale(&rear_arm_x_normal, &rear_spring_torque, rear_spring);
+    // Which way each tire slips: the wheel's velocity less the tire's own.
+    front_slip.x = bike->wheel[WHEEL_FRONT].vel_next.x -
+        bike->wheel[WHEEL_FRONT].omega * bike->speed_scale * bike->wheel[WHEEL_FRONT].radius * bike->forward_axis.x;
+    front_slip.y = bike->wheel[WHEEL_FRONT].vel_next.y -
+        bike->wheel[WHEEL_FRONT].omega * bike->speed_scale * bike->wheel[WHEEL_FRONT].radius * bike->forward_axis.y;
+    front_slip.z = bike->wheel[WHEEL_FRONT].vel_next.z -
+        bike->wheel[WHEEL_FRONT].omega * bike->speed_scale * bike->wheel[WHEEL_FRONT].radius * bike->forward_axis.z;
+    RR_vec3Reject(&front_slip, &bike->normal_axis, &front_slip);
+    RR_vec3Normalize(&front_slip);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &front_slip, &front_arm_x_slip);
+    rear_slip.x = bike->wheel[WHEEL_REAR].vel_next.x -
+        bike->wheel[WHEEL_REAR].omega * bike->speed_scale * bike->wheel[WHEEL_REAR].radius * bike->forward_axis.x;
+    rear_slip.y = bike->wheel[WHEEL_REAR].vel_next.y -
+        bike->wheel[WHEEL_REAR].omega * bike->speed_scale * bike->wheel[WHEEL_REAR].radius * bike->forward_axis.y;
+    rear_slip.z = bike->wheel[WHEEL_REAR].vel_next.z -
+        bike->wheel[WHEEL_REAR].omega * bike->speed_scale * bike->wheel[WHEEL_REAR].radius * bike->forward_axis.z;
+    RR_vec3Reject(&rear_slip, &bike->normal_axis, &rear_slip);
+    RR_vec3Normalize(&rear_slip);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &rear_slip, &rear_arm_x_slip);
+    normal_rhs = -RR_vec3Dot(&body->force, &bike->normal_axis) + rear_spring + front_spring;
+    pitch_by_front_normal = RR_vec3Dot(&front_arm_x_normal, &bike->side_axis) -
+        g_surface_props[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
+            bike->wheel[WHEEL_FRONT].slide_friction * RR_vec3Dot(&front_arm_x_slip, &bike->side_axis);
+    pitch_by_rear_normal = RR_vec3Dot(&rear_arm_x_normal, &bike->side_axis) -
+        g_surface_props[bike->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
+            bike->wheel[WHEEL_REAR].slide_friction * RR_vec3Dot(&rear_arm_x_slip, &bike->side_axis);
+    body_pitch = RR_vec3Dot(&body->torque, &bike->side_axis);
+    rear_spring_pitch = RR_vec3Dot(&rear_spring_torque, &bike->side_axis);
+    front_spring_pitch = RR_vec3Dot(&front_spring_torque, &bike->side_axis);
+    // friction_force is the pitch equation's right-hand side until both normal forces are known, as in the ROM.
+    friction_force = -body_pitch + rear_spring_pitch + front_spring_pitch;
+    det = pitch_by_rear_normal - pitch_by_front_normal;
     if (det != 0.0f) {
-        inv = 1.0f / det;
-        k->wheel[WHEEL_FRONT].force.z = (e1 * rhs - w) * inv;
-        k->wheel[WHEEL_REAR].force.z = (w - e0 * rhs) * inv;
-        if (100000.0f < fabsf(k->wheel[WHEEL_FRONT].force.z)) {
-            k->wheel[WHEEL_FRONT].force.z = 100000.0f;
+        inv_det = 1.0f / det;
+        bike->wheel[WHEEL_FRONT].force.z = (pitch_by_rear_normal * normal_rhs - friction_force) * inv_det;
+        bike->wheel[WHEEL_REAR].force.z = (friction_force - pitch_by_front_normal * normal_rhs) * inv_det;
+        if (MAX_WHEEL_FORCE < fabsf(bike->wheel[WHEEL_FRONT].force.z)) {
+            bike->wheel[WHEEL_FRONT].force.z = MAX_WHEEL_FORCE;
         }
-        if (100000.0f < fabsf(k->wheel[WHEEL_REAR].force.z)) {
-            k->wheel[WHEEL_REAR].force.z = 100000.0f;
+        if (MAX_WHEEL_FORCE < fabsf(bike->wheel[WHEEL_REAR].force.z)) {
+            bike->wheel[WHEEL_REAR].force.z = MAX_WHEEL_FORCE;
         }
-        w = g_surface_props[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
-            k->wheel[WHEEL_FRONT].slide_friction * k->wheel[WHEEL_FRONT].force.z;
-        if (k->obj[BIKE_POINT_FRONT_WHEEL].surface != k->prev_surface[BIKE_POINT_FRONT_WHEEL]) {
-            s = fabsf(RR_vec3Dot(&k->wheel[WHEEL_FRONT].vel_next, &k->side_axis));
-            if (0.0f < s) {
-                s /= k->wheel[WHEEL_FRONT].speed_next;
+        // Friction against the slip.
+        friction_force = g_surface_props[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
+            bike->wheel[WHEEL_FRONT].slide_friction * bike->wheel[WHEEL_FRONT].force.z;
+        if (bike->obj[BIKE_POINT_FRONT_WHEEL].surface != bike->prev_surface[BIKE_POINT_FRONT_WHEEL]) {
+            spike_prob = fabsf(RR_vec3Dot(&bike->wheel[WHEEL_FRONT].vel_next, &bike->side_axis));
+            if (0.0f < spike_prob) {
+                spike_prob /= bike->wheel[WHEEL_FRONT].speed_next;
             }
-            if (RR_rand01() < s) {
-                if (b->speed < 10.0f) {
-                    s *= b->speed * 0.1f;
+            if (RR_rand01() < spike_prob) {
+                if (body->speed < 10.0f) {
+                    spike_prob *= body->speed * 0.1f;
                 }
-                w *= s * 10.0f;
+                friction_force *= spike_prob * 10.0f;
             }
         }
-        w = -w;
-        k->wheel[WHEEL_FRONT].force.x += w * RR_vec3Dot(&u0, &k->forward_axis);
-        w *= RR_vec3Dot(&u0, &k->side_axis);
-        k->wheel[WHEEL_FRONT].force.y += w;
-        w = g_surface_props[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
-            k->wheel[WHEEL_REAR].slide_friction * k->wheel[WHEEL_REAR].force.z;
-        if (k->obj[BIKE_POINT_REAR_WHEEL].surface != k->prev_surface[BIKE_POINT_REAR_WHEEL]) {
-            s = fabsf(RR_vec3Dot(&k->wheel[WHEEL_REAR].vel_next, &k->side_axis));
-            if (0.0f < s) {
-                s /= k->wheel[WHEEL_REAR].speed_next;
+        friction_force = -friction_force;
+        bike->wheel[WHEEL_FRONT].force.x += friction_force * RR_vec3Dot(&front_slip, &bike->forward_axis);
+        friction_force *= RR_vec3Dot(&front_slip, &bike->side_axis);
+        bike->wheel[WHEEL_FRONT].force.y += friction_force;
+        friction_force = g_surface_props[bike->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
+            bike->wheel[WHEEL_REAR].slide_friction * bike->wheel[WHEEL_REAR].force.z;
+        if (bike->obj[BIKE_POINT_REAR_WHEEL].surface != bike->prev_surface[BIKE_POINT_REAR_WHEEL]) {
+            spike_prob = fabsf(RR_vec3Dot(&bike->wheel[WHEEL_REAR].vel_next, &bike->side_axis));
+            if (0.0f < spike_prob) {
+                spike_prob /= bike->wheel[WHEEL_REAR].speed_next;
             }
-            if (RR_rand01() < s) {
-                if (b->speed < 10.0f) {
-                    s *= b->speed * 0.1f;
+            if (RR_rand01() < spike_prob) {
+                if (body->speed < 10.0f) {
+                    spike_prob *= body->speed * 0.1f;
                 }
-                w *= s * 10.0f;
+                friction_force *= spike_prob * 10.0f;
             }
         }
-        w = -w;
-        k->wheel[WHEEL_REAR].force.x += w * RR_vec3Dot(&u1, &k->forward_axis);
-        w *= RR_vec3Dot(&u1, &k->side_axis);
-        k->wheel[WHEEL_REAR].force.y += w;
+        friction_force = -friction_force;
+        bike->wheel[WHEEL_REAR].force.x += friction_force * RR_vec3Dot(&rear_slip, &bike->forward_axis);
+        friction_force *= RR_vec3Dot(&rear_slip, &bike->side_axis);
+        bike->wheel[WHEEL_REAR].force.y += friction_force;
     } else {
-        k->wheel[WHEEL_REAR].force.z = k->wheel[WHEEL_FRONT].force.z = rhs * 0.5f;
+        bike->wheel[WHEEL_REAR].force.z = bike->wheel[WHEEL_FRONT].force.z = normal_rhs * 0.5f;
     }
 }
 
-void RR_bikeForcesRearSlide(Bike *k) {
-    Body *b = &k->body;
-    Vec3f a, c, d, e, q1, u1, f1, f0;
-    f32 k0, k1, drive, a1, a2, b1, rhs1, rhs2, b2, c1, c2, rhs3, det, inv, n;
+// Contact forces with the rear wheel sliding and the front one gripping: solves for both normal forces and the front
+// wheel's sideways force. The rear wheel's friction works against its slip.
+void RR_bikeForcesRearSlide(Bike *bike) {
+    Body *body = &bike->body;
+    Vec3f front_arm_x_normal, front_arm_x_side, front_arm_x_forward, rear_arm_x_normal, rear_arm_x_slip, rear_slip,
+        rear_spring_torque, front_spring_torque;
+    f32 front_spring, rear_spring, brake_force, pitch_by_front_normal, roll_by_front_normal, pitch_by_rear_normal,
+        normal_rhs, pitch_rhs, roll_by_rear_normal, pitch_by_front_side, roll_by_front_side, roll_rhs, det, inv_det,
+        friction_force;
 
-    RR_vec3Cross(&k->wheel[WHEEL_FRONT].arm_next, &k->normal_axis, &a);
-    RR_vec3Cross(&k->wheel[WHEEL_FRONT].arm_next, &k->side_axis, &c);
-    RR_vec3Cross(&k->wheel[WHEEL_FRONT].arm_next, &k->forward_axis, &d);
-    drive = RR_bikeBrakeTorque(k) / k->wheel[WHEEL_FRONT].radius;
-    k->wheel[WHEEL_FRONT].force.x -= drive;
-    k->wheel[WHEEL_FRONT].torque = -drive * k->wheel[WHEEL_FRONT].radius;
-    RR_vec3Cross(&k->wheel[WHEEL_REAR].arm_next, &k->normal_axis, &e);
-    if (-0.3f < k->depth[BIKE_POINT_FRONT_WHEEL]) {
-        k0 = k->gravity_scale * RR_groundSpringForce(k->depth[BIKE_POINT_FRONT_WHEEL],
-                                                     &k->wheel[WHEEL_FRONT].normal_axis, k->body.params.mass);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->normal_axis, &front_arm_x_normal);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->side_axis, &front_arm_x_side);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->forward_axis, &front_arm_x_forward);
+    brake_force = RR_bikeBrakeTorque(bike) / bike->wheel[WHEEL_FRONT].radius;
+    bike->wheel[WHEEL_FRONT].force.x -= brake_force;
+    bike->wheel[WHEEL_FRONT].torque = -brake_force * bike->wheel[WHEEL_FRONT].radius;
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis, &rear_arm_x_normal);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_FRONT_WHEEL]) {
+        front_spring = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_FRONT_WHEEL], &bike->wheel[WHEEL_FRONT].normal_axis,
+                                 bike->body.params.mass);
     } else {
-        k0 = 0.0f;
+        front_spring = 0.0f;
     }
-    if (-0.3f < k->depth[BIKE_POINT_REAR_WHEEL]) {
-        k1 = k->gravity_scale * RR_groundSpringForce(k->depth[BIKE_POINT_REAR_WHEEL], &k->wheel[WHEEL_REAR].normal_axis,
-                                                     b->params.mass);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_REAR_WHEEL]) {
+        rear_spring = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_REAR_WHEEL], &bike->wheel[WHEEL_REAR].normal_axis,
+                                 body->params.mass);
     } else {
-        k1 = 0.0f;
+        rear_spring = 0.0f;
     }
-    RR_vec3Scale(&a, &f0, k0);
-    RR_vec3Scale(&e, &f1, k1);
-    u1.x = k->wheel[WHEEL_REAR].vel_next.x - k->wheel[WHEEL_REAR].omega * k->wheel[WHEEL_REAR].radius * k->speed_scale *
-        k->forward_axis.x;
-    u1.y = k->wheel[WHEEL_REAR].vel_next.y - k->wheel[WHEEL_REAR].omega * k->wheel[WHEEL_REAR].radius * k->speed_scale *
-        k->forward_axis.y;
-    u1.z = k->wheel[WHEEL_REAR].vel_next.z - k->wheel[WHEEL_REAR].omega * k->wheel[WHEEL_REAR].radius * k->speed_scale *
-        k->forward_axis.z;
-    RR_vec3Reject(&u1, &k->normal_axis, &u1);
-    RR_vec3Normalize(&u1);
-    RR_vec3Cross(&k->wheel[WHEEL_REAR].arm_next, &u1, &q1);
-    rhs1 = -RR_vec3Dot(&b->force, &k->normal_axis) + k1 + k0;
-    a1 = RR_vec3Dot(&a, &k->side_axis);
-    b1 = RR_vec3Dot(&e, &k->side_axis) -
-        g_surface_props[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
-        k->wheel[WHEEL_REAR].slide_friction * RR_vec3Dot(&q1, &k->side_axis);
-    rhs2 = -RR_vec3Dot(&b->torque, &k->side_axis) - k->wheel[WHEEL_FRONT].force.x * RR_vec3Dot(&d, &k->side_axis) +
-        RR_vec3Dot(&f1, &k->side_axis) + RR_vec3Dot(&f0, &k->side_axis);
-    a2 = RR_vec3Dot(&a, &k->forward_axis);
-    b2 = RR_vec3Dot(&e, &k->forward_axis) -
-        g_surface_props[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
-        k->wheel[WHEEL_REAR].slide_friction * RR_vec3Dot(&q1, &k->forward_axis);
-    c2 = RR_vec3Dot(&c, &k->forward_axis);
-    rhs3 = -RR_vec3Dot(&b->torque, &k->forward_axis) - k->wheel[WHEEL_FRONT].force.x *
-        RR_vec3Dot(&d, &k->forward_axis) + RR_vec3Dot(&f1, &k->forward_axis) + RR_vec3Dot(&f0, &k->forward_axis);
-    c1 = 0.0f;
-    det = b2 * c1 - b1 * c2 + a1 * c2 - a2 * c1;
+    RR_vec3Scale(&front_arm_x_normal, &front_spring_torque, front_spring);
+    RR_vec3Scale(&rear_arm_x_normal, &rear_spring_torque, rear_spring);
+    rear_slip.x = bike->wheel[WHEEL_REAR].vel_next.x -
+        bike->wheel[WHEEL_REAR].omega * bike->wheel[WHEEL_REAR].radius * bike->speed_scale * bike->forward_axis.x;
+    rear_slip.y = bike->wheel[WHEEL_REAR].vel_next.y -
+        bike->wheel[WHEEL_REAR].omega * bike->wheel[WHEEL_REAR].radius * bike->speed_scale * bike->forward_axis.y;
+    rear_slip.z = bike->wheel[WHEEL_REAR].vel_next.z -
+        bike->wheel[WHEEL_REAR].omega * bike->wheel[WHEEL_REAR].radius * bike->speed_scale * bike->forward_axis.z;
+    RR_vec3Reject(&rear_slip, &bike->normal_axis, &rear_slip);
+    RR_vec3Normalize(&rear_slip);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &rear_slip, &rear_arm_x_slip);
+    normal_rhs = -RR_vec3Dot(&body->force, &bike->normal_axis) + rear_spring + front_spring;
+    pitch_by_front_normal = RR_vec3Dot(&front_arm_x_normal, &bike->side_axis);
+    pitch_by_rear_normal = RR_vec3Dot(&rear_arm_x_normal, &bike->side_axis) -
+        g_surface_props[bike->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
+            bike->wheel[WHEEL_REAR].slide_friction * RR_vec3Dot(&rear_arm_x_slip, &bike->side_axis);
+    pitch_rhs = -RR_vec3Dot(&body->torque, &bike->side_axis) -
+        bike->wheel[WHEEL_FRONT].force.x * RR_vec3Dot(&front_arm_x_forward, &bike->side_axis) +
+        RR_vec3Dot(&rear_spring_torque, &bike->side_axis) + RR_vec3Dot(&front_spring_torque, &bike->side_axis);
+    roll_by_front_normal = RR_vec3Dot(&front_arm_x_normal, &bike->forward_axis);
+    roll_by_rear_normal = RR_vec3Dot(&rear_arm_x_normal, &bike->forward_axis) -
+        g_surface_props[bike->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
+            bike->wheel[WHEEL_REAR].slide_friction * RR_vec3Dot(&rear_arm_x_slip, &bike->forward_axis);
+    roll_by_front_side = RR_vec3Dot(&front_arm_x_side, &bike->forward_axis);
+    roll_rhs = -RR_vec3Dot(&body->torque, &bike->forward_axis) -
+        bike->wheel[WHEEL_FRONT].force.x * RR_vec3Dot(&front_arm_x_forward, &bike->forward_axis) +
+        RR_vec3Dot(&rear_spring_torque, &bike->forward_axis) + RR_vec3Dot(&front_spring_torque, &bike->forward_axis);
+    pitch_by_front_side = 0.0f;
+    det = roll_by_rear_normal * pitch_by_front_side - pitch_by_rear_normal * roll_by_front_side +
+        pitch_by_front_normal * roll_by_front_side - roll_by_front_normal * pitch_by_front_side;
     if (det != 0.0f) {
-        inv = 1.0f / det;
-        k->wheel[WHEEL_FRONT].force.z = (rhs1 * (b2 * c1 - b1 * c2) + rhs2 * c2 - rhs3 * c1) * inv;
-        k->wheel[WHEEL_REAR].force.z = (rhs1 * a1 * c2 - rhs1 * c1 * a2 - rhs2 * c2 + rhs3 * c1) * inv;
-        k->wheel[WHEEL_FRONT].force.y = (rhs1 * (b1 * a2 - a1 * b2) + rhs2 * (b2 - a2) + rhs3 * (a1 - b1)) * inv;
-        n = g_surface_props[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
-            k->wheel[WHEEL_REAR].slide_friction * k->wheel[WHEEL_REAR].force.z;
-        k0 = fabsf(RR_vec3Dot(&k->wheel[WHEEL_REAR].vel_next, &k->side_axis));
-        if (0.0f < k0) {
-            k0 /= k->wheel[WHEEL_REAR].speed_next;
+        inv_det = 1.0f / det;
+        bike->wheel[WHEEL_FRONT].force.z =
+            (normal_rhs * (roll_by_rear_normal * pitch_by_front_side - pitch_by_rear_normal * roll_by_front_side) +
+             pitch_rhs * roll_by_front_side - roll_rhs * pitch_by_front_side) * inv_det;
+        bike->wheel[WHEEL_REAR].force.z =
+            (normal_rhs * pitch_by_front_normal * roll_by_front_side -
+             normal_rhs * pitch_by_front_side * roll_by_front_normal -
+             pitch_rhs * roll_by_front_side + roll_rhs * pitch_by_front_side) * inv_det;
+        bike->wheel[WHEEL_FRONT].force.y =
+            (normal_rhs * (pitch_by_rear_normal * roll_by_front_normal - pitch_by_front_normal * roll_by_rear_normal) +
+             pitch_rhs * (roll_by_rear_normal - roll_by_front_normal) +
+             roll_rhs * (pitch_by_front_normal - pitch_by_rear_normal)) * inv_det;
+        // Friction against the slip. front_spring is the spike_prob from here on, as in the ROM.
+        friction_force = g_surface_props[bike->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
+            bike->wheel[WHEEL_REAR].slide_friction * bike->wheel[WHEEL_REAR].force.z;
+        front_spring = fabsf(RR_vec3Dot(&bike->wheel[WHEEL_REAR].vel_next, &bike->side_axis));
+        if (0.0f < front_spring) {
+            front_spring /= bike->wheel[WHEEL_REAR].speed_next;
         }
-        if (RR_rand01() < k0) {
-            if (b->speed < 10.0f) {
-                k0 *= b->speed * 0.1f;
+        if (RR_rand01() < front_spring) {
+            if (body->speed < 10.0f) {
+                front_spring *= body->speed * 0.1f;
             }
-            n *= k0 * 10.0f;
+            friction_force *= front_spring * 10.0f;
         }
-        n = -n;
-        k->wheel[WHEEL_REAR].force.x += n * RR_vec3Dot(&u1, &k->forward_axis);
-        n *= RR_vec3Dot(&u1, &k->side_axis);
-        k->wheel[WHEEL_REAR].force.y += n;
+        friction_force = -friction_force;
+        bike->wheel[WHEEL_REAR].force.x += friction_force * RR_vec3Dot(&rear_slip, &bike->forward_axis);
+        friction_force *= RR_vec3Dot(&rear_slip, &bike->side_axis);
+        bike->wheel[WHEEL_REAR].force.y += friction_force;
     } else {
-        k->wheel[WHEEL_FRONT].force.y = 0.0f;
-        k->wheel[WHEEL_REAR].force.z = k->wheel[WHEEL_FRONT].force.z = rhs1 * 0.5f;
+        bike->wheel[WHEEL_FRONT].force.y = 0.0f;
+        bike->wheel[WHEEL_REAR].force.z = bike->wheel[WHEEL_FRONT].force.z = normal_rhs * 0.5f;
     }
 }
 
-void RR_bikeForcesFrontSlide(Bike *k) {
-    Body *b = &k->body;
-    Vec3f a, c, d, e, q0, u0, f1, f0;
-    f32 k0, k1, drive, a1, a2, b1, rhs1, rhs2, b2, c1, c2, rhs3, det, inv, n;
+// The same with the front wheel sliding and the rear one gripping.
+void RR_bikeForcesFrontSlide(Bike *bike) {
+    Body *body = &bike->body;
+    Vec3f rear_arm_x_normal, rear_arm_x_side, rear_arm_x_forward, front_arm_x_normal, front_arm_x_slip, front_slip,
+        rear_spring_torque, front_spring_torque;
+    f32 front_spring, rear_spring, drive_force, pitch_by_rear_normal, roll_by_rear_normal, pitch_by_front_normal,
+        normal_rhs, pitch_rhs, roll_by_front_normal, pitch_by_rear_side, roll_by_rear_side, roll_rhs, det, inv_det,
+        friction_force;
 
-    RR_vec3Cross(&k->wheel[WHEEL_REAR].arm_next, &k->normal_axis, &a);
-    RR_vec3Cross(&k->wheel[WHEEL_REAR].arm_next, &k->side_axis, &c);
-    RR_vec3Cross(&k->wheel[WHEEL_REAR].arm_next, &k->forward_axis, &d);
-    drive = RR_bikeDriveForce(k);
-    k->wheel[WHEEL_REAR].force.x += drive;
-    k->wheel[WHEEL_REAR].torque = -drive * k->wheel[WHEEL_REAR].radius;
-    RR_vec3Cross(&k->wheel[WHEEL_FRONT].arm_next, &k->normal_axis, &e);
-    if (-0.3f < k->depth[BIKE_POINT_FRONT_WHEEL]) {
-        k0 = k->gravity_scale * RR_groundSpringForce(k->depth[BIKE_POINT_FRONT_WHEEL],
-                                                     &k->wheel[WHEEL_FRONT].normal_axis, k->body.params.mass);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis, &rear_arm_x_normal);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->side_axis, &rear_arm_x_side);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->forward_axis, &rear_arm_x_forward);
+    drive_force = RR_bikeDriveForce(bike);
+    bike->wheel[WHEEL_REAR].force.x += drive_force;
+    bike->wheel[WHEEL_REAR].torque = -drive_force * bike->wheel[WHEEL_REAR].radius;
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->normal_axis, &front_arm_x_normal);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_FRONT_WHEEL]) {
+        front_spring = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_FRONT_WHEEL], &bike->wheel[WHEEL_FRONT].normal_axis,
+                                 bike->body.params.mass);
     } else {
-        k0 = 0.0f;
+        front_spring = 0.0f;
     }
-    if (k0 < 0.0f && 0.0f < k->wheelie_timer) {
-        k0 = 0.0f;
+    if (front_spring < 0.0f && 0.0f < bike->wheelie_timer) {
+        front_spring = 0.0f;
     }
-    if (-0.3f < k->depth[BIKE_POINT_REAR_WHEEL]) {
-        k1 = k->gravity_scale * RR_groundSpringForce(k->depth[BIKE_POINT_REAR_WHEEL], &k->wheel[WHEEL_REAR].normal_axis,
-                                                     b->params.mass);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_REAR_WHEEL]) {
+        rear_spring = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_REAR_WHEEL], &bike->wheel[WHEEL_REAR].normal_axis,
+                                 body->params.mass);
     } else {
-        k1 = 0.0f;
+        rear_spring = 0.0f;
     }
-    RR_vec3Scale(&e, &f0, k0);
-    RR_vec3Scale(&a, &f1, k1);
-    u0.x = k->wheel[WHEEL_FRONT].vel_next.x - k->wheel[WHEEL_FRONT].omega * k->speed_scale *
-        k->wheel[WHEEL_FRONT].radius * k->forward_axis.x;
-    u0.y = k->wheel[WHEEL_FRONT].vel_next.y - k->wheel[WHEEL_FRONT].omega * k->speed_scale *
-        k->wheel[WHEEL_FRONT].radius * k->forward_axis.y;
-    u0.z = k->wheel[WHEEL_FRONT].vel_next.z - k->wheel[WHEEL_FRONT].omega * k->speed_scale *
-        k->wheel[WHEEL_FRONT].radius * k->forward_axis.z;
-    RR_vec3Reject(&u0, &k->normal_axis, &u0);
-    RR_vec3Normalize(&u0);
-    RR_vec3Cross(&k->wheel[WHEEL_FRONT].arm_next, &u0, &q0);
-    rhs1 = -RR_vec3Dot(&b->force, &k->normal_axis) + k1 + k0;
-    a1 = RR_vec3Dot(&a, &k->side_axis);
-    b1 = RR_vec3Dot(&e, &k->side_axis) -
-        g_surface_props[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
-        k->wheel[WHEEL_FRONT].slide_friction * RR_vec3Dot(&q0, &k->side_axis);
-    rhs2 = -RR_vec3Dot(&b->torque, &k->side_axis) - k->wheel[WHEEL_REAR].force.x * RR_vec3Dot(&d, &k->side_axis) +
-        RR_vec3Dot(&f1, &k->side_axis) + RR_vec3Dot(&f0, &k->side_axis);
-    a2 = RR_vec3Dot(&a, &k->forward_axis);
-    b2 = RR_vec3Dot(&e, &k->forward_axis) -
-        g_surface_props[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
-        k->wheel[WHEEL_FRONT].slide_friction * RR_vec3Dot(&q0, &k->forward_axis);
-    c2 = RR_vec3Dot(&c, &k->forward_axis);
-    rhs3 = -RR_vec3Dot(&b->torque, &k->forward_axis) - k->wheel[WHEEL_REAR].force.x * RR_vec3Dot(&d, &k->forward_axis) +
-        RR_vec3Dot(&f1, &k->forward_axis) + RR_vec3Dot(&f0, &k->forward_axis);
-    c1 = 0.0f;
-    det = b2 * c1 - b1 * c2 + a1 * c2 - a2 * c1;
+    RR_vec3Scale(&front_arm_x_normal, &front_spring_torque, front_spring);
+    RR_vec3Scale(&rear_arm_x_normal, &rear_spring_torque, rear_spring);
+    front_slip.x = bike->wheel[WHEEL_FRONT].vel_next.x -
+        bike->wheel[WHEEL_FRONT].omega * bike->speed_scale * bike->wheel[WHEEL_FRONT].radius * bike->forward_axis.x;
+    front_slip.y = bike->wheel[WHEEL_FRONT].vel_next.y -
+        bike->wheel[WHEEL_FRONT].omega * bike->speed_scale * bike->wheel[WHEEL_FRONT].radius * bike->forward_axis.y;
+    front_slip.z = bike->wheel[WHEEL_FRONT].vel_next.z -
+        bike->wheel[WHEEL_FRONT].omega * bike->speed_scale * bike->wheel[WHEEL_FRONT].radius * bike->forward_axis.z;
+    RR_vec3Reject(&front_slip, &bike->normal_axis, &front_slip);
+    RR_vec3Normalize(&front_slip);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &front_slip, &front_arm_x_slip);
+    normal_rhs = -RR_vec3Dot(&body->force, &bike->normal_axis) + rear_spring + front_spring;
+    pitch_by_rear_normal = RR_vec3Dot(&rear_arm_x_normal, &bike->side_axis);
+    pitch_by_front_normal = RR_vec3Dot(&front_arm_x_normal, &bike->side_axis) -
+        g_surface_props[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
+            bike->wheel[WHEEL_FRONT].slide_friction * RR_vec3Dot(&front_arm_x_slip, &bike->side_axis);
+    pitch_rhs = -RR_vec3Dot(&body->torque, &bike->side_axis) -
+        bike->wheel[WHEEL_REAR].force.x * RR_vec3Dot(&rear_arm_x_forward, &bike->side_axis) +
+        RR_vec3Dot(&rear_spring_torque, &bike->side_axis) + RR_vec3Dot(&front_spring_torque, &bike->side_axis);
+    roll_by_rear_normal = RR_vec3Dot(&rear_arm_x_normal, &bike->forward_axis);
+    roll_by_front_normal = RR_vec3Dot(&front_arm_x_normal, &bike->forward_axis) -
+        g_surface_props[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
+            bike->wheel[WHEEL_FRONT].slide_friction * RR_vec3Dot(&front_arm_x_slip, &bike->forward_axis);
+    roll_by_rear_side = RR_vec3Dot(&rear_arm_x_side, &bike->forward_axis);
+    roll_rhs = -RR_vec3Dot(&body->torque, &bike->forward_axis) -
+        bike->wheel[WHEEL_REAR].force.x * RR_vec3Dot(&rear_arm_x_forward, &bike->forward_axis) +
+        RR_vec3Dot(&rear_spring_torque, &bike->forward_axis) + RR_vec3Dot(&front_spring_torque, &bike->forward_axis);
+    pitch_by_rear_side = 0.0f;
+    det = roll_by_front_normal * pitch_by_rear_side - pitch_by_front_normal * roll_by_rear_side +
+        pitch_by_rear_normal * roll_by_rear_side - roll_by_rear_normal * pitch_by_rear_side;
     if (det != 0.0f) {
-        inv = 1.0f / det;
-        k->wheel[WHEEL_REAR].force.z = (rhs1 * (b2 * c1 - b1 * c2) + rhs2 * c2 - rhs3 * c1) * inv;
-        k->wheel[WHEEL_FRONT].force.z = (rhs1 * a1 * c2 - rhs1 * c1 * a2 - rhs2 * c2 + rhs3 * c1) * inv;
-        k->wheel[WHEEL_REAR].force.y = (rhs1 * (b1 * a2 - a1 * b2) + rhs2 * (b2 - a2) + rhs3 * (a1 - b1)) * inv;
-        n = g_surface_props[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
-            k->wheel[WHEEL_FRONT].slide_friction * k->wheel[WHEEL_FRONT].force.z;
-        k1 = fabsf(RR_vec3Dot(&k->wheel[WHEEL_FRONT].vel_next, &k->side_axis));
-        if (0.0f < k1) {
-            k1 /= k->wheel[WHEEL_FRONT].speed_next;
+        inv_det = 1.0f / det;
+        bike->wheel[WHEEL_REAR].force.z =
+            (normal_rhs * (roll_by_front_normal * pitch_by_rear_side - pitch_by_front_normal * roll_by_rear_side) +
+             pitch_rhs * roll_by_rear_side - roll_rhs * pitch_by_rear_side) * inv_det;
+        bike->wheel[WHEEL_FRONT].force.z =
+            (normal_rhs * pitch_by_rear_normal * roll_by_rear_side -
+             normal_rhs * pitch_by_rear_side * roll_by_rear_normal -
+             pitch_rhs * roll_by_rear_side + roll_rhs * pitch_by_rear_side) * inv_det;
+        bike->wheel[WHEEL_REAR].force.y =
+            (normal_rhs * (pitch_by_front_normal * roll_by_rear_normal - pitch_by_rear_normal * roll_by_front_normal) +
+             pitch_rhs * (roll_by_front_normal - roll_by_rear_normal) +
+             roll_rhs * (pitch_by_rear_normal - pitch_by_front_normal)) * inv_det;
+        // Friction against the slip. rear_spring is the spike_prob from here on, as in the ROM.
+        friction_force = g_surface_props[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
+            bike->wheel[WHEEL_FRONT].slide_friction * bike->wheel[WHEEL_FRONT].force.z;
+        rear_spring = fabsf(RR_vec3Dot(&bike->wheel[WHEEL_FRONT].vel_next, &bike->side_axis));
+        if (0.0f < rear_spring) {
+            rear_spring /= bike->wheel[WHEEL_FRONT].speed_next;
         }
-        if (RR_rand01() < k1) {
-            if (b->speed < 10.0f) {
-                k1 *= b->speed * 0.1f;
+        if (RR_rand01() < rear_spring) {
+            if (body->speed < 10.0f) {
+                rear_spring *= body->speed * 0.1f;
             }
-            n *= k1 * 10.0f;
+            friction_force *= rear_spring * 10.0f;
         }
-        n = -n;
-        k->wheel[WHEEL_FRONT].force.x += n * RR_vec3Dot(&u0, &k->forward_axis);
-        n *= RR_vec3Dot(&u0, &k->side_axis);
-        k->wheel[WHEEL_FRONT].force.y += n;
+        friction_force = -friction_force;
+        bike->wheel[WHEEL_FRONT].force.x += friction_force * RR_vec3Dot(&front_slip, &bike->forward_axis);
+        friction_force *= RR_vec3Dot(&front_slip, &bike->side_axis);
+        bike->wheel[WHEEL_FRONT].force.y += friction_force;
     } else {
-        k->wheel[WHEEL_FRONT].force.y = 0.0f;
-        k->wheel[WHEEL_FRONT].force.z = k->wheel[WHEEL_REAR].force.z = rhs1 * 0.5f;
+        bike->wheel[WHEEL_FRONT].force.y = 0.0f;
+        bike->wheel[WHEEL_FRONT].force.z = bike->wheel[WHEEL_REAR].force.z = normal_rhs * 0.5f;
     }
 }
 
-void RR_bikeForcesStoppieSlide(Bike *bk) {
-    Body *b = &bk->body;
-    Vec3f a, c, d, dir, e, f, g;
-    f32 k, d0, d1, m, i1, den, v, e0, e1, e2, fr;
+// Contact forces with only the front wheel on the ground, sliding: its normal force, and friction against the slip.
+void RR_bikeForcesStoppieSlide(Bike *bike) {
+    Body *body = &bike->body;
+    Vec3f arm_x_normal, torque_x_arm, spin_vel, slip, mass_per_inertia, spring_torque, spring_torque_x_arm;
+    f32 spring_force, arm_normal, arm_sq, mass_per_torque_inertia, torque_inertia, normal_by_normal, normal_rhs,
+        body_force_normal, torque_normal, spring_normal, friction_force;
 
-    RR_vec3Cross(&b->torque, &bk->wheel[WHEEL_FRONT].arm_next, &c);
-    RR_vec3Cross(&bk->wheel[WHEEL_FRONT].arm_next, &bk->normal_axis, &a);
-    if (-0.3f < bk->depth[BIKE_POINT_FRONT_WHEEL]) {
-        k = bk->gravity_scale * RR_groundSpringForce(bk->depth[BIKE_POINT_FRONT_WHEEL],
-                                                     &bk->wheel[WHEEL_FRONT].normal_axis, b->params.mass);
+    RR_vec3Cross(&body->torque, &bike->wheel[WHEEL_FRONT].arm_next, &torque_x_arm);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->normal_axis, &arm_x_normal);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_FRONT_WHEEL]) {
+        spring_force = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_FRONT_WHEEL], &bike->wheel[WHEEL_FRONT].normal_axis,
+                                 body->params.mass);
     } else {
-        k = 0.0f;
+        spring_force = 0.0f;
     }
-    RR_vec3Scale(&a, &f, k);
-    RR_vec3Cross(&f, &bk->wheel[WHEEL_FRONT].arm_next, &g);
-    d0 = RR_vec3Dot(&bk->wheel[WHEEL_FRONT].arm_next, &bk->normal_axis);
-    d1 = RR_vec3Dot(&bk->wheel[WHEEL_FRONT].arm_next, &bk->wheel[WHEEL_FRONT].arm_next);
-    e.z = b->params.mass / RR_bodyInertiaAbout(b, &a, 1);
-    i1 = RR_bodyInertiaAbout(b, &b->torque, 1);
-    den = e.z * (d1 - d0 * d0) + 1.0f;
-    e0 = RR_vec3Dot(&b->force, &bk->normal_axis);
-    e1 = RR_vec3Dot(&c, &bk->normal_axis);
-    e2 = RR_vec3Dot(&g, &bk->normal_axis);
-    m = b->params.mass / i1;
-    v = -e0 - m * e1 + k + m * e2;
-    if (den != 0.0f) {
-        bk->wheel[WHEEL_FRONT].force.z = v / den;
+    RR_vec3Scale(&arm_x_normal, &spring_torque, spring_force);
+    RR_vec3Cross(&spring_torque, &bike->wheel[WHEEL_FRONT].arm_next, &spring_torque_x_arm);
+    arm_normal = RR_vec3Dot(&bike->wheel[WHEEL_FRONT].arm_next, &bike->normal_axis);
+    arm_sq = RR_vec3Dot(&bike->wheel[WHEEL_FRONT].arm_next, &bike->wheel[WHEEL_FRONT].arm_next);
+    mass_per_inertia.z = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_normal, 1);
+    torque_inertia = RR_bodyInertiaAbout(body, &body->torque, 1);
+    normal_by_normal = mass_per_inertia.z * (arm_sq - arm_normal * arm_normal) + 1.0f;
+    body_force_normal = RR_vec3Dot(&body->force, &bike->normal_axis);
+    torque_normal = RR_vec3Dot(&torque_x_arm, &bike->normal_axis);
+    spring_normal = RR_vec3Dot(&spring_torque_x_arm, &bike->normal_axis);
+    mass_per_torque_inertia = body->params.mass / torque_inertia;
+    normal_rhs = -body_force_normal - mass_per_torque_inertia * torque_normal + spring_force +
+        mass_per_torque_inertia * spring_normal;
+    if (normal_by_normal != 0.0f) {
+        bike->wheel[WHEEL_FRONT].force.z = normal_rhs / normal_by_normal;
     } else {
-        bk->wheel[WHEEL_FRONT].force.z = v;
+        bike->wheel[WHEEL_FRONT].force.z = normal_rhs;
     }
-    fr = g_surface_props[bk->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
-        bk->wheel[WHEEL_FRONT].slide_friction * bk->wheel[WHEEL_FRONT].force.z;
-    RR_vec3Cross(&b->ang_vel, &bk->wheel[WHEEL_FRONT].arm, &d);
-    RR_vec3Add(&d, &b->vel_next, &dir);
-    RR_vec3Normalize(&dir);
-    fr = -fr;
-    bk->wheel[WHEEL_FRONT].force.x += fr * RR_vec3Dot(&dir, &bk->forward_axis);
-    bk->wheel[WHEEL_FRONT].force.y += fr * RR_vec3Dot(&dir, &bk->side_axis);
-    bk->wheel[WHEEL_FRONT].torque = bk->wheel[WHEEL_FRONT].force.x * bk->wheel[WHEEL_FRONT].radius;
+    friction_force = g_surface_props[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
+        bike->wheel[WHEEL_FRONT].slide_friction * bike->wheel[WHEEL_FRONT].force.z;
+    // The velocity of the wheel, then its direction.
+    RR_vec3Cross(&body->ang_vel, &bike->wheel[WHEEL_FRONT].arm, &spin_vel);
+    RR_vec3Add(&spin_vel, &body->vel_next, &slip);
+    RR_vec3Normalize(&slip);
+    friction_force = -friction_force;
+    bike->wheel[WHEEL_FRONT].force.x += friction_force * RR_vec3Dot(&slip, &bike->forward_axis);
+    bike->wheel[WHEEL_FRONT].force.y += friction_force * RR_vec3Dot(&slip, &bike->side_axis);
+    bike->wheel[WHEEL_FRONT].torque = bike->wheel[WHEEL_FRONT].force.x * bike->wheel[WHEEL_FRONT].radius;
 }
 
-void RR_bikeForcesWheelieSlide(Bike *bk) {
-    Body *b = &bk->body;
-    Vec3f a, c, d, dir, e, f, g;
-    f32 k, d0, d1, m, i1, den, v, e0, e1, e2, fr;
+// The same for the rear wheel.
+void RR_bikeForcesWheelieSlide(Bike *bike) {
+    Body *body = &bike->body;
+    Vec3f arm_x_normal, torque_x_arm, spin_vel, slip, mass_per_inertia, spring_torque, spring_torque_x_arm;
+    f32 spring_force, arm_normal, arm_sq, mass_per_torque_inertia, torque_inertia, normal_by_normal, normal_rhs,
+        body_force_normal, torque_normal, spring_normal, friction_force;
 
-    RR_vec3Cross(&b->torque, &bk->wheel[WHEEL_REAR].arm_next, &c);
-    RR_vec3Cross(&bk->wheel[WHEEL_REAR].arm_next, &bk->normal_axis, &a);
-    if (-0.3f < bk->depth[BIKE_POINT_REAR_WHEEL]) {
-        k = bk->gravity_scale * RR_groundSpringForce(bk->depth[BIKE_POINT_REAR_WHEEL],
-                                                     &bk->wheel[WHEEL_REAR].normal_axis, b->params.mass);
+    RR_vec3Cross(&body->torque, &bike->wheel[WHEEL_REAR].arm_next, &torque_x_arm);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis, &arm_x_normal);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_REAR_WHEEL]) {
+        spring_force = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_REAR_WHEEL], &bike->wheel[WHEEL_REAR].normal_axis,
+                                 body->params.mass);
     } else {
-        k = 0.0f;
+        spring_force = 0.0f;
     }
-    RR_vec3Scale(&a, &f, k);
-    RR_vec3Cross(&f, &bk->wheel[WHEEL_REAR].arm_next, &g);
-    d0 = RR_vec3Dot(&bk->wheel[WHEEL_REAR].arm_next, &bk->normal_axis);
-    d1 = RR_vec3Dot(&bk->wheel[WHEEL_REAR].arm_next, &bk->wheel[WHEEL_REAR].arm_next);
-    e.z = b->params.mass / RR_bodyInertiaAbout(b, &a, 1);
-    i1 = RR_bodyInertiaAbout(b, &b->torque, 1);
-    den = e.z * (d1 - d0 * d0) + 1.0f;
-    e0 = RR_vec3Dot(&b->force, &bk->normal_axis);
-    e1 = RR_vec3Dot(&c, &bk->normal_axis);
-    e2 = RR_vec3Dot(&g, &bk->normal_axis);
-    m = b->params.mass / i1;
-    v = -e0 - m * e1 + k + m * e2;
-    if (den != 0.0f) {
-        bk->wheel[WHEEL_REAR].force.z = v / den;
+    RR_vec3Scale(&arm_x_normal, &spring_torque, spring_force);
+    RR_vec3Cross(&spring_torque, &bike->wheel[WHEEL_REAR].arm_next, &spring_torque_x_arm);
+    arm_normal = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis);
+    arm_sq = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->wheel[WHEEL_REAR].arm_next);
+    mass_per_inertia.z = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_normal, 1);
+    torque_inertia = RR_bodyInertiaAbout(body, &body->torque, 1);
+    normal_by_normal = mass_per_inertia.z * (arm_sq - arm_normal * arm_normal) + 1.0f;
+    body_force_normal = RR_vec3Dot(&body->force, &bike->normal_axis);
+    torque_normal = RR_vec3Dot(&torque_x_arm, &bike->normal_axis);
+    spring_normal = RR_vec3Dot(&spring_torque_x_arm, &bike->normal_axis);
+    mass_per_torque_inertia = body->params.mass / torque_inertia;
+    normal_rhs = -body_force_normal - mass_per_torque_inertia * torque_normal + spring_force +
+        mass_per_torque_inertia * spring_normal;
+    if (normal_by_normal != 0.0f) {
+        bike->wheel[WHEEL_REAR].force.z = normal_rhs / normal_by_normal;
     } else {
-        bk->wheel[WHEEL_REAR].force.z = v;
+        bike->wheel[WHEEL_REAR].force.z = normal_rhs;
     }
-    fr = g_surface_props[bk->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
-        bk->wheel[WHEEL_REAR].slide_friction * bk->wheel[WHEEL_REAR].force.z;
-    RR_vec3Cross(&b->ang_vel, &bk->wheel[WHEEL_REAR].arm, &d);
-    RR_vec3Add(&d, &b->vel_next, &dir);
-    RR_vec3Normalize(&dir);
-    fr = -fr;
-    bk->wheel[WHEEL_REAR].force.x += fr * RR_vec3Dot(&dir, &bk->forward_axis);
-    bk->wheel[WHEEL_REAR].force.y += fr * RR_vec3Dot(&dir, &bk->side_axis);
-    // The front wheel's radius in the ROM too.
-    bk->wheel[WHEEL_REAR].torque = bk->wheel[WHEEL_REAR].force.x * bk->wheel[WHEEL_FRONT].radius;
+    friction_force = g_surface_props[bike->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
+        bike->wheel[WHEEL_REAR].slide_friction * bike->wheel[WHEEL_REAR].force.z;
+    // The velocity of the wheel, then its direction.
+    RR_vec3Cross(&body->ang_vel, &bike->wheel[WHEEL_REAR].arm, &spin_vel);
+    RR_vec3Add(&spin_vel, &body->vel_next, &slip);
+    RR_vec3Normalize(&slip);
+    friction_force = -friction_force;
+    bike->wheel[WHEEL_REAR].force.x += friction_force * RR_vec3Dot(&slip, &bike->forward_axis);
+    bike->wheel[WHEEL_REAR].force.y += friction_force * RR_vec3Dot(&slip, &bike->side_axis);
+    // ROM quirk: the front wheel's radius.
+    bike->wheel[WHEEL_REAR].torque = bike->wheel[WHEEL_REAR].force.x * bike->wheel[WHEEL_FRONT].radius;
 }
 
-void RR_bikeForcesStopped(Bike *k) {
-    Body *b = &k->body;
-    Vec3f c0, c1, s;
-    f32 fn, d0, d1, dt, den, inv, t0, t1, drive, f, g;
+// A bike that stands still: starts it at speed 1 when the engine is stronger than the brake and the ground, otherwise
+// it stays and all forces are dropped.
+void RR_bikeForcesStopped(Bike *bike) {
+    Body *body = &bike->body;
+    Vec3f front_arm_x_normal, rear_arm_x_normal, pitch_push;
+    f32 normal_rhs, pitch_by_front_normal, pitch_by_rear_normal, pitch_rhs, det, inv_det, brake_force, drive_force,
+        brake_torque, rear_limit, forward_force;
 
-    RR_vec3Scale(&k->side_axis, &s, 100.0f);
-    RR_vec3Add(&b->torque, &s, &b->torque);
-    RR_vec3Cross(&k->wheel[WHEEL_FRONT].arm_next, &k->normal_axis, &c0);
-    RR_vec3Cross(&k->wheel[WHEEL_REAR].arm_next, &k->normal_axis, &c1);
-    fn = -RR_vec3Dot(&b->force, &k->normal_axis);
-    d0 = RR_vec3Dot(&c0, &k->side_axis);
-    d1 = RR_vec3Dot(&c1, &k->side_axis);
-    dt = -RR_vec3Dot(&b->torque, &k->side_axis);
-    den = d1 - d0;
-    if (den != 0.0f) {
-        inv = 1.0f / den;
-        k->wheel[WHEEL_FRONT].force.z = (d1 * fn - dt) * inv;
-        k->wheel[WHEEL_REAR].force.z = (dt - d0 * fn) * inv;
+    RR_vec3Scale(&bike->side_axis, &pitch_push, 100.0f);
+    RR_vec3Add(&body->torque, &pitch_push, &body->torque);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->normal_axis, &front_arm_x_normal);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis, &rear_arm_x_normal);
+    normal_rhs = -RR_vec3Dot(&body->force, &bike->normal_axis);
+    pitch_by_front_normal = RR_vec3Dot(&front_arm_x_normal, &bike->side_axis);
+    pitch_by_rear_normal = RR_vec3Dot(&rear_arm_x_normal, &bike->side_axis);
+    pitch_rhs = -RR_vec3Dot(&body->torque, &bike->side_axis);
+    det = pitch_by_rear_normal - pitch_by_front_normal;
+    if (det != 0.0f) {
+        inv_det = 1.0f / det;
+        bike->wheel[WHEEL_FRONT].force.z = (pitch_by_rear_normal * normal_rhs - pitch_rhs) * inv_det;
+        bike->wheel[WHEEL_REAR].force.z = (pitch_rhs - pitch_by_front_normal * normal_rhs) * inv_det;
     }
-    drive = RR_bikeBrakeTorque(k);
-    t0 = drive / k->wheel[WHEEL_FRONT].radius;
-    if (g_surface_props[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_GRIP] *
-        k->wheel[WHEEL_FRONT].grip_friction * k->wheel[WHEEL_FRONT].force.z < t0 || k->wheel[WHEEL_FRONT].jammed) {
-        t0 = g_surface_props[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
-            k->wheel[WHEEL_FRONT].grip_friction * k->wheel[WHEEL_FRONT].force.z;
-        k->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_SLIDING;
+    brake_torque = RR_bikeBrakeTorque(bike);
+    brake_force = brake_torque / bike->wheel[WHEEL_FRONT].radius;
+    if (g_surface_props[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_GRIP] *
+        bike->wheel[WHEEL_FRONT].grip_friction * bike->wheel[WHEEL_FRONT].force.z < brake_force ||
+        bike->wheel[WHEEL_FRONT].jammed) {
+        brake_force = g_surface_props[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
+            bike->wheel[WHEEL_FRONT].grip_friction * bike->wheel[WHEEL_FRONT].force.z;
+        bike->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_SLIDING;
     }
-    t1 = RR_bikeDriveForce(k);
-    f = g_surface_props[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_GRIP] *
-        k->wheel[WHEEL_REAR].grip_friction * k->wheel[WHEEL_REAR].force.z;
-    if (f < t1) {
-        t1 = f;
-        k->wheel[WHEEL_REAR].new_state = WHEEL_STATE_SLIDING;
+    drive_force = RR_bikeDriveForce(bike);
+    rear_limit = g_surface_props[bike->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_GRIP] *
+        bike->wheel[WHEEL_REAR].grip_friction * bike->wheel[WHEEL_REAR].force.z;
+    if (rear_limit < drive_force) {
+        drive_force = rear_limit;
+        bike->wheel[WHEEL_REAR].new_state = WHEEL_STATE_SLIDING;
     }
-    if (t1 <= t0) {
-        k->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_STOPPED;
-        k->wheel[WHEEL_REAR].new_state = WHEEL_STATE_STOPPED;
-        RR_vec3Zero(&b->force);
-        RR_vec3Zero(&b->torque);
-        RR_vec3Zero(&k->wheel[WHEEL_FRONT].force);
-        RR_vec3Zero(&k->wheel[WHEEL_REAR].force);
+    if (drive_force <= brake_force) {
+        bike->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_STOPPED;
+        bike->wheel[WHEEL_REAR].new_state = WHEEL_STATE_STOPPED;
+        RR_vec3Zero(&body->force);
+        RR_vec3Zero(&body->torque);
+        RR_vec3Zero(&bike->wheel[WHEEL_FRONT].force);
+        RR_vec3Zero(&bike->wheel[WHEEL_REAR].force);
     } else {
-        RR_vec3Zero(&k->wheel[WHEEL_FRONT].force);
-        RR_vec3Zero(&k->wheel[WHEEL_REAR].force);
-        g = RR_vec3Dot(&b->force, &k->forward_axis) + t1 - t0;
-        b->force.x = g * k->forward_axis.x;
-        b->force.y = g * k->forward_axis.y;
-        b->force.z = g * k->forward_axis.z;
-        k->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_ROLLING;
-        k->wheel[WHEEL_REAR].new_state = WHEEL_STATE_ROLLING;
-        RR_vec3Scale(&k->forward_axis, &b->vel, 1.0f);
-        RR_vec3Copy(&b->vel, &b->vel_next);
-        RR_vec3Copy(&b->vel, &k->wheel[WHEEL_FRONT].vel);
-        RR_vec3Copy(&b->vel, &k->wheel[WHEEL_FRONT].vel_next);
-        RR_vec3Copy(&b->vel, &k->wheel[WHEEL_REAR].vel);
-        RR_vec3Copy(&b->vel, &k->wheel[WHEEL_REAR].vel_next);
-        b->speed = 1.0f;
-        b->speed_next = 1.0f;
-        k->wheel[WHEEL_FRONT].speed_next = 1.0f;
-        k->wheel[WHEEL_REAR].speed_next = 1.0f;
-        k->body.flags &= ~BODY_FLAG_AT_REST;
-        k->wheel[WHEEL_FRONT].omega = 1.0f / (k->wheel[WHEEL_FRONT].radius * k->speed_scale);
-        k->wheel[WHEEL_REAR].omega = 1.0f / (k->wheel[WHEEL_REAR].radius * k->speed_scale);
+        RR_vec3Zero(&bike->wheel[WHEEL_FRONT].force);
+        RR_vec3Zero(&bike->wheel[WHEEL_REAR].force);
+        forward_force = RR_vec3Dot(&body->force, &bike->forward_axis) + drive_force - brake_force;
+        body->force.x = forward_force * bike->forward_axis.x;
+        body->force.y = forward_force * bike->forward_axis.y;
+        body->force.z = forward_force * bike->forward_axis.z;
+        bike->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_ROLLING;
+        bike->wheel[WHEEL_REAR].new_state = WHEEL_STATE_ROLLING;
+        RR_vec3Scale(&bike->forward_axis, &body->vel, 1.0f);
+        RR_vec3Copy(&body->vel, &body->vel_next);
+        RR_vec3Copy(&body->vel, &bike->wheel[WHEEL_FRONT].vel);
+        RR_vec3Copy(&body->vel, &bike->wheel[WHEEL_FRONT].vel_next);
+        RR_vec3Copy(&body->vel, &bike->wheel[WHEEL_REAR].vel);
+        RR_vec3Copy(&body->vel, &bike->wheel[WHEEL_REAR].vel_next);
+        body->speed = 1.0f;
+        body->speed_next = 1.0f;
+        bike->wheel[WHEEL_FRONT].speed_next = 1.0f;
+        bike->wheel[WHEEL_REAR].speed_next = 1.0f;
+        bike->body.flags &= ~BODY_FLAG_AT_REST;
+        bike->wheel[WHEEL_FRONT].omega = 1.0f / (bike->wheel[WHEEL_FRONT].radius * bike->speed_scale);
+        bike->wheel[WHEEL_REAR].omega = 1.0f / (bike->wheel[WHEEL_REAR].radius * bike->speed_scale);
     }
 }
 
-// Contact forces with both wheels on the ground. Solves for the two normal forces and the front
-// wheel's forward and sideways forces, then adds friction. If brake_timer is 0 the front wheel gets no
-// forward force.
-void RR_bikeForcesBurnout(Bike *k) {
-    Body *b = &k->body;
-    Vec3f tc, a, d, c, q1, h, u1, u0, t0, t1, s, f0, f1;
-    f32 k0, k1, pull;
+// Contact forces with both wheels on the ground, the front one held by the brake and the rear one spinning. Solves for
+// the two normal forces and the front wheel's forward and sideways forces, then adds friction. If brake_timer is 0 the
+// front wheel gets no forward force and rolls.
+void RR_bikeForcesBurnout(Bike *bike) {
+    Body *body = &bike->body;
+    Vec3f torque_x_front_arm, front_arm_x_normal, front_arm_x_forward, rear_arm_x_normal, rear_friction_torque,
+        friction_torque_x_front_arm, rear_slip, front_slip, front_friction, rear_friction, lean_force,
+        front_spring_torque, rear_spring_torque;
+    f32 front_spring, rear_spring, lean_pull;
 
-    pull = b->params.mass * g_physics.gravity;
-    pull *= __sinf(b->euler.x);
-    RR_vec3Scale(&k->side_axis, &s, pull);
-    RR_vec3Add(&b->force, &s, &b->force);
-    RR_vec3Cross(&k->wheel[WHEEL_FRONT].arm_next, &k->normal_axis, &a);
-    RR_vec3Cross(&k->wheel[WHEEL_FRONT].arm_next, &k->forward_axis, &d);
-    RR_vec3Cross(&k->wheel[WHEEL_REAR].arm_next, &k->normal_axis, &c);
-    if (-0.3f < k->depth[BIKE_POINT_FRONT_WHEEL]) {
-        k0 = k->gravity_scale * RR_groundSpringForce(k->depth[BIKE_POINT_FRONT_WHEEL],
-                                                     &k->wheel[WHEEL_FRONT].normal_axis, k->body.params.mass);
+    // A sideways force that grows with the lean.
+    lean_pull = body->params.mass * g_physics.gravity;
+    lean_pull *= __sinf(body->euler.x);
+    RR_vec3Scale(&bike->side_axis, &lean_force, lean_pull);
+    RR_vec3Add(&body->force, &lean_force, &body->force);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->normal_axis, &front_arm_x_normal);
+    RR_vec3Cross(&bike->wheel[WHEEL_FRONT].arm_next, &bike->forward_axis, &front_arm_x_forward);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis, &rear_arm_x_normal);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_FRONT_WHEEL]) {
+        front_spring = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_FRONT_WHEEL], &bike->wheel[WHEEL_FRONT].normal_axis,
+                                 bike->body.params.mass);
     } else {
-        k0 = 0.0f;
+        front_spring = 0.0f;
     }
-    if (-0.3f < k->depth[BIKE_POINT_REAR_WHEEL]) {
-        k1 = k->gravity_scale * RR_groundSpringForce(k->depth[BIKE_POINT_REAR_WHEEL], &k->wheel[WHEEL_REAR].normal_axis,
-                                                     b->params.mass);
+    if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_REAR_WHEEL]) {
+        rear_spring = bike->gravity_scale *
+            RR_groundSpringForce(bike->depth[BIKE_POINT_REAR_WHEEL], &bike->wheel[WHEEL_REAR].normal_axis,
+                                 body->params.mass);
     } else {
-        k1 = 0.0f;
+        rear_spring = 0.0f;
     }
-    RR_vec3Scale(&a, &f0, k0);
-    RR_vec3Scale(&c, &f1, k1);
-    u0.x = k->wheel[WHEEL_FRONT].vel_next.x;
-    u0.y = k->wheel[WHEEL_FRONT].vel_next.y;
-    u0.z = k->wheel[WHEEL_FRONT].vel_next.z;
-    RR_vec3Reject(&u0, &k->normal_axis, &u0);
-    RR_vec3Normalize(&u0);
-    RR_vec3Scale(&u0, &t0, -g_surface_props[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
-                 k->wheel[WHEEL_FRONT].slide_friction);
-    u1.x = k->wheel[WHEEL_REAR].vel_next.x - k->wheel[WHEEL_REAR].omega * k->wheel[WHEEL_REAR].radius * k->speed_scale *
-        k->forward_axis.x;
-    u1.y = k->wheel[WHEEL_REAR].vel_next.y - k->wheel[WHEEL_REAR].omega * k->wheel[WHEEL_REAR].radius * k->speed_scale *
-        k->forward_axis.y;
-    u1.z = k->wheel[WHEEL_REAR].vel_next.z - k->wheel[WHEEL_REAR].omega * k->wheel[WHEEL_REAR].radius * k->speed_scale *
-        k->forward_axis.z;
-    RR_vec3Reject(&u1, &k->normal_axis, &u1);
-    RR_vec3Normalize(&u1);
-    RR_vec3Scale(&u1, &t1, -g_surface_props[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
-                 k->wheel[WHEEL_REAR].slide_friction);
-    RR_vec3Cross(&k->wheel[WHEEL_REAR].arm_next, &t1, &q1);
+    RR_vec3Scale(&front_arm_x_normal, &front_spring_torque, front_spring);
+    RR_vec3Scale(&rear_arm_x_normal, &rear_spring_torque, rear_spring);
+    front_slip.x = bike->wheel[WHEEL_FRONT].vel_next.x;
+    front_slip.y = bike->wheel[WHEEL_FRONT].vel_next.y;
+    front_slip.z = bike->wheel[WHEEL_FRONT].vel_next.z;
+    RR_vec3Reject(&front_slip, &bike->normal_axis, &front_slip);
+    RR_vec3Normalize(&front_slip);
+    RR_vec3Scale(&front_slip, &front_friction,
+                 -g_surface_props[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
+                     bike->wheel[WHEEL_FRONT].slide_friction);
+    rear_slip.x = bike->wheel[WHEEL_REAR].vel_next.x -
+        bike->wheel[WHEEL_REAR].omega * bike->wheel[WHEEL_REAR].radius * bike->speed_scale * bike->forward_axis.x;
+    rear_slip.y = bike->wheel[WHEEL_REAR].vel_next.y -
+        bike->wheel[WHEEL_REAR].omega * bike->wheel[WHEEL_REAR].radius * bike->speed_scale * bike->forward_axis.y;
+    rear_slip.z = bike->wheel[WHEEL_REAR].vel_next.z -
+        bike->wheel[WHEEL_REAR].omega * bike->wheel[WHEEL_REAR].radius * bike->speed_scale * bike->forward_axis.z;
+    RR_vec3Reject(&rear_slip, &bike->normal_axis, &rear_slip);
+    RR_vec3Normalize(&rear_slip);
+    RR_vec3Scale(&rear_slip, &rear_friction,
+                 -g_surface_props[bike->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
+                     bike->wheel[WHEEL_REAR].slide_friction);
+    RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &rear_friction, &rear_friction_torque);
     {
-        f32 a1, b1, tx, e, c1, rhs1, rhs3;
-        f32 w, im, dd, db, g, q, rhs2, rhs4, det, inv;
+        f32 pitch_by_front_normal, pitch_by_rear_normal, forward_by_rear_normal, side_by_front_side,
+            pitch_by_front_forward, normal_rhs, forward_rhs;
+        f32 yaw_rate, mass_per_inertia, front_arm_side, front_arm_forward, side_by_rear_normal, side_by_front_forward,
+            pitch_rhs, side_rhs, det, inv_det;
 
-        rhs1 = -RR_vec3Dot(&b->force, &k->normal_axis) + k1 + k0;
-        a1 = RR_vec3Dot(&a, &k->side_axis);
-        b1 = RR_vec3Dot(&c, &k->side_axis) + RR_vec3Dot(&q1, &k->side_axis);
-        c1 = RR_vec3Dot(&d, &k->side_axis);
-        rhs2 = -RR_vec3Dot(&b->torque, &k->side_axis) + RR_vec3Dot(&f1, &k->side_axis) + RR_vec3Dot(&f0, &k->side_axis);
-        w = RR_vec3Dot(&b->ang_vel, &k->normal_axis);
-        w *= w;
-        tx = RR_vec3Dot(&t1, &k->forward_axis);
-        rhs3 = -RR_vec3Dot(&b->force, &k->forward_axis) + b->params.mass * 0.5f * k->params.wheelbase * w + RR_vec3Dot(&f1, &k->forward_axis) + RR_vec3Dot(&f0, &k->forward_axis);
-        RR_vec3Cross(&q1, &k->wheel[WHEEL_FRONT].arm_next, &h);
-        im = b->params.mass * b->params.inv_inertia.z;
-        dd = RR_vec3Dot(&k->wheel[WHEEL_FRONT].arm_next, &k->side_axis);
-        db = RR_vec3Dot(&k->wheel[WHEEL_FRONT].arm_next, &k->forward_axis);
-        RR_vec3Cross(&b->torque, &k->wheel[WHEEL_FRONT].arm_next, &tc);
-        g = RR_vec3Dot(&t1, &k->side_axis) * 1.5f + im * RR_vec3Dot(&h, &k->side_axis);
-        e = im * (RR_vec3Dot(&k->wheel[WHEEL_FRONT].arm_next, &k->wheel[WHEEL_FRONT].arm_next) - dd * dd) + 1.0f;
-        q = im * dd * db;
-        rhs4 = -RR_vec3Dot(&b->force, &k->side_axis) - im * RR_vec3Dot(&tc, &k->side_axis);
-        det = c1 * tx + a1 - b1;
+        normal_rhs = -RR_vec3Dot(&body->force, &bike->normal_axis) + rear_spring + front_spring;
+        pitch_by_front_normal = RR_vec3Dot(&front_arm_x_normal, &bike->side_axis);
+        pitch_by_rear_normal = RR_vec3Dot(&rear_arm_x_normal, &bike->side_axis) +
+            RR_vec3Dot(&rear_friction_torque, &bike->side_axis);
+        pitch_by_front_forward = RR_vec3Dot(&front_arm_x_forward, &bike->side_axis);
+        pitch_rhs = -RR_vec3Dot(&body->torque, &bike->side_axis) + RR_vec3Dot(&rear_spring_torque, &bike->side_axis) +
+            RR_vec3Dot(&front_spring_torque, &bike->side_axis);
+        yaw_rate = RR_vec3Dot(&body->ang_vel, &bike->normal_axis);
+        // Squared, for the force that turns the bike about its front wheel.
+        yaw_rate *= yaw_rate;
+        forward_by_rear_normal = RR_vec3Dot(&rear_friction, &bike->forward_axis);
+        forward_rhs = -RR_vec3Dot(&body->force, &bike->forward_axis) +
+            body->params.mass * 0.5f * bike->params.wheelbase * yaw_rate +
+            RR_vec3Dot(&rear_spring_torque, &bike->forward_axis) +
+            RR_vec3Dot(&front_spring_torque, &bike->forward_axis);
+        RR_vec3Cross(&rear_friction_torque, &bike->wheel[WHEEL_FRONT].arm_next, &friction_torque_x_front_arm);
+        mass_per_inertia = body->params.mass * body->params.inv_inertia.z;
+        front_arm_side = RR_vec3Dot(&bike->wheel[WHEEL_FRONT].arm_next, &bike->side_axis);
+        front_arm_forward = RR_vec3Dot(&bike->wheel[WHEEL_FRONT].arm_next, &bike->forward_axis);
+        RR_vec3Cross(&body->torque, &bike->wheel[WHEEL_FRONT].arm_next, &torque_x_front_arm);
+        side_by_rear_normal = RR_vec3Dot(&rear_friction, &bike->side_axis) * 1.5f +
+            mass_per_inertia * RR_vec3Dot(&friction_torque_x_front_arm, &bike->side_axis);
+        side_by_front_side = mass_per_inertia *
+            (RR_vec3Dot(&bike->wheel[WHEEL_FRONT].arm_next, &bike->wheel[WHEEL_FRONT].arm_next) -
+             front_arm_side * front_arm_side) + 1.0f;
+        side_by_front_forward = mass_per_inertia * front_arm_side * front_arm_forward;
+        side_rhs = -RR_vec3Dot(&body->force, &bike->side_axis) -
+            mass_per_inertia * RR_vec3Dot(&torque_x_front_arm, &bike->side_axis);
+        det = pitch_by_front_forward * forward_by_rear_normal + pitch_by_front_normal - pitch_by_rear_normal;
         if (det != 0.0f) {
-            inv = 1.0f / det;
-            k->wheel[WHEEL_FRONT].force.z = (rhs1 * c1 * tx - c1 * rhs3 + rhs2 - rhs1 * b1) * inv;
-            k->wheel[WHEEL_REAR].force.z = (a1 * rhs1 - rhs2 + c1 * rhs3) * inv;
-            // The two c1 * rhs3 * g terms cancel; the ROM computes both.
-            k->wheel[WHEEL_FRONT].force.y = (a1 * rhs1 * tx * q - a1 * rhs1 * g - rhs2 * tx * q + rhs2 * g +
-                                             c1 * rhs3 * g - c1 * rhs3 * g - rhs3 * a1 * q - rhs4 * b1 +
-                                             rhs4 * c1 * tx + rhs4 * a1) / e * inv;
-            k->wheel[WHEEL_FRONT].force.x = (rhs2 * tx - rhs3 * b1 + rhs3 * a1 - a1 * rhs1 * tx) * inv;
-            k->wheel[WHEEL_FRONT].force.x += k->wheel[WHEEL_FRONT].force.z * RR_vec3Dot(&t0, &k->forward_axis);
-            k->wheel[WHEEL_FRONT].force.y += k->wheel[WHEEL_FRONT].force.z * RR_vec3Dot(&t0, &k->side_axis);
-            if (k->brake_timer == 0.0f) {
-                k->wheel[WHEEL_FRONT].force.x = 0.0f;
-                k->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_ROLLING;
+            inv_det = 1.0f / det;
+            bike->wheel[WHEEL_FRONT].force.z =
+                (normal_rhs * pitch_by_front_forward * forward_by_rear_normal - pitch_by_front_forward * forward_rhs +
+                 pitch_rhs - normal_rhs * pitch_by_rear_normal) * inv_det;
+            bike->wheel[WHEEL_REAR].force.z =
+                (pitch_by_front_normal * normal_rhs - pitch_rhs + pitch_by_front_forward * forward_rhs) * inv_det;
+            // ROM quirk: the two pitch_by_front_forward * forward_rhs * side_by_rear_normal terms cancel. Solved by
+            // hand, the positive one is forward_rhs * pitch_by_rear_normal * side_by_front_forward.
+            bike->wheel[WHEEL_FRONT].force.y =
+                (pitch_by_front_normal * normal_rhs * forward_by_rear_normal * side_by_front_forward -
+                 pitch_by_front_normal * normal_rhs * side_by_rear_normal -
+                 pitch_rhs * forward_by_rear_normal * side_by_front_forward +
+                 pitch_rhs * side_by_rear_normal +
+                 pitch_by_front_forward * forward_rhs * side_by_rear_normal -
+                 pitch_by_front_forward * forward_rhs * side_by_rear_normal -
+                 forward_rhs * pitch_by_front_normal * side_by_front_forward -
+                 side_rhs * pitch_by_rear_normal +
+                 side_rhs * pitch_by_front_forward * forward_by_rear_normal +
+                 side_rhs * pitch_by_front_normal) / side_by_front_side * inv_det;
+            bike->wheel[WHEEL_FRONT].force.x =
+                (pitch_rhs * forward_by_rear_normal - forward_rhs * pitch_by_rear_normal +
+                 forward_rhs * pitch_by_front_normal -
+                 pitch_by_front_normal * normal_rhs * forward_by_rear_normal) * inv_det;
+            bike->wheel[WHEEL_FRONT].force.x += bike->wheel[WHEEL_FRONT].force.z *
+                RR_vec3Dot(&front_friction, &bike->forward_axis);
+            bike->wheel[WHEEL_FRONT].force.y += bike->wheel[WHEEL_FRONT].force.z *
+                RR_vec3Dot(&front_friction, &bike->side_axis);
+            if (bike->brake_timer == 0.0f) {
+                bike->wheel[WHEEL_FRONT].force.x = 0.0f;
+                bike->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_ROLLING;
             }
-            if (100000.0f < fabsf(k->wheel[WHEEL_FRONT].force.z)) {
-                k->wheel[WHEEL_FRONT].force.z = 100000.0f;
+            if (MAX_WHEEL_FORCE < fabsf(bike->wheel[WHEEL_FRONT].force.z)) {
+                bike->wheel[WHEEL_FRONT].force.z = MAX_WHEEL_FORCE;
             }
-            if (100000.0f < fabsf(k->wheel[WHEEL_REAR].force.z)) {
-                k->wheel[WHEEL_REAR].force.z = 100000.0f;
+            if (MAX_WHEEL_FORCE < fabsf(bike->wheel[WHEEL_REAR].force.z)) {
+                bike->wheel[WHEEL_REAR].force.z = MAX_WHEEL_FORCE;
             }
-            k->wheel[WHEEL_REAR].force.x += k->wheel[WHEEL_REAR].force.z * RR_vec3Dot(&t1, &k->forward_axis);
-            k->wheel[WHEEL_REAR].force.y += k->wheel[WHEEL_REAR].force.z * 1.5f * RR_vec3Dot(&t1, &k->side_axis);
+            bike->wheel[WHEEL_REAR].force.x += bike->wheel[WHEEL_REAR].force.z *
+                RR_vec3Dot(&rear_friction, &bike->forward_axis);
+            bike->wheel[WHEEL_REAR].force.y += bike->wheel[WHEEL_REAR].force.z * 1.5f *
+                RR_vec3Dot(&rear_friction, &bike->side_axis);
         } else {
-            k->wheel[WHEEL_REAR].force.z = k->wheel[WHEEL_FRONT].force.z = rhs1 * 0.5f;
+            bike->wheel[WHEEL_REAR].force.z = bike->wheel[WHEEL_FRONT].force.z = normal_rhs * 0.5f;
         }
     }
 }
 
-f32 RR_groundSpringForce(f32 x, Vec3f *v, f32 mass) {
-    f32 k = g_physics.gravity * 0.06667f;
+// The force along the ground's normal that moves a mass back to the ground's height: up when it is in the ground
+// (depth > 0), down when it is above it.
+f32 RR_groundSpringForce(f32 depth, Vec3f *normal, f32 mass) {
+    f32 stiffness = g_physics.gravity * 0.06667f;
 
-    if (0.15f < x) {
-        x = 0.15f;
+    if (GROUND_DEPTH_MAX < depth) {
+        depth = GROUND_DEPTH_MAX;
     }
-    if (x < -0.6f) {
-        x = -0.6f;
+    if (depth < -0.6f) {
+        depth = -0.6f;
     }
-    return -(k * mass * g_frame_rate) * (-x / v->z);
+    return -(stiffness * mass * g_frame_rate) * (-depth / normal->z);
 }
 
-void RR_bikeForces(Bike *bk) {
-    Body *b = &bk->body;
-    Vec3f v;
-    Vec3f s;
-    f32 w = 0.0f;
-    f32 len, f, k, c, d, t, a;
+// All forces on a bike for this step: gravity, drag, the springs that hold a wheelie or end a stoppie, and the wheels'
+// contact forces for its state. Also updates how fast the wheels turn.
+void RR_bikeForces(Bike *bike) {
+    Body *body = &bike->body;
+    Vec3f dir;
+    Vec3f roll_torque_vec;
+    f32 roll_torque = 0.0f;
+    f32 speed, drag, spring, damping, pitch_vel, pitch_torque, diff_pitch;
 
-    RR_vec3Zero(&bk->wheel_force);
-    if (bk->state == BIKE_STATE_AIRBORNE) {
-        if (1.0f <= bk->airborne_timer) {
-            b->force.z -= bk->body.params.mass * bk->air_gravity_scale * g_physics.air_gravity;
+    RR_vec3Zero(&bike->wheel_force);
+    // Gravity. In the air it goes over to air_gravity within a second.
+    if (bike->state == BIKE_STATE_AIRBORNE) {
+        if (1.0f <= bike->airborne_timer) {
+            body->force.z -= bike->body.params.mass * bike->air_gravity_scale * g_physics.air_gravity;
         } else {
-            b->force.z -= bk->body.params.mass * (bk->airborne_timer * bk->air_gravity_scale * g_physics.air_gravity + (1.0f - bk->airborne_timer) * g_physics.gravity);
+            body->force.z -= bike->body.params.mass *
+                (bike->airborne_timer * bike->air_gravity_scale * g_physics.air_gravity +
+                 (1.0f - bike->airborne_timer) * g_physics.gravity);
         }
     } else {
-        b->force.z -= bk->body.params.mass * bk->gravity_scale * g_physics.gravity;
-        RR_vec3Copy(&bk->body.vel_next, &v);
-        len = RR_vec3Normalize(&v);
-        f = (g_physics.drag * len + g_physics.drag_sq * len * len);
-        f *= b->params.drag_scale;
-        f *= bk->drag_factor;
-        b->force.x -= f * v.x;
-        b->force.y -= f * v.y;
-        b->force.z -= f * v.z;
-        RR_vec3Copy(&bk->body.ang_vel_next, &v);
-        len = RR_vec3Normalize(&v);
-        f = (g_physics.drag * len + g_physics.drag_sq * len * len);
-        f *= b->params.drag_scale;
-        b->torque.x -= f * v.x;
-        b->torque.y -= f * v.y;
-        b->torque.z -= f * v.z;
+        body->force.z -= bike->body.params.mass * bike->gravity_scale * g_physics.gravity;
+        // Drag against the speed, then against the turning.
+        RR_vec3Copy(&bike->body.vel_next, &dir);
+        speed = RR_vec3Normalize(&dir);
+        drag = (g_physics.drag * speed + g_physics.drag_sq * speed * speed);
+        drag *= body->params.drag_scale;
+        drag *= bike->drag_factor;
+        body->force.x -= drag * dir.x;
+        body->force.y -= drag * dir.y;
+        body->force.z -= drag * dir.z;
+        RR_vec3Copy(&bike->body.ang_vel_next, &dir);
+        speed = RR_vec3Normalize(&dir);
+        drag = (g_physics.drag * speed + g_physics.drag_sq * speed * speed);
+        drag *= body->params.drag_scale;
+        body->torque.x -= drag * dir.x;
+        body->torque.y -= drag * dir.y;
+        body->torque.z -= drag * dir.z;
     }
-    if (bk->state == BIKE_STATE_WHEELIE || bk->state == BIKE_STATE_RIDING) {
-        if (0.0f < bk->wheelie_timer) {
-            k = bk->params.wheelie_spring;
-            c = 2.0f * sqrtf(k * b->params.inertia.y);
-            d = RR_vec3Dot(&b->ang_vel_next, &bk->side_axis);
-            if (1.25f < bk->wheelie_timer) {
-                a = 0.185f;
+    // A wheelie: a critically damped spring turns the bike to wheelie_angle while the timer runs, afterwards back to
+    // the ground's pitch. After 1.25 seconds it pulls evenly, whatever the angle.
+    if (bike->state == BIKE_STATE_WHEELIE || bike->state == BIKE_STATE_RIDING) {
+        if (0.0f < bike->wheelie_timer) {
+            spring = bike->params.wheelie_spring;
+            damping = 2.0f * sqrtf(spring * body->params.inertia.y);
+            pitch_vel = RR_vec3Dot(&body->ang_vel_next, &bike->side_axis);
+            if (1.25f < bike->wheelie_timer) {
+                diff_pitch = 0.185f;
             } else {
-                a = RR_angleDiff(b->euler_next.y, bk->terrain_pitch * 0.5f - bk->params.wheelie_angle);
+                diff_pitch = RR_angleDiff(body->euler_next.y, bike->terrain_pitch * 0.5f - bike->params.wheelie_angle);
             }
-            t = -k * a - c * d;
-            b->torque.x += t * bk->side_axis.x;
-            b->torque.y += t * bk->side_axis.y;
-            b->torque.z += t * bk->side_axis.z;
-            RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.99f);
-            RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.99f);
-            RR_vec3Scale(&b->ang_vel_next, &b->ang_vel_next, 0.99f);
-        } else if (bk->state == BIKE_STATE_WHEELIE) {
-            k = bk->params.wheelie_spring * 0.25f;
-            c = 2.0f * sqrtf(k * b->params.inertia.y);
-            d = RR_vec3Dot(&b->ang_vel_next, &bk->side_axis);
-            t = -k * RR_angleDiff(b->euler_next.y, bk->terrain_pitch) - c * d;
-            b->torque.x += t * bk->side_axis.x;
-            b->torque.y += t * bk->side_axis.y;
-            b->torque.z += t * bk->side_axis.z;
+            pitch_torque = -spring * diff_pitch - damping * pitch_vel;
+            body->torque.x += pitch_torque * bike->side_axis.x;
+            body->torque.y += pitch_torque * bike->side_axis.y;
+            body->torque.z += pitch_torque * bike->side_axis.z;
+            RR_vec3Scale(&body->ang_mom, &body->ang_mom, 0.99f);
+            RR_vec3Scale(&body->ang_vel, &body->ang_vel, 0.99f);
+            RR_vec3Scale(&body->ang_vel_next, &body->ang_vel_next, 0.99f);
+        } else if (bike->state == BIKE_STATE_WHEELIE) {
+            spring = bike->params.wheelie_spring * 0.25f;
+            damping = 2.0f * sqrtf(spring * body->params.inertia.y);
+            pitch_vel = RR_vec3Dot(&body->ang_vel_next, &bike->side_axis);
+            pitch_torque = -spring * RR_angleDiff(body->euler_next.y, bike->terrain_pitch) - damping * pitch_vel;
+            body->torque.x += pitch_torque * bike->side_axis.x;
+            body->torque.y += pitch_torque * bike->side_axis.y;
+            body->torque.z += pitch_torque * bike->side_axis.z;
         }
     }
-    if (bk->state == BIKE_STATE_STOPPIE || bk->state == BIKE_STATE_RIDING) {
-        if (b->euler_next.y > bk->params.stoppie_angle) {
-            k = bk->params.stoppie_spring;
-            c = 2.0f * sqrtf(k * b->params.inertia.y);
-            d = RR_vec3Dot(&b->ang_vel_next, &bk->side_axis);
-            t = -k * RR_angleDiff(b->euler_next.y, bk->params.stoppie_angle) - c * d;
-            b->torque.x += t * bk->side_axis.x;
-            b->torque.y += t * bk->side_axis.y;
-            b->torque.z += t * bk->side_axis.z;
+    // A stoppie: a spring turns it back down to stoppie_angle.
+    if (bike->state == BIKE_STATE_STOPPIE || bike->state == BIKE_STATE_RIDING) {
+        if (body->euler_next.y > bike->params.stoppie_angle) {
+            spring = bike->params.stoppie_spring;
+            damping = 2.0f * sqrtf(spring * body->params.inertia.y);
+            pitch_vel = RR_vec3Dot(&body->ang_vel_next, &bike->side_axis);
+            pitch_torque = -spring * RR_angleDiff(body->euler_next.y, bike->params.stoppie_angle) - damping * pitch_vel;
+            body->torque.x += pitch_torque * bike->side_axis.x;
+            body->torque.y += pitch_torque * bike->side_axis.y;
+            body->torque.z += pitch_torque * bike->side_axis.z;
         }
     }
-    switch (bk->state) {
+    switch (bike->state) {
         case BIKE_STATE_RIDING:
-            RR_bikeForcesRiding(bk);
+            RR_bikeForcesRiding(bike);
             break;
         case BIKE_STATE_WHEELIE:
-            RR_bikeForcesWheelie(bk);
+            RR_bikeForcesWheelie(bike);
             break;
         case BIKE_STATE_STOPPIE:
-            RR_bikeForcesStoppie(bk);
+            RR_bikeForcesStoppie(bike);
             break;
         case BIKE_STATE_DOWN_BODY:
         case BIKE_STATE_DOWN_FRONT:
         case BIKE_STATE_DOWN_REAR:
-            RR_bikeForcesDown(bk);
+            RR_bikeForcesDown(bike);
             break;
         case BIKE_STATE_SLIDING:
-            RR_bikeForcesSliding(bk);
+            RR_bikeForcesSliding(bike);
             break;
         case BIKE_STATE_AIRBORNE:
-            RR_bikeForcesAir(bk);
+            RR_bikeForcesAir(bike);
             break;
         case BIKE_STATE_REAR_SLIDE:
-            RR_bikeForcesRearSlide(bk);
+            RR_bikeForcesRearSlide(bike);
             break;
         case BIKE_STATE_FRONT_SLIDE:
-            RR_bikeForcesFrontSlide(bk);
+            RR_bikeForcesFrontSlide(bike);
             break;
         case BIKE_STATE_STOPPIE_SLIDE:
-            RR_bikeForcesStoppieSlide(bk);
+            RR_bikeForcesStoppieSlide(bike);
             break;
         case BIKE_STATE_WHEELIE_SLIDE:
-            RR_bikeForcesWheelieSlide(bk);
+            RR_bikeForcesWheelieSlide(bike);
             break;
         case BIKE_STATE_BURNOUT:
-            RR_bikeForcesBurnout(bk);
+            RR_bikeForcesBurnout(bike);
             break;
         case BIKE_STATE_STOPPED:
-            RR_bikeForcesStopped(bk);
+            RR_bikeForcesStopped(bike);
             break;
     }
-    RR_bikeWheelUpdateGrip(bk, &bk->wheel[WHEEL_FRONT]);
-    RR_bikeWheelUpdateGrip(bk, &bk->wheel[WHEEL_REAR]);
-    if (0.0f < bk->wheelie_timer && bk->wheel[WHEEL_FRONT].force.z < 0.0f) {
-        RR_vec3Zero(&bk->wheel[WHEEL_FRONT].force);
+    // The wheels' forces and torques go to the body. When riding, the roll torque is kept as it was.
+    RR_bikeWheelUpdateGrip(bike, &bike->wheel[WHEEL_FRONT]);
+    RR_bikeWheelUpdateGrip(bike, &bike->wheel[WHEEL_REAR]);
+    if (0.0f < bike->wheelie_timer && bike->wheel[WHEEL_FRONT].force.z < 0.0f) {
+        RR_vec3Zero(&bike->wheel[WHEEL_FRONT].force);
     }
-    RR_bikeWheelAddForce(bk, &bk->wheel[WHEEL_FRONT]);
-    RR_bikeWheelAddForce(bk, &bk->wheel[WHEEL_REAR]);
-    if (bk->state == BIKE_STATE_RIDING) {
-        w = RR_vec3Dot(&b->torque, &bk->forward_axis);
+    RR_bikeWheelAddForce(bike, &bike->wheel[WHEEL_FRONT]);
+    RR_bikeWheelAddForce(bike, &bike->wheel[WHEEL_REAR]);
+    if (bike->state == BIKE_STATE_RIDING) {
+        roll_torque = RR_vec3Dot(&body->torque, &bike->forward_axis);
     }
-    RR_bikeWheelAddTorque(bk, &bk->wheel[WHEEL_FRONT]);
-    RR_bikeWheelAddTorque(bk, &bk->wheel[WHEEL_REAR]);
-    if (bk->state == BIKE_STATE_RIDING) {
-        RR_vec3Reject(&b->torque, &bk->forward_axis, &b->torque);
-        RR_vec3Scale(&bk->forward_axis, &s, w);
-        RR_vec3Add(&b->torque, &s, &b->torque);
+    RR_bikeWheelAddTorque(bike, &bike->wheel[WHEEL_FRONT]);
+    RR_bikeWheelAddTorque(bike, &bike->wheel[WHEEL_REAR]);
+    if (bike->state == BIKE_STATE_RIDING) {
+        RR_vec3Reject(&body->torque, &bike->forward_axis, &body->torque);
+        RR_vec3Scale(&bike->forward_axis, &roll_torque_vec, roll_torque);
+        RR_vec3Add(&body->torque, &roll_torque_vec, &body->torque);
     }
-    RR_bikeWheelSpinUpdate(bk, &bk->wheel[WHEEL_FRONT]);
-    RR_bikeWheelSpinUpdate(bk, &bk->wheel[WHEEL_REAR]);
+    RR_bikeWheelSpinUpdate(bike, &bike->wheel[WHEEL_FRONT]);
+    RR_bikeWheelSpinUpdate(bike, &bike->wheel[WHEEL_REAR]);
 }

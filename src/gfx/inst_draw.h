@@ -7,7 +7,7 @@
 
 extern Gfx g_scratch_gfx[2403]; // to measure a list
 
-void RR_instBuildLists(Inst *p, Inst *list);
+void RR_instBuildLists(Inst *inst, Inst *list);
 void RR_instDrawList(Inst *inst, u16 own_mtx);
 void RR_textureSetMeasure(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, s16 *count);
 

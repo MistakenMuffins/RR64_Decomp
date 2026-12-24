@@ -5,6 +5,9 @@
 #include "common.h"
 #include "physics/bike.h"
 
+#define ROUTE_ROAD_COUNT 24         // Route.road
+#define JUNCTION_ROAD_COUNT 4       // Junction.road
+
 // One path segment: a quadratic Bezier from a to b with control point c.
 typedef struct PathSeg {
     Vec2f a;
@@ -20,15 +23,15 @@ typedef struct PathSeg {
     f32 slope_cos;          // slope along the path: cosine
     f32 bank_sin;           // slope across it: sine
     f32 bank_cos;           // and cosine
-    s32 flags;              // 1: nearly straight, 2, 4: in a bend (which side the chord is on)
+    s32 flags;              // PATH_SEG_FLAG_...
 } PathSeg;
 
-// A track node (0x10 bytes): widths left and right of the path (4, 5: units of 0.15; 6, 7: two
-// outer bands, 5 bits in units of 0.3 and 3 bits in units of 1).
+// A track node (0x10 bytes). The road's widths left and right of the path are in units of 0.15; each shoulder is
+// two bands (PATH_SHOULDER_...), the inner one in units of 0.3 and the outer one in units of 1.
 typedef struct PathNode {
-    u8 type;                // 1, 4: road; 2, 3: a road's first and last node; 5: junction (Junction)
-    u8 lanes;               // lanes beyond the first each way: bits 0 - 2 right, 3 - 5 left; 0x80: one more
-    u16 flags;
+    u8 type;                // PATH_NODE_...
+    u8 lanes;               // lanes beyond the first each way (PATH_LANES_...)
+    u16 flags;              // PATH_NODE_FLAG_...
     u8 left_width;
     u8 right_width;
     u8 left_shoulder;
@@ -36,11 +39,11 @@ typedef struct PathNode {
     Vec2f pos;
 } PathNode;
 
-// A type 5 node: the roads that meet at the end of the road next to it.
+// A PATH_NODE_JUNCTION node: the roads that meet at the end of the road next to it.
 typedef struct Junction {
     u8 type;
     u8 pad1;                // rubbish in the ROM
-    s16 road[4];            // indices in g_road_ends (-1: none)
+    s16 road[JUNCTION_ROAD_COUNT]; // indices in g_road_ends (-1: none)
     u8 padA[6];
 } Junction;
 
@@ -56,7 +59,7 @@ typedef struct TrackRoads {
 typedef struct Route {
     char name[0x18];
     u8 pad18[4];
-    u8 road[24];            // road ends (g_road_ends) in the order they are ridden to, ended by 0xFF
+    u8 road[ROUTE_ROAD_COUNT]; // road ends (g_road_ends) in the order they are ridden to, ended by ROUTE_ROAD_END
     Vec3f start;            // x, y and heading
     Vec3f finish;
 } Route;
@@ -67,6 +70,17 @@ typedef struct RouteList {
     Route routes[1];
 } RouteList;
 
+// PathNode's widths in the game's units: the road's (left_width, right_width) and the two bands of a shoulder.
+#define PATH_WIDTH(width) ((width) * 0.15f)
+#define PATH_INNER_BAND(shoulder) (((shoulder) & PATH_SHOULDER_INNER_MASK) * 0.3f)
+#define PATH_OUTER_BAND(shoulder) ((shoulder) >> PATH_SHOULDER_OUTER_SHIFT)
+
+// A curve as the RR_bezier2 functions take it: start, end, control point.
+#define NODE_CURVE(nodes, i) &(nodes)[i].pos, &(nodes)[(i) + 2].pos, &(nodes)[(i) + 1].pos
+#define ROAD_CURVE(node, dir) \
+    &g_road_nodes[node].pos, &g_road_nodes[(node) + (dir) * 2].pos, &g_road_nodes[(node) + (dir)].pos
+#define SEG_CURVE(seg) &(seg)->a, &(seg)->b, &(seg)->c
+
 typedef char PathSeg_size_check[(sizeof(PathSeg) == 0x50) ? 1 : -1];
 typedef char PathNode_size_check[(sizeof(PathNode) == 0x10) ? 1 : -1];
 typedef char Junction_size_check[(sizeof(Junction) == 0x10) ? 1 : -1];
@@ -76,14 +90,17 @@ extern s32 g_path_seg_count;
 extern PathSeg *g_path_segs;
 
 void RR_pathBuild(void);
-s32 RR_pathSegOfNode(Racer *r, s32 node);
-void RR_racerLeavePath(Racer *r);
+s32 RR_pathSegOfNode(Racer *racer, s32 node);
+void RR_racerLeavePath(Racer *racer);
 
-// Where the line from a point across the path meets it.
-s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-s32 RR_pathNodesCross(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-s32 RR_pathNodesCrossAhead(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-s32 RR_pathNodesCrossBothWays(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-s32 RR_pathNodesCrossFar(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
+// Where the line through pos along dir crosses the path, looked for from *idx (or *node) on. Out: that segment (or
+// node), the signed distance from pos to the path, t, the point (out) and the path's normal there (dir). They return
+// 0 if there is no such place near by. The first works on the segments, the others on the nodes: CrossAhead not
+// before the first curve, CrossBothWays also backwards, CrossFar over more curves (12 instead of 4).
+s32 RR_pathCross(Racer *unused, Vec2f *pos, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
+s32 RR_pathNodesCross(Vec2f *pos, s32 *node, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
+s32 RR_pathNodesCrossAhead(Vec2f *pos, s32 *node, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
+s32 RR_pathNodesCrossBothWays(Vec2f *pos, s32 *node, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
+s32 RR_pathNodesCrossFar(Vec2f *pos, s32 *node, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
 
 #endif

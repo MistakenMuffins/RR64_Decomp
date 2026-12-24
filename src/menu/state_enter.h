@@ -1,6 +1,7 @@
 #ifndef STATE_ENTER_H
 #define STATE_ENTER_H
 
+// Entering the title, the statistics and the menus; the menus' tick, render and update (state_enter.c).
 #include "common.h"
 
 // Called through g_state_table (core/state.c).

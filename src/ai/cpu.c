@@ -23,21 +23,24 @@
 #include "race/race_frame.h"
 #include "race/race_load.h"
 
+#define GROUP_MAX 15        // RR_cpuPickRiders: room for the g_racer_profiles entries of one gang and type
+
 // By Racer.id.
 static CpuState s_cpu_states[MAX_RACERS];
 PathPos g_racer_path_pos[MAX_RACERS];
 RacerStatus g_racer_status[MAX_RACERS];
 Obstacle *g_next_obstacle[MAX_RACERS];
 
-void RR_racerFindStyles(Racer *r);
-f32 RR_cpuEasyRadius(Racer *r);
+void RR_racerFindStyles(Racer *racer);
+f32 RR_cpuEasyRadius(Racer *racer);
 
-void RR_racerPathInit(Racer *r, Vec3f *start) {
+// Puts a racer at the start of the path with a clean slate. start is ignored.
+void RR_racerPathInit(Racer *racer, Vec3f *start) {
     Vec2f out;
     f32 t;
-    PathPos *path = r->path;
-    Bike *bk = r->bike;
-    RacerStatus *status = r->status;
+    PathPos *path = racer->path;
+    Bike *bike = racer->bike;
+    RacerStatus *status = racer->status;
     s32 i;
 
     path->off_since = -1.0f;
@@ -45,12 +48,12 @@ void RR_racerPathInit(Racer *r, Vec3f *start) {
     path->seg = 0;
     path->offset = 0.0f;
     path->t = 0.0f;
-    path->normal.x = bk->level_side.x;
-    path->normal.y = bk->level_side.y;
-    path->normal_ahead.x = bk->level_side.x;
-    path->normal_ahead.y = bk->level_side.y;
+    path->normal.x = bike->level_side.x;
+    path->normal.y = bike->level_side.y;
+    path->normal_ahead.x = bike->level_side.x;
+    path->normal_ahead.y = bike->level_side.y;
     path->at_end = 0;
-    status->node = r->info->node;
+    status->node = racer->info->node;
     status->bumped = 0;
     status->attacked = 0;
     status->hit = 0;
@@ -58,7 +61,7 @@ void RR_racerPathInit(Racer *r, Vec3f *start) {
     status->ever_bumped = 0;
     status->ever_attacked = 0;
     status->ever_hit = 0;
-    for (i = 0; i < 14; i++) {
+    for (i = 0; i < MAX_RACERS; i++) {
         status->knockouts[i] = 0;
     }
     status->gang_attacked = 0;
@@ -66,25 +69,26 @@ void RR_racerPathInit(Racer *r, Vec3f *start) {
     status->gang_knocked_out = 0;
     status->gang_ever_attacked = 0;
     status->gang_ever_hit = 0;
-    for (i = 0; i < 9; i++) {
+    for (i = 0; i < GANG_COUNT; i++) {
         status->gang_knockouts[i] = 0;
     }
-    RR_pathCross(r, (Vec2f *)&bk->body.pos, &path->seg, &r->cpu->start_offset, &t, &out, &path->normal);
-    RR_bikeSoundsReset(r->bike);
+    RR_pathCross(racer, (Vec2f *)&bike->body.pos, &path->seg, &racer->cpu->start_offset, &t, &out, &path->normal);
+    RR_bikeSoundsReset(racer->bike);
 }
 
-void RR_racerPathReset(Racer *r) {
-    PathPos *path = r->path;
-    Bike *bk = r->bike;
-    RacerStatus *status = r->status;
+// Forgets where a racer was on the path, for one put back on the road; what it did over the whole race stays.
+void RR_racerPathReset(Racer *racer) {
+    PathPos *path = racer->path;
+    Bike *bike = racer->bike;
+    RacerStatus *status = racer->status;
 
     path->off_since = -1.0f;
     path->offset = 0.0f;
     path->t = 0.0f;
-    path->normal.x = bk->level_side.x;
-    path->normal.y = bk->level_side.y;
-    path->normal_ahead.x = bk->level_side.x;
-    path->normal_ahead.y = bk->level_side.y;
+    path->normal.x = bike->level_side.x;
+    path->normal.y = bike->level_side.y;
+    path->normal_ahead.x = bike->level_side.x;
+    path->normal_ahead.y = bike->level_side.y;
     status->bumped = 0;
     status->attacked = 0;
     status->hit = 0;
@@ -94,65 +98,67 @@ void RR_racerPathReset(Racer *r) {
     status->gang_knocked_out = 0;
 }
 
-// start (where the race starts) is only passed on; RR_racerPathInit ignores it.
-void RR_cpuInit(Racer *r, Vec3f *start) {
-    DriveStyle *drive = r->drive_style;
-    CpuState *cpu = r->cpu;
+// Makes a computer rider ready for a race. start (where it starts) is only passed on, to be ignored there.
+void RR_cpuInit(Racer *racer, Vec3f *start) {
+    DriveStyle *drive = racer->drive_style;
+    CpuState *cpu = racer->cpu;
 
-    g_next_obstacle[r->id] = g_obstacles;
-    g_cpu_attacks[6].buttons = g_buttons_special;
-    RR_racerPathInit(r, start);
-    RR_cpuReset(r);
-    cpu->cruise_offset = RR_cpuRandOffset(r);
+    g_next_obstacle[racer->id] = g_obstacles;
+    g_cpu_attacks[CPU_ATTACK_SPECIAL].buttons = g_buttons_special;
+    RR_racerPathInit(racer, start);
+    RR_cpuReset(racer);
+    cpu->cruise_offset = RR_cpuRandOffset(racer);
     cpu->cruise_time = g_clock + 15.0f + RR_randF(10.0f);
     cpu->steer_stiffness = drive->steer_stiffness;
     cpu->top_speed = g_class_top_speed[g_speed_class];
-    cpu->easy_radius = RR_cpuEasyRadius(r) * 1.1f;
+    cpu->easy_radius = RR_cpuEasyRadius(racer) * 1.1f;
     cpu->lead_player = NULL;
-    cpu->unused_time = g_clock + 5.0f + r->id * 0.065f;
+    cpu->unused_time = g_clock + 5.0f + racer->id * 0.065f;
     cpu->slip_time = 0;
     cpu->held_buttons = 0;
     cpu->flip_buttons = 0;
     if (g_racers[0].is_cpu == 0) {
         cpu->lead_player = &g_racers[0];
     }
-    r->path->at_end = 0;
-    RR_racerSmoothSpeedReset(r);
-    RR_racerSmoothAccelReset(r);
-    RR_bikeSoundsReset(r->bike);
+    racer->path->at_end = 0;
+    RR_racerSmoothSpeedReset(racer);
+    RR_racerSmoothAccelReset(racer);
+    RR_bikeSoundsReset(racer->bike);
 }
 
-void RR_cpuReset(Racer *r) {
-    CpuState *cpu = r->cpu;
-    Bike *bk = r->bike;
-    DriveStyle *drive = r->drive_style;
-    RacerStatus *status = r->status;
-    f32 *ta;
-    f32 *tb;
-    PhysTune *t;
-    f32 v;
-    f32 w;
+// Forgets a computer rider's targets and plans, and gives its tyres their grip: at the start and when it is put back
+// on the road. The odd order of the lines around taunt_time is the one that matches.
+void RR_cpuReset(Racer *racer) {
+    CpuState *cpu = racer->cpu;
+    Bike *bike = racer->bike;
+    DriveStyle *drive = racer->drive_style;
+    RacerStatus *status = racer->status;
+    f32 *grip_friction;
+    f32 *slide_friction;
+    PhysTune *tune;
+    f32 rand_delay;
+    f32 taunt_time;
     s32 i;
 
     cpu->steer_stiffness = drive->steer_stiffness;
     cpu->main_target = 0;
     cpu->near_target = 0;
     cpu->next_attack = 0;
-    for (i = 0; i < 14; i++) {
+    for (i = 0; i < MAX_RACERS; i++) {
         cpu->decide_time[i] = 0;
         cpu->wants_hit[i] = 0;
     }
     cpu->target_time = 0.0f;
     cpu->unused_time_2 = cpu->unused_time_3 = cpu->target_time;
     cpu->win_taunt_time = -1.0f;
-    cpu->taunt_time = g_clock + r->fight_style->taunt_delay * 0.3f;
-    v = RR_randF(r->fight_style->taunt_delay);
-    t = &g_physics;
-    w = cpu->taunt_time + v;
+    cpu->taunt_time = g_clock + racer->fight_style->taunt_delay * 0.3f;
+    rand_delay = RR_randF(racer->fight_style->taunt_delay);
+    tune = &g_physics;
+    taunt_time = cpu->taunt_time + rand_delay;
     cpu->attack_time = g_clock;
-    ta = t->grip_friction;
-    cpu->taunt_time = w;
-    tb = t->slide_friction;
+    grip_friction = tune->grip_friction;
+    cpu->taunt_time = taunt_time;
+    slide_friction = tune->slide_friction;
     status->bumped = 0;
     status->attacked = 0;
     status->hit = 0;
@@ -160,143 +166,153 @@ void RR_cpuReset(Racer *r) {
     status->gang_attacked = 0;
     status->gang_hit = 0;
     status->gang_knocked_out = 0;
-    bk->wheel[WHEEL_FRONT].grip_friction = (drive->grip_bonus + 1.0f) * ta[bk->wheel[WHEEL_FRONT].tire_kind];
-    bk->wheel[WHEEL_FRONT].slide_friction = (drive->slide_bonus + 1.0f) * tb[bk->wheel[WHEEL_FRONT].tire_kind];
-    bk->wheel[WHEEL_REAR].grip_friction = (drive->grip_bonus + 1.0f) * ta[bk->wheel[WHEEL_REAR].tire_kind];
-    bk->wheel[WHEEL_REAR].slide_friction = (drive->slide_bonus + 1.0f) * tb[bk->wheel[WHEEL_REAR].tire_kind];
-    bk->grip = drive->corner_grip * RR_minF(bk->wheel[WHEEL_FRONT].grip_friction, bk->wheel[WHEEL_REAR].grip_friction);
+    bike->wheel[WHEEL_FRONT].grip_friction =
+        (drive->grip_bonus + 1.0f) * grip_friction[bike->wheel[WHEEL_FRONT].tire_kind];
+    bike->wheel[WHEEL_FRONT].slide_friction =
+        (drive->slide_bonus + 1.0f) * slide_friction[bike->wheel[WHEEL_FRONT].tire_kind];
+    bike->wheel[WHEEL_REAR].grip_friction =
+        (drive->grip_bonus + 1.0f) * grip_friction[bike->wheel[WHEEL_REAR].tire_kind];
+    bike->wheel[WHEEL_REAR].slide_friction =
+        (drive->slide_bonus + 1.0f) * slide_friction[bike->wheel[WHEEL_REAR].tire_kind];
+    bike->grip = drive->corner_grip
+        * RR_minF(bike->wheel[WHEEL_FRONT].grip_friction, bike->wheel[WHEEL_REAR].grip_friction);
 }
 
-// Control hook of a computer rider on the grid: holds the brake; one of level 1 revs with the player.
+// Control hook of a computer rider on the grid: holds the brake button; one of level 1 revs with the player.
 // ROM quirk: it compares Bike.rpm but takes desired_rpm.
-void RR_cpuWaitControls(Racer *r, u16 *a, u16 *b, f32 *c, f32 *d, Vec3f *v) {
+void RR_cpuWaitControls(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer) {
     u32 i;
-    f32 m;
+    f32 player_rpm;
 
-    *a &= CONTROLLER_BUTTONS_C;
-    *b = (*b & CONTROLLER_BUTTONS_C) | CONTROLLER_BUTTON_R;
-    if (r->profile->type == PROFILE_TYPE_LEVEL_1) {
-        m = -1000.0f;
+    *changed &= CONTROLLER_BUTTONS_C;
+    *held = (*held & CONTROLLER_BUTTONS_C) | CONTROLLER_BUTTON_R;
+    if (racer->profile->type == PROFILE_TYPE_LEVEL_1) {
+        player_rpm = -1000.0f;
         for (i = 0; i < g_racer_count; i++) {
-            if (g_racers[i].is_cpu == 0 && m < g_racers[i].bike->rpm) {
-                m = g_racers[i].bike->desired_rpm;
+            if (g_racers[i].is_cpu == 0 && player_rpm < g_racers[i].bike->rpm) {
+                player_rpm = g_racers[i].bike->desired_rpm;
             }
         }
-        if (-1000.0f < m) {
-            *c = RR_clampF(m, 1000.0f, r->bike->params.max_rpm);
+        if (-1000.0f < player_rpm) {
+            *throttle = RR_clampF(player_rpm, 1000.0f, racer->bike->params.max_rpm);
         }
     }
-    *d = 0.0f;
-    RR_vec3Zero(v);
+    *turn = 0.0f;
+    RR_vec3Zero(steer);
 }
 
 // Casts the computer riders: gives every racer slot not held by a player a g_racer_profiles entry of
-// type s->type. s->count says how many racers each group gets; each player takes one place in his
+// type setup->type. setup->count says how many racers each group (gang) gets; each player takes one place in his
 // own group (or, when that's full, in one of two others), and the cops are picked at random. In the
-// other groups a value from 0.01 to 0.99 picks the entry, higher ones nearer the start of the
-// group's list: c for the first n riders, then falling from b towards a. Each choice is moved by
-// one now and then, and an entry used again takes its other name.
-void RR_cpuPickRiders(RaceSetup *s, f32 a, f32 b, f32 c, s32 n) {
-    f32 odds[14];
-    s32 count[9];
-    s32 left[9];
-    RacerProfile *table[9][15];
-    s8 used[9][15];
-    s32 k;
+// other groups a skill from 0.01 to 0.99 picks the entry, a higher one nearer the start of the
+// group's list: first_skill for the first first_count riders, then falling from skill_max towards skill_min.
+// Each choice is moved by one now and then, and an entry used again takes its other name.
+void RR_cpuPickRiders(RaceSetup *setup, f32 skill_min, f32 skill_max, f32 first_skill, s32 first_count) {
+    f32 skill[MAX_RACERS];
+    s32 count[GANG_COUNT];                              // how many candidates there are
+    s32 left[GANG_COUNT];                               // places still to be given away
+    RacerProfile *candidates[GANG_COUNT][GROUP_MAX];
+    s8 used[GANG_COUNT][GROUP_MAX];                     // how often each was picked
+    s32 skill_idx;
     s32 total = 0;
-    s32 sevens = 0;
+    s32 cop_count = 0;
     s32 group = GANG_RUMBLERS;
     s32 i;
     s32 j;
-    s32 slot;
-    s32 x;
-    s32 y;
+    s32 pick;
+    s32 second_group;
+    s32 third_group;
     f32 step;
     f32 roll;
 
-    for (i = 0; i < 9; i++) {
+    for (i = 0; i < GANG_COUNT; i++) {
         left[i] = 0;
         count[i] = 0;
-        for (j = 0; j < 15; j++) {
-            table[i][j] = NULL;
+        for (j = 0; j < GROUP_MAX; j++) {
+            candidates[i][j] = NULL;
             used[i][j] = 0;
         }
     }
+    // the places of each group
     for (i = 0; i < 8; i++) {
-        s32 g = g_gang_order[g_racers[0].gang][i];
+        s32 gang = g_gang_order[g_racers[0].gang][i];
 
-        left[g] = s->count[i];
-        total += s->count[i];
-        if (g == GANG_COPS) {
-            sevens += s->count[i];
+        left[gang] = setup->count[i];
+        total += setup->count[i];
+        if (gang == GANG_COPS) {
+            cop_count += setup->count[i];
         }
     }
-    for (i = 0; i < 14; i++) {
+    // the players take theirs; group ends up as the one the first computer rider comes from
+    for (i = 0; i < MAX_RACERS; i++) {
         if (g_racers[i].active != 0 && g_racers[i].is_cpu == 0) {
             total--;
             if (left[g_racers[i].gang] > 0) {
                 left[g_racers[i].gang]--;
             } else {
                 if (g_racers[i].gang == GANG_THRASHERS) {
-                    x = GANG_THRASHERS_2;
-                    y = GANG_SOLO_THRASHER_BIKE;
+                    second_group = GANG_THRASHERS_2;
+                    third_group = GANG_SOLO_THRASHER_BIKE;
                     group = GANG_RUMBLERS;
                 } else if (g_racers[i].gang == GANG_THRASHERS_2) {
-                    x = GANG_THRASHERS;
-                    y = GANG_SOLO_THRASHER_BIKE;
+                    second_group = GANG_THRASHERS;
+                    third_group = GANG_SOLO_THRASHER_BIKE;
                     group = GANG_RUMBLERS_2;
                 } else if (g_racers[i].gang == GANG_RUMBLERS) {
-                    x = GANG_RUMBLERS_2;
-                    y = GANG_SOLO_RUMBLER_BIKE;
+                    second_group = GANG_RUMBLERS_2;
+                    third_group = GANG_SOLO_RUMBLER_BIKE;
                     group = GANG_THRASHERS;
                 } else if (g_racers[i].gang == GANG_RUMBLERS_2) {
-                    x = GANG_RUMBLERS;
-                    y = GANG_SOLO_RUMBLER_BIKE;
+                    second_group = GANG_RUMBLERS;
+                    third_group = GANG_SOLO_RUMBLER_BIKE;
                     group = GANG_THRASHERS_2;
                 } else if (g_racers[i].gang == GANG_SOLO_THRASHER_BIKE) {
-                    x = GANG_THRASHERS;
-                    y = GANG_THRASHERS_2;
+                    second_group = GANG_THRASHERS;
+                    third_group = GANG_THRASHERS_2;
                     group = GANG_RUMBLERS;
                 } else if (g_racers[i].gang == GANG_SOLO_RUMBLER_BIKE) {
-                    x = GANG_RUMBLERS;
-                    y = GANG_RUMBLERS_2;
+                    second_group = GANG_RUMBLERS;
+                    third_group = GANG_RUMBLERS_2;
                     group = GANG_THRASHERS;
                 } else if (RR_rand01() < 0.5f) {
-                    x = GANG_THRASHERS;
-                    y = GANG_THRASHERS_2;
+                    second_group = GANG_THRASHERS;
+                    third_group = GANG_THRASHERS_2;
                     group = GANG_RUMBLERS;
                 } else {
-                    x = GANG_RUMBLERS;
-                    y = GANG_RUMBLERS_2;
+                    second_group = GANG_RUMBLERS;
+                    third_group = GANG_RUMBLERS_2;
                     group = GANG_THRASHERS;
                 }
-                if (left[x] > 0) {
-                    left[x]--;
-                } else if (left[y] > 0) {
-                    left[y]--;
+                if (left[second_group] > 0) {
+                    left[second_group]--;
+                } else if (left[third_group] > 0) {
+                    left[third_group]--;
                 }
             }
         }
     }
+    // the riders of this kind of race, by group
     for (i = 0; g_racer_profiles[i].type != PROFILE_TYPE_END; i++) {
-        if (g_racer_profiles[i].type == s->type) {
-            table[g_racer_profiles[i].gang][count[g_racer_profiles[i].gang]] = &g_racer_profiles[i];
+        if (g_racer_profiles[i].type == setup->type) {
+            candidates[g_racer_profiles[i].gang][count[g_racer_profiles[i].gang]] = &g_racer_profiles[i];
             count[g_racer_profiles[i].gang]++;
         }
     }
-    a = RR_clampF(a, 0.01f, 0.99f);
-    b = RR_clampF(b, 0.01f, 0.99f);
-    c = RR_clampF(c, 0.01f, 0.99f);
-    for (i = 0; i < total - sevens && i < n; i++) {
-        odds[i] = c;
+    // a skill for each computer rider but the cops
+    skill_min = RR_clampF(skill_min, 0.01f, 0.99f);
+    skill_max = RR_clampF(skill_max, 0.01f, 0.99f);
+    first_skill = RR_clampF(first_skill, 0.01f, 0.99f);
+    for (i = 0; i < total - cop_count && i < first_count; i++) {
+        skill[i] = first_skill;
     }
-    step = (b - a) / (total - n);
-    b -= step;
-    for (i = n; i < total - sevens; i++) {
-        odds[i] = b;
-        b -= step;
+    step = (skill_max - skill_min) / (total - first_count);
+    skill_max -= step;
+    for (i = first_count; i < total - cop_count; i++) {
+        skill[i] = skill_max;
+        skill_max -= step;
     }
-    k = 0;
+    // one rider from each group in turn: i counts them, j is the racer
+    skill_idx = 0;
     j = 0;
     i = 0;
     while (i < total) {
@@ -308,35 +324,35 @@ void RR_cpuPickRiders(RaceSetup *s, f32 a, f32 b, f32 c, s32 n) {
             group = (group >= 0 && group < GANG_COUNT) ? group : GANG_THRASHERS;
         }
         if (group == GANG_COPS) {
-            slot = RR_randI(count[GANG_COPS] * 100) / 100;
-            if (used[group][slot] > 0) {
-                slot = RR_wrapI(slot + 1, 0, count[GANG_COPS] - 1);
+            pick = RR_randI(count[GANG_COPS] * 100) / 100;
+            if (used[group][pick] > 0) {
+                pick = RR_wrapI(pick + 1, 0, count[GANG_COPS] - 1);
             }
         } else {
-            slot = (1.0f - odds[k]) * count[group];
-            k++;
-            if (slot != 0) {
+            pick = (1.0f - skill[skill_idx]) * count[group];
+            skill_idx++;
+            if (pick != 0) {
                 roll = RR_rand01();
-                if (roll < 0.25f && used[group][slot - 1] < 2) {
-                    slot--;
+                if (roll < 0.25f && used[group][pick - 1] < 2) {
+                    pick--;
                 } else if (0.75f < roll) {
-                    slot++;
+                    pick++;
                 }
                 if (count[group] >= 2) {
-                    slot = RR_clampI(slot, 1, count[group] - 1);
+                    pick = RR_clampI(pick, 1, count[group] - 1);
                 } else {
-                    slot = 0;
+                    pick = 0;
                 }
             }
         }
-        slot = RR_clampI(slot, 0, count[group] - 1);
-        g_racers[j].profile = table[group][slot];
+        pick = RR_clampI(pick, 0, count[group] - 1);
+        g_racers[j].profile = candidates[group][pick];
         RR_racerFindStyles(&g_racers[j]);
         g_racers[j].bike_kind = g_racers[j].profile->bike_kind;
         g_racers[j].skin = g_racers[j].profile->skin;
         g_racers[j].gang = g_racers[j].profile->gang;
-        RR_strCopyN(g_racers[j].name, g_racers[j].profile->name[used[group][slot] % 2], 12);
-        used[group][slot]++;
+        RR_strCopyN(g_racers[j].name, g_racers[j].profile->name[used[group][pick] % 2], 12);
+        used[group][pick]++;
         left[group]--;
         i++;
         j++;
@@ -345,73 +361,73 @@ void RR_cpuPickRiders(RaceSetup *s, f32 a, f32 b, f32 c, s32 n) {
 }
 
 // Looks up the racer's three tables by the ids in its g_racer_profiles entry, and its s_cpu_states slot.
-void RR_racerFindStyles(Racer *r) {
+void RR_racerFindStyles(Racer *racer) {
     s32 i;
 
     for (i = 0;; i++) {
-        if (g_drive_styles[i].id == r->profile->drive_id) {
-            r->drive_style = &g_drive_styles[i];
+        if (g_drive_styles[i].id == racer->profile->drive_id) {
+            racer->drive_style = &g_drive_styles[i];
             break;
         }
     }
     for (i = 0;; i++) {
-        if (g_fight_styles[i].id == r->profile->fight_id) {
-            r->fight_style = &g_fight_styles[i];
+        if (g_fight_styles[i].id == racer->profile->fight_id) {
+            racer->fight_style = &g_fight_styles[i];
             break;
         }
     }
     for (i = 0;; i++) {
-        if (g_pace_styles[i].id == r->profile->pace_id) {
-            r->pace_style = &g_pace_styles[i];
+        if (g_pace_styles[i].id == racer->profile->pace_id) {
+            racer->pace_style = &g_pace_styles[i];
             break;
         }
     }
-    r->cpu = &s_cpu_states[r->id];
+    racer->cpu = &s_cpu_states[racer->id];
 }
 
-// Picks the racer's g_racer_profiles entry, the r->id'th one of this type (the table wraps at
+// Picks the racer's g_racer_profiles entry, the racer->id'th one of this type (the table wraps at
 // its end), then the same lookups as RR_racerFindStyles.
-void RR_racerPickProfile(Racer *r, s32 type) {
+void RR_racerPickProfile(Racer *racer, s32 type) {
     s32 i;
     s32 n;
-    RacerProfile *p;
-    RacerProfile *q;
+    RacerProfile *profile;
+    RacerProfile *entry;
 
     n = 0;
-    r->profile = NULL;
+    racer->profile = NULL;
     for (i = 0;; i++) {
-        q = &g_racer_profiles[i];
-        if (q->type == PROFILE_TYPE_END) {
+        entry = &g_racer_profiles[i];
+        if (entry->type == PROFILE_TYPE_END) {
             i = 0;
         }
-        p = &g_racer_profiles[i];
-        if (p->type == type) {
-            if (n == r->id) {
-                r->profile = p;
+        profile = &g_racer_profiles[i];
+        if (profile->type == type) {
+            if (n == racer->id) {
+                racer->profile = profile;
                 break;
             }
             n++;
         }
     }
     for (i = 0;; i++) {
-        if (g_drive_styles[i].id == r->profile->drive_id) {
-            r->drive_style = &g_drive_styles[i];
+        if (g_drive_styles[i].id == racer->profile->drive_id) {
+            racer->drive_style = &g_drive_styles[i];
             break;
         }
     }
     for (i = 0;; i++) {
-        if (g_fight_styles[i].id == r->profile->fight_id) {
-            r->fight_style = &g_fight_styles[i];
+        if (g_fight_styles[i].id == racer->profile->fight_id) {
+            racer->fight_style = &g_fight_styles[i];
             break;
         }
     }
     for (i = 0;; i++) {
-        if (g_pace_styles[i].id == r->profile->pace_id) {
-            r->pace_style = &g_pace_styles[i];
+        if (g_pace_styles[i].id == racer->profile->pace_id) {
+            racer->pace_style = &g_pace_styles[i];
             break;
         }
     }
-    r->cpu = &s_cpu_states[r->id];
+    racer->cpu = &s_cpu_states[racer->id];
 }
 
 // Keeps the racer's place along the track (RacerStatus, info) up to date. For a racer far off the road,
@@ -419,13 +435,13 @@ void RR_racerPickProfile(Racer *r, s32 type) {
 // 1%, 2.5% and 5% of the race distance reports a shortcut; in a race of the Big Game the last one
 // also takes the controls over (RR_racerControlsRollOut) and leaves for the state's alt 6 seconds later.
 // Returns 0 if the racer can't be placed on the track.
-s32 RR_racerTrackUpdate(Racer *r) {
+s32 RR_racerTrackUpdate(Racer *racer) {
     Vec2f out;
     Vec2f dir;
     f32 dist;
     f32 t;
-    RacerStatus *status = r->status;
-    s32 back = 0;
+    RacerStatus *status = racer->status;
+    s32 was_off_path = 0;
     f32 skipped = 0.0f;
     f32 moved;
     f32 left;
@@ -433,101 +449,105 @@ s32 RR_racerTrackUpdate(Racer *r) {
     f32 past_left;
     f32 past_right;
     f32 rode;
-    Event *ev;
+    Event *event;
 
-    RR_vec2Copy(&r->path->normal, &dir);
-    if (r->info->racing == 0 && r->info->is_cop == 0) {
+    // where it is, and how far it moved
+    RR_vec2Copy(&racer->path->normal, &dir);
+    if (racer->info->racing == 0 && racer->info->is_cop == 0) {
         return 1;
     }
-    if (0.0f <= r->path->off_since) {
-        back = 1;
+    if (0.0f <= racer->path->off_since) {
+        was_off_path = 1;
     }
-    if (!RR_pathNodesCross((Vec2f *)&r->rider->body.pos, &status->node, &dist, &t, &out, &dir)) {
+    if (!RR_pathNodesCross((Vec2f *)&racer->rider->body.pos, &status->node, &dist, &t, &out, &dir)) {
         return 0;
     }
     status->offset = dist;
-    moved = RR_racerInfoAdvance(g_path_nodes, r->info, status->node, t);
-    right = g_path_nodes[status->node].right_width * 0.15f
-        + (g_path_nodes[status->node].right_shoulder & PATH_SHOULDER_INNER_MASK) * 0.3f
-        + (g_path_nodes[status->node].right_shoulder >> PATH_SHOULDER_OUTER_SHIFT);
-    left = g_path_nodes[status->node].left_width * 0.15f
-        + (g_path_nodes[status->node].left_shoulder & PATH_SHOULDER_INNER_MASK) * 0.3f
-        + (g_path_nodes[status->node].left_shoulder >> PATH_SHOULDER_OUTER_SHIFT);
+    moved = RR_racerInfoAdvance(g_path_nodes, racer->info, status->node, t);
+    right = PATH_WIDTH(g_path_nodes[status->node].right_width)
+        + PATH_INNER_BAND(g_path_nodes[status->node].right_shoulder)
+        + PATH_OUTER_BAND(g_path_nodes[status->node].right_shoulder);
+    left = PATH_WIDTH(g_path_nodes[status->node].left_width)
+        + PATH_INNER_BAND(g_path_nodes[status->node].left_shoulder)
+        + PATH_OUTER_BAND(g_path_nodes[status->node].left_shoulder);
     past_left = -status->offset - left;
     past_right = status->offset - right;
+    // off the track or back on it: how much it skipped
     if ((past_left > 8.0f && status->offset < -16.0f) || (past_right > 8.0f && status->offset > 16.0f)) {
-        if (r->info->off_track == 0) {
-            r->info->off_track_ridden = r->bike->odometer;
-            r->info->off_track_gain = 0.0f;
+        if (racer->info->off_track == 0) {
+            racer->info->off_track_ridden = racer->bike->odometer;
+            racer->info->off_track_gain = 0.0f;
         }
-        r->info->off_track = 1;
-        r->info->off_track_gain += moved;
-    } else if (back) {
-        r->info->off_track = 0;
-        rode = r->bike->odometer - r->path->off_ridden;
+        racer->info->off_track = 1;
+        racer->info->off_track_gain += moved;
+    } else if (was_off_path) {
+        racer->info->off_track = 0;
+        rode = racer->bike->odometer - racer->path->off_ridden;
         if (rode < moved) {
             skipped += moved - rode;
         }
-        r->info->off_track_gain = 0.0f;
-        r->info->off_track_ridden = -1.0f;
+        racer->info->off_track_gain = 0.0f;
+        racer->info->off_track_ridden = -1.0f;
     } else {
-        if (r->info->off_track == 1) {
-            rode = r->bike->odometer - r->info->off_track_ridden;
-            if (rode < r->info->off_track_gain) {
-                skipped += r->info->off_track_gain - rode;
+        if (racer->info->off_track == 1) {
+            rode = racer->bike->odometer - racer->info->off_track_ridden;
+            if (rode < racer->info->off_track_gain) {
+                skipped += racer->info->off_track_gain - rode;
             }
         }
-        r->info->off_track = 0;
-        r->info->off_track_ridden = -1.0f;
-        r->info->off_track_gain = 0.0f;
+        racer->info->off_track = 0;
+        racer->info->off_track_ridden = -1.0f;
+        racer->info->off_track_gain = 0.0f;
     }
-    r->info->skipped += skipped;
-    if (r->info->skipped - skipped < g_race.finish_dist * 0.01f && g_race.has_finish != 0
-        && r->info->skipped > g_race.finish_dist * 0.01f) {
-        RR_racerEventAdd(&r->events, RACER_EVENT_SHORTCUT_SMALL, r->name, 0);
+    // shortcuts
+    racer->info->skipped += skipped;
+    if (racer->info->skipped - skipped < g_race.finish_dist * 0.01f && g_race.has_finish != 0
+        && racer->info->skipped > g_race.finish_dist * 0.01f) {
+        RR_racerEventAdd(&racer->events, RACER_EVENT_SHORTCUT_SMALL, racer->name, 0);
     }
-    if (r->info->skipped - skipped < g_race.finish_dist * 0.025f && g_race.has_finish != 0
-        && r->info->skipped > g_race.finish_dist * 0.025f) {
-        RR_racerEventAdd(&r->events, RACER_EVENT_SHORTCUT_MEDIUM, r->name, 0);
+    if (racer->info->skipped - skipped < g_race.finish_dist * 0.025f && g_race.has_finish != 0
+        && racer->info->skipped > g_race.finish_dist * 0.025f) {
+        RR_racerEventAdd(&racer->events, RACER_EVENT_SHORTCUT_MEDIUM, racer->name, 0);
     }
-    if (r->info->skipped - skipped < g_race.finish_dist * 0.05f && g_race.has_finish != 0
-        && r->info->skipped > g_race.finish_dist * 0.05f) {
-        RR_racerEventAdd(&r->events, RACER_EVENT_SHORTCUT_LARGE, r->name, 0);
+    if (racer->info->skipped - skipped < g_race.finish_dist * 0.05f && g_race.has_finish != 0
+        && racer->info->skipped > g_race.finish_dist * 0.05f) {
+        RR_racerEventAdd(&racer->events, RACER_EVENT_SHORTCUT_LARGE, racer->name, 0);
         if (g_state == GAME_STATE_LEVEL_RACE) {
-            r->filter_controls = RR_racerControlsRollOut;
-            ev = RR_eventAlloc();
-            ev->time = g_state_time + 6.0f;
-            ev->kind = EVENT_KIND_CALL_S32;
-            ev->target = RR_stateSetNext;
-            ev->arg.i = g_state_links[g_state].alt;
-            g_time_events = RR_eventInsert(ev, g_time_events);
+            racer->filter_controls = RR_racerControlsRollOut;
+            event = RR_eventAlloc();
+            event->time = g_state_time + 6.0f;
+            event->kind = EVENT_KIND_CALL_S32;
+            event->target = RR_stateSetNext;
+            event->arg.i = g_state_links[g_state].alt;
+            g_time_events = RR_eventInsert(event, g_time_events);
         }
     }
-    g_race_order[r->info->order].dist = RR_racerInfoDist(r->info);
+    g_race_order[racer->info->order].dist = RR_racerInfoDist(racer->info);
     return 1;
 }
 
-// Follows the track path: every 28 frames a racer off the path (path->off_since >= 0) tries to get
-// back on; one on it tracks its segment, or drops off when that fails.
-void RR_racerFollowPath(Racer *r) {
-    Bike *bk = r->bike;
-    Rider *rd = r->rider;
-    PathPos *path = r->path;
+// Racer.update of a player in the race. Follows the track path: every 28 frames a racer off the path
+// (path->off_since >= 0) tries to get back on; one on it tracks its segment, or drops off when that fails.
+void RR_racerFollowPath(Racer *racer) {
+    Bike *bike = racer->bike;
+    Rider *rider = racer->rider;
+    PathPos *path = racer->path;
     Vec2f out;
-    s32 idx;
+    s32 new_seg;
     s32 seg;
 
-    RR_bikeSoundsUpdate(bk);
-    RR_racerSmoothSpeedUpdate(r);
+    RR_bikeSoundsUpdate(bike);
+    RR_racerSmoothSpeedUpdate(racer);
     if (0.0f <= path->off_since) {
-        if (g_state_frames % 28 == r->id * 2) {
-            seg = RR_racerFindNode(r);
+        if (g_state_frames % 28 == racer->id * 2) {
+            seg = RR_racerFindNode(racer);
             if (seg != -1) {
-                idx = seg;
-                RR_vec3ToVec2(&bk->level_side, &path->normal);
-                if (RR_pathCross(r, (Vec2f *)&rd->body.pos, &idx, &path->offset, &path->t, &out, &path->normal)) {
-                    if (RR_racerTrackUpdate(r)) {
-                        path->seg = idx;
+                new_seg = seg;
+                RR_vec3ToVec2(&bike->level_side, &path->normal);
+                if (RR_pathCross(racer, (Vec2f *)&rider->body.pos, &new_seg, &path->offset, &path->t, &out,
+                                 &path->normal)) {
+                    if (RR_racerTrackUpdate(racer)) {
+                        path->seg = new_seg;
                         path->off_since = -1.0f;
                     }
                 }
@@ -535,27 +555,30 @@ void RR_racerFollowPath(Racer *r) {
         }
     } else {
         seg = path->seg;
-        if (!RR_pathCross(r, (Vec2f *)&rd->body.pos, &seg, &path->offset, &path->t, &out, &path->normal) || !RR_racerTrackUpdate(r)) {
-            RR_racerLeavePath(r);
+        if (!RR_pathCross(racer, (Vec2f *)&rider->body.pos, &seg, &path->offset, &path->t, &out, &path->normal)
+            || !RR_racerTrackUpdate(racer)) {
+            RR_racerLeavePath(racer);
         } else {
             path->seg = seg;
         }
     }
 }
 
-void RR_racerSoundsOnly(Racer *r) {
-    RR_bikeSoundsUpdate(r->bike);
+// Racer.update of a player after the finish.
+void RR_racerSoundsOnly(Racer *racer) {
+    RR_bikeSoundsUpdate(racer->bike);
 }
 
-f32 RR_cpuEasyRadius(Racer *r) {
-    Bike *bk = r->bike;
-    f32 k = bk->gravity_scale * 0.95f + 0.05f;
-    f32 m;
-    f32 v;
-    f32 b = bk->wheel[WHEEL_REAR].grip_friction;
-    f32 a = bk->wheel[WHEEL_FRONT].grip_friction;
+// The radius of the tightest bend it can take at top speed.
+f32 RR_cpuEasyRadius(Racer *racer) {
+    Bike *bike = racer->bike;
+    f32 gravity_scale = bike->gravity_scale * 0.95f + 0.05f;
+    f32 grip;
+    f32 top_speed;
+    f32 rear_grip = bike->wheel[WHEEL_REAR].grip_friction;
+    f32 front_grip = bike->wheel[WHEEL_FRONT].grip_friction;
 
-    m = (a <= b) ? a : b;
-    v = g_class_top_speed[g_speed_class];
-    return v * v / (m * k * g_physics.gravity);
+    grip = (front_grip <= rear_grip) ? front_grip : rear_grip;
+    top_speed = g_class_top_speed[g_speed_class];
+    return top_speed * top_speed / (grip * gravity_scale * g_physics.gravity);
 }

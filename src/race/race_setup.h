@@ -4,6 +4,8 @@
 // Setting the race up, and the state hooks from the race to its statistics (race_setup.c).
 #include "common.h"
 
+#define CONTROLLERS_ALL 0xF         // g_controller_mask: all four are read
+
 extern s32 g_countdown;             // to the start: 0, 1, 2, then 3; -1: not begun
 extern f32 g_last_finish_time;      // when a racer last finished, computer riders too
 extern f32 g_opponent_skill;

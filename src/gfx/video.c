@@ -25,7 +25,17 @@ void RR_screenSet512x150(void);
 void RR_screenSet640x120(void);
 void RR_screenSet512x240(void);
 
-static s32 s_vi_mode_index = 0;         // the mode we start from: 0 NTSC, 28 MPAL
+// libultra's names. Index in osViModeTable: 320 wide, for NTSC and for Brazil's MPAL.
+#define OS_VI_NTSC_LPN1 0
+#define OS_VI_MPAL_LPN1 28
+
+// osViSetSpecialFeatures.
+#define OS_VI_GAMMA_OFF 0x2
+#define OS_VI_DIVOT_ON 0x10                 // mends single wrong pixels at smooth edges
+#define OS_VI_DITHER_FILTER_ON 0x40
+
+
+static s32 s_vi_mode_index = OS_VI_NTSC_LPN1;   // the mode we start from
 s32 g_gfx_buffer = 0;
 f32 g_frame_dt = 1.0f / 30.0f;
 f32 g_frame_dt_sq = 0.0011111111f;      // (1/30)^2
@@ -35,7 +45,7 @@ f32 g_frame_rate = 30.0f;
 // The graphics task per frame buffer. What is NULL here is set by RR_videoInit and RR_frameEnd.
 static OSTask s_gfx_tasks[2] = {
     {
-        1, 0,                           // type: graphics; flags
+        M_GFXTASK, 0,                   // type; flags
         NULL, 0,                        // boot code and its size
         NULL, 0x1000,                   // microcode
         NULL, 0x800,                    // its data
@@ -45,7 +55,7 @@ static OSTask s_gfx_tasks[2] = {
         g_rsp_yield_data, sizeof(g_rsp_yield_data),
     },
     {
-        1, 0,
+        M_GFXTASK, 0,
         NULL, 0,
         NULL, 0x1000,
         NULL, 0x800,
@@ -106,18 +116,19 @@ static Gfx s_frame_start_list[] = {
     gsDPSetRenderMode(G_RM_OPA_SURF, G_RM_OPA_SURF2),
     gsDPSetDepthSource(G_ZS_PIXEL),
     gsDPSetColorDither(G_CD_DISABLE),
-    gsSPClearGeometryMode(0x3F0604),    // shade, smooth, cull, fog, light
-    gsSPTexture(0, 0, 0),
+    gsSPClearGeometryMode(G_SHADE | G_SHADING_SMOOTH | G_CULL_BOTH | G_FOG | G_LIGHTING | G_TEXTURE_GEN |
+                          G_TEXTURE_GEN_LINEAR | G_LOD),
+    gsSPTexture(0, 0, G_OFF),
     gsSPClipRatio(2),
     gsSPEndDisplayList(),
 };
 static s32 s_frame_not_sent = 0;        // 1: the last frame wasn't sent
 s32 g_resize_clear_frames = 0;
 s32 g_black_frames = 0;
-static s32 s_gfx_count_max = 0;         // longest display list so far
+static s32 s_gfx_count_max = 0;         // longest display list so far, in words of 4 bytes
 static f32 s_frame_dt_smooth = 1.0f / 30.0f;
 
-// The geometry mode a frame starts with, a bit each (and g_geom_lighting).
+// The geometry mode a frame starts with, 1: on (and g_geom_lighting).
 static u16 s_geom_zbuffer = 1;
 static u16 s_geom_shade = 1;
 static u16 s_geom_smooth = 1;
@@ -159,6 +170,7 @@ void RR_frameBegin(void);
 void RR_frameEnd(void);
 u32 RR_geometryModeStart(void);
 
+// Start-up: the video mode for the TV and the graphics tasks. The game does not run on a PAL console.
 void RR_videoInit(void) {
     s32 i;
 
@@ -167,9 +179,9 @@ void RR_videoInit(void) {
         }
     }
     if (osTvType == OS_TV_NTSC) {
-        s_vi_mode_index = 0;
+        s_vi_mode_index = OS_VI_NTSC_LPN1;
     } else {
-        s_vi_mode_index = 28;
+        s_vi_mode_index = OS_VI_MPAL_LPN1;
     }
     _bcopy(&osViModeTable[s_vi_mode_index], &s_vi_mode_copy, sizeof(OSViMode));
     for (i = 0; i < 2; i++) {
@@ -191,10 +203,12 @@ void RR_videoInit(void) {
     s_vi_mode->fld[1].origin = g_screen_width * 2;
     s_vi_mode->fld[1].y_scale = g_screen_height / 240.0 * 1024.0;
     osViSetMode(s_vi_mode);
-    osViSetSpecialFeatures(0x42);
+    osViSetSpecialFeatures(OS_VI_GAMMA_OFF | OS_VI_DITHER_FILTER_ON);
     osCreateMesgQueue(&s_gfx_done_queue, s_gfx_done_buf, 2);
 }
 
+// The screen sizes, by RESOLUTION_ number. They only say what is wanted; RR_frameBegin makes the change. The larger
+// ones do nothing without the memory for them.
 void RR_screenSet320x240(void) {
     if (g_screen_width_max >= 320.0f) {
         s_screen_width_wanted = 320;
@@ -238,6 +252,7 @@ void RR_screenSet512x240(void) {
     }
 }
 
+// The render thread: a frame each time the game thread says go.
 void RR_renderThread(void *arg) {
     for (;;) {
         osRecvMesg(&g_render_go_queue, NULL, OS_MESG_BLOCK);
@@ -250,13 +265,14 @@ void RR_renderThread(void *arg) {
             RR_heapBarDraw(HEAP_TEXTURES);
             RR_heapBarDraw(HEAP_SCENERY);
             RR_heapBarDraw(HEAP_MODELS);
-            RR_heapBarDraw(6);
+            RR_heapBarDraw(6);      // there is no such heap: draws nothing
         }
         RR_frameEnd();
         osSendMesg(&g_render_done_queue, NULL, OS_MESG_NOBLOCK);
     }
 }
 
+// Starts the render thread and makes the queues between it and the game thread.
 void RR_renderThreadStart(void) {
     osCreateMesgQueue(&g_render_go_queue, s_render_go_buf, 1);
     osCreateMesgQueue(&g_render_done_queue, s_render_done_buf, 1);
@@ -264,7 +280,7 @@ void RR_renderThreadStart(void) {
     osStartThread(&s_render_thread);
 }
 
-// Begins a frame.
+// Begins a frame: waits until the RSP is done with the last one, then starts the display list and clears the screen.
 void RR_frameBegin(void) {
     Gfx *gfx;
 
@@ -276,6 +292,7 @@ void RR_frameBegin(void) {
         s_frame_fog_green = 140;
         s_frame_fog_blue = 206;
     }
+    // Wait for the last graphics task, if there was one.
     if (s_gfx_waits_to_skip != 0) {
         s_gfx_waits_to_skip--;
     } else if (s_frame_not_sent == 0) {
@@ -286,6 +303,7 @@ void RR_frameBegin(void) {
             g_frames_to_skip--;
         }
     }
+    // Start the display list: the viewport of the whole screen (in quarter pixels), then the usual render state.
     g_mtx_count = 0;
     g_frame_gfx = g_gfx_lists[g_gfx_buffer];
     s_gfx_task = &s_gfx_tasks[g_gfx_buffer];
@@ -302,10 +320,11 @@ void RR_frameBegin(void) {
     // The hooks and colour setters below still write through g_gfx_head while gfx moves on.
     gfx = g_gfx_head;
     gDPSetDepthImage(gfx++, g_z_buffer);
+    // Only races with one view use the resolution from the options.
     switch (g_state) {
         case GAME_STATE_ATTRACT_RACE:
         case GAME_STATE_ATTRACT_COUNTDOWN:
-        case 13:
+        case 13:    // unused states
         case 14:
         case GAME_STATE_SINGLE_RACE:
         case GAME_STATE_SINGLE_COUNTDOWN:
@@ -324,10 +343,12 @@ void RR_frameBegin(void) {
             break;
     }
     gSPSegment(gfx++, 0, 0);
-    gSPSegment(gfx++, 2, (u32)g_frame_buffers[g_gfx_buffer] + 0x80000000);
-    gSPSegment(gfx++, 3, (u32)g_z_buffer + 0x80000000);
+    gSPSegment(gfx++, SEGMENT_FRAME_BUFFER, (u32)g_frame_buffers[g_gfx_buffer] + 0x80000000);
+    gSPSegment(gfx++, SEGMENT_Z_BUFFER, (u32)g_z_buffer + 0x80000000);
     gSPViewport(gfx++, &g_frame_gfx->vp[g_view_current]);
-    if (s_screen_width_wanted != g_screen_width || s_screen_height_wanted != g_screen_height || s_letterbox_rows != s_letterbox_rows_wanted) {
+    // A new screen size: black for a while, and the frame buffers cleared before it is set.
+    if (s_screen_width_wanted != g_screen_width || s_screen_height_wanted != g_screen_height ||
+        s_letterbox_rows != s_letterbox_rows_wanted) {
         if (g_screen_change_delay == 0 && g_resize_clear_frames == 0) {
             osViBlack(1);
             g_screen_change_delay = 8;
@@ -367,8 +388,9 @@ void RR_frameBegin(void) {
         }
         osViSetMode(s_vi_mode);
         osViBlack(1);
-        osViSetSpecialFeatures(0x42);
+        osViSetSpecialFeatures(OS_VI_GAMMA_OFF | OS_VI_DITHER_FILTER_ON);
     }
+    // Clear the depth buffer and the picture.
     gDPSetScissor(gfx++, 0, 0, g_screen_width, g_screen_height);
     gDPSetCycleType(gfx++, G_CYC_FILL);
     gDPSetColorImage(gfx++, g_screen_width, (u16 *)g_z_buffer + s_letterbox_rows * g_screen_width);
@@ -378,13 +400,14 @@ void RR_frameBegin(void) {
     gDPSetColorImage(gfx++, g_screen_width, (u16 *)g_frame_buffers[g_gfx_buffer] + s_letterbox_rows * g_screen_width);
     gDPSetFillColor(gfx++, GPACK_RGBA5551(s_frame_fog_red, s_frame_fog_green, s_frame_fog_blue, 1));
     gDPFillRectangle(gfx++, 0, 0, g_screen_width - 1, g_screen_height - 1);
+    // The state the models are drawn with, and the fog.
     gDPSetCycleType(gfx++, G_CYC_2CYCLE);
     g_combine_mode = COMBINE_MODE_NONE;
     g_texture_loaded = NULL;
     s_frame_countdown--;
     g_view_basis_loaded = -1;
     gSPSetGeometryMode(gfx++, RR_geometryModeStart());
-    osViSetSpecialFeatures(0x50);
+    osViSetSpecialFeatures(OS_VI_DIVOT_ON | OS_VI_DITHER_FILTER_ON);
     gDPSetColorDither(gfx++, G_CD_MAGICSQ);
     RR_envColorBlack();
     RR_primColorClear();
@@ -396,28 +419,31 @@ void RR_frameBegin(void) {
 }
 
 // Ends the frame's display list and sends it to the scheduler, unless it is too long.
+// ROM quirk: the length is in words, two to a command, but is used as a number of commands: a list counts as too long
+// when it is half as long as there is room for, and data_size is twice what it should be.
 void RR_frameEnd(void) {
     Gfx *gfx = g_gfx_head;
-    s32 n;
+    s32 words;
 
     gDPFullSync(gfx++);
     gSPEndDisplayList(gfx++);
-    n = (s32)gfx - (s32)g_frame_gfx->gfx;
-    n >>= 2;
+    words = (s32)gfx - (s32)g_frame_gfx->gfx;
+    words >>= 2;
     g_gfx_head = gfx;
     s_gfx_task->ucode_boot = rspbootTextStart;
     s_gfx_task->ucode_boot_size = rspbootTextEnd - rspbootTextStart;
     s_gfx_task->ucode = gspF3DEX2_NoN_fifoTextStart;
     s_gfx_task->ucode_data = gspF3DEX2_NoN_fifoDataStart;
     s_gfx_task->data_ptr = g_frame_gfx->gfx;
-    if (n > s_gfx_count_max) {
-        s_gfx_count_max = n;
+    if (words > s_gfx_count_max) {
+        s_gfx_count_max = words;
     }
-    if (g_gfx_list_size >= n && g_frames_to_skip == 0) {
-        s_gfx_task->data_size = n * sizeof(Gfx);
+    if (g_gfx_list_size >= words && g_frames_to_skip == 0) {
+        s_gfx_task->data_size = words * sizeof(Gfx);
         s_gfx_sched_tasks[g_gfx_buffer].unused = 0;
         s_gfx_sched_tasks[g_gfx_buffer].task = s_gfx_task;
-        s_gfx_sched_tasks[g_gfx_buffer].flags = 0x19;
+        s_gfx_sched_tasks[g_gfx_buffer].flags =
+            SCHED_TASK_MSG_AFTER_RSP | SCHED_TASK_WAIT_RDP | SCHED_TASK_SWAP;
         s_gfx_sched_tasks[g_gfx_buffer].fb = g_frame_buffers[g_gfx_buffer];
         s_gfx_sched_tasks[g_gfx_buffer].msgQ = &s_gfx_done_queue;
         s_gfx_sched_tasks[g_gfx_buffer].msg = (OSMesg)g_gfx_buffer;
@@ -439,8 +465,8 @@ void RR_gfxBufferSwap(void) {
 }
 
 // Variable frame rate: smooths the frame time t (seconds) into g_frame_dt and what follows from it.
-void RR_frameDtSmooth(f32 t) {
-    s_frame_dt_smooth = (s_frame_dt_smooth * 3.0f + t) * 0.25f;
+void RR_frameDtSmooth(f32 frame_time) {
+    s_frame_dt_smooth = (s_frame_dt_smooth * 3.0f + frame_time) * 0.25f;
     g_frame_dt = s_frame_dt_smooth;
     if (g_frame_dt > 0.0625f) {
         g_frame_dt = 0.0625f;
@@ -450,8 +476,8 @@ void RR_frameDtSmooth(f32 t) {
     g_frame_vblanks = g_frame_dt * 60.0f;
 }
 
-// The geometry mode every frame starts with.
+// The geometry mode every frame starts with: the shifts put each switch in the place of its G_ bit (gfx.h).
 u32 RR_geometryModeStart(void) {
-    return s_geom_zbuffer + (s_geom_shade << 2) + (s_geom_smooth << 21) + (s_geom_cull_front << 9) + (s_geom_cull_back << 10) +
-           (g_geom_lighting << 17) + (s_geom_fog << 16);
+    return s_geom_zbuffer + (s_geom_shade << 2) + (s_geom_smooth << 21) + (s_geom_cull_front << 9) +
+           (s_geom_cull_back << 10) + (g_geom_lighting << 17) + (s_geom_fog << 16);
 }

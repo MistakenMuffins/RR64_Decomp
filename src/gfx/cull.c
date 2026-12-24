@@ -14,7 +14,7 @@ static Vec3f s_cull_far_right;
 static Vec3f s_cull_far_left;
 
 // Works out the triangle (and the box around it) for basis i of the current view.
-void RR_cullSetup(s32 i) {
+void RR_cullSetup(s32 basis) {
     Vec3f far_pos;
     Vec3f dir;
     Vec3f mid;
@@ -28,10 +28,10 @@ void RR_cullSetup(s32 i) {
     f32 max_x;
     f32 max_y;
 
-    dist = RR_viewGetFarScaled(i);
-    RR_vec3Copy(&g_view_bases[g_view_camera][i].v[0], &s_cull_eye);
+    dist = RR_viewGetFarScaled(basis);
+    RR_vec3Copy(&g_view_bases[g_view_camera][basis].v[0], &s_cull_eye);
     s_cull_eye.z = 0.0f;
-    RR_vec3Sub(&g_view_bases[g_view_camera][i].v[1], &g_view_bases[g_view_camera][i].v[0], &dir);
+    RR_vec3Sub(&g_view_bases[g_view_camera][basis].v[1], &g_view_bases[g_view_camera][basis].v[0], &dir);
     dir.z = 0.0f;
     RR_vec3Normalize(&dir);
     side.x = dir.y;
@@ -39,7 +39,7 @@ void RR_cullSetup(s32 i) {
     side.z = 0.0f;
     RR_vec3Scale(&dir, &far_pos, dist);
     RR_vec3Add(&s_cull_eye, &far_pos, &mid);
-    width = dist * tanf(g_view_fov * 0.7f * RR_viewGetAspect() * 0.017453292f);
+    width = dist * tanf(g_view_fov * 0.7f * RR_viewGetAspect() * 0.017453292f);     // PI / 180
     RR_vec3Scale(&side, &side, width);
     RR_vec3Add(&mid, &side, &s_cull_far_right);
     RR_vec3Sub(&mid, &side, &s_cull_far_left);
@@ -60,26 +60,26 @@ void RR_cullSetup(s32 i) {
 // 1 if any corner of the box is on the inner side of the line a-b.
 s32 RR_cullBoxEdge(CullBox *box, Vec3f *a, Vec3f *b) {
     Vec3f dir;
-    Vec3f n;
+    Vec3f normal;
     f32 x;
 
     RR_vec3Sub(b, a, &dir);
     RR_vec3Normalize(&dir);
-    n.x = dir.y;
-    n.y = -dir.x;
-    n.z = 0.0f;
-    x = n.x * (a->x - box->max_x);
-    if (x + n.y * (a->y - box->min_y) >= 0.0f) {
+    normal.x = dir.y;
+    normal.y = -dir.x;
+    normal.z = 0.0f;
+    x = normal.x * (a->x - box->max_x);
+    if (x + normal.y * (a->y - box->min_y) >= 0.0f) {
         return 1;
     }
-    if (x + n.y * (a->y - box->max_y) >= 0.0f) {
+    if (x + normal.y * (a->y - box->max_y) >= 0.0f) {
         return 1;
     }
-    x = n.x * (a->x - box->min_x);
-    if (x + n.y * (a->y - box->min_y) >= 0.0f) {
+    x = normal.x * (a->x - box->min_x);
+    if (x + normal.y * (a->y - box->min_y) >= 0.0f) {
         return 1;
     }
-    if (x + n.y * (a->y - box->max_y) >= 0.0f) {
+    if (x + normal.y * (a->y - box->max_y) >= 0.0f) {
         return 1;
     }
     return 0;
@@ -99,7 +99,8 @@ s32 RR_cullBoxVisible(CullBox *box) {
     if (box->min_y > s_cull_box.max_y) {
         return 0;
     }
-    if (RR_cullBoxEdge(box, &s_cull_eye, &s_cull_far_right) && RR_cullBoxEdge(box, &s_cull_far_right, &s_cull_far_left) &&
+    if (RR_cullBoxEdge(box, &s_cull_eye, &s_cull_far_right) &&
+        RR_cullBoxEdge(box, &s_cull_far_right, &s_cull_far_left) &&
         RR_cullBoxEdge(box, &s_cull_far_left, &s_cull_eye)) {
         return 1;
     }
@@ -112,10 +113,11 @@ s32 RR_cullPointVisible(Vec3f *pos) {
 
     pt.x = (pos->x - g_scene_origin.x) * 4.0f;
     pt.y = (pos->y - g_scene_origin.y) * 4.0f;
-    return RR_vec2InTriangleUv((Vec2f *)&s_cull_eye, (Vec2f *)&s_cull_far_right, (Vec2f *)&s_cull_far_left, (Vec2f *)&pt);
+    return RR_vec2InTriangleUv((Vec2f *)&s_cull_eye, (Vec2f *)&s_cull_far_right, (Vec2f *)&s_cull_far_left,
+                               (Vec2f *)&pt);
 }
 
-// Hides the shown models of every rider, bike, prop, vehicle and link that is out of view.
+// Hides the shown models of every bike, rider, prop, vehicle and link that is out of view.
 void RR_cullInsts(void) {
     Inst *inst;
 

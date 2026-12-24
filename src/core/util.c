@@ -2,39 +2,44 @@
 #include "common.h"
 #include "core/util.h"
 
+#define ONE_OVER_2_32 2.3283064e-10f
+
 static u32 s_rand_seed = 1;
 
+// The signs of x: 1 (also for 0) or -1.
 s32 RR_signInt(s32 x) {
-    s32 r = 1;
+    s32 sign = 1;
 
     if (x < 0) {
-        r = -1;
+        sign = -1;
     }
-    return r;
+    return sign;
 }
 
 s32 RR_signI(f32 x) {
-    s32 r = 1;
+    s32 sign = 1;
 
     if (x < 0.0f) {
-        r = -1;
+        sign = -1;
     }
-    return r;
+    return sign;
 }
 
 f32 RR_signF(f32 x) {
-    f32 r = 1.0f;
+    f32 sign = 1.0f;
 
     if (x < 0.0f) {
-        r = -1.0f;
+        sign = -1.0f;
     }
-    return r;
+    return sign;
 }
 
+// The rest of a / b, with the sign of a.
 f32 RR_fmodF(f32 a, f32 b) {
     return a - (s32)(a / b) * b;
 }
 
+// x, kept in lo .. hi. The Wrap ones start again at the other end instead.
 f32 RR_clampF(f32 x, f32 lo, f32 hi) {
     if (x < lo) {
         return lo;
@@ -135,36 +140,38 @@ f32 RR_maxF(f32 a, f32 b) {
 
 // Copies src to dst; returns the length.
 s32 RR_strCopy(char *dst, char *src) {
-    s32 n = 0;
+    s32 length = 0;
 
     while ((*dst++ = *src++) != 0) {
-        n++;
+        length++;
     }
-    return n;
+    return length;
 }
 
-char *RR_strCopyN(char *dst, char *src, s32 n) {
-    char *d = dst;
+// Copies at most max_length characters and ends dst with a 0; returns dst. dst needs room for one more.
+char *RR_strCopyN(char *dst, char *src, s32 max_length) {
+    char *out = dst;
 
     while (*src != 0) {
-        if (n-- == 0) {
+        if (max_length-- == 0) {
             break;
         }
-        *d++ = *src++;
+        *out++ = *src++;
     }
-    *d = 0;
+    *out = 0;
     return dst;
 }
 
+// Adds src to the end of dst.
 void RR_strCat(char *dst, char *src) {
-    s32 i = 0;
-    s32 j = 0;
+    s32 from = 0;
+    s32 to = 0;
 
-    while (dst[j] != 0) {
-        j++;
+    while (dst[to] != 0) {
+        to++;
     }
 loop:
-    if ((dst[j++] = src[i++]) != 0) {
+    if ((dst[to++] = src[from++]) != 0) {
         goto loop;
     }
 }
@@ -173,25 +180,28 @@ void RR_randSeed(u32 seed) {
     s_rand_seed = seed;
 }
 
+// The next random number, 32 bits.
 u32 RR_randNext(void) {
     s_rand_seed = s_rand_seed * 1664525 + 1013904223;
     return s_rand_seed;
 }
 
-// Random float in [0, max).
+// Random float from 0 to max. The test is there to keep it below max, but in a float 0xFFFFFFFE is rounded up as well.
 f32 RR_randF(f32 max) {
     u32 r = RR_randNext();
 
     if (r == 0xFFFFFFFF) {
         r = 0xFFFFFFFE;
     }
-    return r * 2.3283064e-10f * max;
+    return r * ONE_OVER_2_32 * max;
 }
 
+// Random float, 0 - 1.
 f32 RR_rand01(void) {
-    return RR_randNext() * 2.3283064e-10f;
+    return RR_randNext() * ONE_OVER_2_32;
 }
 
+// Random whole number, 0 to n - 1.
 s32 RR_randI(s32 n) {
     return RR_randF(n);
 }

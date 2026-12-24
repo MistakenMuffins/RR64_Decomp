@@ -42,7 +42,7 @@ static f32 s_item_glow_blue = 0.0f;
 Mtx g_ortho_look_mtx;                   // identity
 Mtx g_ortho_proj_mtx;
 s32 g_tris_drawn;
-s32 g_combine_mode;                     // set last (0: none)
+s32 g_combine_mode;                     // set last (COMBINE_MODE_ number)
 static s32 s_unused_800B1A14;
 static s32 s_unused_800B1A24;
 static s16 s_unused_800B1A2C;
@@ -55,6 +55,7 @@ static u16 s_in_rider_shadow_far;
 static u16 s_in_bike_shadow;
 static u16 s_in_rider_shadow;
 
+// Turns a matrix of floats into the form the RSP wants.
 void RR_mtxF2L(f32 mf[4][4], Mtx *m) {
     guMtxF2L(mf, m);
 }
@@ -82,7 +83,7 @@ s32 RR_textureFind(N64Polyset *obj, u32 flags, Texture *tex, Texture **out) {
                 g_shared_textures[slot].state = LOAD_STATE_LOADED;
             } else if (g_shared_textures[slot].state == LOAD_STATE_FREE) {
                 RR_loadAlloc(&g_shared_textures[slot], HEAP_TEXTURES, g_shared_textures[slot].size * 8,
-                              g_shared_textures[slot].rom);
+                             g_shared_textures[slot].rom);
                 g_shared_textures[slot].state = LOAD_STATE_LOADED;
                 *out = g_shared_textures[slot].ptr;
             }
@@ -180,27 +181,27 @@ void RR_textureLoad(Texture *tex, u8 *texels, Gfx **gfx, s8 masks, s8 maskt) {
     switch (tex->bits) {
         case 16:
         default:
-            gDPLoadTextureMask16((*gfx)++, texels, 0, tex->width, tex->height, masks, maskt);
+            gDPLoadTextureMask16((*gfx)++, texels, G_IM_FMT_RGBA, tex->width, tex->height, masks, maskt);
             break;
         case 8:
             if (tex->flags & TEXTURE_FLAG_INTENSITY) {
-                gDPLoadTextureMask8((*gfx)++, texels, 4, tex->width, tex->height, masks, maskt);
+                gDPLoadTextureMask8((*gfx)++, texels, G_IM_FMT_I, tex->width, tex->height, masks, maskt);
                 gDPSetTextureLUT((*gfx)++, G_TT_NONE);
             } else {
                 palette = texels + tex->palette;
-                gDPLoadTextureMask8((*gfx)++, texels, 2, tex->width, tex->height, masks, maskt);
+                gDPLoadTextureMask8((*gfx)++, texels, G_IM_FMT_CI, tex->width, tex->height, masks, maskt);
                 gDPLoadTLUT((*gfx)++, 256, palette);
                 gDPSetTextureLUT((*gfx)++, G_TT_RGBA16);
             }
             break;
         case 4:
             if (tex->flags & TEXTURE_FLAG_INTENSITY) {
-                gDPLoadTextureMask4((*gfx)++, texels, 4, tex->width, tex->height, masks, maskt);
+                gDPLoadTextureMask4((*gfx)++, texels, G_IM_FMT_I, tex->width, tex->height, masks, maskt);
             } else {
                 gDPSetTextureLUT((*gfx)++, G_TT_RGBA16);
                 palette = texels + tex->palette;
                 gDPLoadTLUT((*gfx)++, 16, palette);
-                gDPLoadTextureMask4((*gfx)++, texels, 2, tex->width, tex->height, masks, maskt);
+                gDPLoadTextureMask4((*gfx)++, texels, G_IM_FMT_CI, tex->width, tex->height, masks, maskt);
             }
             break;
     }
@@ -210,60 +211,60 @@ void RR_textureLoad(Texture *tex, u8 *texels, Gfx **gfx, s8 masks, s8 maskt) {
 void RR_textureSet(N64Polyset *obj, u32 flags, Texture *tex) {
     s8 masks;
     s8 maskt;
-    Texture *t;
+    Texture *found;
     Gfx *gfx = g_gfx_head;
     u8 *texels;
 
-    if (RR_textureFind(obj, flags, tex, &t) && t != NULL) {
-        texels = t->texels;
-        if (t->flags & TEXTURE_FLAG_ANIMATED) {
-            t->time += 16.666666f;
-            if (t->time >= t->frame_time) {
-                t->frame++;
-                t->time -= t->frame_time;
+    if (RR_textureFind(obj, flags, tex, &found) && found != NULL) {
+        texels = found->texels;
+        if (found->flags & TEXTURE_FLAG_ANIMATED) {
+            found->time += 16.666666f;     // ms
+            if (found->time >= found->frame_time) {
+                found->frame++;
+                found->time -= found->frame_time;
             }
-            if (t->frame == t->frame_count) {
-                t->frame = 0;
+            if (found->frame == found->frame_count) {
+                found->frame = 0;
             }
-            texels += t->frame * t->frame_size;
+            texels += found->frame * found->frame_size;
         }
-        RR_textureSetCombine(t, &gfx, flags);
+        RR_textureSetCombine(found, &gfx, flags);
         if (texels != g_texture_loaded) {
             g_texture_loaded = texels;
             gDPPipeSync(gfx++);
-            gSPTexture(gfx++, 0x8000, 0x8000, 2);
-            RR_textureMasks(t, &masks, &maskt);
-            RR_textureLoad(t, texels, &gfx, masks, maskt);
+            gSPTexture(gfx++, 0x8000, 0x8000, G_ON);
+            RR_textureMasks(found, &masks, &maskt);
+            RR_textureLoad(found, texels, &gfx, masks, maskt);
         }
     } else {
-        gSPTexture(gfx++, 0, 0, 0);
+        gSPTexture(gfx++, 0, 0, G_OFF);
         SET_COMBINE_UNTEXTURED(gfx++);
     }
     g_gfx_head = gfx;
 }
 
-// Adds the commands for the object's vertices and triangles.
+// Adds the commands for the object's vertices and triangles: two triangles a command, an odd one first.
 void RR_polysetAddTris(N64Polyset *obj, Gfx **gfx) {
     Mesh *mesh = obj->meshes;
     s32 i;
-    s32 n;
+    s32 tris_left;
     u16 *tri;
     Gfx *end;
 
     for (i = obj->count; i > 0; i--) {
         tri = (u16 *)((Mesh *)((u8 *)mesh + mesh->vtx_size))->vtx;
         gSPVertex((*gfx)++, mesh->vtx, mesh->vtx_count, 0);
-        n = mesh->tri_count;
-        g_tris_drawn += n;
-        if (n & 1) {
-            (*gfx)->w0 = TRI(0x05000000, *tri);
-            n--;
+        tris_left = mesh->tri_count;
+        g_tris_drawn += tris_left;
+        if (tris_left & 1) {
+            (*gfx)->w0 = TRI(G_TRI1, *tri);
+            tris_left--;
             tri++;
             (*gfx)++;
         }
-        end = *gfx + (n >> 1);
+        end = *gfx + (tris_left >> 1);
         while (*gfx != end) {
-            (*gfx)->w0 = TRI(0x06000000, tri[0]);
+            (*gfx)->w0 = TRI(G_TRI2, tri[0]);
             (*gfx)->w1 = TRI(0, tri[1]);
             tri += 2;
             (*gfx)++;
@@ -272,6 +273,7 @@ void RR_polysetAddTris(N64Polyset *obj, Gfx **gfx) {
     }
 }
 
+// Draws a piece of a model with its own texture.
 void RR_polysetDrawTextured(N64Polyset *obj, u32 flags) {
     Gfx *gfx;
 
@@ -281,6 +283,7 @@ void RR_polysetDrawTextured(N64Polyset *obj, u32 flags) {
     g_gfx_head = gfx;
 }
 
+// The same with the texture that is already set. flags is not used.
 void RR_polysetDraw(N64Polyset *obj, u32 flags) {
     Gfx *gfx = g_gfx_head;
 
@@ -288,7 +291,8 @@ void RR_polysetDraw(N64Polyset *obj, u32 flags) {
     g_gfx_head = gfx;
 }
 
-// Draws a model, each part with the texture from its file.
+// Draws a model, each part with the texture from its file. Every group of nodes has its own matrix, which is taken away
+// after the last node of the group. flags: TEXTURE_ bits.
 void RR_modelDraw(Node *node, u32 flags) {
     f32 mf[4][4];
     Mtx mtx;
@@ -539,15 +543,17 @@ void RR_instListDraw(Inst *inst) {
     }
 }
 
-void RR_modelListDraw(ModelLink *p) {
+// Draws every model of a list; nothing calls it.
+void RR_modelListDraw(ModelLink *link) {
     RR_envColorWhite();
-    for (; p != NULL; p = p->next) {
-        RR_modelDraw(p->model, 0);
+    for (; link != NULL; link = link->next) {
+        RR_modelDraw(link->model, 0);
     }
 }
 
-// Draws the shadows of each bike that is near and of its rider, but not on water. The second branch, for bikes with airborne_timer set, can never run: past base.z (400), the distance
-// is never below rider.x (25). Perhaps base.w (1600) was meant.
+// Draws the shadows of each bike that is near and of its rider, but not on water.
+// ROM quirk: the second branch, for bikes with airborne_timer set, can never run: past base.z (400) the distance is
+// never below rider.x (25). Perhaps base.w (1600) was meant.
 void RR_shadowsDraw(void) {
     Inst *inst = g_bike_insts;
     s32 i;

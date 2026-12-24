@@ -34,7 +34,7 @@ void RR_memLayoutInit(u16 hires) {
         g_traffic_pool_size = 20;
         g_prop_pool_size = 20;
         g_bike_pool_size = 14;
-        g_frame_buffers[0] = RR_heapAllocAt(HEAP_GENERAL, 0x4B000, (u8 *)0x804C0000);
+        g_frame_buffers[0] = RR_heapAllocAt(HEAP_GENERAL, 0x4B000, (u8 *)0x804C0000);    // 640 x 240
         g_frame_buffers[1] = RR_heapAllocAt(HEAP_GENERAL, g_screen_height_max * g_screen_width_max * 2,
                                             (u8 *)0x80400000);
         g_z_buffer = RR_heapAllocAt(HEAP_GENERAL, g_screen_height_max * g_screen_width_max * 2, (u8 *)0x80300000);
@@ -42,11 +42,11 @@ void RR_memLayoutInit(u16 hires) {
         g_rsp_output = RR_heapAllocAt(HEAP_GENERAL, 0x10000, (u8 *)0x80210000);
         g_rsp_output_end = g_rsp_output + 0x10000;
         g_gfx_list_size = 18000;
-        g_gfx_lists[0] = RR_heapAlloc(HEAP_GENERAL, g_gfx_list_size * 8 + 0x140);
-        g_gfx_lists[1] = RR_heapAlloc(HEAP_GENERAL, g_gfx_list_size * 8 + 0x140);
+        g_gfx_lists[0] = RR_heapAlloc(HEAP_GENERAL, g_gfx_list_size * sizeof(Gfx) + sizeof(ViewportList));
+        g_gfx_lists[1] = RR_heapAlloc(HEAP_GENERAL, g_gfx_list_size * sizeof(Gfx) + sizeof(ViewportList));
         s_mtx_pool_size = 650;
-        g_mtx_pool[0] = RR_heapAlloc(HEAP_GENERAL, s_mtx_pool_size * 64);
-        g_mtx_pool[1] = RR_heapAlloc(HEAP_GENERAL, s_mtx_pool_size * 64);
+        g_mtx_pool[0] = RR_heapAlloc(HEAP_GENERAL, s_mtx_pool_size * sizeof(Mtx));
+        g_mtx_pool[1] = RR_heapAlloc(HEAP_GENERAL, s_mtx_pool_size * sizeof(Mtx));
     } else {
         g_screen_height_max = 240;
         g_screen_width_max = 320;
@@ -58,18 +58,18 @@ void RR_memLayoutInit(u16 hires) {
         g_traffic_pool_size = 8;
         g_prop_pool_size = 8;
         g_bike_pool_size = 14;
-        g_frame_buffers[0] = RR_heapAlloc(HEAP_GENERAL, 0x25800);
+        g_frame_buffers[0] = RR_heapAlloc(HEAP_GENERAL, 0x25800);   // 320 x 240
         g_frame_buffers[1] = RR_heapAlloc(HEAP_GENERAL, g_screen_height_max * g_screen_width_max * 2);
         g_z_buffer = RR_heapAlloc(HEAP_GENERAL, g_screen_height_max * g_screen_width_max * 2);
         g_rsp_stack = RR_heapAlloc(HEAP_GENERAL, 0x400);
         g_rsp_output = RR_heapAlloc(HEAP_GENERAL, 0x2000);
         g_rsp_output_end = g_rsp_output + 0x2000;
         g_gfx_list_size = 14000;
-        g_gfx_lists[0] = RR_heapAlloc(HEAP_GENERAL, g_gfx_list_size * 8 + 0x140);
-        g_gfx_lists[1] = RR_heapAlloc(HEAP_GENERAL, g_gfx_list_size * 8 + 0x140);
+        g_gfx_lists[0] = RR_heapAlloc(HEAP_GENERAL, g_gfx_list_size * sizeof(Gfx) + sizeof(ViewportList));
+        g_gfx_lists[1] = RR_heapAlloc(HEAP_GENERAL, g_gfx_list_size * sizeof(Gfx) + sizeof(ViewportList));
         s_mtx_pool_size = 410;
-        g_mtx_pool[0] = RR_heapAlloc(HEAP_GENERAL, s_mtx_pool_size * 64);
-        g_mtx_pool[1] = RR_heapAlloc(HEAP_GENERAL, s_mtx_pool_size * 64);
+        g_mtx_pool[0] = RR_heapAlloc(HEAP_GENERAL, s_mtx_pool_size * sizeof(Mtx));
+        g_mtx_pool[1] = RR_heapAlloc(HEAP_GENERAL, s_mtx_pool_size * sizeof(Mtx));
     }
     RR_poolsAlloc();
 }

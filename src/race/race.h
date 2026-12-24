@@ -5,6 +5,13 @@
 #include "common.h"
 #include "ai/path.h"
 
+// RacerInfo.pose: what the figure does after the finish. 0 to 3 are s_rider_anim_ids' finish + pose, 4 and 5 finish_b.
+enum {
+    FINISH_POSE_NONE = -1,  // rides on, foot down when slow
+    FINISH_POSE_FRONT = 1,  // 1, 2: for the first two
+    FINISH_POSE_LAST = 4       // 4, 5: for the last ones
+};
+
 // A racer's standing (Racer.info).
 typedef struct RacerInfo {
     s32 node;               // path node
@@ -36,7 +43,7 @@ typedef struct RacerInfo {
     u8 pad56[2];
     s32 score;
     f32 pose_time;          // animation time of that pose (0: none)
-    s32 pose;               // what the figure does after the finish (-1: the slow riding pose)
+    s32 pose;               // FINISH_POSE_...
 } RacerInfo;
 
 typedef char RacerInfo_size_check[(sizeof(RacerInfo) == 0x64) ? 1 : -1];
@@ -70,7 +77,8 @@ typedef struct RaceState {
     s32 wrecked;
     s32 finished;
     s32 cops_finished;      // never read
-    s32 front;              // first racer still in the race, computer riders too (index in g_race_order): police cars chase it
+    s32 front;              // first racer still in the race, computer riders too (index in g_race_order): police cars
+                            // chase it
     s32 leader;             // first player still in the race (index in g_race_order)
     f32 mean_player;        // average index in g_race_order of the players still in the race
     f32 time;               // seconds since the start
@@ -113,29 +121,40 @@ typedef struct {
     s32 bike;
 } BikeForSale;
 
+#define RACE_PRIZES 8       // places in RaceSetup.prize
+#define RACE_GROUPS 8       // gangs in RaceSetup.count
+#define RACE_GROUP_COPS 6   // the cops' place there, whatever the player's gang
+
 // How the race about to start is set up (0x48 bytes, g_race_setup; g_level_races has the levels' races).
 typedef struct RaceSetup {
-    s32 level;              // 0 - 4, then 5 scooters, 6 insanity, 7 cop mode
-    u32 mode;               // 1 Thrash, 2 - 4 laps, 5 Ped Hunt, 6 Deathmatch, 7 Tag, 8 Cop Mode
+    s32 level;              // LEVEL_ number, up to LEVEL_COP_MODE
+    u32 mode;               // GAME_MODE_ number
     s16 track;              // index in g_routes
     u8 padA[2];
-    s16 prize[8];           // money by place
+    s16 prize[RACE_PRIZES]; // money by place
     u8 pad1C[0xC];
-    s32 type;               // which RacerProfile.type the computer riders come from
-    s16 count[8];           // racers per group, in the order of g_gang_order's row
+    s32 type;               // PROFILE_TYPE_ number the computer riders come from
+    s16 count[RACE_GROUPS]; // racers per group, in the order of g_gang_order's row
     f32 cops_per_km;        // how many the race puts on the road
     f32 traffic_per_km;
     f32 peds_per_km;
 } RaceSetup;
 
+// PlayerInfo.wins: how often each race of a level was ended in a qualifying place, 4 bits a race (15 at most).
+#define WINS_BITS 4
+#define WINS_MASK 15
+#define QUALIFY_PLACES 3            // the first three qualify
+
+#define CONSOLATION_PRIZE_COUNT 21
+
 // The player's progress, as it is saved on the Controller Pak (0xF8 bytes; save.c).
 typedef struct PlayerInfo {
-    s32 version;            // 4
+    s32 version;            // SAVE_VERSION
     s32 checksum;           // sum of the saved words with this one 0
     char name[12];
     u32 bike;
     s32 skin;               // the rider's outfit, picked in the bike shops
-    u32 gang;               // 1, 2: Thrashers, 3, 4: Rumblers, 5, 6, 8: no gang (5, 6 set by the bike's range)
+    u32 gang;               // GANG_ number (the two SOLO ones by the bike's range)
     s32 first_gang;         // the first gang joined (0: none yet); picks the cheat code RR_codeRewardRender shows
     s32 weapon;             // the one in hand, index in weapons
     s32 races_finished;
@@ -144,10 +163,10 @@ typedef struct PlayerInfo {
     s32 race_time;          // all races together, in 1/100 s
     s32 money;
     s32 level;
-    s32 wins[5];            // per level, 4 bits a race
-    s16 weapon_count[15];   // by weapon, a new level adds up to 4
-    u16 consolation_prizes[21]; // how often each was won
-    u16 events[45];         // event counts (RacerEvents.count)
+    s32 wins[5];            // per level: see WINS_BITS
+    s16 weapon_count[WEAPON_COUNT]; // by weapon, a new level adds up to 4
+    u16 consolation_prizes[CONSOLATION_PRIZE_COUNT]; // how often each was won
+    u16 events[RACER_EVENT_COUNT]; // event counts (RacerEvents.count)
     u8 padF6[2];
 } PlayerInfo;
 

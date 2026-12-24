@@ -31,128 +31,141 @@ static s16 s_stuck_checks[MAX_RACERS];
 static f32 s_smooth_speed[MAX_RACERS];
 static Vec2f s_smooth_accel[MAX_RACERS];
 
-void RR_racerSmoothAccel(Vec2f *out, Racer *r);
-void RR_racerPredictPos(Racer *r, Vec2f *out, f32 t);
-s32 RR_cpuIsStuck(Racer *r);
-void RR_racerSmoothAccelUpdate(Racer *r);
+void RR_racerSmoothAccel(Vec2f *out, Racer *racer);
+void RR_racerPredictPos(Racer *racer, Vec2f *out, f32 t);
+s32 RR_cpuIsStuck(Racer *racer);
+void RR_racerSmoothAccelUpdate(Racer *racer);
 
-void RR_racerRunControls(Racer *r) {
-    Vec3f v;
-    u16 a;
-    u16 b;
-    f32 c;
-    f32 d;
+// Racer.update of a computer rider after the finish: starts from controls that are all let go; one hook changes
+// them, the other applies them.
+void RR_racerRunControls(Racer *racer) {
+    Vec3f steer;
+    u16 changed;
+    u16 held;
+    f32 throttle;
+    f32 turn;
 
-    a = b = 0;
-    c = d = 0.0f;
-    RR_bikeSoundsUpdate(r->bike);
-    RR_vec3Zero(&v);
-    if (r->filter_controls != NULL) {
-        r->filter_controls(r, &a, &b, &c, &d, &v);
+    changed = held = 0;
+    throttle = turn = 0.0f;
+    RR_bikeSoundsUpdate(racer->bike);
+    RR_vec3Zero(&steer);
+    if (racer->filter_controls != NULL) {
+        racer->filter_controls(racer, &changed, &held, &throttle, &turn, &steer);
     }
-    r->apply_controls(r, a, b, c, d, &v);
+    racer->apply_controls(racer, changed, held, throttle, turn, &steer);
 }
 
 // Drives a computer rider: follows the track path, leans towards the wanted offset
 // (CpuState.wanted_offset) and works out the buttons and throttle.
-void RR_cpuDrive(Racer *r) {
+void RR_cpuDrive(Racer *racer) {
     Vec3f steer;
-    Vec2f p;
+    Vec2f ahead;            // where the bike will be in 0.24 s, and its place on the path (the _ahead ones)
     Vec2f out;
-    Vec2f out2;
+    Vec2f out_ahead;
     u16 held = 0;
     u16 pressed = 0;
-    s32 idx;
-    f32 dist;
+    s32 new_seg;
+    f32 offset;
     f32 t;
-    s32 idx2;
-    f32 dist2;
-    f32 t2;
+    s32 seg_ahead;
+    f32 offset_ahead;
+    f32 t_ahead;
     f32 throttle;
-    f32 brake;
-    Bike *bk = r->bike;
-    Rider *rd = r->rider;
-    DriveStyle *drive = r->drive_style;
-    PathPos *path = r->path;
-    CpuState *cpu = r->cpu;
-    PathSeg *s;
+    f32 turn;
+    Bike *bike = racer->bike;
+    Rider *rider = racer->rider;
+    DriveStyle *drive = racer->drive_style;
+    PathPos *path = racer->path;
+    CpuState *cpu = racer->cpu;
+    PathSeg *segment;
     s32 seg;
-    f32 old = path->offset;
+    f32 old_offset = path->offset;
     f32 radius;
-    f32 force;
-    f32 x;
-    f32 k;
-    f32 a;
-    f32 b;
+    f32 corner_force;
+    f32 error;
+    f32 stiffness;
+    f32 max_error;
+    f32 safe_angle;
+    f32 safe_center;
     f32 lean;
 
-    RR_bikeSoundsUpdate(bk);
-    RR_racerSmoothSpeedUpdate(r);
-    RR_racerSmoothAccelUpdate(r);
+    RR_bikeSoundsUpdate(bike);
+    RR_racerSmoothSpeedUpdate(racer);
+    RR_racerSmoothAccelUpdate(racer);
     if (g_clock > cpu->cruise_time) {
-        cpu->cruise_offset = RR_cpuRandOffset(r);
+        cpu->cruise_offset = RR_cpuRandOffset(racer);
         cpu->cruise_time = g_clock + 15.0f + RR_randF(10.0f);
     }
-    if ((g_state_frames & 0x3F) == r->id * 2 && r->bike->tumbling == 0 && RR_cpuIsStuck(r)) {
-        RR_racerCrashCount(r);
-        RR_bikeCrash(bk);
+    // every 64 frames, each racer on a frame of its own
+    if ((g_state_frames & 0x3F) == racer->id * 2 && racer->bike->tumbling == 0 && RR_cpuIsStuck(racer)) {
+        RR_racerCrashCount(racer);
+        RR_bikeCrash(bike);
     }
+
+    // its place on the path; one that lost the path looks for it every 28 frames
     if (0.0f <= path->off_since) {
-        if (g_state_frames % 28 != r->id * 2) {
+        if (g_state_frames % 28 != racer->id * 2) {
             return;
         }
-        seg = RR_racerFindNode(r);
+        seg = RR_racerFindNode(racer);
         if (seg != -1) {
-            idx = seg;
-            RR_vec3ToVec2(&bk->level_side, &path->normal);
-            if (!RR_pathCross(r, (Vec2f *)&rd->body.pos, &idx, &path->offset, &path->t, &out, &path->normal)) {
+            new_seg = seg;
+            RR_vec3ToVec2(&bike->level_side, &path->normal);
+            if (!RR_pathCross(racer, (Vec2f *)&rider->body.pos, &new_seg, &path->offset, &path->t, &out,
+                              &path->normal)) {
                 return;
             }
-            if (!RR_racerTrackUpdate(r)) {
+            if (!RR_racerTrackUpdate(racer)) {
                 return;
             }
-            path->seg = idx;
+            path->seg = new_seg;
             path->off_since = -1.0f;
         }
     } else {
-        idx = path->seg;
-        if (!RR_pathCross(r, (Vec2f *)&rd->body.pos, &idx, &dist, &t, &out, &path->normal) || !RR_racerTrackUpdate(r)) {
-            RR_racerLeavePath(r);
+        new_seg = path->seg;
+        if (!RR_pathCross(racer, (Vec2f *)&rider->body.pos, &new_seg, &offset, &t, &out, &path->normal)
+            || !RR_racerTrackUpdate(racer)) {
+            RR_racerLeavePath(racer);
             return;
         }
-        path->seg = idx;
-        path->offset = dist;
+        path->seg = new_seg;
+        path->offset = offset;
         path->t = t;
     }
-    r->status->side_speed = (path->offset - old) * g_frame_rate;
-    RR_racerPredictPos(r, &p, 0.24f);
-    idx2 = path->seg;
-    if (!RR_pathCross(r, &p, &idx2, &dist2, &t2, &out2, &path->normal_ahead)) {
-        RR_racerLeavePath(r);
+    racer->status->side_speed = (path->offset - old_offset) * g_frame_rate;
+    RR_racerPredictPos(racer, &ahead, 0.24f);
+    seg_ahead = path->seg;
+    if (!RR_pathCross(racer, &ahead, &seg_ahead, &offset_ahead, &t_ahead, &out_ahead, &path->normal_ahead)) {
+        RR_racerLeavePath(racer);
         return;
     }
-    RR_cpuPickOffset(r);
-    s = &g_path_segs[idx2];
-    radius = -RR_bezier2Radius(&s->a, &s->b, &s->c, t2);
-    a = path->offset;
-    b = drive->max_error;
-    x = RR_clampF(a - cpu->wanted_offset, -b, b);
+
+    // how far to lean: for the bend ahead, and like a damped spring towards the wanted offset
+    RR_cpuPickOffset(racer);
+    segment = &g_path_segs[seg_ahead];
+    radius = -RR_bezier2Radius(SEG_CURVE(segment), t_ahead);
+    max_error = drive->max_error;
+    error = RR_clampF(path->offset - cpu->wanted_offset, -max_error, max_error);
     if (radius != 0.0f) {
-        force = bk->body.params.mass * bk->body.speed * bk->body.speed / radius;
+        corner_force = bike->body.params.mass * bike->body.speed * bike->body.speed / radius;
     } else {
-        force = 0.0f;
+        corner_force = 0.0f;
     }
-    force *= 1.2f;
-    k = cpu->steer_stiffness;
-    lean = atanf((force - (-k * -x - 2.0f * sqrtf(k * bk->body.params.mass) * (bk->body.vel.x * path->normal.x + bk->body.vel.y * path->normal.y)))
-        / (bk->body.params.mass * (bk->gravity_scale * 0.95f + 0.05f) * g_physics.gravity));
-    a = bk->safe_angle;
-    b = bk->safe_center;
-    lean = RR_clampF(lean, -a + b, a + b);
-    if ((bk->wheel[WHEEL_REAR].state == WHEEL_STATE_SLIDING
-            || drive->rear_slip_limit * bk->wheel[WHEEL_REAR].max_sin_slip_angle < bk->sin_slip_angle)
-        && (bk->wheel[WHEEL_FRONT].state == WHEEL_STATE_SLIDING
-            || drive->front_slip_limit * bk->wheel[WHEEL_FRONT].max_sin_slip_angle < bk->sin_slip_angle)) {
+    corner_force *= 1.2f;
+    stiffness = cpu->steer_stiffness;
+    lean = atanf((corner_force
+                  - (-stiffness * -error
+                     - 2.0f * sqrtf(stiffness * bike->body.params.mass)
+                         * (bike->body.vel.x * path->normal.x + bike->body.vel.y * path->normal.y)))
+        / (bike->body.params.mass * (bike->gravity_scale * 0.95f + 0.05f) * g_physics.gravity));
+    safe_angle = bike->safe_angle;
+    safe_center = bike->safe_center;
+    lean = RR_clampF(lean, -safe_angle + safe_center, safe_angle + safe_center);
+    if ((bike->wheel[WHEEL_REAR].state == WHEEL_STATE_SLIDING
+            || drive->rear_slip_limit * bike->wheel[WHEEL_REAR].max_sin_slip_angle < bike->sin_slip_angle)
+        && (bike->wheel[WHEEL_FRONT].state == WHEEL_STATE_SLIDING
+            || drive->front_slip_limit * bike->wheel[WHEEL_FRONT].max_sin_slip_angle < bike->sin_slip_angle)) {
+        // both wheels short of grip: less and less lean
         cpu->slip_time += g_frame_dt;
         if (lean < 0.0f) {
             lean = RR_clampF(lean + cpu->slip_time, -3.1415927f, 0.0f);
@@ -166,8 +179,10 @@ void RR_cpuDrive(Racer *r) {
     if (g_race_order[g_race.leader].racer != NULL) {
         cpu->lead_player = g_race_order[g_race.leader].racer;
     }
-    RR_cpuSetThrottle(r, path->seg, path->t, &held, &throttle);
-    RR_cpuAttack(r, &held);
+
+    // the buttons and the throttle
+    RR_cpuSetThrottle(racer, path->seg, path->t, &held, &throttle);
+    RR_cpuAttack(racer, &held);
     held ^= cpu->flip_buttons;
     cpu->flip_buttons = 0;
     pressed = held & (held ^ cpu->held_buttons);
@@ -178,41 +193,42 @@ void RR_cpuDrive(Racer *r) {
     steer.y = 0.0f;
     steer.z = 0.0f;
     steer.x = lean;
-    brake = 0.0f;
-    if (r->filter_controls != NULL) {
-        r->filter_controls(r, &pressed, &held, &throttle, &brake, &steer);
+    turn = 0.0f;
+    if (racer->filter_controls != NULL) {
+        racer->filter_controls(racer, &pressed, &held, &throttle, &turn, &steer);
     }
-    if (r->rider->daze_timer != 0.0f) {
-        RR_racerControlsRelease(r, &pressed, &held, &throttle, &brake, &steer);
+    if (racer->rider->daze_timer != 0.0f) {
+        RR_racerControlsRelease(racer, &pressed, &held, &throttle, &turn, &steer);
     }
-    r->apply_controls(r, pressed, held, throttle, brake, &steer);
+    racer->apply_controls(racer, pressed, held, throttle, turn, &steer);
 }
 
 // Where the bike will be after t seconds (x and y), with the smoothed acceleration.
-void RR_racerPredictPos(Racer *r, Vec2f *out, f32 t) {
-    Bike *bk = r->bike;
-    Vec2f acc;
+void RR_racerPredictPos(Racer *racer, Vec2f *out, f32 t) {
+    Bike *bike = racer->bike;
+    Vec2f accel;
 
-    RR_racerSmoothAccel(&acc, r);
-    out->x = bk->body.pos.x + t * bk->body.vel.x + t * acc.x * 0.5f;
-    out->y = bk->body.pos.y + t * bk->body.vel.y + t * acc.y * 0.5f;
+    RR_racerSmoothAccel(&accel, racer);
+    out->x = bike->body.pos.x + t * bike->body.vel.x + t * accel.x * 0.5f;
+    out->y = bike->body.pos.y + t * bike->body.vel.y + t * accel.y * 0.5f;
 }
 
-void RR_racerPredictPoint(Racer *r, Vec3f *in, f32 t, Vec3f *out) {
-    Bike *bk = r->bike;
-    Vec2f acc;
+// The same for a point that moves with the bike.
+void RR_racerPredictPoint(Racer *racer, Vec3f *in, f32 t, Vec3f *out) {
+    Bike *bike = racer->bike;
+    Vec2f accel;
 
-    RR_racerSmoothAccel(&acc, r);
-    out->x = in->x + t * bk->body.vel.x + t * acc.x * 0.5f;
-    out->y = in->y + t * bk->body.vel.y + t * acc.y * 0.5f;
-    out->z = in->z + t * bk->body.vel.z + t * bk->body.accel.z;
+    RR_racerSmoothAccel(&accel, racer);
+    out->x = in->x + t * bike->body.vel.x + t * accel.x * 0.5f;
+    out->y = in->y + t * bike->body.vel.y + t * accel.y * 0.5f;
+    out->z = in->z + t * bike->body.vel.z + t * bike->body.accel.z;
 }
 
 // Speed along the bike's heading.
-f32 RR_racerForwardSpeed(Racer *r) {
-    Bike *bk = r->bike;
+f32 RR_racerForwardSpeed(Racer *racer) {
+    Bike *bike = racer->bike;
 
-    return RR_vec3Dot(&bk->forward_axis, &bk->body.vel);
+    return RR_vec3Dot(&bike->forward_axis, &bike->body.vel);
 }
 
 // How far a is ahead of b along the track.
@@ -220,6 +236,7 @@ f32 RR_racerGap(Racer *a, Racer *b) {
     return g_race_order[a->info->order].dist - g_race_order[b->info->order].dist;
 }
 
+// How far b is to the right of a.
 f32 RR_racerSideGap(Racer *a, Racer *b) {
     return b->status->offset - a->status->offset;
 }
@@ -229,55 +246,58 @@ f32 RR_vec2Along(Vec2f *a, Vec2f *b) {
     return (a->x * b->x + a->y * b->y) / RR_vec2Length(a);
 }
 
-// 1 after three checks in a row off the road and its shoulders with the smoothed speed below 11.18.
-s32 RR_cpuIsStuck(Racer *r) {
-    f32 y = r->status->offset;
+// 1 after three checks in a row off the road and its shoulders with the smoothed speed below 11.18 (25 mph).
+s32 RR_cpuIsStuck(Racer *racer) {
+    f32 offset = racer->status->offset;
 
-    if (r->cpu->left_shoulder < y && y < r->cpu->right_shoulder) {
+    if (racer->cpu->left_shoulder < offset && offset < racer->cpu->right_shoulder) {
         return 0;
     }
-    if (s_smooth_speed[r->id] < 11.17575f) {
-        s_stuck_checks[r->id]++;
+    if (s_smooth_speed[racer->id] < 11.17575f) {
+        s_stuck_checks[racer->id]++;
     } else {
-        s_stuck_checks[r->id] = 0;
+        s_stuck_checks[racer->id] = 0;
     }
-    if (s_stuck_checks[r->id] >= 3) {
-        s_stuck_checks[r->id] = 0;
+    if (s_stuck_checks[racer->id] >= 3) {
+        s_stuck_checks[racer->id] = 0;
         return 1;
     }
     return 0;
 }
 
-f32 RR_racerSmoothSpeed(Racer *r) {
-    return s_smooth_speed[r->id];
+// Nothing calls it.
+f32 RR_racerSmoothSpeed(Racer *racer) {
+    return s_smooth_speed[racer->id];
 }
 
-void RR_racerSmoothSpeedReset(Racer *r) {
-    s_smooth_speed[r->id] = 0.0f;
+void RR_racerSmoothSpeedReset(Racer *racer) {
+    s_smooth_speed[racer->id] = 0.0f;
 }
 
 // Smooths the speed over s_speed_smooth_time seconds.
-void RR_racerSmoothSpeedUpdate(Racer *r) {
-    f32 n = RR_clampF(s_speed_smooth_time * g_frame_rate, 1.0f, 10000.0f);
-    f32 s = RR_racerForwardSpeed(r);
+void RR_racerSmoothSpeedUpdate(Racer *racer) {
+    f32 frames = RR_clampF(s_speed_smooth_time * g_frame_rate, 1.0f, 10000.0f);
+    f32 speed = RR_racerForwardSpeed(racer);
 
-    s_smooth_speed[r->id] = (n - 1.0f) * s_smooth_speed[r->id] / n + s / n;
+    s_smooth_speed[racer->id] = (frames - 1.0f) * s_smooth_speed[racer->id] / frames + speed / frames;
 }
 
-void RR_racerSmoothAccel(Vec2f *out, Racer *r) {
-    RR_vec2Copy(&s_smooth_accel[r->id], out);
+void RR_racerSmoothAccel(Vec2f *out, Racer *racer) {
+    RR_vec2Copy(&s_smooth_accel[racer->id], out);
 }
 
-void RR_racerSmoothAccelReset(Racer *r) {
-    s_smooth_accel[r->id].x = 0.0f;
-    s_smooth_accel[r->id].y = 0.0f;
+void RR_racerSmoothAccelReset(Racer *racer) {
+    s_smooth_accel[racer->id].x = 0.0f;
+    s_smooth_accel[racer->id].y = 0.0f;
 }
 
 // Smooths the acceleration over s_accel_smooth_time seconds.
-void RR_racerSmoothAccelUpdate(Racer *r) {
-    f32 n = RR_clampF(s_accel_smooth_time * g_frame_rate, 1.0f, 10000.0f);
-    f32 m = n - 1.0f;
+void RR_racerSmoothAccelUpdate(Racer *racer) {
+    f32 frames = RR_clampF(s_accel_smooth_time * g_frame_rate, 1.0f, 10000.0f);
+    f32 old_weight = frames - 1.0f;
 
-    s_smooth_accel[r->id].x = m * s_smooth_accel[r->id].x / n + r->bike->body.accel.x / n;
-    s_smooth_accel[r->id].y = m * s_smooth_accel[r->id].y / n + r->bike->body.accel.y / n;
+    s_smooth_accel[racer->id].x = old_weight * s_smooth_accel[racer->id].x / frames
+        + racer->bike->body.accel.x / frames;
+    s_smooth_accel[racer->id].y = old_weight * s_smooth_accel[racer->id].y / frames
+        + racer->bike->body.accel.y / frames;
 }

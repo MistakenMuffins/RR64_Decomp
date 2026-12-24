@@ -16,12 +16,12 @@ s32 g_pause_player = 0;
 // Looks for a player pressing Start, or runs the pause menu. Returns whether the race is paused.
 u16 RR_pauseUpdate(void) {
     s32 i;
-    Racer *r = g_racers;
+    Racer *racers = g_racers;
 
     if (g_menu_up == 0) {
         RR_menuInputStartOnly();
-        for (i = 0; i < 4; i++) {
-            if (r[i].active != 0 && r[i].is_cpu == 0 && (g_menu_input[i] & MENU_INPUT_START)) {
+        for (i = 0; i < MAX_PLAYERS; i++) {
+            if (racers[i].active != 0 && racers[i].is_cpu == 0 && (g_menu_input[i] & MENU_INPUT_START)) {
                 RR_soundStopEffects(0);
                 RR_rumbleStopAll();
                 g_pause_player = i;
@@ -55,9 +55,11 @@ u16 RR_pauseUpdate(void) {
     return g_menu_up;
 }
 
+// Starts loading a single race; nothing calls it.
 void RR_raceLoadRequest(void) {
     RR_stateRequest(GAME_STATE_SINGLE_LOAD);
 }
 
+// Empty hook of GAME_STATE_RACE_SETUP.
 void RR_raceSetupPost(void) {
 }

@@ -5,11 +5,12 @@
 #include "common.h"
 #include "race/race.h"
 
+
 extern PlayerInfo g_player_info;
-extern u16 g_levels_unlocked[15];   // by level, then the extra race lists
+extern u16 g_levels_unlocked[LEVEL_COUNT];  // by LEVEL_ number, the arenas too
 extern char *g_consolation_prizes[];  // their names, index as in PlayerInfo.consolation_prizes
 
-void RR_playerInfoReset(PlayerInfo *p);
-void RR_levelUnlock(s32 n, u16 all);    // all: those below n too
+void RR_playerInfoReset(PlayerInfo *info);
+void RR_levelUnlock(s32 level, u16 all);    // all: those below it too
 
 #endif

@@ -5,8 +5,16 @@
 #include "common.h"
 #include "gfx/model.h"
 
+// Index in g_decal_models.
+enum {
+    DECAL_MODEL_BIKE_SHADOW = 1,
+    DECAL_MODEL_RIDER_SHADOW = 2,
+    DECAL_MODEL_FRONT_SKID = 3,         // the marks of the two wheels
+    DECAL_MODEL_REAR_SKID = 4
+};
+
 typedef struct Decal {
-    s32 type;               // 2: skid mark
+    s32 type;               // DECAL_TYPE_SKID_MARK
     Vec3f pos;
     Vec4f rot;
     Node *model;            // 0x20
@@ -25,8 +33,8 @@ extern Node *g_bike_shadows[];  // per racer
 extern Node *g_rider_shadows[];
 
 void RR_decalPoolInit(void);
-Decal *RR_decalAlloc(void);                 // takes one off the free list (NULL: none left)
-void RR_decalPush(Decal **list, Decal *p);  // puts p at the list's head
-void RR_decalRemove(Decal **p);             // unlinks *p and frees it
+Decal *RR_decalAlloc(void);                     // takes one off the free list (NULL: none left)
+void RR_decalPush(Decal **list, Decal *decal);  // puts it at the list's head
+void RR_decalRemove(Decal **decal_ptr);         // unlinks *decal_ptr and frees it
 
 #endif

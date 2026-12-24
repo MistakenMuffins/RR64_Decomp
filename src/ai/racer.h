@@ -17,23 +17,23 @@ typedef struct RacerStatus {
     s32 ever_bumped;        // the first three over the whole race
     s32 ever_attacked;
     s32 ever_hit;
-    u8 knockouts[14];       // per racer: times knocked out
+    u8 knockouts[MAX_RACERS]; // per racer: times knocked out
     u16 gang_attacked;      // the same with a bit per gang
     u16 gang_hit;
     u16 gang_knocked_out;
     u16 gang_ever_attacked;
     u16 gang_ever_hit;
-    u8 gang_knockouts[9];   // per gang: times one of them was knocked out
+    u8 gang_knockouts[GANG_COUNT]; // per gang: times one of them was knocked out
 } RacerStatus;
 
 // g_racer_profiles[] (0x10 bytes).
 typedef struct RacerProfile {
     char *name[2];
-    u8 type;                // 12 ends the table
-    u8 gang;                // 1 - 8 (Racer.gang)
-    u8 bike_kind;           // Bike.kind
+    u8 type;                // PROFILE_TYPE_...; PROFILE_TYPE_END ends the table
+    u8 gang;                // GANG_...
+    u8 bike_kind;           // BIKE_KIND_...
     u8 skin;                // the rider's looks, as Racer.skin
-    u8 weapon;              // Rider.weapon_selected
+    u8 weapon;              // WEAPON_...
     s8 drive_id;            // ids of the three styles
     s8 fight_id;
     s8 pace_id;
@@ -78,7 +78,7 @@ typedef struct FightStyle {
     f32 player_chance;      // factor if the target is a player
     f32 cpu_chance;         // or a computer rider
     f32 react_delay;        // after a bump or a blow: time to the next decision about that racer
-    f32 bumped_grudge;      // 6C - A0: added for what the target did to it before (RacerStatus)
+    f32 bumped_grudge;      // from here to gang_knockouts_grudge: added for what the target did before (RacerStatus)
     f32 attacked_grudge;
     f32 hit_grudge;
     f32 knocked_out_grudge;
@@ -118,9 +118,9 @@ typedef struct PaceStyle {
 
 // An attack to make (g_cpu_attacks[]).
 typedef struct AttackPick {
-    s32 move;               // in g_attack_moves[rider kind]
+    s32 move;               // ATTACK_MOVE_...
     u16 is_held;            // 1: hold the buttons down
-    u16 buttons;
+    u16 buttons;            // RACE_BUTTON_...
 } AttackPick;
 
 // s_cpu_states[] (0xBC bytes), one per racer.
@@ -135,8 +135,8 @@ typedef struct CpuState {
     Racer *main_target;
     Racer *near_target;
     AttackPick *next_attack; // NULL: pick one
-    f32 decide_time[14];    // per racer: when to decide about it again
-    u8 wants_hit[14];       // per racer
+    f32 decide_time[MAX_RACERS]; // per racer: when to decide about it again
+    u8 wants_hit[MAX_RACERS]; // per racer
     u8 pad6E[2];
     f32 target_time;        // when to look for targets again
     f32 unused_time_2;      // set with target_time, never read
@@ -170,15 +170,15 @@ extern DriveStyle g_drive_styles[];
 extern FightStyle g_fight_styles[];
 extern PaceStyle g_pace_styles[];
 
-void RR_racerRunControls(Racer *r);     // Racer.update of a racer that is driven
-void RR_cpuDrive(Racer *r);
-void RR_racerPredictPoint(Racer *r, Vec3f *in, f32 t, Vec3f *out);
-f32 RR_racerForwardSpeed(Racer *r);
+void RR_racerRunControls(Racer *racer);     // Racer.update of a computer rider after the finish
+void RR_cpuDrive(Racer *racer);
+void RR_racerPredictPoint(Racer *racer, Vec3f *in, f32 t, Vec3f *out);
+f32 RR_racerForwardSpeed(Racer *racer);
 f32 RR_racerGap(Racer *a, Racer *b);    // how far a is ahead of b along the track
-f32 RR_racerSideGap(Racer *a, Racer *b);
+f32 RR_racerSideGap(Racer *a, Racer *b); // how far b is to the right of a
 f32 RR_vec2Along(Vec2f *a, Vec2f *b);   // how much of b goes along a
-void RR_racerSmoothSpeedReset(Racer *r);
-void RR_racerSmoothSpeedUpdate(Racer *r);
-void RR_racerSmoothAccelReset(Racer *r);
+void RR_racerSmoothSpeedReset(Racer *racer);
+void RR_racerSmoothSpeedUpdate(Racer *racer);
+void RR_racerSmoothAccelReset(Racer *racer);
 
 #endif

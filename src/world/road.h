@@ -13,7 +13,7 @@ typedef struct DfSub {
     s16 depth;
     s16 height;
     u16 is_box;             // else an upright cylinder
-    u16 tag;                // 0xDEAD: a pickup, not solid
+    u16 tag;                // ROAD_OBJECT_TAG_PICKUP: not solid
 } DfSub;
 
 // The second list of a DfEnt.
@@ -41,7 +41,7 @@ typedef struct DfFile {
 
 // A vehicle on the road (0x360 bytes, from a pool: pool.c).
 typedef struct Traffic {
-    s32 kind;               // 4: the police car
+    s32 kind;               // TRAFFIC_KIND_...
     s32 number;             // counts up with each one spawned
     f32 offset;             // how far to the right of the middle of the road
     f32 dir;                // along the path (1: rides with the race, -1: comes the other way)
@@ -56,7 +56,7 @@ typedef struct Traffic {
     f32 height;
     f32 width;              // all of it, not half
     f32 length;             // all of it, not half
-    u32 drive_mode;         // 1 in its lane, 2 overtaking, 3 in the middle, 4 at the edge
+    u32 drive_mode;         // DRIVE_MODE_...
     s32 new_drive_mode;     // the same for the next frame
     Body body;
     Obj obj[2];             // 0x238: ground under the front and the back
@@ -85,21 +85,30 @@ typedef struct Obstacle {
     f32 dist;               // -1: free
 } Obstacle;
 
+// Prop.walk_kind. s_walk_speeds has two more, slower, which nothing uses.
+enum {
+    WALK_KIND_NONE = 0,
+    WALK_KIND_RUN = 1,
+    WALK_KIND_WALK = 2
+};
+
+#define TRAFFIC_MAX 20          // vehicles in g_traffic_order
+
 // An upright thing with a body that racers can hit (0x348 bytes, from a pool: pool.c).
 typedef struct Prop {
     s32 kind;               // always 0 (inferred)
     s32 number;             // counts up with each one spawned
     u16 can_be_hit;
     u8 padA[2];
-    s32 state;              // 1 standing, 2 knocked over, 3 walking, 4 in the air
+    s32 state;              // PROP_STATE_...
     s32 new_state;          // the same for the next frame
     s32 start_state;
     Body body;
-    f32 depth[2];           // how deep each end is in the ground (< 0: above it)
-    Obj obj[2];             // 0x214: ground under each end
+    f32 depth[2];           // how deep each end (as obj) is in the ground (< 0: above it)
+    Obj obj[2];             // 0x214: ground under each end: 0 the feet, 1 the head
     Vec3f home_pos;         // where it was put
     Vec3f road_dir;         // the road's direction there
-    s32 walk_kind;          // picks the animation of state 3 (1 or not)
+    s32 walk_kind;          // WALK_KIND_...: speed and animation of PROP_STATE_WALKING
     f32 walk_timer;
     f32 stand_timer;
     f32 anim_time;
@@ -129,10 +138,10 @@ extern s32 g_model_group_sizes[];       // by MODEL_GROUP_...: models in it
 
 void RR_roadObjectDefsLoad(void);   // road_object.c
 
-void RR_propInit(Prop *p, s32 number, s32 kind);
-void RR_propUpdate(Prop *p);        // moves a prop
-void RR_trafficInit(Traffic *v, s32 number, s32 kind);
-void RR_trafficUpdate(Traffic *v);  // moves a vehicle
-void RR_trafficPlaceAt(Traffic *v, Vec2f *pos, Vec2f *dir);  // puts it on the road at pos, driving along dir
+void RR_propInit(Prop *prop, s32 number, s32 kind);
+void RR_propUpdate(Prop *prop);         // moves a prop
+void RR_trafficInit(Traffic *car, s32 number, s32 kind);
+void RR_trafficUpdate(Traffic *car);  // moves a vehicle
+void RR_trafficPlaceAt(Traffic *car, Vec2f *pos, Vec2f *dir);  // puts it on the road at pos, driving along dir
 
 #endif

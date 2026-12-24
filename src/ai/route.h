@@ -26,10 +26,10 @@ extern s32 g_path_node_count;
 
 // Racers and vehicles by distance, and racers by score.
 extern TrackPos g_race_order[];
-extern ScorePos g_score_order[14];  // best first
+extern ScorePos g_score_order[MAX_RACERS];  // best first
 extern Traffic *g_traffic_order[];
 extern s32 g_traffic_count;
-extern s32 g_police_car_count;      // how many of them are police cars (kind 4)
+extern s32 g_police_car_count;      // how many of them are police cars
 
 // Things on the road.
 extern Obstacle *g_obstacles;
@@ -37,9 +37,9 @@ extern s32 g_pickup_count;  // things to pick up (RR_instAddPickup): how many ar
 extern s32 g_pickup_max;    // most of them on the road at once
 extern s32 g_pickup_extra;  // how many may be put up during the race
 
-void RR_routesInit(RouteList *p);
-f32 RR_routeLength(Route *r);
-void RR_routeTurnsBuild(Route *r);
+void RR_routesInit(RouteList *list);
+f32 RR_routeLength(Route *route);
+void RR_routeTurnsBuild(Route *route);
 void RR_pathNodesBuild(void);
 s32 RR_pathNodeNext(s32 node);
 s32 RR_pathNodePrev(s32 node);
@@ -52,14 +52,14 @@ f32 RR_racerInfoMove(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
 f32 RR_racerInfoAdvance(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
 f32 RR_racerInfoDist(RacerInfo *info);
 
-// Back on the road after a crash.
-s32 RR_racerPutBack(Racer *p, f32 dist, f32 range, u16 keep);
-f32 RR_racerPutBackDist(Racer *p);
+// Back on the road after a crash. range: least distance from where it was; keep: also past a racer ahead.
+s32 RR_racerPutBack(Racer *racer, f32 dist, f32 range, u16 keep);
+f32 RR_racerPutBackDist(Racer *racer);
 
 // The arrow that shows a racer the way.
-void RR_racerWayBack(Racer *p);
-void RR_racerWayAhead(Racer *p);
-s32 RR_racerArrow(s32 racer, f32 *r, f32 *g, f32 *b);
+void RR_racerWayBack(Racer *racer);
+void RR_racerWayAhead(Racer *racer);
+s32 RR_racerArrow(s32 racer_id, f32 *r, f32 *g, f32 *b);
 
 // What stands and lies on the road.
 void RR_obstaclesBuild(void);

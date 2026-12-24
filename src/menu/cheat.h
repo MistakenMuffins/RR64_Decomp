@@ -25,10 +25,12 @@ enum {
     CHEAT_COUNT = 15
 };
 
-extern u16 g_cheats[CHEAT_COUNT];           // 1: on
-extern u8 g_cheat_codes[CHEAT_COUNT][8];    // the codes, a bit a press
+#define CHEAT_CODE_LENGTH 8
 
-void RR_cheatInput(void);
-void RR_cheatCodeToText(u8 *code, u8 *text);
+extern u16 g_cheats[CHEAT_COUNT];           // 1: on
+extern u8 g_cheat_codes[CHEAT_COUNT][CHEAT_CODE_LENGTH];    // CHEAT_BUTTON_ numbers
+
+void RR_cheatInput(void);                       // each frame in the menus that take the codes
+void RR_cheatCodeToText(u8 *code, u8 *text);    // text: room for CHEAT_CODE_LENGTH + 1
 
 #endif

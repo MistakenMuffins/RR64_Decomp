@@ -1,11 +1,12 @@
 // Quadratic Bezier curves in 2D (0x80017050 - 0x80018018). A curve runs from a to b
-// with control point c.
+// with control point c. t is the place on it: 0 at a, 1 at b; u is 1 - t.
 #include "common.h"
 #include "ultra.h"
 #include "core/bezier2.h"
 #include "core/util.h"
 #include "core/vec.h"
 
+// The point of the curve at t.
 void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t) {
     f32 tt = t * t;
     f32 u = 1.0f - t;
@@ -17,10 +18,10 @@ void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t) {
 // Unit direction of the curve at t.
 void RR_bezier2Tangent(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t) {
     f32 u = 1.0f - t;
-    f32 k = 1.0f - (t + t);
+    f32 c_weight = 1.0f - (t + t);
 
-    out->x = 2.0f * (t * b->x - u * a->x + k * c->x);
-    out->y = 2.0f * (t * b->y - u * a->y + k * c->y);
+    out->x = 2.0f * (t * b->x - u * a->x + c_weight * c->x);
+    out->y = 2.0f * (t * b->y - u * a->y + c_weight * c->y);
     RR_vec2Normalize(out);
 }
 
@@ -40,153 +41,155 @@ void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t) {
 f32 RR_bezier2ExtremeT(Vec2f *a, Vec2f *b, Vec2f *c) {
     f32 ax = a->x;
     f32 dx = c->x - ax;
-    f32 fx = (b->x - ax) - (dx + dx);
+    f32 curve_x = (b->x - ax) - (dx + dx);
     f32 ay = a->y;
     f32 dy = c->y - ay;
-    f32 fy = (b->y - ay) - (dy + dy);
-    f32 len = fx * fx + fy * fy;
+    f32 curve_y = (b->y - ay) - (dy + dy);
+    f32 curve_sq = curve_x * curve_x + curve_y * curve_y;
 
-    if (len == 0.0f) {
+    if (curve_sq == 0.0f) {
         return 0.5f;
     }
-    return -(dy * fy + dx * fx) / len;
+    return -(dy * curve_y + dx * curve_x) / curve_sq;
 }
 
 // Radius of curvature at t (0 if the curve is nearly straight there).
 f32 RR_bezier2Radius(Vec2f *a, Vec2f *b, Vec2f *c, f32 t) {
     f32 ex = b->x - a->x;
     f32 dx = c->x - a->x;
-    f32 k = 1.0f - (t + t);
+    f32 c_weight = 1.0f - (t + t);
     f32 ey = b->y - a->y;
     f32 dy = c->y - a->y;
-    Vec2f v;
-    f32 len;
+    Vec2f velocity;
+    f32 speed;
     f32 cross;
-    f32 r;
+    f32 radius;
 
-    v.x = 2.0f * (t * ex + k * dx);
-    v.y = 2.0f * (t * ey + k * dy);
-    len = RR_vec2Length(&v);
-    len = len * len * len;
-    cross = 2.0f * v.x * (ey - 2.0f * dy) - 2.0f * v.y * (ex - 2.0f * dx);
-    r = 0.0f;
+    velocity.x = 2.0f * (t * ex + c_weight * dx);
+    velocity.y = 2.0f * (t * ey + c_weight * dy);
+    speed = RR_vec2Length(&velocity);
+    speed = speed * speed * speed;
+    cross = 2.0f * velocity.x * (ey - 2.0f * dy) - 2.0f * velocity.y * (ex - 2.0f * dx);
+    radius = 0.0f;
     if (fabsf(cross) > 0.001f) {
-        r = len / cross;
+        radius = speed / cross;
     }
-    return r;
+    return radius;
 }
 
 // Real roots of a x^2 + b x + c = 0. Returns how many (0, 1 or 2).
-s32 RR_solveQuadratic(f32 a, f32 b, f32 c, f32 *r1, f32 *r2) {
-    f32 d = b * b - a * 4.0f * c;
+s32 RR_solveQuadratic(f32 a, f32 b, f32 c, f32 *root1, f32 *root2) {
+    f32 discriminant = b * b - a * 4.0f * c;
 
     if (a == 0.0f) {
         if (b == 0.0f) {
             return 0;
         }
-        *r1 = -c / b;
+        *root1 = -c / b;
         return 1;
     }
-    if (d > 0.0f) {
+    if (discriminant > 0.0f) {
         a = 0.5f / a;
-        d = sqrtf(d);
-        *r1 = (-b + d) * a;
-        *r2 = (-b - d) * a;
+        discriminant = sqrtf(discriminant);
+        *root1 = (-b + discriminant) * a;
+        *root2 = (-b - discriminant) * a;
         return 2;
     }
-    if (d < 0.0f) {
+    if (discriminant < 0.0f) {
         return 0;
     }
-    *r1 = b * -0.5f / a;
+    *root1 = b * -0.5f / a;
     return 1;
 }
 
 // Where the curve crosses the line through p0 and p1: t on the curve, the point, and s along the line (0 at p0,
 // 1 at p1). Of two crossings it takes the one with the smaller |s|. Returns 0 if there is none.
+// The curve is put into the line's equation, solved for y (first half) or for x if the line is steeper (second half),
+// which gives a quadratic equation for t.
 s32 RR_bezier2CrossLine(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *s) {
     f32 dx = p1->x - p0->x;
     f32 dy = p1->y - p0->y;
-    f32 ix = 1.0f / dx;
-    f32 iy = 1.0f / dy;
-    f32 r1;
-    f32 r2;
-    f32 k;
+    f32 inv_dx = 1.0f / dx;
+    f32 inv_dy = 1.0f / dy;
+    f32 t1;
+    f32 t2;
+    f32 minus_slope;
     f32 u;
     f32 s1;
     f32 s2;
-    s32 n;
+    s32 count;
 
     if (fabsf(dx) > fabsf(dy)) {
-        k = -dy * ix;
-        n = RR_solveQuadratic(a->y + b->y - (c->y + c->y) + k * (a->x + b->x - (c->x + c->x)),
-                              2.0f * (c->y - a->y + k * (c->x - a->x)),
-                              a->y - p0->y + k * (a->x - p0->x), &r1, &r2);
-        if (n > 0) {
-            if (n >= 2) {
-                u = 1.0f - r1;
-                s1 = u * u * a->x + r1 * r1 * b->x + (r1 + r1) * u * c->x - p0->x;
-                s1 *= ix;
-                u = 1.0f - r2;
-                s2 = u * u * a->x + r2 * r2 * b->x + (r2 + r2) * u * c->x - p0->x;
-                s2 *= ix;
+        minus_slope = -dy * inv_dx;
+        count = RR_solveQuadratic(a->y + b->y - (c->y + c->y) + minus_slope * (a->x + b->x - (c->x + c->x)),
+                                  2.0f * (c->y - a->y + minus_slope * (c->x - a->x)),
+                                  a->y - p0->y + minus_slope * (a->x - p0->x), &t1, &t2);
+        if (count > 0) {
+            if (count >= 2) {
+                u = 1.0f - t1;
+                s1 = u * u * a->x + t1 * t1 * b->x + (t1 + t1) * u * c->x - p0->x;
+                s1 *= inv_dx;
+                u = 1.0f - t2;
+                s2 = u * u * a->x + t2 * t2 * b->x + (t2 + t2) * u * c->x - p0->x;
+                s2 *= inv_dx;
                 if (fabsf(s1) > fabsf(s2)) {
                     *s = s2;
-                    *t = r2;
+                    *t = t2;
                 } else if (fabsf(s2) > fabsf(s1)) {
                     *s = s1;
-                    *t = r1;
+                    *t = t1;
                 } else if (s1 > s2) {
                     *s = s1;
-                    *t = r1;
+                    *t = t1;
                 } else {
                     *s = s2;
-                    *t = r2;
+                    *t = t2;
                 }
                 RR_bezier2Point(a, b, c, out, *t);
                 return 1;
             }
-            u = 1.0f - r1;
-            s1 = u * u * a->x + r1 * r1 * b->x + (r1 + r1) * u * c->x - p0->x;
-            s1 *= ix;
+            u = 1.0f - t1;
+            s1 = u * u * a->x + t1 * t1 * b->x + (t1 + t1) * u * c->x - p0->x;
+            s1 *= inv_dx;
             *s = s1;
-            *t = r1;
+            *t = t1;
             RR_bezier2Point(a, b, c, out, *t);
             return 1;
         }
     } else if (fabsf(dy) > 0.001f) {
-        k = -dx * iy;
-        n = RR_solveQuadratic(a->x + b->x - (c->x + c->x) + k * (a->y + b->y - (c->y + c->y)),
-                              2.0f * (c->x - a->x + k * (c->y - a->y)),
-                              a->x - p0->x + k * (a->y - p0->y), &r1, &r2);
-        if (n > 0) {
-            if (n >= 2) {
-                u = 1.0f - r1;
-                s1 = u * u * a->y + r1 * r1 * b->y + (r1 + r1) * u * c->y - p0->y;
-                s1 *= iy;
-                u = 1.0f - r2;
-                s2 = u * u * a->y + r2 * r2 * b->y + (r2 + r2) * u * c->y - p0->y;
-                s2 *= iy;
+        minus_slope = -dx * inv_dy;
+        count = RR_solveQuadratic(a->x + b->x - (c->x + c->x) + minus_slope * (a->y + b->y - (c->y + c->y)),
+                                  2.0f * (c->x - a->x + minus_slope * (c->y - a->y)),
+                                  a->x - p0->x + minus_slope * (a->y - p0->y), &t1, &t2);
+        if (count > 0) {
+            if (count >= 2) {
+                u = 1.0f - t1;
+                s1 = u * u * a->y + t1 * t1 * b->y + (t1 + t1) * u * c->y - p0->y;
+                s1 *= inv_dy;
+                u = 1.0f - t2;
+                s2 = u * u * a->y + t2 * t2 * b->y + (t2 + t2) * u * c->y - p0->y;
+                s2 *= inv_dy;
                 if (fabsf(s1) > fabsf(s2)) {
                     *s = s2;
-                    *t = r2;
+                    *t = t2;
                 } else if (fabsf(s2) > fabsf(s1)) {
                     *s = s1;
-                    *t = r1;
+                    *t = t1;
                 } else if (s1 > s2) {
                     *s = s1;
-                    *t = r1;
+                    *t = t1;
                 } else {
                     *s = s2;
-                    *t = r2;
+                    *t = t2;
                 }
                 RR_bezier2Point(a, b, c, out, *t);
                 return 1;
             }
-            u = 1.0f - r1;
-            s1 = u * u * a->y + r1 * r1 * b->y + (r1 + r1) * u * c->y - p0->y;
-            s1 *= iy;
+            u = 1.0f - t1;
+            s1 = u * u * a->y + t1 * t1 * b->y + (t1 + t1) * u * c->y - p0->y;
+            s1 *= inv_dy;
             *s = s1;
-            *t = r1;
+            *t = t1;
             RR_bezier2Point(a, b, c, out, *t);
             return 1;
         }
@@ -199,97 +202,97 @@ s32 RR_bezier2CrossLine(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *
 s32 RR_bezier2CrossLineOnCurve(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *s) {
     f32 dx = p1->x - p0->x;
     f32 dy = p1->y - p0->y;
-    f32 ix = 1.0f / dx;
-    f32 iy = 1.0f / dy;
-    f32 r1;
-    f32 r2;
-    f32 k;
+    f32 inv_dx = 1.0f / dx;
+    f32 inv_dy = 1.0f / dy;
+    f32 t1;
+    f32 t2;
+    f32 minus_slope;
     f32 u;
     f32 s1;
     f32 s2;
-    f32 d1;
-    f32 d2;
-    s32 n;
+    f32 outside1;
+    f32 outside2;
+    s32 count;
 
     if (fabsf(dx) > fabsf(dy)) {
-        k = -dy * ix;
-        n = RR_solveQuadratic(a->y + b->y - (c->y + c->y) + k * (a->x + b->x - (c->x + c->x)),
-                              2.0f * (c->y - a->y + k * (c->x - a->x)),
-                              a->y - p0->y + k * (a->x - p0->x), &r1, &r2);
-        if (n > 0) {
-            if (n >= 2) {
-                d1 = RR_outsideRange(r1, 0.0f, 1.0f);
-                d2 = RR_outsideRange(r2, 0.0f, 1.0f);
-                u = 1.0f - r1;
-                s1 = u * u * a->x + r1 * r1 * b->x + (r1 + r1) * u * c->x - p0->x;
-                s1 *= ix;
-                u = 1.0f - r2;
-                s2 = u * u * a->x + r2 * r2 * b->x + (r2 + r2) * u * c->x - p0->x;
-                s2 *= ix;
-                if (d1 == 0.0f && d1 == d2) {
+        minus_slope = -dy * inv_dx;
+        count = RR_solveQuadratic(a->y + b->y - (c->y + c->y) + minus_slope * (a->x + b->x - (c->x + c->x)),
+                                  2.0f * (c->y - a->y + minus_slope * (c->x - a->x)),
+                                  a->y - p0->y + minus_slope * (a->x - p0->x), &t1, &t2);
+        if (count > 0) {
+            if (count >= 2) {
+                outside1 = RR_outsideRange(t1, 0.0f, 1.0f);
+                outside2 = RR_outsideRange(t2, 0.0f, 1.0f);
+                u = 1.0f - t1;
+                s1 = u * u * a->x + t1 * t1 * b->x + (t1 + t1) * u * c->x - p0->x;
+                s1 *= inv_dx;
+                u = 1.0f - t2;
+                s2 = u * u * a->x + t2 * t2 * b->x + (t2 + t2) * u * c->x - p0->x;
+                s2 *= inv_dx;
+                if (outside1 == 0.0f && outside1 == outside2) {
                     if (fabsf(s1) < fabsf(s2)) {
                         *s = s1;
-                        *t = r1;
+                        *t = t1;
                     } else {
                         *s = s2;
-                        *t = r2;
+                        *t = t2;
                     }
-                } else if (d1 <= d2) {
+                } else if (outside1 <= outside2) {
                     *s = s1;
-                    *t = r1;
+                    *t = t1;
                 } else {
                     *s = s2;
-                    *t = r2;
+                    *t = t2;
                 }
                 RR_bezier2Point(a, b, c, out, *t);
                 return 1;
             }
-            u = 1.0f - r1;
-            s1 = u * u * a->x + r1 * r1 * b->x + (r1 + r1) * u * c->x - p0->x;
-            s1 *= ix;
+            u = 1.0f - t1;
+            s1 = u * u * a->x + t1 * t1 * b->x + (t1 + t1) * u * c->x - p0->x;
+            s1 *= inv_dx;
             *s = s1;
-            *t = r1;
+            *t = t1;
             RR_bezier2Point(a, b, c, out, *t);
             return 1;
         }
     } else if (fabsf(dy) > 0.001f) {
-        k = -dx * iy;
-        n = RR_solveQuadratic(a->x + b->x - (c->x + c->x) + k * (a->y + b->y - (c->y + c->y)),
-                              2.0f * (c->x - a->x + k * (c->y - a->y)),
-                              a->x - p0->x + k * (a->y - p0->y), &r1, &r2);
-        if (n > 0) {
-            if (n >= 2) {
-                d1 = RR_outsideRange(r1, 0.0f, 1.0f);
-                d2 = RR_outsideRange(r2, 0.0f, 1.0f);
-                u = 1.0f - r1;
-                s1 = u * u * a->y + r1 * r1 * b->y + (r1 + r1) * u * c->y - p0->y;
-                s1 *= iy;
-                u = 1.0f - r2;
-                s2 = u * u * a->y + r2 * r2 * b->y + (r2 + r2) * u * c->y - p0->y;
-                s2 *= iy;
-                if (d1 == 0.0f && d1 == d2) {
+        minus_slope = -dx * inv_dy;
+        count = RR_solveQuadratic(a->x + b->x - (c->x + c->x) + minus_slope * (a->y + b->y - (c->y + c->y)),
+                                  2.0f * (c->x - a->x + minus_slope * (c->y - a->y)),
+                                  a->x - p0->x + minus_slope * (a->y - p0->y), &t1, &t2);
+        if (count > 0) {
+            if (count >= 2) {
+                outside1 = RR_outsideRange(t1, 0.0f, 1.0f);
+                outside2 = RR_outsideRange(t2, 0.0f, 1.0f);
+                u = 1.0f - t1;
+                s1 = u * u * a->y + t1 * t1 * b->y + (t1 + t1) * u * c->y - p0->y;
+                s1 *= inv_dy;
+                u = 1.0f - t2;
+                s2 = u * u * a->y + t2 * t2 * b->y + (t2 + t2) * u * c->y - p0->y;
+                s2 *= inv_dy;
+                if (outside1 == 0.0f && outside1 == outside2) {
                     if (fabsf(s1) < fabsf(s2)) {
                         *s = s1;
-                        *t = r1;
+                        *t = t1;
                     } else {
                         *s = s2;
-                        *t = r2;
+                        *t = t2;
                     }
-                } else if (d1 <= d2) {
+                } else if (outside1 <= outside2) {
                     *s = s1;
-                    *t = r1;
+                    *t = t1;
                 } else {
                     *s = s2;
-                    *t = r2;
+                    *t = t2;
                 }
                 RR_bezier2Point(a, b, c, out, *t);
                 return 1;
             }
-            u = 1.0f - r1;
-            s1 = u * u * a->y + r1 * r1 * b->y + (r1 + r1) * u * c->y - p0->y;
-            s1 *= iy;
+            u = 1.0f - t1;
+            s1 = u * u * a->y + t1 * t1 * b->y + (t1 + t1) * u * c->y - p0->y;
+            s1 *= inv_dy;
             *s = s1;
-            *t = r1;
+            *t = t1;
             RR_bezier2Point(a, b, c, out, *t);
             return 1;
         }
@@ -304,37 +307,37 @@ s32 RR_returnMinusOne(void) {
 
 // Length of the curve's control polygon cut once (a, mid of a-c, mid of c-b, b).
 f32 RR_bezier2LengthRough(Vec2f *a, Vec2f *b, Vec2f *c) {
-    Vec2f m[2];
+    Vec2f mid[2];
     f32 len;
 
-    m[0].x = (a->x + c->x) * 0.5f;
-    m[0].y = (a->y + c->y) * 0.5f;
-    m[1].x = (b->x + c->x) * 0.5f;
-    m[1].y = (b->y + c->y) * 0.5f;
+    mid[0].x = (a->x + c->x) * 0.5f;
+    mid[0].y = (a->y + c->y) * 0.5f;
+    mid[1].x = (b->x + c->x) * 0.5f;
+    mid[1].y = (b->y + c->y) * 0.5f;
     len = 0.0f;
-    len += RR_vec2Distance(a, &m[0]);
-    len += RR_vec2Distance(&m[0], &m[1]);
-    return len + RR_vec2Distance(&m[1], b);
+    len += RR_vec2Distance(a, &mid[0]);
+    len += RR_vec2Distance(&mid[0], &mid[1]);
+    return len + RR_vec2Distance(&mid[1], b);
 }
 
 // Rough distance from p to the curve, using the same polygon.
 f32 RR_bezier2DistanceRough(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *p) {
-    Vec2f m[2];
+    Vec2f mid[2];
     f32 best;
-    f32 d;
+    f32 dist;
 
-    m[0].x = (a->x + c->x) * 0.5f;
-    m[0].y = (a->y + c->y) * 0.5f;
-    m[1].x = (b->x + c->x) * 0.5f;
-    m[1].y = (b->y + c->y) * 0.5f;
-    best = RR_vec2SegmentDistance(a, &m[0], p);
-    d = RR_vec2SegmentDistance(&m[0], &m[1], p);
-    if (d < best) {
-        best = d;
+    mid[0].x = (a->x + c->x) * 0.5f;
+    mid[0].y = (a->y + c->y) * 0.5f;
+    mid[1].x = (b->x + c->x) * 0.5f;
+    mid[1].y = (b->y + c->y) * 0.5f;
+    best = RR_vec2SegmentDistance(a, &mid[0], p);
+    dist = RR_vec2SegmentDistance(&mid[0], &mid[1], p);
+    if (dist < best) {
+        best = dist;
     }
-    d = RR_vec2SegmentDistance(&m[1], b, p);
-    if (d < best) {
-        best = d;
+    dist = RR_vec2SegmentDistance(&mid[1], b, p);
+    if (dist < best) {
+        best = dist;
     }
     return best;
 }
@@ -343,15 +346,15 @@ f32 RR_bezier2DistanceRough(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *p) {
 f32 RR_bezier2Length(Vec2f *a, Vec2f *b, Vec2f *c) {
     Vec2f prev;
     Vec2f cur;
-    f32 len;
+    f32 length;
     s32 i;
 
     RR_vec2Copy(a, &prev);
-    len = 0.0f;
+    length = 0.0f;
     for (i = 1; i <= 1000; i++) {
         RR_bezier2Point(a, b, c, &cur, i * 0.001f);
-        len += RR_vec2Distance(&prev, &cur);
+        length += RR_vec2Distance(&prev, &cur);
         RR_vec2Copy(&cur, &prev);
     }
-    return len;
+    return length;
 }

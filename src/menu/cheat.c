@@ -15,7 +15,7 @@
 #define R CHEAT_BUTTON_R
 #define Z CHEAT_BUTTON_Z
 
-u8 g_cheat_codes[CHEAT_COUNT][8] = {
+u8 g_cheat_codes[CHEAT_COUNT][CHEAT_CODE_LENGTH] = {
     {C_UP, C_DOWN, C_LEFT, C_RIGHT, Z, R, L, R},                     // CHEAT_SHOW_POSITION
     {C_UP, C_UP, L, C_DOWN, Z, L, Z, C_UP},                          // CHEAT_ALL_LEVELS
     {R, C_RIGHT, Z, R, L, C_UP, C_LEFT, C_UP},                       // CHEAT_LEVEL_2
@@ -35,53 +35,56 @@ u8 g_cheat_codes[CHEAT_COUNT][8] = {
 
 u16 g_cheats[CHEAT_COUNT] = {0};
 
-// The last buttons, as code bits.
-static u8 s_cheat_buttons[8] = {
+// The last buttons, a ring.
+static u8 s_cheat_buttons[CHEAT_CODE_LENGTH] = {
     CHEAT_BUTTON_NONE, CHEAT_BUTTON_NONE, CHEAT_BUTTON_NONE, CHEAT_BUTTON_NONE,
     CHEAT_BUTTON_NONE, CHEAT_BUTTON_NONE, CHEAT_BUTTON_NONE, CHEAT_BUTTON_NONE,
 };
 static s32 s_cheat_button_count = 0;    // number of buttons so far
 
+// Takes the button just pressed (one of them, if several) and looks for a finished code.
 void RR_cheatInput(void) {
-    s32 i, j, k, n;
+    s32 cheat, start, press, slot;
     s32 same;
     s32 hit;
     u16 buttons;
-    u8 code;
+    u8 pressed;
 
     buttons = g_menu_buttons[0];
-    code = 0;
+    pressed = 0;
     if (buttons & CONTROLLER_BUTTON_C_RIGHT) {
-        code = CHEAT_BUTTON_C_RIGHT;
+        pressed = CHEAT_BUTTON_C_RIGHT;
     } else if (buttons & CONTROLLER_BUTTON_C_LEFT) {
-        code = CHEAT_BUTTON_C_LEFT;
+        pressed = CHEAT_BUTTON_C_LEFT;
     } else if (buttons & CONTROLLER_BUTTON_C_UP) {
-        code = CHEAT_BUTTON_C_UP;
+        pressed = CHEAT_BUTTON_C_UP;
     } else if (buttons & CONTROLLER_BUTTON_C_DOWN) {
-        code = CHEAT_BUTTON_C_DOWN;
+        pressed = CHEAT_BUTTON_C_DOWN;
     } else if (buttons & CONTROLLER_BUTTON_R) {
-        code = CHEAT_BUTTON_R;
+        pressed = CHEAT_BUTTON_R;
     } else if (buttons & CONTROLLER_BUTTON_L) {
-        code = CHEAT_BUTTON_L;
+        pressed = CHEAT_BUTTON_L;
     } else if (buttons & CONTROLLER_BUTTON_Z) {
-        code = CHEAT_BUTTON_Z;
+        pressed = CHEAT_BUTTON_Z;
     }
-    if (code != 0) {
-        s_cheat_buttons[s_cheat_button_count % 8] = code;
+    // Into the ring.
+    if (pressed != 0) {
+        s_cheat_buttons[s_cheat_button_count % CHEAT_CODE_LENGTH] = pressed;
         s_cheat_button_count++;
     }
-    for (i = 0; i < CHEAT_COUNT; i++) {
-        if (g_cheats[i] == 0) {
-            for (j = 0; j < 8; j++) {
-                // the codes may start anywhere in the ring
+    // Does the ring hold the code of a cheat that is still off?
+    for (cheat = 0; cheat < CHEAT_COUNT; cheat++) {
+        if (g_cheats[cheat] == 0) {
+            for (start = 0; start < CHEAT_CODE_LENGTH; start++) {
+                // the code may start anywhere in the ring
                 same = 1;
-                for (k = 0; k < 8; k++) {
-                    n = (j + k) % 8;
-                    hit = same && (s_cheat_buttons[n] & g_cheat_codes[i][k]);
+                for (press = 0; press < CHEAT_CODE_LENGTH; press++) {
+                    slot = (start + press) % CHEAT_CODE_LENGTH;
+                    hit = same && (s_cheat_buttons[slot] & g_cheat_codes[cheat][press]);
                     same = hit;
                 }
                 if (hit) {
-                    g_cheats[i] = hit;
+                    g_cheats[cheat] = hit;
                     s_cheat_button_count = 0;
                     s_cheat_buttons[7] = CHEAT_BUTTON_NONE;
                     s_cheat_buttons[6] = CHEAT_BUTTON_NONE;
@@ -99,35 +102,36 @@ void RR_cheatInput(void) {
     }
 }
 
+// Turns a code into the letters RR_buttonGlyphsDraw takes.
 void RR_cheatCodeToText(u8 *code, u8 *text) {
     s32 i;
 
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < CHEAT_CODE_LENGTH; i++) {
         switch (code[i]) {
-            case CHEAT_BUTTON_END:
-                text[i] = 0;
-                return;
-            case CHEAT_BUTTON_Z:
-                text[i] = 'Z';
-                break;
-            case CHEAT_BUTTON_L:
-                text[i] = 'L';
-                break;
-            case CHEAT_BUTTON_R:
-                text[i] = 'R';
-                break;
-            case CHEAT_BUTTON_C_UP:
-                text[i] = '^';
-                break;
-            case CHEAT_BUTTON_C_LEFT:
-                text[i] = '<';
-                break;
-            case CHEAT_BUTTON_C_RIGHT:
-                text[i] = '>';
-                break;
-            case CHEAT_BUTTON_C_DOWN:
-                text[i] = 'v';
-                break;
+        case CHEAT_BUTTON_END:
+            text[i] = 0;
+            return;
+        case CHEAT_BUTTON_Z:
+            text[i] = 'Z';
+            break;
+        case CHEAT_BUTTON_L:
+            text[i] = 'L';
+            break;
+        case CHEAT_BUTTON_R:
+            text[i] = 'R';
+            break;
+        case CHEAT_BUTTON_C_UP:
+            text[i] = '^';
+            break;
+        case CHEAT_BUTTON_C_LEFT:
+            text[i] = '<';
+            break;
+        case CHEAT_BUTTON_C_RIGHT:
+            text[i] = '>';
+            break;
+        case CHEAT_BUTTON_C_DOWN:
+            text[i] = 'v';
+            break;
         }
     }
     text[i] = 0;

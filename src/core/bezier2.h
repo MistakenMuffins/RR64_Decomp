@@ -19,6 +19,6 @@ s32 RR_bezier2CrossLine(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *
 s32 RR_bezier2CrossLineOnCurve(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *s);
 
 // The roots of a x^2 + b x + c = 0. Returns how many there are.
-s32 RR_solveQuadratic(f32 a, f32 b, f32 c, f32 *r1, f32 *r2);
+s32 RR_solveQuadratic(f32 a, f32 b, f32 c, f32 *root1, f32 *root2);
 
 #endif

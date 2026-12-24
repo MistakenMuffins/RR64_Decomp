@@ -21,19 +21,19 @@ extern u8 s_track_roads_rom;    // cartridge address of the road network (scalar
 
 // Loads the road network.
 void RR_trackRoadsLoad(void) {
-    TrackRoads *r;
+    TrackRoads *roads;
     s32 *count;             // stepped past each count: only matches that way
 
     if (g_track_roads == NULL) {
         RR_loadAlloc(&g_track_roads, HEAP_TEXTURES, 0x10400, (u32)&s_track_roads_rom);
     }
-    r = g_track_roads;
-    count = &r->end_count;
+    roads = g_track_roads;
+    count = &roads->end_count;
     s_road_end_count = *count++;
-    g_road_ends = r->ends;
-    count = &r->node_count;
+    g_road_ends = roads->ends;
+    count = &roads->node_count;
     s_road_node_count = *count++;
-    g_road_nodes = r->nodes;
+    g_road_nodes = roads->nodes;
 }
 
 // Frees the road network.
@@ -60,28 +60,27 @@ s32 RR_roadOfNode(s32 node) {
     return -1;
 }
 
-// The road node nearest to p (x, y and heading). dir: 1 if p heads along the road, -1 if against
+// The road node nearest to a place (x, y and in z the heading). dir: 1 if it heads along the road, -1 if against
 // it (then the node is the far end of the curve).
-s32 RR_roadNodeNearest(Vec3f *p, s32 *dir) {
-    Vec2f head;
-    Vec2f tan;
+s32 RR_roadNodeNearest(Vec3f *place, s32 *dir) {
+    Vec2f heading;
+    Vec2f tangent;
     s32 found = 0;
     s32 node = 1;
     s32 i;
-    f32 best = 0.0f;
-    f32 d;
+    f32 best_dist = 0.0f;
+    f32 dist;
 
-    head.x = __cosf(p->z);
-    head.y = __sinf(p->z);
+    heading.x = __cosf(place->z);
+    heading.y = __sinf(place->z);
     for (i = 1; i < s_road_node_count; i++) {
         if (g_road_nodes[i].type == PATH_NODE_POINT || g_road_nodes[i].type == PATH_NODE_ROAD_START) {
-            d = RR_bezier2DistanceRough(&g_road_nodes[i].pos, &g_road_nodes[i + 2].pos, &g_road_nodes[i + 1].pos,
-                                        (Vec2f *)p);
-            if (d < best || !found) {
-                best = d;
+            dist = RR_bezier2DistanceRough(NODE_CURVE(g_road_nodes, i), (Vec2f *)place);
+            if (dist < best_dist || !found) {
+                best_dist = dist;
                 found = 1;
-                RR_bezier2Tangent(&g_road_nodes[i].pos, &g_road_nodes[i + 2].pos, &g_road_nodes[i + 1].pos, &tan, 0.5f);
-                if (RR_vec2Dot(&tan, &head) < 0.0f) {
+                RR_bezier2Tangent(NODE_CURVE(g_road_nodes, i), &tangent, 0.5f);
+                if (RR_vec2Dot(&tangent, &heading) < 0.0f) {
                     *dir = -1;
                     node = i + 2;
                 } else {
@@ -94,19 +93,18 @@ s32 RR_roadNodeNearest(Vec3f *p, s32 *dir) {
     return node;
 }
 
-// t (0 - 1) where the line through p, square to its heading, crosses the road curve from node on
+// t (0 - 1) where the line through a place, square to its heading, crosses the road curve from node on
 // in direction dir.
-f32 RR_roadNodeT(Vec3f *p, s32 node, s32 dir) {
-    Vec2f q;
+f32 RR_roadNodeT(Vec3f *place, s32 node, s32 dir) {
+    Vec2f line_end;
     Vec2f out;
     f32 t;
     f32 dist;
 
-    q.x = __sinf(p->z);
-    q.y = -__cosf(p->z);
-    RR_vec2Add(&q, (Vec2f *)p, &q);
-    if (!RR_bezier2CrossLine(&g_road_nodes[node].pos, &g_road_nodes[node + dir * 2].pos, &g_road_nodes[node + dir].pos,
-                             &t, (Vec2f *)p, &q, &out, &dist)) {
+    line_end.x = __sinf(place->z);
+    line_end.y = -__cosf(place->z);
+    RR_vec2Add(&line_end, (Vec2f *)place, &line_end);
+    if (!RR_bezier2CrossLine(ROAD_CURVE(node, dir), &t, (Vec2f *)place, &line_end, &out, &dist)) {
         return 1.0f;
     }
     if (t > 1.0f) {
@@ -119,17 +117,16 @@ f32 RR_roadNodeT(Vec3f *p, s32 node, s32 dir) {
 }
 
 // The same for the race path's nodes.
-f32 RR_pathNodeT(Vec3f *p, s32 node) {
-    Vec2f q;
+f32 RR_pathNodeT(Vec3f *place, s32 node) {
+    Vec2f line_end;
     Vec2f out;
     f32 t;
     f32 dist;
 
-    q.x = __sinf(p->z);
-    q.y = -__cosf(p->z);
-    RR_vec2Add(&q, (Vec2f *)p, &q);
-    if (!RR_bezier2CrossLine(&g_path_nodes[node].pos, &g_path_nodes[node + 2].pos, &g_path_nodes[node + 1].pos, &t,
-                             (Vec2f *)p, &q, &out, &dist)) {
+    line_end.x = __sinf(place->z);
+    line_end.y = -__cosf(place->z);
+    RR_vec2Add(&line_end, (Vec2f *)place, &line_end);
+    if (!RR_bezier2CrossLine(NODE_CURVE(g_path_nodes, node), &t, (Vec2f *)place, &line_end, &out, &dist)) {
         return 1.0f;
     }
     if (t > 1.0f) {
@@ -141,92 +138,91 @@ f32 RR_pathNodeT(Vec3f *p, s32 node) {
     return t;
 }
 
-// 1 if v points along the road at a node, -1 if against it.
-s32 RR_roadDirAt(s32 node, Vec3f *v) {
-    Vec3f d;
-
-    PathNode *n = &g_road_nodes[node];
+// 1 if heading points along the road at a node, -1 if against it. Nothing calls it.
+// ROM quirk: at a control point road_dir is read without having been set.
+s32 RR_roadDirAt(s32 node, Vec3f *heading) {
+    Vec3f road_dir;
 
     if (g_road_nodes[node].type == PATH_NODE_POINT) {
-        d.x = g_road_nodes[node + 1].pos.x - g_road_nodes[node - 1].pos.x;
-        d.y = g_road_nodes[node + 1].pos.y - g_road_nodes[node - 1].pos.y;
-        d.z = 0.0f;
+        road_dir.x = g_road_nodes[node + 1].pos.x - g_road_nodes[node - 1].pos.x;
+        road_dir.y = g_road_nodes[node + 1].pos.y - g_road_nodes[node - 1].pos.y;
+        road_dir.z = 0.0f;
     } else if (g_road_nodes[node].type == PATH_NODE_ROAD_START) {
         return 1;
     } else if (g_road_nodes[node].type == PATH_NODE_ROAD_END) {
         return -1;
     }
-    if (RR_vec3Dot(&d, v) < 0.0f) {
+    if (RR_vec3Dot(&road_dir, heading) < 0.0f) {
         return -1;
     }
     return 1;
 }
 
-// The road to take at a junction: the first one the route still has to pass (from step n on), or
+// The road to take at a junction: the first one the route still has to pass (from step on), or
 // just the first.
-s32 RR_junctionNext(Route *r, s32 n, Junction *j) {
+s32 RR_junctionNext(Route *route, s32 step, Junction *junction) {
     s32 i;
 
-    for (; n < 24; n++) {
-        if (r->road[n] == ROUTE_ROAD_END) {
+    for (; step < ROUTE_ROAD_COUNT; step++) {
+        if (route->road[step] == ROUTE_ROAD_END) {
             break;
         }
-        for (i = 0; i < 4; i++) {
-            if (r->road[n] == j->road[i]) {
-                return r->road[n];
+        for (i = 0; i < JUNCTION_ROAD_COUNT; i++) {
+            if (route->road[step] == junction->road[i]) {
+                return route->road[step];
             }
         }
     }
-    return j->road[0];
+    return junction->road[0];
 }
 
 // The road to take at a junction when the route is ridden backwards, coming from road end `end`:
 // the other end of the road before it, or the road the route starts on.
-s32 RR_junctionNextReverse(Route *r, s32 end, Junction *j) {
+s32 RR_junctionNextReverse(Route *route, s32 end, Junction *junction) {
     s32 dir;
     s32 i;
     s32 road;
 
-    for (i = 1; i < 24; i++) {
-        if (r->road[i] == ROUTE_ROAD_END) {
+    for (i = 1; i < ROUTE_ROAD_COUNT; i++) {
+        if (route->road[i] == ROUTE_ROAD_END) {
             break;
         }
-        if (r->road[i] == end) {
-            road = r->road[i - 1];
+        if (route->road[i] == end) {
+            road = route->road[i - 1];
             if (road & 1) {
                 return road - 1;
             }
             return road + 1;
         }
     }
-    road = RR_roadOfNode(RR_roadNodeNearest(&r->start, &dir));
+    road = RR_roadOfNode(RR_roadNodeNearest(&route->start, &dir));
     if (dir > 0) {
         road++;
     }
-    for (i = 0; i < 4; i++) {
-        if (j->road[i] == road) {
+    for (i = 0; i < JUNCTION_ROAD_COUNT; i++) {
+        if (junction->road[i] == road) {
             return road;
         }
     }
-    return j->road[0];
+    return junction->road[0];
 }
 
 // Finds the path node nearest to a racer's rider again, from its last node on, and puts it in
 // RacerStatus.node. -1 if there is none within 80 or he faces the other way.
-s32 RR_racerFindNode(Racer *r) {
+s32 RR_racerFindNode(Racer *racer) {
     Vec3f pos;
-    Vec2f dir;
-    Vec2f off;
-    RacerStatus *status = r->status;
-    s32 start = r->info->node;
-    s32 near = -1;
+    Vec2f path_dir;
+    Vec2f offset;
+    RacerStatus *status = racer->status;
+    s32 start = racer->info->node;
+    s32 nearest = -1;
     s32 found = 0;
     s32 i;
     s32 end;
-    f32 best = 80.0f;
-    f32 d;
+    f32 best_dist = 80.0f;
+    f32 dist;
 
-    RR_vec3Copy(&r->rider->body.pos, &pos);
+    RR_vec3Copy(&racer->rider->body.pos, &pos);
     i = start;
     if (i < 2) {
         i = 2;
@@ -240,30 +236,29 @@ s32 RR_racerFindNode(Racer *r) {
         end = g_race.end;
     }
     for (; i <= end; i += 2) {
-        d = RR_bezier2DistanceRough(&g_path_nodes[i].pos, &g_path_nodes[i + 2].pos, &g_path_nodes[i + 1].pos,
-                                    (Vec2f *)&pos);
-        if (d < best) {
-            best = d;
-            near = i;
+        dist = RR_bezier2DistanceRough(NODE_CURVE(g_path_nodes, i), (Vec2f *)&pos);
+        if (dist < best_dist) {
+            best_dist = dist;
+            nearest = i;
             found = 1;
         }
     }
     if (found) {
-        dir.x = g_path_nodes[near + 1].pos.x - g_path_nodes[near - 1].pos.x;
-        dir.y = g_path_nodes[near + 1].pos.y - g_path_nodes[near - 1].pos.y;
-        off.x = pos.x - g_path_nodes[near].pos.x;
-        off.y = pos.y - g_path_nodes[near].pos.y;
-        if (RR_vec2Dot(&dir, &off) < 0.0f) {
-            near -= 2;
+        path_dir.x = g_path_nodes[nearest + 1].pos.x - g_path_nodes[nearest - 1].pos.x;
+        path_dir.y = g_path_nodes[nearest + 1].pos.y - g_path_nodes[nearest - 1].pos.y;
+        offset.x = pos.x - g_path_nodes[nearest].pos.x;
+        offset.y = pos.y - g_path_nodes[nearest].pos.y;
+        if (RR_vec2Dot(&path_dir, &offset) < 0.0f) {
+            nearest -= 2;
         }
-        if (near < start) {
-            near = start;
+        if (nearest < start) {
+            nearest = start;
         }
-        if (dir.x * r->rider->body.axis_x.x + dir.y * r->rider->body.axis_x.y < -0.15f) {
+        if (path_dir.x * racer->rider->body.axis_x.x + path_dir.y * racer->rider->body.axis_x.y < -0.15f) {
             return -1;
         }
-        status->node = near;
-        return near;
+        status->node = nearest;
+        return nearest;
     }
     return -1;
 }

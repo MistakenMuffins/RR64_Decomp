@@ -36,14 +36,15 @@
 #include "world/spawn.h"
 #include "world/world.h"
 
-u16 g_cells_load_skip[4] = {0, 0, 0, 0};
-u16 g_cells_load_ran[4] = {0, 0, 0, 0};
-static s32 s_countdown_sprites[3] = {UI_SPRITE_COUNTDOWN_3, UI_SPRITE_COUNTDOWN_2, UI_SPRITE_COUNTDOWN_1}; // by g_countdown
+u16 g_cells_load_skip[MAX_PLAYERS] = {0, 0, 0, 0};
+u16 g_cells_load_ran[MAX_PLAYERS] = {0, 0, 0, 0};
+// By g_countdown.
+static s32 s_countdown_sprites[3] = {UI_SPRITE_COUNTDOWN_3, UI_SPRITE_COUNTDOWN_2, UI_SPRITE_COUNTDOWN_1};
 u32 g_racer_count = 0;
 u32 g_cop_count = 0;
 u32 g_noncop_count = 11;
 u32 g_player_count = 0;
-s32 g_view_racer[4] = {0, 1, 2, 3};
+s32 g_view_racer[MAX_PLAYERS] = {0, 1, 2, 3};
 Event *g_time_events = NULL;
 static s32 s_unused_800A6590 = 1;
 u16 g_press_start_shown = 1;
@@ -60,26 +61,27 @@ static u16 s_shadows_on = 1;
 static u16 s_unused_800A65C0 = 0;
 u16 g_scene_ready = 0;
 u16 g_use_inst_lists = 1;
-static u16 s_racer_was_cpu[14] = {0};       // per racer: is_cpu of the last step
+static u16 s_racer_was_cpu[MAX_RACERS] = {0};       // per racer: is_cpu of the last step
 static u32 s_traffic_freed_frame = 0;       // frame a vehicle was last taken away
 static u32 s_prop_freed_frame = 0;          // and a prop
 
 // Clock hook of the states whose events run on the clock: does what is due.
 void RR_raceEventsRun(void) {
-    Event *e = g_time_events;
+    Event *events = g_time_events;
 
-    g_time_events = RR_eventsRun(g_state_time, e);
+    g_time_events = RR_eventsRun(g_state_time, events);
 }
 
 // Not hidden, until the next culling.
-#define SHOW_RACER(r)                                                                              \
-    {                                                                                              \
-        Inst *inst_ = (r).bike->inst;                                                              \
-        inst_->model->flags &= ~NODE_FLAG_HIDDEN;                                                  \
-        inst_ = (r).rider->inst;                                                                   \
-        inst_->model->flags &= ~NODE_FLAG_HIDDEN;                                                  \
+#define SHOW_RACER(r)                             \
+    {                                             \
+        Inst *inst_ = (r).bike->inst;             \
+        inst_->model->flags &= ~NODE_FLAG_HIDDEN; \
+        inst_ = (r).rider->inst;                  \
+        inst_->model->flags &= ~NODE_FLAG_HIDDEN; \
     }
 
+// Draws the skid marks that are near enough and takes away those whose time is up.
 #define DRAW_DECALS()                                                                                      \
     g_decal_drawn = g_decals;                                                                              \
     while (g_decal_drawn != NULL) {                                                                        \
@@ -103,20 +105,21 @@ void RR_raceEventsRun(void) {
         }                                                                                                  \
     }
 
-#define DRAW_INSTS()                                                                               \
-    if (g_screen_change_delay == 0) {                                                              \
-        if (g_use_inst_lists) {                                                                    \
-            RR_instDrawList(g_bike_insts, 0);                                                      \
-            RR_instDrawList(g_rider_insts, 0);                                                     \
-            RR_instDrawList(g_prop_insts, 0);                                                      \
-            RR_instDrawList(g_traffic_insts, 0);                                                   \
-        } else {                                                                                   \
-            RR_instListDraw(g_bike_insts);                                                         \
-            RR_instListDraw(g_rider_insts);                                                        \
-            RR_instListDraw(g_prop_insts);                                                         \
-            RR_instListDraw(g_traffic_insts);                                                      \
-        }                                                                                          \
-        RR_instListDraw(g_object_insts);                                                           \
+// Draws the racers, props and vehicles, then the signs and things to pick up.
+#define DRAW_INSTS()                             \
+    if (g_screen_change_delay == 0) {            \
+        if (g_use_inst_lists) {                  \
+            RR_instDrawList(g_bike_insts, 0);    \
+            RR_instDrawList(g_rider_insts, 0);   \
+            RR_instDrawList(g_prop_insts, 0);    \
+            RR_instDrawList(g_traffic_insts, 0); \
+        } else {                                 \
+            RR_instListDraw(g_bike_insts);       \
+            RR_instListDraw(g_rider_insts);      \
+            RR_instListDraw(g_prop_insts);       \
+            RR_instListDraw(g_traffic_insts);    \
+        }                                        \
+        RR_instListDraw(g_object_insts);         \
     }
 
 // Draws the race: the scene once per view (with one view it is set up in the update hook),
@@ -125,12 +128,13 @@ void RR_raceRender(void) {
     Racer *racers = g_racers;
     Vec3f pos;
     Decal *next;
-    Emitter *p;
+    Emitter *emitter;
     u32 view;
     u32 i;
 
     RR_viewSetLayout(g_split_screen);
     if (g_split_screen != SPLIT_SCREEN_1_VIEW) {
+        // Several views: each is set up, culled and posed on its own.
         for (view = 0; view < g_view_count; view++) {
             RR_cameraUpdateDirs(view);
             RR_viewSelect(view, 0, 0);
@@ -163,22 +167,25 @@ void RR_raceRender(void) {
             for (i = 0; i < g_racer_count; i++) {
                 SHOW_RACER(racers[i]);
             }
+            // Tag mode: an arrow over the racer who is "it", but not in his own view.
             for (i = 0; i < g_racer_count; i++) {
                 if (racers[i].info->is_it && i != view) {
                     if (RR_posToScene(&racers[i].rider->body.pos, &pos)) {
                         RR_spriteDraw(g_ui_sprites, UI_SPRITE_ARROW_DOWN, pos.x, pos.y, pos.z + 10.0f, 0, 0, 2.0f, 2.0f,
                                       0.75f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
                                       SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH | SPRITE_FLAG_SHRINK,
+                                      // this view's SCREEN_PART_: from TOP or TOP_LEFT on
                                       (u16)(view - 1) + (1 << g_split_screen));
                     }
                     break;
                 }
             }
-            for (p = g_emitters; p != NULL; p = p->next) {
-                RR_emitterDraw(p, view);
+            for (emitter = g_emitters; emitter != NULL; emitter = emitter->next) {
+                RR_emitterDraw(emitter, view);
             }
         }
     } else {
+        // One view.
         if (!g_scene_ready) {
             RR_cameraUpdateDirs(0);
             RR_viewSelect(0, 2, 0);
@@ -205,8 +212,8 @@ void RR_raceRender(void) {
             DRAW_DECALS();
         }
         DRAW_INSTS();
-        for (p = g_emitters; p != NULL; p = p->next) {
-            RR_emitterDraw(p, 0);
+        for (emitter = g_emitters; emitter != NULL; emitter = emitter->next) {
+            RR_emitterDraw(emitter, 0);
         }
         for (i = 0; i < g_racer_count; i++) {
             if (racers[i].info->is_it && i != 0) {
@@ -220,6 +227,7 @@ void RR_raceRender(void) {
         }
     }
     g_scene_ready = 0;
+    // What lies over the scene: HUD, countdown, queued sprites, boxes and texts.
     if (g_state == GAME_STATE_SINGLE_RACE || g_state == GAME_STATE_SINGLE_COUNTDOWN ||
         g_state == GAME_STATE_LEVEL_RACE || g_state == GAME_STATE_LEVEL_COUNTDOWN ||
         g_state == GAME_STATE_MULTI_RACE || g_state == GAME_STATE_MULTI_COUNTDOWN) {
@@ -244,16 +252,16 @@ void RR_raceUpdate(void) {
     s32 step;
     s32 steps = 1;
     u32 i;
-    u16 pressed;
+    u16 changed;
     u16 held;
     f32 throttle;
-    f32 brake;
+    f32 turn;
     Vec3f steer;
     Inst *inst;
     Inst *next;
     Inst *other;
-    Emitter *p;
-    Emitter *p_next;
+    Emitter *emitter;
+    Emitter *next_emitter;
     Racer *racers = g_racers;
 
     if (g_race_half_steps) {
@@ -264,6 +272,7 @@ void RR_raceUpdate(void) {
         if (g_paused) {
             continue;
         }
+        // Collisions and the forces that don't depend on the controls.
         RR_collideAll();
         for (i = 0; i < g_racer_count; i++) {
             if (racers[i].info->finished) {
@@ -278,6 +287,7 @@ void RR_raceUpdate(void) {
                 RR_riderGravityDrag(racers[i].rider);
             }
         }
+        // The racers' controls: a computer rider gives his in update, a player's come from the controller.
         for (i = 0; i < g_racer_count; i++) {
             if (racers[i].active) {
                 if (!racers[i].is_cpu && s_racer_was_cpu[i]) {
@@ -285,20 +295,21 @@ void RR_raceUpdate(void) {
                 }
                 racers[i].update(&racers[i]);
                 if (!racers[i].is_cpu) {
-                    pressed = 0;
+                    changed = 0;
                     held = 0;
-                    RR_racerPlayerControls(&racers[i], &pressed, &held, &throttle, &brake, &steer);
+                    RR_racerPlayerControls(&racers[i], &changed, &held, &throttle, &turn, &steer);
                     if (racers[i].filter_controls != NULL) {
-                        racers[i].filter_controls(&racers[i], &pressed, &held, &throttle, &brake, &steer);
+                        racers[i].filter_controls(&racers[i], &changed, &held, &throttle, &turn, &steer);
                     }
                     if (racers[i].rider->daze_timer != 0.0f) {
-                        RR_racerControlsRelease(&racers[i], &pressed, &held, &throttle, &brake, &steer);
+                        RR_racerControlsRelease(&racers[i], &changed, &held, &throttle, &turn, &steer);
                     }
-                    racers[i].apply_controls(&racers[i], pressed, held, throttle, brake, &steer);
+                    racers[i].apply_controls(&racers[i], changed, held, throttle, turn, &steer);
                 }
                 s_racer_was_cpu[i] = racers[i].is_cpu;
             }
         }
+        // Bikes and riders move.
         g_can_put_back = 1;
         for (i = 0; i < g_racer_count; i++) {
             if (racers[i].active) {
@@ -307,6 +318,7 @@ void RR_raceUpdate(void) {
                 RR_riderUpdate(racers[i].rider);
             }
         }
+        // Props. A display list that others share is handed on to one of them before its owner is freed.
         for (inst = g_prop_insts; inst != NULL; inst = next) {
             next = inst->next;
             RR_propUpdate(inst->owner.prop);
@@ -330,6 +342,7 @@ void RR_raceUpdate(void) {
                 }
             }
         }
+        // Vehicles, the same way; the last one of its model lets the model be forgotten.
         for (inst = g_traffic_insts; inst != NULL; inst = next) {
             next = inst->next;
             RR_trafficUpdate(inst->owner.traffic);
@@ -364,14 +377,15 @@ void RR_raceUpdate(void) {
                 }
             }
         }
-        for (p = g_emitters; p != NULL; p = p_next) {
-            p_next = p->next;
-            RR_emitterUpdate(p);
+        for (emitter = g_emitters; emitter != NULL; emitter = next_emitter) {
+            next_emitter = emitter->next;
+            RR_emitterUpdate(emitter);
         }
     }
     if (g_race_half_steps) {
         g_frame_dt += g_frame_dt;
     }
+    // With one view the scene is set up here, for RR_raceRender.
     g_tris_drawn = 0;
     for (i = 0; i < g_racer_count; i++) {
         if (racers[i].active) {
@@ -396,5 +410,6 @@ void RR_raceUpdate(void) {
     RR_propsAnimate();
 }
 
+// For the states that have nothing to do in a hook.
 void RR_stateNop(void) {
 }
