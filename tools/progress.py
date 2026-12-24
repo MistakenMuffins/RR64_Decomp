@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MAIN_VRAM = 0x7FFFF400          # main segment: vram = rom + this
 LIB_START = 0x800878B0          # libultra / libc from here on (sqrtf, gu*, os*)
+STUB = (0x80008630, 0x8000D0C0)  # SN Systems' debugger stub: not game code either
 LIB_NAME = re.compile(r"^(os|__|gu|al[A-Z]|_)")
 
 
@@ -61,6 +62,8 @@ def main():
             continue                      # entry stub etc.
         if vram >= LIB_START or (piece[2] != "c" and LIB_NAME.match(name)):   # our C counts whatever its name (__MusInt...)
             status, group = "lib", "library (libultra, libc)"
+        elif STUB[0] <= vram < STUB[1] and piece[2] == "asm":
+            status, group = "lib", "SN Systems' debugger stub"
         elif piece[2] == "c":
             status = "parked" if name in park else "matched"
             group = "n_audio" if "/n_audio/" in piece[3] else piece[3].split("/")[-1]   # physics/bike -> bike
@@ -86,8 +89,13 @@ def main():
     (ROOT / "docs" / "progress.html").write_text(html, encoding="utf-8", newline="\n")
     svg = make_svg(data, pct)
     (ROOT / "docs" / "progress.svg").write_text(svg, encoding="utf-8", newline="\n")
-    print(f"game code: {pct:.2f}% matched ({tot['matched']:#x} of {all_bytes:#x} bytes), "
+    print(f"game code: {percent(pct)} matched ({tot['matched']:#x} of {all_bytes:#x} bytes), "
           f"{cnt['matched']} of {sum(cnt.values())} functions; {cnt['parked']} parked")
+
+
+def percent(pct):
+    """Two decimals, rounded down, so that it only says 100% when nothing is missing."""
+    return "100%" if pct == 100 else f"{int(pct * 100) / 100:.2f}%"
 
 
 def squarify(vals, x, y, w, h):
@@ -133,10 +141,10 @@ def make_svg(data, pct):
            'font-family="system-ui, -apple-system, Segoe UI, sans-serif">',
            f'<rect width="{W}" height="{H}" fill="#0d1117"/>',
            f'<text x="12" y="26" fill="#e6edf3" font-size="18" font-weight="600">'
-           f'Road Rash 64 decomp: {pct:.2f}% of game code matched</text>',
+           f'Road Rash 64 decomp: {percent(pct)} of game code matched</text>',
            f'<text x="12" y="46" fill="#8b949e" font-size="12">{c["matched"]:,} of '
            f'{sum(c.values()):,} functions matched, {c["parked"]} parked · {data["date"]} · '
-           'green matched, amber parked, grey not started</text>']
+           'not included, kept as assembly: libultra and libc, SN Systems\' debugger stub</text>']
     bx = 12
     for k in ("matched", "parked"):
         bw = (W - 24) * b[k] / total
@@ -167,7 +175,7 @@ PAGE = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Road Rash 64 decomp progress</title>
 <style>
-  :root { --matched:#3fb950; --parked:#d29922; --asm:#30363d; --lib:#21262d; --bg:#0d1117; --fg:#e6edf3; --dim:#8b949e; }
+  :root { --matched:#3fb950; --parked:#d29922; --asm:#30363d; --lib:#30363d; --bg:#0d1117; --fg:#e6edf3; --dim:#8b949e; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui, sans-serif; }
   header { padding:16px 20px 8px; }
@@ -197,8 +205,8 @@ PAGE = r"""<!DOCTYPE html>
     <span style="--c:var(--matched)">matched C</span>
     <span style="--c:var(--parked)">parked (asm inside a C file)</span>
     <span style="--c:#484f58">not started (asm)</span>
-    <span style="--c:var(--lib)">library</span>
-    <label><input type="checkbox" id="showlib"> show library</label>
+    <span style="--c:var(--lib)">not game code (assembly)</span>
+    <label><input type="checkbox" id="showlib"> show it</label>
   </div>
 </header>
 <div id="map"></div>
@@ -207,10 +215,12 @@ PAGE = r"""<!DOCTYPE html>
 const D = /*DATA*/;
 const fmt = n => n.toLocaleString("en-US");
 const B = D.bytes, C = D.count, total = B.matched + B.parked + B.asm;
-document.getElementById("pct").textContent = (100 * B.matched / total).toFixed(2) + "%";
+document.getElementById("pct").textContent = B.matched === total ? "100%" :
+  (Math.floor(1e4 * B.matched / total) / 100).toFixed(2) + "%";
 document.getElementById("sub").textContent =
   `${fmt(C.matched)} of ${fmt(C.matched + C.parked + C.asm)} functions matched, ${C.parked} parked · ` +
-  `${fmt(B.matched)} of ${fmt(total)} bytes · updated ${D.date}`;
+  `${fmt(B.matched)} of ${fmt(total)} bytes · updated ${D.date} · ` +
+  "not included, kept as assembly: libultra and libc, SN Systems' debugger stub";
 document.getElementById("bar").innerHTML = ["matched", "parked"].map(k =>
   `<div class="${k}" style="width:${100 * B[k] / total}%"></div>`).join("");
 
@@ -243,7 +253,7 @@ function squarify(items, x, y, w, h) {
 }
 
 const map = document.getElementById("map"), tip = document.getElementById("tip");
-const label = { matched: "matched", parked: "parked", asm: "not started", lib: "library" };
+const label = { matched: "matched", parked: "parked", asm: "not started", lib: "not game code, kept as assembly" };
 function draw() {
   const lib = document.getElementById("showlib").checked;
   const groups = D.groups.filter(g => lib || g.f[0].t !== "lib")

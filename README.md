@@ -7,7 +7,7 @@ Using AI tools to help speed up the decoding and decomp'ing process while utiliz
 
 **No game code, assets or ROM are included.** You need your own copy of the game.
 
-[![Progress map: every function, sized by bytes, green matched, amber parked, grey not started](docs/progress.svg)](https://mistakenmuffins.github.io/RR64_Decomp/progress.html)
+[![Progress map: every function, sized by bytes, green matched](docs/progress.svg)](https://mistakenmuffins.github.io/RR64_Decomp/progress.html)
 
 Click the map for the interactive version (hover a square for the function). Rebuild both
 with `python -I tools/progress.py`.
@@ -18,10 +18,10 @@ with `python -I tools/progress.py`.
   [docs/compiler.md](docs/compiler.md)).
 - **Data in C:** the game's variables and tables have their values in the C files
   (see [docs/data.md](docs/data.md)).
-- **All of the game's code matches:** the game itself and its music and audio
+- **100% of the game's code matches:** the game itself and its music and audio
   libraries are C in `src/` that compiles to the retail ROM, byte for byte.
-- **98.97% of the code is C**, not counting Nintendo's N64 OS library (libultra),
-  which stays assembly. The other 1.03% is SN Systems' debugger stub.
+- **Not game code, kept as assembly:** Nintendo's N64 OS library with the C library
+  (libultra, libc) and SN Systems' debugger stub.
 - **Names:** every function, global variable, type and struct member of the game's code
   has a name, except about 60 variables that nothing uses (`s_unused_` and their address).
   Modes, states, weapons and flags are constants (`include/constants.h`), and graphics
