@@ -986,6 +986,7 @@ void RR_weaponBodySetup(Rider *rider, s32 weapon, s32 move) {
         body->params.spheres.r[2] = 0.175f;
         break;
     }
+    // It starts where the rider is, and moves with them.
     body->params.friction_kind = FRICTION_KIND_MACHINE;
     body->params.drag_scale = 0.0f;
     RR_vec3Copy(&rider->body.pos, &rider->attack.prev_pos);

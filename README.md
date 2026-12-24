@@ -26,7 +26,8 @@ with `python -I tools/progress.py`.
   has a name, except about 60 variables that nothing uses (`s_unused_` and their address).
   Modes, states, weapons and flags are constants (`include/constants.h`), and graphics
   commands have the names of Nintendo's `gbi.h` (`include/gfx.h`).
-- **Next:** readability: clearer local variables, comments, and the last plain numbers.
+- **Readable:** local variables, menus and tables have names, and functions a comment where
+  the name doesn't say it all. Bugs of the original game are kept and marked `ROM quirk:`.
 
 ## Setup
 
