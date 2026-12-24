@@ -56,7 +56,7 @@ extern s32 D_800A657C[];        // racer shown in each view
 extern u16 D_800A6594;
 extern f32 D_800A65F8;
 extern f32 D_800A65FC;          // share of police cars among the vehicles
-extern s32 D_800A6620[][2];     // weapon a player starts with, by speed class and kind of bike
+extern s32 D_800A6620[][2];     // weapon a player starts with, by speed class and Rider.kind
 extern s32 D_800A6660;          // vehicles set up so far
 extern s32 D_800A6668;          // and props
 extern f32 D_800A6670;          // seconds per line
@@ -67,7 +67,7 @@ extern s32 D_800A6694;          // racers side by side on the grid
 extern s32 D_800A7420[];        // races per level
 extern char D_800A74F0[][12];   // "Player 1" ...
 extern u16 D_800A7520[4];       // per controller: takes part
-extern u32 D_800BC9C0;          // Rider and Bike count
+extern u32 D_800BC9C0;          // Bike and Rider count
 extern RacerF0 D_800D5448[];
 extern RacerEC D_800D5678[];
 extern char D_800D7DB0[][40];   // place at the finish, by racer
@@ -105,22 +105,22 @@ f32 RR_randF(f32 max);
 s32 RR_strCopy(char *dst, char *src);
 void RR_instSetViewPos(Vec4f *pos);
 void RR_objInit(Obj *o);
-void RR_bikeInit(Bike *k, s32 model, s32 a2);
-void RR_bikeReset(Bike *k);
-void RR_bikeRiderGetOn(Rider *r, Bike *k);
-void RR_riderInit(Rider *r, s32 idx, s32 kind);
-void func_8003EBC0(Rider *r);
+void RR_riderInit(Rider *r, s32 model, s32 a2);
+void RR_riderReset(Rider *r);
+void RR_bikeRiderGetOn(Bike *k, Rider *r);
+void RR_bikeInit(Bike *k, s32 idx, s32 kind);
+void func_8003EBC0(Bike *k);
 void func_80040500(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
 void func_800405E4(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
 void RR_racerNoControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
 void func_8004090C(Racer *p, u16 pressed, u16 held, f32 throttle, f32 brake, Vec3f *steer);
-void func_80041090(Rider *r, Vec2f *pos, f32 yaw, f32 speed);
-Rider *func_8004621C(void);
-Bike *func_800462DC(void);
+void func_80041090(Bike *k, Vec2f *pos, f32 yaw, f32 speed);
+Bike *func_8004621C(void);
+Rider *func_800462DC(void);
 Prop *func_800463AC(void);
 Traffic *func_80046488(void);
-void func_8004674C(Rider *o, s32 arg1, u32 kind);
-void func_80046C24(Bike *o, s32 arg1, s32 a2, u32 kind);
+void func_8004674C(Bike *o, s32 arg1, u32 kind);
+void func_80046C24(Rider *o, s32 arg1, s32 a2, u32 kind);
 void func_800474CC(Prop *o, s32 arg1);
 void func_80047668(Traffic *o, s32 arg1);
 Link *RR_linkAlloc(void);
@@ -177,9 +177,9 @@ s32 RR_racerPlaceRoadside(Racer *r, f32 dist) {
     Vec2f out;
     s32 node;
     f32 t;
-    Bike *k = r->bike;
-    RacerF0 *f0 = r->unkF0;
     Rider *rd = r->rider;
+    RacerF0 *f0 = r->unkF0;
+    Bike *bk = r->bike;
     RacerEC *ec = r->unkEC;
     RacerInfo *info = r->info;
     PathNode *a;
@@ -187,7 +187,7 @@ s32 RR_racerPlaceRoadside(Racer *r, f32 dist) {
     PathNode *c;
     f32 w;
 
-    RR_bikeReset(k);
+    RR_riderReset(rd);
     func_80068C70(info);
     func_80067070(dist, D_800A6544, info, &node, &t);
     func_800674C4(D_800A6544, info, node, t);
@@ -207,16 +207,16 @@ s32 RR_racerPlaceRoadside(Racer *r, f32 dist) {
     w = D_800A6544[node].unk5 * 0.15f + 0.5f;
     pos.x -= w * norm.x;
     pos.y -= w * norm.y;
-    func_8003EBC0(rd);
-    func_80041090(rd, &pos, RR_angleWrap(RR_angleWrap(RR_atan2Fast(tan.y, tan.x)) + 0.17453292f), 0.0f);
-    RR_bikeRiderGetOn(rd, k);
+    func_8003EBC0(bk);
+    func_80041090(bk, &pos, RR_angleWrap(RR_angleWrap(RR_atan2Fast(tan.y, tan.x)) + 0.17453292f), 0.0f);
+    RR_bikeRiderGetOn(bk, rd);
     if (r->unk26) {
         func_80051428(r);
     }
     func_80051268(r);
     ec->unk0 = info->unk0;
     f0->seg = func_8004F650(r, info->unk0);
-    RR_pathCross(r, (Vec2f *)&rd->body.pos, &f0->seg, &f0->dist, &f0->t, &out, &f0->dir);
+    RR_pathCross(r, (Vec2f *)&bk->body.pos, &f0->seg, &f0->dist, &f0->t, &out, &f0->dir);
     return 1;
 }
 
@@ -328,10 +328,10 @@ void RR_copSpawn(f32 dist) {
 
     for (i = 0; i < D_800A656C; i++) {
         if (D_800D8570[i].unk20 == 7 &&
-            (!D_800D8570[i].unk24 || (D_800D8570[i].rider->unk7F6 && D_800D8570[i].rider->unk4CC > 5.0f))) {
+            (!D_800D8570[i].unk24 || (D_800D8570[i].bike->unk7F6 && D_800D8570[i].bike->unk4CC > 5.0f))) {
             if (RR_racerPlaceRoadside(&D_800D8570[i], dist)) {
                 D_800D8570[i].unk10C = func_800405E4;
-                D_800D8570[i].rider->unk81C = 1;
+                D_800D8570[i].bike->unk81C = 1;
                 D_800D8570[i].unk24 = 1;
             }
             return;
@@ -600,8 +600,8 @@ void func_8006CB8C(void) {
             D_800D8570[i].unk108 = func_8004EB6C;
             D_800D8570[i].unk10C = RR_cpuReadControls;
         }
-        D_800D8570[i].rider = func_8004621C();
-        D_800D8570[i].bike = func_800462DC();
+        D_800D8570[i].bike = func_8004621C();
+        D_800D8570[i].rider = func_800462DC();
         D_800D8570[i].info = &D_800D7810[i];
         D_800D8570[i].unkF0 = &D_800D5448[i];
         D_800D8570[i].unkEC = &D_800D5678[i];
@@ -628,8 +628,8 @@ void func_8006CB8C(void) {
         D_800D8570[i].unk0 = i;
         D_800D8570[i].port = -1;
         D_800D8570[i].unk24 = 0;
-        D_800D8570[i].rider = NULL;
         D_800D8570[i].bike = NULL;
+        D_800D8570[i].rider = NULL;
     }
 }
 
@@ -738,54 +738,54 @@ void func_8006CF60(void) {
         back = D_800D7620.perps;
     }
     for (i = 0; i < D_800A656C; i++) {
-        RR_riderInit(D_800D8570[i].rider, i, D_800D8570[i].unkF4->unkA);
-        RR_bikeInit(D_800D8570[i].bike, i, D_800D8570[i].unkF4->unkB);
-        func_8004674C(D_800D8570[i].rider, i, D_800D8570[i].unkF4->unkA);
-        func_80046C24(D_800D8570[i].bike, i, D_800D8570[i].unkF4->unkB, D_800D8570[i].unkF4->unkA);
+        RR_bikeInit(D_800D8570[i].bike, i, D_800D8570[i].unkF4->unkA);
+        RR_riderInit(D_800D8570[i].rider, i, D_800D8570[i].unkF4->unkB);
+        func_8004674C(D_800D8570[i].bike, i, D_800D8570[i].unkF4->unkA);
+        func_80046C24(D_800D8570[i].rider, i, D_800D8570[i].unkF4->unkB, D_800D8570[i].unkF4->unkA);
         if (D_800D8570[i].unk26) {
-            D_800D8570[i].bike->unk5B0 = D_800D8570[i].unkF4->unkC;
-            D_800D8570[i].rider->unk838[D_800D8570[i].bike->unk5B0] = 1;
-            D_800D8570[i].rider->unk4FC *= 1.5f;
-            D_800D8570[i].rider->unk4F8 *= 1.5f;
+            D_800D8570[i].rider->unk5B0 = D_800D8570[i].unkF4->unkC;
+            D_800D8570[i].bike->unk838[D_800D8570[i].rider->unk5B0] = 1;
+            D_800D8570[i].bike->unk4FC *= 1.5f;
+            D_800D8570[i].bike->unk4F8 *= 1.5f;
         } else {
             if (D_800A6578 >= 2) {
-                D_800D8570[i].bike->unk30C *= 1.0f;
-                D_800D8570[i].rider->unk4FC *= 2.0f;
-                D_800D8570[i].rider->unk4F8 *= 2.0f;
+                D_800D8570[i].rider->unk30C *= 1.0f;
+                D_800D8570[i].bike->unk4FC *= 2.0f;
+                D_800D8570[i].bike->unk4F8 *= 2.0f;
             }
             if (g_state == 24) {
                 if (D_800A77C8[CHEAT_9]) {
                     for (j = 0; j < 15; j++) {
-                        D_800D8570[i].rider->unk838[j] = RR_minI(1, D_800D6A40.unk54[j]);
+                        D_800D8570[i].bike->unk838[j] = RR_minI(1, D_800D6A40.unk54[j]);
                     }
-                    D_800D8570[i].bike->unk5B0 = 2;
+                    D_800D8570[i].rider->unk5B0 = 2;
                 } else {
                     for (j = 0; j < 15; j++) {
-                        D_800D8570[i].rider->unk838[j] = D_800D6A40.unk54[j];
+                        D_800D8570[i].bike->unk838[j] = D_800D6A40.unk54[j];
                     }
-                    if (D_800D8570[i].rider->unk838[D_800D6A40.unk24] > 0) {
-                        D_800D8570[i].bike->unk5B0 = D_800D6A40.unk24;
+                    if (D_800D8570[i].bike->unk838[D_800D6A40.unk24] > 0) {
+                        D_800D8570[i].rider->unk5B0 = D_800D6A40.unk24;
                     } else {
-                        D_800D8570[i].bike->unk5B0 = 1;
+                        D_800D8570[i].rider->unk5B0 = 1;
                     }
                 }
             } else if (D_800A77C8[CHEAT_9]) {
                 for (j = 0; j < 15; j++) {
-                    D_800D8570[i].rider->unk838[j] = 1;
+                    D_800D8570[i].bike->unk838[j] = 1;
                 }
-                D_800D8570[i].bike->unk5B0 = 2;
+                D_800D8570[i].rider->unk5B0 = 2;
             } else if (D_800D8520.mode == 7) {
-                D_800D8570[i].rider->unk838[6] = 1;
-                D_800D8570[i].bike->unk5B0 = 6;
+                D_800D8570[i].bike->unk838[6] = 1;
+                D_800D8570[i].rider->unk5B0 = 6;
             } else if (D_800D8520.mode == 6) {
-                D_800D8570[i].rider->unk838[8] = 1;
-                D_800D8570[i].bike->unk5B0 = 8;
+                D_800D8570[i].bike->unk838[8] = 1;
+                D_800D8570[i].rider->unk5B0 = 8;
             } else {
-                D_800D8570[i].rider->unk838[D_800A6620[D_800A6418][D_800D8570[i].bike->kind]] = 1;
-                D_800D8570[i].bike->unk5B0 = D_800A6620[D_800A6418][D_800D8570[i].bike->kind];
+                D_800D8570[i].bike->unk838[D_800A6620[D_800A6418][D_800D8570[i].rider->kind]] = 1;
+                D_800D8570[i].rider->unk5B0 = D_800A6620[D_800A6418][D_800D8570[i].rider->kind];
             }
         }
-        RR_bikeReset(D_800D8570[i].bike);
+        RR_riderReset(D_800D8570[i].rider);
         if (D_800D8570[i].unk24) {
             if (i >= 5) {
                 place.x = (front / 3) * -7.0f;
@@ -806,8 +806,8 @@ void func_8006CF60(void) {
         }
         RR_vec2Rotate(&place, &place, start.z);
         RR_vec2Add((Vec2f *)&start, &place, &pos);
-        func_80041090(D_800D8570[i].rider, &pos, start.z, 0.0f);
-        RR_bikeRiderGetOn(D_800D8570[i].rider, D_800D8570[i].bike);
+        func_80041090(D_800D8570[i].bike, &pos, start.z, 0.0f);
+        RR_bikeRiderGetOn(D_800D8570[i].bike, D_800D8570[i].rider);
         if (D_800D8570[i].unk26) {
             func_800512C8(&D_800D8570[i], &start);
         } else {
@@ -819,11 +819,11 @@ void func_8006CF60(void) {
             eye.z = RR_angleWrap(start.z + PI);
             RR_eulerToQuat(&eye, &D_800A5198[D_800D8570[i].unk8]);
             look.x = 0.0f;
-            look.y = D_800D8570[i].rider->unk4AC + look.x;
+            look.y = D_800D8570[i].bike->unk4AC + look.x;
             look.z = start.z;
             RR_eulerToQuat(&look, &D_800A51D8[D_800D8570[i].unk8]);
         }
-        D_800D8570[i].rider->unk81C = 1;
+        D_800D8570[i].bike->unk81C = 1;
     }
     EVENTS_RESET();
     ADD_EVENT(D_800A658C, 0.01f, 1, &D_800A6600, i = 0);
@@ -837,9 +837,9 @@ void func_8006CF60(void) {
 void RR_raceKeepWeapons(void) {
     s32 i;
 
-    D_800D6A40.unk24 = D_800D8570[0].bike->unk5B0;
+    D_800D6A40.unk24 = D_800D8570[0].rider->unk5B0;
     for (i = 0; i < 15; i++) {
-        D_800D6A40.unk54[i] = D_800D8570[0].rider->unk838[i];
+        D_800D6A40.unk54[i] = D_800D8570[0].bike->unk838[i];
     }
 }
 
@@ -880,7 +880,7 @@ void RR_raceStart(void) {
     D_800A6600 = 3;
     for (i = 0; i < D_800A656C; i++) {
         D_800D8570[i].unk10C = NULL;
-        D_800D8570[i].rider->unk81C = 0;
+        D_800D8570[i].bike->unk81C = 0;
     }
     if (D_800A4FC0 >= 0) {
         D_800A4FA0[0] = D_800A4FC4[D_800A4FC0];
@@ -1069,10 +1069,10 @@ void RR_raceTick(void) {
     for (i = 0; i < D_800A656C; i++) {
         if (!(racers[i].info->unk4C || racers[i].info->unk4E) && racers[i].unk24) {
             RR_vec3Scale(&D_800A4FB0, &D_800A4FB0, D_800A4FBC);
-            RR_vec3Add(&D_800A4FB0, &racers[i].rider->body.pos, &D_800A4FB0);
+            RR_vec3Add(&D_800A4FB0, &racers[i].bike->body.pos, &D_800A4FB0);
             D_800A4FBC += 1.0f;
             if (racers[i].info->unk48) {
-                RR_vec3Add(&D_800A4FB0, &racers[i].rider->body.pos, &D_800A4FB0);
+                RR_vec3Add(&D_800A4FB0, &racers[i].bike->body.pos, &D_800A4FB0);
                 D_800A4FBC += 1.0f;
             }
             RR_vec3Scale(&D_800A4FB0, &D_800A4FB0, 1.0f / D_800A4FBC);
@@ -1185,14 +1185,14 @@ void RR_raceTick(void) {
 
                 info->unk50 = 1;
                 info->unk48 = 0;
-                if (order[i].unk0->rider->unk7F6 && place < 3) {
+                if (order[i].unk0->bike->unk7F6 && place < 3) {
                     func_80063B50(&order[i].unk0->events, 44, order[i].unk0->name, place);
                 }
                 if (order[i].unk0->unk8 >= 0) {
                     D_800A4FA0[order[i].unk0->unk8] = 4;
                 }
                 order[i].unk0->unk10C = func_80040558;
-                order[i].unk0->rider->unk81C = 1;
+                order[i].unk0->bike->unk81C = 1;
                 if (order[i].unk0->unk26) {
                     order[i].unk0->unk108 = func_8004EAD0;
                 } else {
@@ -1283,7 +1283,7 @@ void RR_raceTick(void) {
         }
     }
     if (D_800A77C8[CHEAT_0] && D_800A6578 < 3) {
-        sprintf(str, "%ld %ld", (s32)racers[0].rider->body.pos.x, (s32)racers[0].rider->body.pos.y);
+        sprintf(str, "%ld %ld", (s32)racers[0].bike->body.pos.x, (s32)racers[0].bike->body.pos.y);
         RR_textDrawEx(str, g_screen_width >> 1, 40.0f, 240, 40, 40, 220, 0, 0, 0, 0, 0, 0, 0, 1.0f);
     }
 }

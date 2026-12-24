@@ -1,6 +1,6 @@
 // Racer controls and prediction helpers (0x8004EAD0 - 0x8004F640): func_8004EAD0 runs a
 // racer's two control hooks (read the controls, then apply them); the rest are small helpers
-// on per-racer tables indexed by Racer.unk0: a smoothed speed along the rider's heading
+// on per-racer tables indexed by Racer.unk0: a smoothed speed along the bike's heading
 // (D_800D4940), a smoothed 2D acceleration (D_800D4978), predicted positions after t seconds,
 // and track-distance differences between two racers. func_8004EB6C is the computer riders' driving.
 #include "common.h"
@@ -17,7 +17,7 @@ extern Vec2f D_800D4978[];
 extern f32 D_800A21B0;
 extern f32 D_800A21B4;
 
-void RR_riderSoundsUpdate(Rider *r);
+void RR_bikeSoundsUpdate(Bike *k);
 void RR_vec2Copy(Vec2f *src, Vec2f *dst);
 f32 RR_vec2Length(Vec2f *v);
 f32 RR_clampF(f32 x, f32 min, f32 max);
@@ -26,7 +26,7 @@ f32 func_8004F2D0(Racer *r);
 void func_80012A30(Vec3f *src, Vec2f *dst);
 f32 RR_bezier2Radius(Vec2f *a, Vec2f *b, Vec2f *c, f32 t);
 f32 RR_randF(f32 max);
-void func_8003F0E8(Rider *r);
+void func_8003F0E8(Bike *k);
 void func_800404BC(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
 void func_8004F174(Racer *r, Vec2f *out, f32 t);
 s32 func_8004F398(Racer *r);
@@ -52,7 +52,7 @@ void func_8004EAD0(Racer *r) {
 
     a = b = 0;
     c = d = 0.0f;
-    RR_riderSoundsUpdate(r->rider);
+    RR_bikeSoundsUpdate(r->bike);
     RR_vec3Zero(&v);
     if (r->unk10C != NULL) {
         r->unk10C(r, &a, &b, &c, &d, &v);
@@ -77,8 +77,8 @@ void func_8004EB6C(Racer *r) {
     f32 t2;
     f32 throttle;
     f32 brake;
-    Rider *rd = r->rider;
     Bike *bk = r->bike;
+    Rider *rd = r->rider;
     RacerF8 *g = r->unkF8;
     RacerF0 *f = r->unkF0;
     Racer104 *q = r->unk104;
@@ -93,16 +93,16 @@ void func_8004EB6C(Racer *r) {
     f32 b;
     f32 lean;
 
-    RR_riderSoundsUpdate(rd);
+    RR_bikeSoundsUpdate(bk);
     func_8004F494(r);
     func_8004F588(r);
     if (g_clock > q->unk8C) {
         q->unk8 = RR_cpuRandOffset(r);
         q->unk8C = g_clock + 15.0f + RR_randF(10.0f);
     }
-    if ((g_state_frames & 0x3F) == r->unk0 * 2 && r->rider->unk7F6 == 0 && func_8004F398(r)) {
+    if ((g_state_frames & 0x3F) == r->unk0 * 2 && r->bike->unk7F6 == 0 && func_8004F398(r)) {
         func_80063B7C(r);
-        func_8003F0E8(rd);
+        func_8003F0E8(bk);
     }
     if (0.0f <= f->unk0) {
         if (g_state_frames % 28 != r->unk0 * 2) {
@@ -111,8 +111,8 @@ void func_8004EB6C(Racer *r) {
         seg = RR_racerFindNode(r);
         if (seg != -1) {
             idx = seg;
-            func_80012A30(&rd->unkDC, &f->dir);
-            if (!RR_pathCross(r, (Vec2f *)&bk->body.pos, &idx, &f->dist, &f->t, &out, &f->dir)) {
+            func_80012A30(&bk->unkDC, &f->dir);
+            if (!RR_pathCross(r, (Vec2f *)&rd->body.pos, &idx, &f->dist, &f->t, &out, &f->dir)) {
                 return;
             }
             if (!func_80052038(r)) {
@@ -123,7 +123,7 @@ void func_8004EB6C(Racer *r) {
         }
     } else {
         idx = f->seg;
-        if (!RR_pathCross(r, (Vec2f *)&bk->body.pos, &idx, &dist, &t, &out, &f->dir) || !func_80052038(r)) {
+        if (!RR_pathCross(r, (Vec2f *)&rd->body.pos, &idx, &dist, &t, &out, &f->dir) || !func_80052038(r)) {
             func_80050F64(r);
             return;
         }
@@ -145,19 +145,19 @@ void func_8004EB6C(Racer *r) {
     b = g->unk8;
     x = RR_clampF(a - q->unk94, -b, b);
     if (radius != 0.0f) {
-        force = rd->body.params.mass * rd->body.speed * rd->body.speed / radius;
+        force = bk->body.params.mass * bk->body.speed * bk->body.speed / radius;
     } else {
         force = 0.0f;
     }
     force *= 1.2f;
     k = q->unk0;
-    lean = func_8009C830((force - (-k * -x - 2.0f * sqrtf(k * rd->body.params.mass) * (rd->body.vel.x * f->dir.x + rd->body.vel.y * f->dir.y)))
-        / (rd->body.params.mass * (rd->unk9C * 0.95f + 0.05f) * D_8009F260.unk0[0]));
-    a = rd->unk4A4;
-    b = rd->unk4A8;
+    lean = func_8009C830((force - (-k * -x - 2.0f * sqrtf(k * bk->body.params.mass) * (bk->body.vel.x * f->dir.x + bk->body.vel.y * f->dir.y)))
+        / (bk->body.params.mass * (bk->unk9C * 0.95f + 0.05f) * D_8009F260.unk0[0]));
+    a = bk->unk4A4;
+    b = bk->unk4A8;
     lean = RR_clampF(lean, -a + b, a + b);
-    if ((rd->point[1].unk20 == 3 || g->unk20 * rd->point[1].unk10 < rd->unk4B0)
-        && (rd->point[0].unk20 == 3 || g->unk1C * rd->point[0].unk10 < rd->unk4B0)) {
+    if ((bk->wheel[1].unk20 == 3 || g->unk20 * bk->wheel[1].unk10 < bk->unk4B0)
+        && (bk->wheel[0].unk20 == 3 || g->unk1C * bk->wheel[0].unk10 < bk->unk4B0)) {
         q->unk9C += g_frame_dt;
         if (lean < 0.0f) {
             lean = RR_clampF(lean + q->unk9C, -3.1415927f, 0.0f);
@@ -187,37 +187,37 @@ void func_8004EB6C(Racer *r) {
     if (r->unk10C != NULL) {
         r->unk10C(r, &pressed, &held, &throttle, &brake, &steer);
     }
-    if (r->bike->unk5C4 != 0.0f) {
+    if (r->rider->unk5C4 != 0.0f) {
         func_800404BC(r, &pressed, &held, &throttle, &brake, &steer);
     }
     r->unk110(r, pressed, held, throttle, brake, &steer);
 }
 
-// Where the rider will be after t seconds (x and y), with the smoothed acceleration.
+// Where the bike will be after t seconds (x and y), with the smoothed acceleration.
 void func_8004F174(Racer *r, Vec2f *out, f32 t) {
-    Rider *rd = r->rider;
+    Bike *bk = r->bike;
     Vec2f acc;
 
     func_8004F52C(&acc, r);
-    out->x = rd->body.pos.x + t * rd->body.vel.x + t * acc.x * 0.5f;
-    out->y = rd->body.pos.y + t * rd->body.vel.y + t * acc.y * 0.5f;
+    out->x = bk->body.pos.x + t * bk->body.vel.x + t * acc.x * 0.5f;
+    out->y = bk->body.pos.y + t * bk->body.vel.y + t * acc.y * 0.5f;
 }
 
 void func_8004F20C(Racer *r, Vec3f *in, f32 t, Vec3f *out) {
-    Rider *rd = r->rider;
+    Bike *bk = r->bike;
     Vec2f acc;
 
     func_8004F52C(&acc, r);
-    out->x = in->x + t * rd->body.vel.x + t * acc.x * 0.5f;
-    out->y = in->y + t * rd->body.vel.y + t * acc.y * 0.5f;
-    out->z = in->z + t * rd->body.vel.z + t * rd->body.accel.z;
+    out->x = in->x + t * bk->body.vel.x + t * acc.x * 0.5f;
+    out->y = in->y + t * bk->body.vel.y + t * acc.y * 0.5f;
+    out->z = in->z + t * bk->body.vel.z + t * bk->body.accel.z;
 }
 
-// Speed along the rider's heading.
+// Speed along the bike's heading.
 f32 func_8004F2D0(Racer *r) {
-    Rider *rd = r->rider;
+    Bike *bk = r->bike;
 
-    return RR_vec3Dot(&rd->unkB8, &rd->body.vel);
+    return RR_vec3Dot(&bk->unkB8, &bk->body.vel);
 }
 
 // How far a is ahead of b along the track.
@@ -283,6 +283,6 @@ void func_8004F588(Racer *r) {
     f32 n = RR_clampF(D_800A21B4 * g_frame_rate, 1.0f, 10000.0f);
     f32 m = n - 1.0f;
 
-    D_800D4978[r->unk0].x = m * D_800D4978[r->unk0].x / n + r->rider->body.accel.x / n;
-    D_800D4978[r->unk0].y = m * D_800D4978[r->unk0].y / n + r->rider->body.accel.y / n;
+    D_800D4978[r->unk0].x = m * D_800D4978[r->unk0].x / n + r->bike->body.accel.x / n;
+    D_800D4978[r->unk0].y = m * D_800D4978[r->unk0].y / n + r->bike->body.accel.y / n;
 }

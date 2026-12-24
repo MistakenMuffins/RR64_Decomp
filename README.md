@@ -16,12 +16,12 @@ with `python -I tools/progress.py`.
 
 - **Compiler found:** egcs 1.1.0 + SN Systems' `asn64` (see
   [docs/compiler.md](docs/compiler.md)).
-- **All-assembly build matches:** splat splits the ROM, and `make` rebuilds
-  a ROM identical to the retail game.
-- **C is wired in:** `src/*.c` builds with the original toolchain, and the
-  ROM still matches. First matched function: `func_80012890` in
-  `src/code_13490.c`.
-- **Next:** match more functions.
+- **All of the game's code matches:** the game itself and its music and audio
+  libraries are C in `src/` that compiles to the retail ROM, byte for byte.
+- **98.97% of the code is C**, not counting Nintendo's N64 OS library (libultra),
+  which stays assembly. The other 1.03% is SN Systems' debugger stub.
+- **Next:** names. Many functions, variables and struct members still go by
+  their address or offset (`func_80012890`, `unk4F8`).
 
 ## Setup
 

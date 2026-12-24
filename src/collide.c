@@ -32,7 +32,7 @@ f32 RR_bodyPairImpulse(Body *a, Body *b, struct Hit *h);
 void func_80012A30(Vec3f *src, Vec2f *dst);
 f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
 f32 RR_vec2Length(Vec2f *v);
-s32 RR_bikeEvent(Bike *k, s32 event);
+s32 RR_riderEvent(Rider *r, s32 event);
 void func_80063B50(RacerEvents *e, s32 event, char *name, s32 kind);
 
 f32 RR_circlePointSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, f32 rc);
@@ -48,8 +48,8 @@ void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out) {
     RR_vec3Sub(a, &t, out);
 }
 
-s32 func_80048A1C(Rider *r) {
-    if (0.0f < r->unk4C8 || r->unk100 == 9 || r->unk100 == 8 || r->unk818 != 0) {
+s32 func_80048A1C(Bike *k) {
+    if (0.0f < k->unk4C8 || k->unk100 == 9 || k->unk100 == 8 || k->unk818 != 0) {
         return 1;
     }
     return 0;
@@ -378,8 +378,8 @@ f32 func_800499E0(Body *a, Prop *p) {
     return max;
 }
 
-f32 func_80049D80(Rider *rd, Prop *p) {
-    Body *a = &rd->body;
+f32 func_80049D80(Bike *bk, Prop *p) {
+    Body *a = &bk->body;
     Body *pb = &p->body;
     s32 *n = &a->params.spheres.count;
     SphereSet *prev = &a->prev;
@@ -404,7 +404,7 @@ f32 func_80049D80(Rider *rd, Prop *p) {
     r = pb->params.unk4;
     hgt = p->unk324;
     for (i = 0; i < *n; i++) {
-        if (rd->unk818 != 0) {
+        if (bk->unk818 != 0) {
             continue;
         }
         func_80012A30(&a->prev.p[i], &pa);
@@ -438,7 +438,7 @@ f32 func_80049D80(Rider *rd, Prop *p) {
             hp->pos.x = qb.x + hp->normal.x * r;
             hp->pos.y = qb.y + hp->normal.y * r;
             hp->pos.z = qa.z;
-            if (func_80048A1C(rd)) {
+            if (func_80048A1C(bk)) {
                 imp = RR_vec3Dot(&pb->vel_next, &hp->normal) - RR_vec3Dot(&a->vel_next, &hp->normal);
                 imp /= 1.0f / a->params.mass + 1.0f / pb->params.mass;
                 imp += 2.0f;
@@ -450,12 +450,12 @@ f32 func_80049D80(Rider *rd, Prop *p) {
                 RR_vec3AddMaxLength(&a->impulse, &iv, &a->impulse);
                 RR_vec3Scale(&hp->normal, &iv, -imp);
                 RR_vec3AddMaxLength(&pb->impulse, &iv, &pb->impulse);
-                rd->unk818 = 1;
-                rd->unk578[1] = 1;
+                bk->unk818 = 1;
+                bk->unk578[1] = 1;
                 if (p->unkC == 1 || p->unkC == 3) {
-                    rd->unk588 = p->body.pos.z + p->unk324 * 0.5f;
+                    bk->unk588 = p->body.pos.z + p->unk324 * 0.5f;
                 } else {
-                    rd->unk588 = p->body.pos.z + p->body.params.spheres.r[0];
+                    bk->unk588 = p->body.pos.z + p->body.params.spheres.r[0];
                 }
             } else {
                 imp = RR_bodyPairImpulse(a, pb, hp);
@@ -553,8 +553,8 @@ f32 func_8004A378(Body *a, Vec3f *p, f32 r, f32 hgt, f32 k) {
     return max;
 }
 
-f32 func_8004A6E8(Rider *rd, Vec3f *p, f32 r, f32 hgt, f32 k) {
-    Body *b = &rd->body;
+f32 func_8004A6E8(Bike *bk, Vec3f *p, f32 r, f32 hgt, f32 k) {
+    Body *b = &bk->body;
     Body *c = b;
     s32 *n = &b->params.spheres.count;
     SphereSet *prev = &c->prev;
@@ -611,11 +611,11 @@ f32 func_8004A6E8(Rider *rd, Vec3f *p, f32 r, f32 hgt, f32 k) {
                 hp->pos.x = p->x + hp->normal.x * r;
                 hp->pos.y = p->y + hp->normal.y * r;
                 hp->pos.z = q.z;
-                if (p->z + hgt < b->pos.z + D_800A2174 && func_80048A1C(rd)) {
-                    if (rd->unk818 != 0) {
+                if (p->z + hgt < b->pos.z + D_800A2174 && func_80048A1C(bk)) {
+                    if (bk->unk818 != 0) {
                         continue;
                     }
-                    imp = -RR_vec3Dot(&rd->body.vel, &hp->normal);
+                    imp = -RR_vec3Dot(&bk->body.vel, &hp->normal);
                     if (imp < zero) {
                         imp = zero;
                     }
@@ -626,10 +626,10 @@ f32 func_8004A6E8(Rider *rd, Vec3f *p, f32 r, f32 hgt, f32 k) {
                     RR_vec3Normalize(&hp->normal);
                     RR_vec3Scale(&hp->normal, &iv, imp);
                     RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
-                    rd->unk818 = 1;
+                    bk->unk818 = 1;
                 } else {
-                    if (i == 0 && func_800784B4(rd->inst)) {
-                        func_80078588(&hp->pos, &b->vel, &hp->normal, rd->racer->unk26);
+                    if (i == 0 && func_800784B4(bk->inst)) {
+                        func_80078588(&hp->pos, &b->vel, &hp->normal, bk->racer->unk26);
                     }
                     imp = RR_bodyImpulse(b, hp, k + 0.02f);
                 }
@@ -642,18 +642,18 @@ f32 func_8004A6E8(Rider *rd, Vec3f *p, f32 r, f32 hgt, f32 k) {
     return max;
 }
 
-s32 func_8004AB98(Bike *k, Vec3f *p, f32 r, f32 h, s32 event) {
+s32 func_8004AB98(Rider *rd, Vec3f *p, f32 r, f32 h, s32 event) {
     Vec2f pp, pk, st;
     Vec3f q;
     f32 d, t;
     s32 i;
-    Body *c = &k->body;
-    s32 *n = &k->body.params.spheres.count;
+    Body *c = &rd->body;
+    s32 *n = &rd->body.params.spheres.count;
     SphereSet *cur = &c->cur;
 
-    func_80012A30(&k->body.pos, &pk);
+    func_80012A30(&rd->body.pos, &pk);
     func_80012A30(p, &pp);
-    func_80012A30(&k->body.step, &st);
+    func_80012A30(&rd->body.step, &st);
     d = RR_vec2Distance(&pk, &pp);
     if (r + c->params.unk8 + RR_vec2Length(&st) < d) {
         return 0;
@@ -676,7 +676,7 @@ s32 func_8004AB98(Bike *k, Vec3f *p, f32 r, f32 h, s32 event) {
         }
         if (0.0f <= t && t < 1.0f) {
             p->z += 4.0f;
-            return RR_bikeEvent(k, event);
+            return RR_riderEvent(rd, event);
         }
     }
     p->z += 4.0f;
@@ -871,11 +871,11 @@ f32 func_8004B2E4(Body *a, Vec3f *v0, Vec3f *v1, f32 hgt) {
     return max;
 }
 
-// The rider's version of func_8004B2E4, over five spheres: the body, the two contact points and two
-// along the body's x axis. Spheres 1 and 2 see the wall 0.25 lower. A loose rider coming over the top
-// is thrown up and over once (unk818), noting the top's height (unk578, unk584 - unk594).
-f32 func_8004B758(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt) {
-    Body *b = &rd->body;
+// The bike's version of func_8004B2E4, over five spheres: the body, the two wheels and two
+// along the body's x axis. Spheres 1 and 2 see the wall 0.25 lower. A bike in the air or
+// on its rear wheel (func_80048A1C) that comes over the top is thrown up and over once (unk818), noting the top's height (unk578, unk584 - unk594).
+f32 func_8004B758(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt) {
+    Body *b = &bk->body;
     Hit h;
     Hit *hp = &h;
     Vec3f prev[5];
@@ -895,36 +895,36 @@ f32 func_8004B758(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt) {
     RR_vec3Sub(v1, v0, &dir);
     RR_vec3Cross(&up, &dir, &nrm);
     RR_vec3Normalize(&nrm);
-    RR_vec3Sub(&rd->body.pos, v0, &w);
+    RR_vec3Sub(&bk->body.pos, v0, &w);
     t = RR_vec3Dot(&w, &nrm);
     if (t < 0.0f) {
         s = -1.0f;
     }
-    if (b->params.unk8 < t * s && b->params.unk8 < (t + RR_vec3Dot(&rd->body.step, &nrm)) * s) {
+    if (b->params.unk8 < t * s && b->params.unk8 < (t + RR_vec3Dot(&bk->body.step, &nrm)) * s) {
         return max;
     }
     RR_vec3Copy(&b->pos, &prev[0]);
     RR_vec3Copy(&b->pos_next, &cur[0]);
     radii[0] = b->params.unk4;
-    RR_vec3Copy(&rd->point[0].unk40, &prev[1]);
-    RR_vec3Copy(&rd->point[0].unk4C, &cur[1]);
-    radii[1] = rd->point[0].unk8;
-    RR_vec3Copy(&rd->point[1].unk40, &prev[2]);
-    RR_vec3Copy(&rd->point[1].unk4C, &cur[2]);
-    radii[2] = rd->point[1].unk8;
-    prev[3].x = rd->params.unk30 * 0.5f * b->axis_x.x + rd->params.unk20 * b->axis_z.x;
-    prev[3].y = rd->params.unk30 * 0.5f * b->axis_x.y + rd->params.unk20 * b->axis_z.y;
-    prev[3].z = rd->params.unk30 * 0.5f * b->axis_x.z + rd->params.unk20 * b->axis_z.z;
+    RR_vec3Copy(&bk->wheel[0].unk40, &prev[1]);
+    RR_vec3Copy(&bk->wheel[0].unk4C, &cur[1]);
+    radii[1] = bk->wheel[0].unk8;
+    RR_vec3Copy(&bk->wheel[1].unk40, &prev[2]);
+    RR_vec3Copy(&bk->wheel[1].unk4C, &cur[2]);
+    radii[2] = bk->wheel[1].unk8;
+    prev[3].x = bk->params.unk30 * 0.5f * b->axis_x.x + bk->params.unk20 * b->axis_z.x;
+    prev[3].y = bk->params.unk30 * 0.5f * b->axis_x.y + bk->params.unk20 * b->axis_z.y;
+    prev[3].z = bk->params.unk30 * 0.5f * b->axis_x.z + bk->params.unk20 * b->axis_z.z;
     RR_vec3Add(&prev[3], &b->pos, &prev[3]);
-    RR_vec3Copy(&rd->unk524, &cur[3]);
-    radii[3] = rd->params.unk28;
-    x = rd->params.unk30 * -0.5f;
-    prev[4].x = x * b->axis_x.x + rd->params.unk24 * b->axis_z.x;
-    prev[4].y = x * b->axis_x.y + rd->params.unk24 * b->axis_z.y;
-    prev[4].z = x * b->axis_x.z + rd->params.unk24 * b->axis_z.z;
+    RR_vec3Copy(&bk->unk524, &cur[3]);
+    radii[3] = bk->params.unk28;
+    x = bk->params.unk30 * -0.5f;
+    prev[4].x = x * b->axis_x.x + bk->params.unk24 * b->axis_z.x;
+    prev[4].y = x * b->axis_x.y + bk->params.unk24 * b->axis_z.y;
+    prev[4].z = x * b->axis_x.z + bk->params.unk24 * b->axis_z.z;
     RR_vec3Add(&prev[4], &b->pos, &prev[4]);
-    RR_vec3Copy(&rd->unk530, &cur[4]);
-    radii[4] = rd->params.unk2C;
+    RR_vec3Copy(&bk->unk530, &cur[4]);
+    radii[4] = bk->params.unk2C;
     slope = dir.z;
     dir.z = 0.0f;
     inv = 1.0f / RR_vec3Normalize(&dir);
@@ -973,40 +973,40 @@ f32 func_8004B758(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt) {
                     hp->pos.y = c.y - hp->normal.y * dist * side;
                     hp->pos.z = c.z;
                     if (v0->z + slope * u + hgt < b->pos.z + D_800A2174
-                        && (RR_vec3Dot(&rd->unkB8, &hp->normal) <= D_800A2188 || v0->z + slope * u + hgt < b->pos.z)
-                        && func_80048A1C(rd)) {
-                        if (rd->unk818 != 0) {
+                        && (RR_vec3Dot(&bk->unkB8, &hp->normal) <= D_800A2188 || v0->z + slope * u + hgt < b->pos.z)
+                        && func_80048A1C(bk)) {
+                        if (bk->unk818 != 0) {
                             continue;
                         }
-                        imp = -RR_vec3Dot(&rd->body.vel, &hp->normal);
+                        imp = -RR_vec3Dot(&bk->body.vel, &hp->normal);
                         if (imp < 0.0f) {
                             imp = 0.0f;
                         }
                         imp = D_800A2170 + D_800A216C * imp;
                         imp *= b->params.mass;
-                        rd->unk578[0] = 1;
-                        rd->unk584 = v0->z + slope * u + hgt;
-                        rd->unk578[3] = 1;
-                        rd->unk590 = v0->z + slope * u + hgt;
-                        rd->unk578[2] = 1;
-                        rd->unk58C = v0->z + slope * u + hgt;
-                        rd->unk578[1] = 1;
-                        rd->unk588 = v0->z + slope * u + hgt;
-                        rd->unk578[4] = 1;
-                        rd->unk594 = v0->z + slope * u + hgt;
+                        bk->unk578[0] = 1;
+                        bk->unk584 = v0->z + slope * u + hgt;
+                        bk->unk578[3] = 1;
+                        bk->unk590 = v0->z + slope * u + hgt;
+                        bk->unk578[2] = 1;
+                        bk->unk58C = v0->z + slope * u + hgt;
+                        bk->unk578[1] = 1;
+                        bk->unk588 = v0->z + slope * u + hgt;
+                        bk->unk578[4] = 1;
+                        bk->unk594 = v0->z + slope * u + hgt;
                         hp->normal.z = D_800A2168;
                         RR_vec3Normalize(&hp->normal);
                         RR_vec3Scale(&hp->normal, &iv, imp);
                         RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
-                        rd->unk818 = 1;
+                        bk->unk818 = 1;
                     } else if (i == 0) {
-                        if (func_800784B4(rd->inst)) {
-                            func_80078588(&hp->pos, &b->vel, &hp->normal, rd->racer->unk26);
+                        if (func_800784B4(bk->inst)) {
+                            func_80078588(&hp->pos, &b->vel, &hp->normal, bk->racer->unk26);
                         }
                         RR_vec3Copy(&b->impulse, &old);
                         imp = RR_bodyImpulse(b, hp, 1.02f);
                         RR_vec3Sub(&b->impulse, &old, &iv);
-                        RR_vec3Add(&rd->unkF4, &iv, &rd->unkF4);
+                        RR_vec3Add(&bk->unkF4, &iv, &bk->unkF4);
                     } else {
                         imp = RR_bodyImpulse(b, hp, 1.02f);
                     }
@@ -1314,10 +1314,10 @@ f32 func_8004C8F4(Body *a, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
     return max;
 }
 
-// The rider's version of func_8004C8F4. Spheres 1 and 2 see the box 0.15 lower. A loose rider
-// coming over the top is thrown up and back once (unk818) instead of just bouncing off.
-f32 func_8004CBFC(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
-    Body *b = &rd->body;
+// The bike's version of func_8004C8F4. Spheres 1 and 2 see the box 0.15 lower. A bike in the
+// air or on its rear wheel (func_80048A1C) that comes over the top is thrown up and back once (unk818) instead of just bouncing off.
+f32 func_8004CBFC(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
+    Body *b = &bk->body;
     s32 *n = &b->params.spheres.count;
     SphereSet *prev = &b->prev;
     SphereSet *cur = &b->cur;
@@ -1363,12 +1363,12 @@ f32 func_8004CBFC(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
                     hp->depth = 0.0f;
                 }
                 RR_vec3Copy(&nn, &hp->normal);
-                if ((RR_vec3Dot(&nn, &rd->unkB8) <= D_800A2188 || v0->z + hgt < b->pos.z || rd->unk818 != 0)
-                    && v0->z + hgt < b->pos.z + D_800A2174 && func_80048A1C(rd)) {
-                    if (rd->unk818 != 0) {
+                if ((RR_vec3Dot(&nn, &bk->unkB8) <= D_800A2188 || v0->z + hgt < b->pos.z || bk->unk818 != 0)
+                    && v0->z + hgt < b->pos.z + D_800A2174 && func_80048A1C(bk)) {
+                    if (bk->unk818 != 0) {
                         continue;
                     }
-                    imp = -RR_vec3Dot(&rd->body.vel, &hp->normal);
+                    imp = -RR_vec3Dot(&bk->body.vel, &hp->normal);
                     if (imp < 0.0f) {
                         imp = 0.0f;
                     }
@@ -1385,15 +1385,15 @@ f32 func_8004CBFC(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
                     }
                     RR_vec3Scale(&nn, &iv, imp);
                     RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
-                    rd->unk818 = 1;
+                    bk->unk818 = 1;
                 } else if (i == 0) {
-                    if (func_800784B4(rd->inst)) {
-                        func_80078588(&hp->pos, &b->vel, &hp->normal, rd->racer->unk26);
+                    if (func_800784B4(bk->inst)) {
+                        func_80078588(&hp->pos, &b->vel, &hp->normal, bk->racer->unk26);
                     }
                     RR_vec3Copy(&b->impulse, &old);
                     imp = RR_bodyImpulse(b, hp, 1.02f);
                     RR_vec3Sub(&b->impulse, &old, &iv);
-                    RR_vec3Add(&rd->unkF4, &iv, &rd->unkF4);
+                    RR_vec3Add(&bk->unkF4, &iv, &bk->unkF4);
                 } else {
                     imp = RR_bodyImpulse(b, hp, 1.02f);
                 }
@@ -1408,8 +1408,8 @@ f32 func_8004CBFC(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
 
 // func_8004CBFC with one height for all spheres. The sweep's special result -137.314163 counts as
 // a touch at t = 0 here, and the top's height is noted for that sphere (unk578, unk584 - unk594).
-f32 func_8004D168(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
-    Body *b = &rd->body;
+f32 func_8004D168(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
+    Body *b = &bk->body;
     BodySpheres *bs = &b->params.spheres;
     s32 *n = &bs->count;
     SphereSet *prev = &b->prev;
@@ -1434,18 +1434,18 @@ f32 func_8004D168(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
         if (t == -137.314163f) {
             t = 0.0f;
             if (i == 0) {
-                rd->unk578[2] = 1;
-                rd->unk58C = v0->z + hgt;
+                bk->unk578[2] = 1;
+                bk->unk58C = v0->z + hgt;
             } else if (i == 1) {
-                rd->unk578[0] = 1;
-                rd->unk578[3] = 1;
-                rd->unk584 = v0->z + hgt;
-                rd->unk590 = v0->z + hgt;
+                bk->unk578[0] = 1;
+                bk->unk578[3] = 1;
+                bk->unk584 = v0->z + hgt;
+                bk->unk590 = v0->z + hgt;
             } else if (i == 2) {
-                rd->unk578[1] = 1;
-                rd->unk578[4] = 1;
-                rd->unk588 = v0->z + hgt;
-                rd->unk594 = v0->z + hgt;
+                bk->unk578[1] = 1;
+                bk->unk578[4] = 1;
+                bk->unk588 = v0->z + hgt;
+                bk->unk594 = v0->z + hgt;
             }
         }
         if (0.0f <= t && t < 1.0f) {
@@ -1467,12 +1467,12 @@ f32 func_8004D168(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
                     hp->depth = 0.0f;
                 }
                 RR_vec3Copy(&nn, &hp->normal);
-                if ((RR_vec3Dot(&nn, &rd->unkB8) <= D_800A2188 || v0->z + hgt < b->pos.z || rd->unk818 != 0)
-                    && v0->z + hgt < b->pos.z + D_800A2174 && func_80048A1C(rd)) {
-                    if (rd->unk818 != 0) {
+                if ((RR_vec3Dot(&nn, &bk->unkB8) <= D_800A2188 || v0->z + hgt < b->pos.z || bk->unk818 != 0)
+                    && v0->z + hgt < b->pos.z + D_800A2174 && func_80048A1C(bk)) {
+                    if (bk->unk818 != 0) {
                         continue;
                     }
-                    imp = -RR_vec3Dot(&rd->body.vel, &hp->normal);
+                    imp = -RR_vec3Dot(&bk->body.vel, &hp->normal);
                     if (imp < 0.0f) {
                         imp = 0.0f;
                     }
@@ -1489,15 +1489,15 @@ f32 func_8004D168(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
                     }
                     RR_vec3Scale(&nn, &iv, imp);
                     RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
-                    rd->unk818 = 1;
+                    bk->unk818 = 1;
                 } else if (i == 0) {
-                    if (func_800784B4(rd->inst)) {
-                        func_80078588(&hp->pos, &b->vel, &hp->normal, rd->racer->unk26);
+                    if (func_800784B4(bk->inst)) {
+                        func_80078588(&hp->pos, &b->vel, &hp->normal, bk->racer->unk26);
                     }
                     RR_vec3Copy(&b->impulse, &old);
                     imp = RR_bodyImpulse(b, hp, 1.02f);
                     RR_vec3Sub(&b->impulse, &old, &iv);
-                    RR_vec3Add(&rd->unkF4, &iv, &rd->unkF4);
+                    RR_vec3Add(&bk->unkF4, &iv, &bk->unkF4);
                 } else {
                     imp = RR_bodyImpulse(b, hp, 1.02f);
                 }
@@ -1582,11 +1582,12 @@ f32 func_8004D75C(Body *a, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
     return max;
 }
 
-// The rider's version of func_8004D75C (and func_8004D168 against a moving vehicle). Spheres
-// already inside the box note the vehicle (unk564). A rider knocked off by the vehicle
-// is thrown along the normal, and the racer's event 0x1D is counted.
-f32 func_8004DBCC(Rider *rd, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
-    Body *b = &rd->body;
+// The bike's version of func_8004D75C (and func_8004D168 against a moving vehicle). Spheres
+// already inside the box note the vehicle (unk564). A bike that comes over the vehicle
+// (in the air, on its rear wheel or already inside) is thrown along the normal, and the racer's event
+// 0x1D is counted.
+f32 func_8004DBCC(Bike *bk, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
+    Body *b = &bk->body;
     BodySpheres *bs = &b->params.spheres;
     s32 *n = &bs->count;
     SphereSet *prev = &b->prev;
@@ -1625,13 +1626,13 @@ f32 func_8004DBCC(Rider *rd, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
             t = 0.0f;
             inside = 1;
             if (i == 0) {
-                rd->unk564[2] = v;
+                bk->unk564[2] = v;
             } else if (i == 1) {
-                rd->unk564[0] = v;
-                rd->unk564[3] = v;
+                bk->unk564[0] = v;
+                bk->unk564[3] = v;
             } else if (i == 2) {
-                rd->unk564[1] = v;
-                rd->unk564[4] = v;
+                bk->unk564[1] = v;
+                bk->unk564[4] = v;
             }
         }
         if (0.0f <= t && t < 1.0f) {
@@ -1653,13 +1654,13 @@ f32 func_8004DBCC(Rider *rd, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
                     hp->depth = 0.0f;
                 }
                 RR_vec3Copy(&nn, &hp->normal);
-                if ((RR_vec3Dot(&nn, &rd->body.axis_x) <= 0.0f || rd->unk818 != 0)
+                if ((RR_vec3Dot(&nn, &bk->body.axis_x) <= 0.0f || bk->unk818 != 0)
                     && (v->unk30 < D_800A2184 || v->body.pos.z + v->unk30 < b->pos.z + D_800A2180)
-                    && (func_80048A1C(rd) || inside)) {
-                    if (rd->unk818 != 0) {
+                    && (func_80048A1C(bk) || inside)) {
+                    if (bk->unk818 != 0) {
                         continue;
                     }
-                    imp = -RR_vec3Dot(&rd->body.vel, &hp->normal);
+                    imp = -RR_vec3Dot(&bk->body.vel, &hp->normal);
                     if (imp < 0.0f) {
                         imp = 0.0f;
                     }
@@ -1670,16 +1671,16 @@ f32 func_8004DBCC(Rider *rd, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
                     RR_vec3Scale(&nn, &iv, imp);
                     RR_vec3Scale(&nn, &iv, imp);
                     RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
-                    rd->unk818 = 1;
-                    func_80063B50(&rd->racer->events, 0x1D, rd->racer->name, v->unk0);
+                    bk->unk818 = 1;
+                    func_80063B50(&bk->racer->events, 0x1D, bk->racer->name, v->unk0);
                 } else if (i == 0) {
-                    if (func_800784B4(rd->inst)) {
-                        func_80078588(&hp->pos, &b->vel, &hp->normal, rd->racer->unk26);
+                    if (func_800784B4(bk->inst)) {
+                        func_80078588(&hp->pos, &b->vel, &hp->normal, bk->racer->unk26);
                     }
                     RR_vec3Copy(&b->impulse, &old);
                     imp = RR_bodyImpulse(b, hp, 1.02f);
                     RR_vec3Sub(&b->impulse, &old, &d);
-                    RR_vec3Add(&rd->unkF4, &d, &rd->unkF4);
+                    RR_vec3Add(&bk->unkF4, &d, &bk->unkF4);
                 } else {
                     imp = RR_bodyImpulse(b, hp, 1.02f);
                 }
@@ -1699,8 +1700,8 @@ f32 func_8004DBCC(Rider *rd, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
     return max;
 }
 
-f32 func_8004E2D8(Rider *rd, Body *b) {
-    Body *a = &rd->body;
+f32 func_8004E2D8(Bike *bk, Body *b) {
+    Body *a = &bk->body;
     s32 *na = &a->params.spheres.count;
     s32 *nb = &b->params.spheres.count;
     SphereSet *pa = &a->prev;
@@ -1722,7 +1723,7 @@ f32 func_8004E2D8(Rider *rd, Body *b) {
     }
     for (i = 0; i < *na; i++) {
         for (j = 0; j < *nb; j++) {
-            if (rd->unk818 != 0) {
+            if (bk->unk818 != 0) {
                 continue;
             }
             d = RR_vec3DistanceSq(&pa->p[i], &pb->p[j]);
@@ -1746,7 +1747,7 @@ f32 func_8004E2D8(Rider *rd, Body *b) {
                 } else {
                     hp->depth = 0.0f;
                 }
-                if (a->pos.z > b->pos.z && func_80048A1C(rd)) {
+                if (a->pos.z > b->pos.z && func_80048A1C(bk)) {
                     imp = RR_vec3Dot(&b->vel_next, &hp->normal) - RR_vec3Dot(&a->vel_next, &hp->normal);
                     if (imp < 0.0f) {
                         imp = 0.0f;
@@ -1760,7 +1761,7 @@ f32 func_8004E2D8(Rider *rd, Body *b) {
                     RR_vec3AddMaxLength(&a->impulse, &iv, &a->impulse);
                     RR_vec3Scale(&hp->normal, &iv, -imp);
                     RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
-                    rd->unk818 = 1;
+                    bk->unk818 = 1;
                 } else {
                     imp = RR_bodyPairImpulse(a, b, hp);
                 }

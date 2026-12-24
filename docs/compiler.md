@@ -261,12 +261,12 @@ What has moved registers or instructions so far, when the logic was already righ
   fields and globals directly (`RR_bodyPredictLinear`).
 - **Test a function inside its full file:** prototypes of same-file functions change register
   choice, so a test file without them can mislead.
-- **egcs's rodata order isn't first use in the source** (`RR_bikeReset`'s FLT_MAX lands before
+- **egcs's rodata order isn't first use in the source** (`RR_riderReset`'s FLT_MAX lands before
   its 1.0f). Don't reorder statements to chase rodata order; the full build decides.
-- **Take a struct-member pointer early:** `Body *b = &k->body;` before the outer `if`, plus
-  splitting `f = (...) * b->unk28;` into two statements, fixed 47 differences (`bike.c`).
+- **Take a struct-member pointer early:** `Body *b = &r->body;` before the outer `if`, plus
+  splitting `f = (...) * b->unk28;` into two statements, fixed 47 differences (`rider.c`).
 - **Base+index `addu` operands swapped:** load the base into a local first
-  (`Rider *r = k->rider; if (r->arr[n] < 4)`).
+  (`Bike *k = r->bike; if (k->arr[n] < 4)`).
 - **`make split` writes a stub `src/<name>.c` for a new `c` piece:** delete it or read it before
   writing your own.
 - **A global read in the middle of float math that stores through a pointer:** copy it into a
@@ -277,7 +277,7 @@ What has moved registers or instructions so far, when the logic was already righ
   `r->body.x` vs `b->x` also picks which address stays in a saved register (CSE folds them
   within a block, not across a branch join).
 - **First-load register off:** read that field into a fresh temporary declared before the
-  constants (`f32 h = r->unk4AC;`). Reusing one float variable for two unrelated values can
+  constants (`f32 h = k->unk4AC;`). Reusing one float variable for two unrelated values can
   fix the saved-register choice (func_80039324).
 - **Compile-time offset checks:** egcs 1.1 has no `__builtin_offsetof`; use
   `typedef char x[((u32)&((T *)0)->f == o) ? 1 : -1];` (`BIKE_ASSERT_OFFSET` in include/bike.h).
@@ -290,14 +290,14 @@ What has moved registers or instructions so far, when the logic was already righ
 - **The ROM shares one call between if/else branches** (only a pointer argument differs): put
   the in-branch result in a temporary and do the arithmetic after the join (28 → 0).
 - **`lhu` and `lh` of the same field, `sll/sra` at a join:** use the struct field directly
-  (`r->unk48C++`), not a local (88 → 3).
+  (`k->unk48C++`), not a local (88 → 3).
 - **A shared constant reloaded later:** split the product into its own `*=` statement.
 - **`if (c) { a = b = K; } else a = b;`** gives the ROM's two paths without a reload.
 - **A `swc1` in a beqz delay slot before a limit choice:** do the store before the `if`
   (`lim = 0.99f; p->unkB0 = x; if (p->unk0) lim = 0.9f;`).
 - **Dead float code in the ROM** (computed, never used): our egcs deletes it. Park.
 - **Every callee needs a prototype.** Without one egcs assumes an int return and keeps `$v0`
-  busy after the call, which shifts the next registers (`RR_bikeReset`: FLT_MAX's `%hi` went to
+  busy after the call, which shifts the next registers (`RR_riderReset`: FLT_MAX's `%hi` went to
   `$v1`; adding `void RR_objInit(Obj *o);` fixed it). Grep for the prototype: `-Wall` through
   tools/egcs_cc.sh prints nothing.
 - **`const` on a stack parameter** (`T *const p`) lets egcs move its load above stores through
@@ -500,7 +500,7 @@ original was either 1.1.2 with this flag or a build with the rule on, like 1.1.1
 told those apart.
 
 With the flag, 376 of the 377 functions matched before still matched, and 11 parked ones match. The
-odd one out, `RR_bikeEvent`, matches once `D_8009F4B8` / `D_8009F4BC` are struct fields.
+odd one out, `RR_riderEvent`, matches once `D_8009F4B8` / `D_8009F4BC` are struct fields.
 
 - **Read globals directly, inside the loop.** egcs now hoists them as the ROM does (`func_8001802C`).
   Local copies made to dodge the old behaviour can now be what breaks the match. A loop bound may

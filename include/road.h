@@ -13,7 +13,7 @@ typedef struct DfSub {
     s16 unk8;               // depth
     s16 unkA;               // height
     u16 unkC;               // set: a box, else an upright cylinder
-    u16 unkE;               // 0xDEAD: not solid, sets off a bike event instead
+    u16 unkE;               // 0xDEAD: not solid, sets off a rider event instead
 } DfSub;
 
 // The second list of a DfEnt.

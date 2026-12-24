@@ -171,7 +171,7 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
     Traffic **list = D_800D76E0;
 
     r->unk104->unkA2 &= 0x7FFF;
-    func_800671E8(r->rider->body.speed + pos - r->info->unk20, D_800A6544, r->unkEC->unk0, &node, &t);
+    func_800671E8(r->bike->body.speed + pos - r->info->unk20, D_800A6544, r->unkEC->unk0, &node, &t);
     RR_bezier2Point(&D_800A6544[node].pos, &D_800A6544[node + 2].pos, &D_800A6544[node + 1].pos, &p, t);
     RR_bezier2Normal(&D_800A6544[node].pos, &D_800A6544[node + 2].pos, &D_800A6544[node + 1].pos, &dir, t);
     seg = node;
@@ -221,7 +221,7 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
     hits = 0;
     for (; i >= 0; i--) {
         v = list[i];
-        rel = r->rider->body.speed;
+        rel = r->bike->body.speed;
         if (0.0f < v->unkC) {
             rel -= v->body.speed;
         } else {
@@ -249,7 +249,7 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
         if (time < 0.25f) {
             time = 0.0f;
         }
-        func_800671E8(time * r->rider->body.speed + pos - r->info->unk20, D_800A6544, r->unkEC->unk0, &node, &t);
+        func_800671E8(time * r->bike->body.speed + pos - r->info->unk20, D_800A6544, r->unkEC->unk0, &node, &t);
         RR_bezier2Point(&D_800A6544[node].pos, &D_800A6544[node + 2].pos, &D_800A6544[node + 1].pos, &p, t);
         RR_bezier2Normal(&D_800A6544[node].pos, &D_800A6544[node + 2].pos, &D_800A6544[node + 1].pos, &dir, t);
         seg = node;
@@ -290,7 +290,7 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
     }
     for (; o != NULL; o = o->next) {
         d = o->dist - pos;
-        dist = r->rider->body.speed;
+        dist = r->bike->body.speed;
         if (0.0f < d) {
             time = (d - o->radius - 1.0f) / dist;
         } else {

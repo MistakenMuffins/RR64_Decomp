@@ -53,56 +53,56 @@ extern f32 D_800A5378;
 extern void (*D_800A537C[][8])(void *a, void *b);
 extern CollideCell D_800D6D80[];
 extern CollideCell D_800D6B40[];
-extern DfSub D_800A547C;    // for the ones that set off a bike event: 4 across, 12 high
+extern DfSub D_800A547C;    // for the ones that set off a rider event: 4 across, 12 high
 
 f32 RR_vec3Distance(Vec3f *a, Vec3f *b);
 void RR_quatRotate(Vec4f *q, Vec3f *v, Vec3f *out);
 void RR_instListFreeHead(Inst **list);
 void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
-s32 func_80037920(Bike *k, s32 n);
-void func_80036AD8(Bike *k, Rider *r);
-void func_80039FE8(RiderPoint *p);
+s32 func_80037920(Rider *r, s32 n);
+void func_80036AD8(Rider *r, Bike *k);
+void func_80039FE8(BikeWheel *p);
 s32 func_80049118(Body *a, Body *b, f32 d);
 s32 func_8004918C(Body *a, Body *b, Vec3f *n, f32 d);
 s32 func_80049294(Body *a, Body *b, Vec3f *n, f32 d);
 s32 func_80049358(Body *a, Prop *p, Vec3f *n, f32 d);
 s32 func_8004940C(Body *a, Body *b, Hit *h);
 f32 func_800496B0(Body *a, Body *b);
-f32 func_80049D80(Rider *rd, Prop *p);
+f32 func_80049D80(Bike *bk, Prop *p);
 f32 RR_bodyPairImpulse(Body *a, Body *b, Hit *h);
 f32 func_8004A378(Body *a, Vec3f *p, f32 r, f32 hgt, f32 k);
-f32 func_8004A6E8(Rider *rd, Vec3f *p, f32 r, f32 hgt, f32 k);
-s32 func_8004AB98(Bike *k, Vec3f *p, f32 r, f32 h, s32 event);
+f32 func_8004A6E8(Bike *bk, Vec3f *p, f32 r, f32 hgt, f32 k);
+s32 func_8004AB98(Rider *rd, Vec3f *p, f32 r, f32 h, s32 event);
 f32 func_8004B2E4(Body *a, Vec3f *v0, Vec3f *v1, f32 hgt);
-f32 func_8004B758(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt);
+f32 func_8004B758(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt);
 f32 func_8004BF5C(Body *a, Vec3f *v0, Vec3f *v1, Vec3f *v2);
 f32 func_8004C8F4(Body *a, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k);
-f32 func_8004CBFC(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k);
-f32 func_8004D168(Rider *rd, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k);
+f32 func_8004CBFC(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k);
+f32 func_8004D168(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k);
 f32 func_8004D75C(Body *a, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k);
-f32 func_8004DBCC(Rider *rd, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k);
-f32 func_8004E2D8(Rider *rd, Body *b);
+f32 func_8004DBCC(Bike *bk, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k);
+f32 func_8004E2D8(Bike *bk, Body *b);
 void func_80054F08(Racer *a, Racer *b);
 void func_80055184(Racer *a, Racer *b);
 void func_80055224(Racer *a, Racer *b);
-void func_80056144(s32 kind, Bike *k);
-void func_80056330(Bike *a, Bike *k);
-void func_800564E0(Bike *k, Prop *p);
-s32 func_8005656C(Bike *k, Rider *r);
-void func_800565BC(Bike *k, f32 hit);
-void func_800569AC(Rider *a, Rider *b, f32 hit);
-s32 func_80056C4C(Rider *a, Rider *b);
-void func_80056B04(Rider *r, f32 hit);
-void func_80056BA8(Rider *r, f32 hit);
-s32 func_80056F10(Rider *r, f32 hit);
-s32 func_80056F2C(Rider *r, f32 hit);
-s32 func_80056CFC(Rider *r, Prop *p, f32 hit);
+void func_80056144(s32 kind, Rider *r);
+void func_80056330(Rider *a, Rider *r);
+void func_800564E0(Rider *r, Prop *p);
+s32 func_8005656C(Rider *r, Bike *k);
+void func_800565BC(Rider *r, f32 hit);
+void func_800569AC(Bike *a, Bike *b, f32 hit);
+s32 func_80056C4C(Bike *a, Bike *b);
+void func_80056B04(Bike *k, f32 hit);
+void func_80056BA8(Bike *k, f32 hit);
+s32 func_80056F10(Bike *k, f32 hit);
+s32 func_80056F2C(Bike *k, f32 hit);
+s32 func_80056CFC(Bike *k, Prop *p, f32 hit);
 void func_80063B14(RacerEvents *e, s32 event, s32 n);
 void func_80063B50(RacerEvents *e, s32 event, char *name, s32 kind);
 void func_800642A8(Racer *a, Racer *b);
 void func_800643E8(Racer *a, Racer *b);
 void func_80064430(Racer *r);
-f32 func_80065E98(Bike *k, Body *a, Body *b, Hit *h);
+f32 func_80065E98(Rider *r, Body *a, Body *b, Hit *h);
 void func_80079D10(Racer *a, Racer *b, Vec3f *n, f32 d);
 void func_80079E38(Racer *a, Racer *b, Vec3f *n, f32 d);
 void func_80079F38(Racer *a, Racer *b, Vec3f *n, f32 d);
@@ -116,49 +116,49 @@ void RR_collideStaticRun(void);
 void RR_collideNone(void *a, void *b) {
 }
 
-// a's blow knocks b's rider off balance.
+// a jams the front wheel of b's bike (event 0x19).
 void func_8005F578(Racer *a, Racer *b) {
-    Rider *r = b->rider;
-    Bike *k = a->bike;
-    Body *body = &r->body;
+    Bike *k = b->bike;
+    Rider *r = a->rider;
+    Body *body = &k->body;
     Vec3f v;
     f32 s;
 
     func_80063B50(&a->events, 0x19, b->name, 0);
     func_80063B50(&b->events, 0x1A, a->name, 0);
-    r->point[0].unkC4 = 1;
-    r->point[0].unkC0 = 0.0f;
-    r->point[0].unk28 = 0.0f;
-    if (r->point[0].unk20 == 2) {
-        func_80039FE8(&r->point[0]);
+    k->wheel[0].unkC4 = 1;
+    k->wheel[0].unkC0 = 0.0f;
+    k->wheel[0].unk28 = 0.0f;
+    if (k->wheel[0].unk20 == 2) {
+        func_80039FE8(&k->wheel[0]);
     }
-    r->point[1].unk24 = 4;
-    if (r->unk100 == 2) {
-        if (k->unk5D4 == 1 || D_8009F5C0) {
+    k->wheel[1].unk24 = 4;
+    if (k->unk100 == 2) {
+        if (r->unk5D4 == 1 || D_8009F5C0) {
             s = 1.25f;
-        } else if (k->unk5D4 == 2 || D_8009F5C2) {
+        } else if (r->unk5D4 == 2 || D_8009F5C2) {
             s = 1.5f;
         } else {
             s = 1.0f;
         }
-        RR_vec3Scale(&r->unkB8, &v, s * D_800A5368 * body->params.mass * body->speed);
+        RR_vec3Scale(&k->unkB8, &v, s * D_800A5368 * body->params.mass * body->speed);
         RR_vec3AddMaxLength(&body->impulse, &v, &body->impulse);
-        RR_vec3Scale(&r->unkC4, &v, s * D_800A536C * body->params.mass * body->speed);
+        RR_vec3Scale(&k->unkC4, &v, s * D_800A536C * body->params.mass * body->speed);
         RR_vec3AddMaxLength(&body->impulse, &v, &body->impulse);
-        RR_vec3Scale(&r->unkD0, &v, s * D_800A5370 * body->params.mass * body->speed);
+        RR_vec3Scale(&k->unkD0, &v, s * D_800A5370 * body->params.mass * body->speed);
         RR_vec3AddMaxLength(&body->ang_impulse, &v, &body->ang_impulse);
-        func_80056C4C(a->rider, r);
-        D_800B0AA8[r->racer->unk8] = 10;
+        func_80056C4C(a->bike, k);
+        D_800B0AA8[k->racer->unk8] = 10;
     }
-    b->bike->unk10.time = 2.0f;
-    b->bike->unk10.racer = NULL;
-    b->bike->unk10.unkC = 0;
-    b->rider->unkA8.time = 2.0f;
-    b->rider->unkA8.racer = NULL;
-    b->rider->unkA8.unkC = 0;
+    b->rider->unk10.time = 2.0f;
+    b->rider->unk10.racer = NULL;
+    b->rider->unk10.unkC = 0;
+    b->bike->unkA8.time = 2.0f;
+    b->bike->unkA8.racer = NULL;
+    b->bike->unkA8.unkC = 0;
 }
 
-void RR_collideRiderRider(Rider *a, Rider *b) {
+void RR_collideBikeBike(Bike *a, Bike *b) {
     Vec3f n;
     Vec3f old_a;
     Vec3f old_b;
@@ -202,54 +202,54 @@ void RR_collideRiderRider(Rider *a, Rider *b) {
     }
 }
 
-void RR_collideRiderBike(Rider *r, Bike *k) {
+void RR_collideBikeRider(Bike *k, Rider *r) {
     Hit h;
     Vec3f n;
     f32 d;
     f32 hit;
-    Rider *self = r;
+    Bike *self = k;
 
-    if (k->rider != r || !k->unk57C) {
-        RR_vec3Sub(&r->body.pos, &k->body.pos, &n);
+    if (r->bike != k || !r->unk57C) {
+        RR_vec3Sub(&k->body.pos, &r->body.pos, &n);
         d = RR_vec3Normalize(&n);
-        if (func_80049294(&r->body, &k->body, &n, d)) {
-            hit = func_8004E2D8(r, &k->body);
-            if (r->unk100 != 8 && r->unk100 != 9) {
+        if (func_80049294(&k->body, &r->body, &n, d)) {
+            hit = func_8004E2D8(k, &r->body);
+            if (k->unk100 != 8 && k->unk100 != 9) {
                 hit = 0.0f;
             }
             if (hit > 40.0f) {
-                func_800616BC(r->racer, k->racer, hit);
+                func_800616BC(k->racer, r->racer, hit);
                 if (hit > D_800A5374) {
-                    func_800619B0(k->racer, r->racer, hit);
+                    func_800619B0(r->racer, k->racer, hit);
                 }
-                if (!k->unk57C) {
-                    func_800643E8(r->racer, k->racer);
+                if (!r->unk57C) {
+                    func_800643E8(k->racer, r->racer);
                 }
             }
         }
     }
-    if (k->rider != self && k->unk576 && !k->unk57A) {
-        if (k->unk568->id == 5) {
-            d = RR_vec3Distance(&k->attack.weapon.pos, &r->body.pos);
-            if (func_80049118(&k->attack.weapon, &r->body, d) && func_8004940C(&k->attack.weapon, &r->body, &h)) {
-                hit = RR_bodyPairImpulse(&k->attack.weapon, &r->body, &h);
-                hit += func_80065E98(k, &k->attack.weapon, &r->body, &h);
-                func_80061AD8(k->racer, r->racer, hit);
-                k->unk57A = 1;
-                func_8005656C(k, r);
-                D_800B0AA8[r->racer->unk8] = 10;
+    if (r->bike != self && r->unk576 && !r->unk57A) {
+        if (r->unk568->id == 5) {
+            d = RR_vec3Distance(&r->attack.weapon.pos, &k->body.pos);
+            if (func_80049118(&r->attack.weapon, &k->body, d) && func_8004940C(&r->attack.weapon, &k->body, &h)) {
+                hit = RR_bodyPairImpulse(&r->attack.weapon, &k->body, &h);
+                hit += func_80065E98(r, &r->attack.weapon, &k->body, &h);
+                func_80061AD8(r->racer, k->racer, hit);
+                r->unk57A = 1;
+                func_8005656C(r, k);
+                D_800B0AA8[k->racer->unk8] = 10;
             }
-        } else if (k->unk568->unk3E) {
-            d = RR_vec3Distance(&k->attack.weapon.pos, &r->body.pos);
-            if (func_80049118(&k->attack.weapon, &r->body, d) && func_8004940C(&k->attack.weapon, &r->body, &h)) {
+        } else if (r->unk568->unk3E) {
+            d = RR_vec3Distance(&r->attack.weapon.pos, &k->body.pos);
+            if (func_80049118(&r->attack.weapon, &k->body, d) && func_8004940C(&r->attack.weapon, &k->body, &h)) {
                 if (h.j == 1) {
-                    func_8005F578(k->racer, r->racer);
-                    k->unk57A = 1;
-                    k->rider->unk838[k->unk564]--;
-                    while (k->rider->unk838[k->unk5B0] == 0) {
-                        k->unk5B0++;
-                        if (k->unk5B0 >= 15u) {
-                            k->unk5B0 = 1;
+                    func_8005F578(r->racer, k->racer);
+                    r->unk57A = 1;
+                    r->bike->unk838[r->unk564]--;
+                    while (r->bike->unk838[r->unk5B0] == 0) {
+                        r->unk5B0++;
+                        if (r->unk5B0 >= 15u) {
+                            r->unk5B0 = 1;
                             break;
                         }
                     }
@@ -263,7 +263,7 @@ void RR_collideRiderBike(Rider *r, Bike *k) {
 void func_8005FCFC(Racer *r, Prop *p, f32 hit) {
     p->unk10 = 2;
     if (hit > 0.0f && p->unk320 > 0.0f) {
-        func_80063B50(&r->events, 0x17, r->name, r->bike->unk564);
+        func_80063B50(&r->events, 0x17, r->name, r->rider->unk564);
         func_80064430(r);
         p->unk320 = 0.0f;
     }
@@ -279,35 +279,35 @@ void func_8005FD80(Racer *r, Prop *p) {
     }
 }
 
-void RR_collideRiderProp(Rider *r, Prop *p) {
+void RR_collideBikeProp(Bike *k, Prop *p) {
     Vec3f n;
     f32 d;
     f32 hit;
 
-    RR_vec3Sub(&r->body.pos, &p->body.pos, &n);
+    RR_vec3Sub(&k->body.pos, &p->body.pos, &n);
     n.z = 0.0f;
     d = RR_vec3Normalize(&n);
-    if (func_80049358(&r->body, p, &n, d)) {
+    if (func_80049358(&k->body, p, &n, d)) {
         if (p->unkC == 1 || p->unkC == 3) {
-            hit = func_80049D80(r, p);
+            hit = func_80049D80(k, p);
             if (hit > 0.0f) {
-                func_80056CFC(r, p, hit);
-                D_800B0AA8[r->racer->unk8] = 10;
+                func_80056CFC(k, p, hit);
+                D_800B0AA8[k->racer->unk8] = 10;
             }
         } else {
-            hit = func_8004E2D8(r, &p->body);
+            hit = func_8004E2D8(k, &p->body);
         }
-        if (r->unk7F6) {
+        if (k->unk7F6) {
             if (hit > p->body.params.mass) {
-                func_8005FD80(r->unkA8.racer, p);
+                func_8005FD80(k->unkA8.racer, p);
             }
         } else if (hit > p->body.params.mass) {
-            func_8005FD80(r->racer, p);
+            func_8005FD80(k->racer, p);
         }
     }
 }
 
-void RR_collideRiderTraffic(Rider *r, Traffic *v) {
+void RR_collideBikeTraffic(Bike *k, Traffic *v) {
     Vec3f v0;
     Vec3f v1;
     f32 hit;
@@ -318,15 +318,15 @@ void RR_collideRiderTraffic(Rider *r, Traffic *v) {
     v1.x = v->body.pos.x - v->unk34 * 0.5f * v->body.axis_y.x + v->unk38 * 0.5f * v->body.axis_x.x;
     v1.y = v->body.pos.y - v->unk34 * 0.5f * v->body.axis_y.y + v->unk38 * 0.5f * v->body.axis_x.y;
     v1.z = v->body.pos.z;
-    hit = func_8004DBCC(r, v, &v0, &v1, v->unk30, v->unk34);
+    hit = func_8004DBCC(k, v, &v0, &v1, v->unk30, v->unk34);
     if (hit > 100.0f) {
-        r->unk81A = 1;
-        RR_sfxCrash(r, hit);
-        D_800B0AA8[r->racer->unk8] = 10;
+        k->unk81A = 1;
+        RR_sfxCrash(k, hit);
+        D_800B0AA8[k->racer->unk8] = 10;
     }
 }
 
-void RR_collideBikeTraffic(Bike *k, Traffic *v) {
+void RR_collideRiderTraffic(Rider *r, Traffic *v) {
     Vec3f v0;
     Vec3f v1;
     f32 width = v->unk34;
@@ -342,15 +342,15 @@ void RR_collideBikeTraffic(Bike *k, Traffic *v) {
     v1.y = v->body.pos.y - w * v->body.axis_y.y + l * v->body.axis_x.y;
     v1.z = v->body.pos.z;
     height = v->unk30;
-    hit = func_8004D75C(&k->body, v, &v0, &v1, height, width);
-    if (!k->unk57C && hit > 100.0f) {
-        func_80063B50(&k->racer->events, 0x1C, k->racer->name, v->unk0);
-        func_800565BC(k, hit);
+    hit = func_8004D75C(&r->body, v, &v0, &v1, height, width);
+    if (!r->unk57C && hit > 100.0f) {
+        func_80063B50(&r->racer->events, 0x1C, r->racer->name, v->unk0);
+        func_800565BC(r, hit);
     }
-    if (k->unk576 && !k->unk57A) {
-        if (func_8004D75C(&k->attack.weapon, v, &v0, &v1, height, width) != 0.0f) {
-            func_80063B50(&k->racer->events, 0x1B, k->racer->name, v->unk0);
-            k->unk57A = 1;
+    if (r->unk576 && !r->unk57A) {
+        if (func_8004D75C(&r->attack.weapon, v, &v0, &v1, height, width) != 0.0f) {
+            func_80063B50(&r->racer->events, 0x1B, r->racer->name, v->unk0);
+            r->unk57A = 1;
         }
     }
 }
@@ -374,12 +374,12 @@ void RR_collidePropTraffic(Prop *p, Traffic *v) {
 }
 
 // a knocks the weapon (number n) out of b's hand.
-void func_8006026C(Bike *a, Bike *b, s32 n) {
+void func_8006026C(Rider *a, Rider *b, s32 n) {
     func_80037920(a, n);
     func_80056144(2, a);
     a->unk57A = 1;
-    b->rider->unk838[n]--;
-    while (b->rider->unk838[b->unk5B0] == 0) {
+    b->bike->unk838[n]--;
+    while (b->bike->unk838[b->unk5B0] == 0) {
         b->unk5B0++;
         if (b->unk5B0 >= 15u) {
             b->unk5B0 = 1;
@@ -392,9 +392,9 @@ void func_8006026C(Bike *a, Bike *b, s32 n) {
 }
 
 // The parameters are copied first and used once more themselves; the ROM's address reuse shows the two apart.
-void RR_collideBikeBike(Bike *first, Bike *second) {
-    Bike *a = first;
-    Bike *b = second;
+void RR_collideRiderRider(Rider *first, Rider *second) {
+    Rider *a = first;
+    Rider *b = second;
     Hit h;
     f32 d;
     f32 hit;
@@ -486,24 +486,24 @@ void RR_collideBikeBike(Bike *first, Bike *second) {
     }
 }
 
-void RR_collideBikeProp(Bike *k, Prop *p) {
+void RR_collideRiderProp(Rider *r, Prop *p) {
     Hit h;
     f32 d;
 
-    d = RR_vec3Distance(&k->body.pos, &p->body.pos);
-    if (k->unk576 && !k->unk57A && k->unk568->unk40) {
-        d = RR_vec3Distance(&k->attack.weapon.pos, &p->body.pos);
-        if (func_80049118(&k->attack.weapon, &p->body, d) && func_8004940C(&k->attack.weapon, &p->body, &h)) {
-            RR_bodyPairImpulse(&k->attack.weapon, &p->body, &h);
-            func_80065E98(k, &k->attack.weapon, &p->body, &h);
-            func_8005FCFC(k->racer, p, k->attack.damage);
-            k->unk57A = 1;
-            func_800564E0(k, p);
+    d = RR_vec3Distance(&r->body.pos, &p->body.pos);
+    if (r->unk576 && !r->unk57A && r->unk568->unk40) {
+        d = RR_vec3Distance(&r->attack.weapon.pos, &p->body.pos);
+        if (func_80049118(&r->attack.weapon, &p->body, d) && func_8004940C(&r->attack.weapon, &p->body, &h)) {
+            RR_bodyPairImpulse(&r->attack.weapon, &p->body, &h);
+            func_80065E98(r, &r->attack.weapon, &p->body, &h);
+            func_8005FCFC(r->racer, p, r->attack.damage);
+            r->unk57A = 1;
+            func_800564E0(r, p);
         }
     }
-    if (func_80049118(&k->body, &p->body, d)) {
-        if (func_800496B0(&k->body, &p->body) > p->body.params.mass) {
-            func_8005FD80(k->racer, p);
+    if (func_80049118(&r->body, &p->body, d)) {
+        if (func_800496B0(&r->body, &p->body) > p->body.params.mass) {
+            func_8005FD80(r->racer, p);
         }
     }
 }
@@ -519,24 +519,24 @@ void RR_collidePropProp(Prop *a, Prop *b) {
     }
 }
 
-void RR_collideBikeRider(Bike *k, Rider *r) {
-    RR_collideRiderBike(r, k);
-}
-
-void RR_collidePropBike(Prop *p, Bike *k) {
-    RR_collideBikeProp(k, p);
+void RR_collideRiderBike(Rider *r, Bike *k) {
+    RR_collideBikeRider(k, r);
 }
 
 void RR_collidePropRider(Prop *p, Rider *r) {
     RR_collideRiderProp(r, p);
 }
 
-void RR_collideTrafficRider(Traffic *v, Rider *r) {
-    RR_collideRiderTraffic(r, v);
+void RR_collidePropBike(Prop *p, Bike *k) {
+    RR_collideBikeProp(k, p);
 }
 
 void RR_collideTrafficBike(Traffic *v, Bike *k) {
     RR_collideBikeTraffic(k, v);
+}
+
+void RR_collideTrafficRider(Traffic *v, Rider *r) {
+    RR_collideRiderTraffic(r, v);
 }
 
 void RR_collideTrafficProp(Traffic *v, Prop *p) {
@@ -635,57 +635,57 @@ void RR_collideMovingRun(void) {
 
 // a's blow lands on b.
 void func_80061224(Racer *a, Racer *b, f32 hit) {
-    AttackMove *move = a->bike->unk568;
-    Bike *k = b->bike;
+    AttackMove *move = a->rider->unk568;
+    Rider *r = b->rider;
 
-    func_80063B50(&a->events, 1, b->name, a->bike->unk564);
+    func_80063B50(&a->events, 1, b->name, a->rider->unk564);
     if (b->unk20 == 7) {
-        func_80063B50(&a->events, 0x1E, b->name, a->bike->unk564);
+        func_80063B50(&a->events, 0x1E, b->name, a->rider->unk564);
     }
-    func_80063B50(&b->events, 2, a->name, a->bike->unk564);
+    func_80063B50(&b->events, 2, a->name, a->rider->unk564);
     if (a->unk20 == 7) {
-        func_80063B50(&b->events, 0x1F, a->name, a->bike->unk564);
+        func_80063B50(&b->events, 0x1F, a->name, a->rider->unk564);
     }
     if (!b->unk26) {
         D_800B0AA8[b->unk8] = 15;
     }
-    if (b->bike->unk57C && k->unk310 > 0.0f) {
+    if (b->rider->unk57C && r->unk310 > 0.0f) {
         if (move->unk48) {
-            func_80063B50(&b->events, 0x24, a->name, a->bike->unk564);
-            k->unk5CC = hit;
-            k->unk5C4 = g_frame_dt;
-            func_80056330(a->bike, k);
+            func_80063B50(&b->events, 0x24, a->name, a->rider->unk564);
+            r->unk5CC = hit;
+            r->unk5C4 = g_frame_dt;
+            func_80056330(a->rider, r);
             hit = 0.0f;
         }
         if (move->unk4A) {
-            func_80063B50(&b->events, 0x25, a->name, a->bike->unk564);
-            k->unk5C8 = hit;
-            k->unk5C4 = g_frame_dt;
-            func_80056330(a->bike, k);
+            func_80063B50(&b->events, 0x25, a->name, a->rider->unk564);
+            r->unk5C8 = hit;
+            r->unk5C4 = g_frame_dt;
+            func_80056330(a->rider, r);
             hit = 0.0f;
         }
-        if (hit < k->unk30C) {
-            k->unk310 -= hit;
-            if (k->unk310 < 0.0f) {
-                k->unk310 = 0.0f;
+        if (hit < r->unk30C) {
+            r->unk310 -= hit;
+            if (r->unk310 < 0.0f) {
+                r->unk310 = 0.0f;
             }
         } else {
-            k->unk310 = 0.0f;
+            r->unk310 = 0.0f;
         }
-        if (k->unk310 == 0.0f) {
-            func_80063B50(&a->events, 3, b->name, a->bike->unk564);
+        if (r->unk310 == 0.0f) {
+            func_80063B50(&a->events, 3, b->name, a->rider->unk564);
             func_800642A8(a, b);
             if (b->unk20 == 7) {
-                func_80063B50(&a->events, 0x20, b->name, a->bike->unk564);
+                func_80063B50(&a->events, 0x20, b->name, a->rider->unk564);
             } else if (b->unk20 == a->unk20) {
-                func_80063B50(&a->events, 0x22, b->name, a->bike->unk564);
+                func_80063B50(&a->events, 0x22, b->name, a->rider->unk564);
             } else {
-                func_80063B50(&a->events, 0x23, b->name, a->bike->unk564);
+                func_80063B50(&a->events, 0x23, b->name, a->rider->unk564);
             }
-            func_80063B50(&b->events, 4, a->name, a->bike->unk564);
+            func_80063B50(&b->events, 4, a->name, a->rider->unk564);
             func_80055224(a, b);
             if (a->unk20 == 7) {
-                func_80063B50(&b->events, 0x16, a->name, a->bike->unk564);
+                func_80063B50(&b->events, 0x16, a->name, a->rider->unk564);
                 if (b->info->unk48) {
                     b->info->unk4C = 1;
                     b->info->unk48 = 0;
@@ -702,102 +702,102 @@ void func_80061224(Racer *a, Racer *b, f32 hit) {
                     D_800D7620.unk34++;
                 }
             }
-            if (k->unk10.time > 0.0f) {
-                if (k->unk10.unk0 != a) {
-                    func_80063B50(&k->unk10.unk0->events, 8, b->name, a->bike->unk564);
+            if (r->unk10.time > 0.0f) {
+                if (r->unk10.unk0 != a) {
+                    func_80063B50(&r->unk10.unk0->events, 8, b->name, a->rider->unk564);
                 }
             }
-            b->rider->unkA8.racer = a;
-            b->rider->unkA8.unkC = 0;
-            k->unk10.racer = a;
-            k->unk10.unkC = 0;
+            b->bike->unkA8.racer = a;
+            b->bike->unkA8.unkC = 0;
+            r->unk10.racer = a;
+            r->unk10.unkC = 0;
         } else {
             func_80055184(a, b);
-            b->rider->unkA8.time = 2.0f;
-            b->rider->unkA8.racer = NULL;
-            b->rider->unkA8.unkC = 0;
-            k->unk10.unkC = 0;
-            k->unk10.time = 2.0f;
-            k->unk10.racer = NULL;
+            b->bike->unkA8.time = 2.0f;
+            b->bike->unkA8.racer = NULL;
+            b->bike->unkA8.unkC = 0;
+            r->unk10.unkC = 0;
+            r->unk10.time = 2.0f;
+            r->unk10.racer = NULL;
         }
-        b->bike->unk10.unk0 = a;
-        b->rider->unkA8.unk0 = a;
+        b->rider->unk10.unk0 = a;
+        b->bike->unkA8.unk0 = a;
         if (hit > 0.0f) {
-            func_80056330(a->bike, k);
+            func_80056330(a->rider, r);
             D_800B0AA8[b->unk8] = 10;
         }
     }
 }
 
-// a runs into b's bike.
+// a runs into b's rider.
 void func_800616BC(Racer *a, Racer *b, f32 hit) {
-    Bike *k = b->bike;
+    Rider *r = b->rider;
     s32 n;
 
-    if (k->unk57C && k->unk310 > 0.0f) {
-        if (hit < k->unk30C) {
-            k->unk310 -= hit * hit * 0.001f;
-            if (k->unk310 < 0.0f) {
-                k->unk310 = 0.0f;
+    if (r->unk57C && r->unk310 > 0.0f) {
+        if (hit < r->unk30C) {
+            r->unk310 -= hit * hit * 0.001f;
+            if (r->unk310 < 0.0f) {
+                r->unk310 = 0.0f;
             }
         } else {
-            k->unk310 = 0.0f;
+            r->unk310 = 0.0f;
         }
-        if (k->unk310 == 0.0f) {
+        if (r->unk310 == 0.0f) {
             func_80063B50(&b->events, 4, a->name, 0);
             func_80055224(a, b);
-            if (b->bike->unk10.time > 0.0f) {
-                if (b->bike->unk10.unk0 != a) {
-                    func_80063B50(&b->bike->unk10.unk0->events, 8, b->name, 0);
+            if (b->rider->unk10.time > 0.0f) {
+                if (b->rider->unk10.unk0 != a) {
+                    func_80063B50(&b->rider->unk10.unk0->events, 8, b->name, 0);
                 }
             }
-            b->rider->unkA8.unk0 = a;
-            b->bike->unk10.unk0 = a;
-            if (a->rider->unkA8.racer != NULL) {
-                if (a->rider->unkA8.racer != a) {
-                    func_80063B50(&a->rider->unkA8.racer->events, 3, b->name, 0);
+            b->bike->unkA8.unk0 = a;
+            b->rider->unk10.unk0 = a;
+            if (a->bike->unkA8.racer != NULL) {
+                if (a->bike->unkA8.racer != a) {
+                    func_80063B50(&a->bike->unkA8.racer->events, 3, b->name, 0);
                     func_800642A8(a, b);
-                    func_80063B50(&a->rider->unkA8.racer->events, 9, b->name, 0);
-                    n = a->rider->unkA8.unkC + 1;
-                    func_80063B14(&a->rider->unkA8.racer->events, 0xB, n);
-                    b->rider->unkA8.racer = a->rider->unkA8.racer;
-                    b->rider->unkA8.unkC = n;
-                    b->bike->unk10.racer = a->rider->unkA8.racer;
-                    b->bike->unk10.unkC = n;
+                    func_80063B50(&a->bike->unkA8.racer->events, 9, b->name, 0);
+                    n = a->bike->unkA8.unkC + 1;
+                    func_80063B14(&a->bike->unkA8.racer->events, 0xB, n);
+                    b->bike->unkA8.racer = a->bike->unkA8.racer;
+                    b->bike->unkA8.unkC = n;
+                    b->rider->unk10.racer = a->bike->unkA8.racer;
+                    b->rider->unk10.unkC = n;
                 } else {
                     func_80063B50(&a->events, 3, b->name, 0);
                     func_80063B50(&a->events, 0xC, b->name, 0);
                     func_800642A8(a, b);
-                    b->rider->unkA8.racer = a;
-                    b->rider->unkA8.unkC = 0;
-                    b->bike->unk10.racer = a;
-                    b->bike->unk10.unkC = 0;
+                    b->bike->unkA8.racer = a;
+                    b->bike->unkA8.unkC = 0;
+                    b->rider->unk10.racer = a;
+                    b->rider->unk10.unkC = 0;
                 }
             } else {
                 func_80063B50(&a->events, 3, b->name, 0);
                 func_800642A8(a, b);
-                b->rider->unkA8.racer = a;
-                b->rider->unkA8.unkC = 0;
-                b->bike->unk10.racer = a;
-                b->bike->unk10.unkC = 0;
+                b->bike->unkA8.racer = a;
+                b->bike->unkA8.unkC = 0;
+                b->rider->unk10.racer = a;
+                b->rider->unk10.unkC = 0;
             }
         } else {
-            b->bike->unk10.unk0 = a;
-            b->rider->unkA8.unk0 = a;
-            if (a->rider->unkA8.racer != NULL && a->rider->unkA8.racer != a && a->rider->unkA8.racer != b) {
-                b->rider->unkA8.time = 2.0f;
-                b->bike->unk10.time = 2.0f;
-                b->rider->unkA8.racer = a->rider->unkA8.racer;
-                b->rider->unkA8.unkC = a->rider->unkA8.unkC + 1;
-                b->bike->unk10.racer = a->rider->unkA8.racer;
-                b->bike->unk10.unkC = a->rider->unkA8.unkC + 1;
+            b->rider->unk10.unk0 = a;
+            b->bike->unkA8.unk0 = a;
+            if (a->bike->unkA8.racer != NULL && a->bike->unkA8.racer != a && a->bike->unkA8.racer != b) {
+                b->bike->unkA8.time = 2.0f;
+                b->rider->unk10.time = 2.0f;
+                b->bike->unkA8.racer = a->bike->unkA8.racer;
+                b->bike->unkA8.unkC = a->bike->unkA8.unkC + 1;
+                b->rider->unk10.racer = a->bike->unkA8.racer;
+                b->rider->unk10.unkC = a->bike->unkA8.unkC + 1;
             } else {
-                b->bike->unk10.time = 2.0f;
-                b->bike->unk10.racer = NULL;
-                b->rider->unkA8.unkC = 0;
-                b->bike->unk10.unkC = 0;
-                b->rider->unkA8.time = 2.0f;
-                b->rider->unkA8.racer = NULL;
+                b->rider->unk10.time = 2.0f;
+                b->rider->unk10.racer = NULL;
+                b->bike->unkA8.unkC = 0;
+                b->rider->unk10.unkC = 0;
+                b->bike->unkA8.time = 2.0f;
+                b->bike->unkA8.racer = NULL;
             }
         }
     }
@@ -805,64 +805,64 @@ void func_800616BC(Racer *a, Racer *b, f32 hit) {
 
 // a bumps b: notes who is to blame if b crashes soon.
 void func_800619B0(Racer *a, Racer *b, f32 hit) {
-    if (b->bike->unk57C && b->bike->unk310 > 0.0f && b->rider->unkA8.racer == NULL) {
-        b->bike->unk10.unk0 = a;
-        b->rider->unkA8.unk0 = a;
-        if (a->rider->unkA8.racer != NULL) {
-            b->rider->unkA8.time = 2.0f;
-            b->bike->unk10.time = 2.0f;
-            if (a->rider->unkA8.racer != a && a->rider->unkA8.racer != b) {
-                b->rider->unkA8.racer = a->rider->unkA8.racer;
-                b->rider->unkA8.unkC = a->rider->unkA8.unkC + 1;
-                b->bike->unk10.racer = a->rider->unkA8.racer;
-                b->bike->unk10.unkC = a->rider->unkA8.unkC + 1;
+    if (b->rider->unk57C && b->rider->unk310 > 0.0f && b->bike->unkA8.racer == NULL) {
+        b->rider->unk10.unk0 = a;
+        b->bike->unkA8.unk0 = a;
+        if (a->bike->unkA8.racer != NULL) {
+            b->bike->unkA8.time = 2.0f;
+            b->rider->unk10.time = 2.0f;
+            if (a->bike->unkA8.racer != a && a->bike->unkA8.racer != b) {
+                b->bike->unkA8.racer = a->bike->unkA8.racer;
+                b->bike->unkA8.unkC = a->bike->unkA8.unkC + 1;
+                b->rider->unk10.racer = a->bike->unkA8.racer;
+                b->rider->unk10.unkC = a->bike->unkA8.unkC + 1;
             } else {
-                b->rider->unkA8.racer = a;
-                b->rider->unkA8.unkC = 0;
-                b->bike->unk10.racer = a;
-                b->bike->unk10.unkC = 0;
+                b->bike->unkA8.racer = a;
+                b->bike->unkA8.unkC = 0;
+                b->rider->unk10.racer = a;
+                b->rider->unk10.unkC = 0;
             }
         } else {
-            b->bike->unk10.time = 2.0f;
-            b->bike->unk10.racer = NULL;
-            b->bike->unk10.unkC = 0;
-            b->rider->unkA8.time = 2.0f;
-            b->rider->unkA8.racer = NULL;
-            b->rider->unkA8.unkC = 0;
+            b->rider->unk10.time = 2.0f;
+            b->rider->unk10.racer = NULL;
+            b->rider->unk10.unkC = 0;
+            b->bike->unkA8.time = 2.0f;
+            b->bike->unkA8.racer = NULL;
+            b->bike->unkA8.unkC = 0;
         }
     }
 }
 
 void func_80061AD8(Racer *a, Racer *b, f32 hit) {
-    if (b->bike->unk57C && b->bike->unk310 > 0.0f) {
-        b->bike->unk10.unk0 = a;
-        b->rider->unkA8.unk0 = a;
-        b->bike->unk10.time = 2.0f;
-        b->bike->unk10.racer = a;
-        b->bike->unk10.unkC = -1;
-        b->rider->unkA8.time = 2.0f;
-        b->rider->unkA8.racer = a;
-        b->rider->unkA8.unkC = -1;
+    if (b->rider->unk57C && b->rider->unk310 > 0.0f) {
+        b->rider->unk10.unk0 = a;
+        b->bike->unkA8.unk0 = a;
+        b->rider->unk10.time = 2.0f;
+        b->rider->unk10.racer = a;
+        b->rider->unk10.unkC = -1;
+        b->bike->unkA8.time = 2.0f;
+        b->bike->unkA8.racer = a;
+        b->bike->unkA8.unkC = -1;
     }
 }
 
 void RR_nearestRacersReset(void) {
     u32 i;
     Racer *racers = D_800D8570;
-    Bike *k;
+    Rider *r;
 
     for (i = 0; i < D_800A656C; i++) {
         if (racers[i].unk24) {
-            k = racers[i].bike;
-            k->unk318 = 10000.0f;
-            k->unk314 = NULL;
-            k->unk320 = 11000.0f;
-            k->unk31C = NULL;
+            r = racers[i].rider;
+            r->unk318 = 10000.0f;
+            r->unk314 = NULL;
+            r->unk320 = 11000.0f;
+            r->unk31C = NULL;
         }
     }
 }
 
-// Everything in the static grid against the placed objects of D_800A1460. One that sets off a bike
+// Everything in the static grid against the placed objects of D_800A1460. One that sets off a rider
 // event (func_8004AB98) does so once and is removed.
 void RR_collidePlacedRun(void) {
     Vec3f v0;
@@ -872,8 +872,8 @@ void RR_collidePlacedRun(void) {
     s32 taken;
     DfSub *d;
     CollideNode *n;
-    Rider *r;
     Bike *k;
+    Rider *r;
     Prop *prop;
     f32 hgt;
     f32 depth;
@@ -929,19 +929,19 @@ void RR_collidePlacedRun(void) {
                         n = D_800D6B40[i].head;
                         while (n != NULL) {
                             if (n->type == 1) {
-                                r = n->owner;
-                                hit = func_8004D168(r, &v0, &v1, hgt, depth);
+                                k = n->owner;
+                                hit = func_8004D168(k, &v0, &v1, hgt, depth);
                                 if (hit > 100.0f) {
-                                    r->unk81A = 1;
-                                    RR_sfxCrash(r, hit);
-                                    D_800B0AA8[r->racer->unk8] = 10;
+                                    k->unk81A = 1;
+                                    RR_sfxCrash(k, hit);
+                                    D_800B0AA8[k->racer->unk8] = 10;
                                 }
                             } else if (n->type == 2) {
-                                k = n->owner;
-                                hit = func_8004C8F4(&k->body, &v0, &v1, hgt, depth);
-                                if (k->unk576 && !k->unk57A && func_8004C8F4(&k->attack.weapon, &v0, &v1, hgt, depth) != 0.0f) {
-                                    k->unk57A = 1;
-                                    func_800565BC(k, hit);
+                                r = n->owner;
+                                hit = func_8004C8F4(&r->body, &v0, &v1, hgt, depth);
+                                if (r->unk576 && !r->unk57A && func_8004C8F4(&r->attack.weapon, &v0, &v1, hgt, depth) != 0.0f) {
+                                    r->unk57A = 1;
+                                    func_800565BC(r, hit);
                                 }
                             } else if (n->type == 3) {
                                 prop = n->owner;
@@ -970,24 +970,24 @@ void RR_collidePlacedRun(void) {
                         while (n != NULL) {
                             if (n->type == 1) {
                                 if (d->unkE != 0xDEAD) {
-                                    r = n->owner;
-                                    hit = func_8004A6E8(r, &inst->owner.link->pos, d->unk6 * 0.005f, d->unkA * 0.01f, 1.0f);
+                                    k = n->owner;
+                                    hit = func_8004A6E8(k, &inst->owner.link->pos, d->unk6 * 0.005f, d->unkA * 0.01f, 1.0f);
                                     if (hit > 100.0f) {
-                                        r->unk81A = 1;
-                                        func_80056F2C(r, hit);
-                                        D_800B0AA8[r->racer->unk8] = 10;
+                                        k->unk81A = 1;
+                                        func_80056F2C(k, hit);
+                                        D_800B0AA8[k->racer->unk8] = 10;
                                     }
                                 }
                             } else if (n->type == 2) {
                                 if (d->unkE != 0xDEAD) {
-                                    k = n->owner;
-                                    func_8004A378(&k->body, &inst->owner.link->pos, d->unk6 * 0.005f, d->unkA * 0.01f, 1.0f);
-                                    if (k->unk576 && !k->unk57A && func_8004A378(&k->attack.weapon, &inst->owner.link->pos, d->unk6 * 0.005f, d->unkA * 0.01f, 1.0f) != 0.0f) {
-                                        k->unk57A = 1;
+                                    r = n->owner;
+                                    func_8004A378(&r->body, &inst->owner.link->pos, d->unk6 * 0.005f, d->unkA * 0.01f, 1.0f);
+                                    if (r->unk576 && !r->unk57A && func_8004A378(&r->attack.weapon, &inst->owner.link->pos, d->unk6 * 0.005f, d->unkA * 0.01f, 1.0f) != 0.0f) {
+                                        r->unk57A = 1;
                                     }
                                 } else {
-                                    k = n->owner;
-                                    if (func_8004AB98(k, &inst->owner.link->pos, d->unk6 * 0.005f, d->unkA * 0.01f, inst->unk40)) {
+                                    r = n->owner;
+                                    if (func_8004AB98(r, &inst->owner.link->pos, d->unk6 * 0.005f, d->unkA * 0.01f, inst->unk40)) {
                                         taken = 1;
                                     }
                                 }
@@ -1035,8 +1035,8 @@ void RR_collideStaticRun(void) {
     WallList *walls;
     Wall *w;
     CollideNode *n;
-    Rider *r;
     Bike *k;
+    Rider *r;
     Prop *prop;
     u16 *e;
     u16 *e2;
@@ -1081,24 +1081,24 @@ void RR_collideStaticRun(void) {
                         n = D_800D6B40[i].head;
                         while (n != NULL) {
                             if (n->type == 1) {
-                                r = n->owner;
-                                hit = func_8004D168(r, &v0, &v1, hgt, depth);
+                                k = n->owner;
+                                hit = func_8004D168(k, &v0, &v1, hgt, depth);
                                 if (hit > 100.0f) {
-                                    r->unk81A = 1;
+                                    k->unk81A = 1;
                                     if (item->kind == 0x7D || item->kind == 0x83) {
-                                        func_80056B04(r, hit);
+                                        func_80056B04(k, hit);
                                     } else if (item->kind == 0x82) {
-                                        func_80056BA8(r, hit);
+                                        func_80056BA8(k, hit);
                                     }
-                                    RR_sfxCrash(r, hit);
-                                    D_800B0AA8[r->racer->unk8] = 10;
+                                    RR_sfxCrash(k, hit);
+                                    D_800B0AA8[k->racer->unk8] = 10;
                                 }
                             } else if (n->type == 2) {
-                                k = n->owner;
-                                hit = func_8004C8F4(&k->body, &v0, &v1, hgt, depth);
-                                if (k->unk576 && !k->unk57A && func_8004C8F4(&k->attack.weapon, &v0, &v1, hgt, depth) != 0.0f) {
-                                    k->unk57A = 1;
-                                    func_800565BC(k, hit);
+                                r = n->owner;
+                                hit = func_8004C8F4(&r->body, &v0, &v1, hgt, depth);
+                                if (r->unk576 && !r->unk57A && func_8004C8F4(&r->attack.weapon, &v0, &v1, hgt, depth) != 0.0f) {
+                                    r->unk57A = 1;
+                                    func_800565BC(r, hit);
                                 }
                             } else if (n->type == 3) {
                                 prop = n->owner;
@@ -1115,18 +1115,18 @@ void RR_collideStaticRun(void) {
                         n = D_800D6B40[i].head;
                         while (n != NULL) {
                             if (n->type == 1) {
-                                r = n->owner;
-                                hit = func_8004A6E8(r, &item->pos, hgt, item->height, depth);
+                                k = n->owner;
+                                hit = func_8004A6E8(k, &item->pos, hgt, item->height, depth);
                                 if (hit > 100.0f) {
-                                    r->unk81A = 1;
-                                    func_80056F2C(r, hit);
-                                    D_800B0AA8[r->racer->unk8] = 10;
+                                    k->unk81A = 1;
+                                    func_80056F2C(k, hit);
+                                    D_800B0AA8[k->racer->unk8] = 10;
                                 }
                             } else if (n->type == 2) {
-                                k = n->owner;
-                                func_8004A378(&k->body, &item->pos, hgt, item->height, depth);
-                                if (k->unk576 && !k->unk57A && func_8004A378(&k->attack.weapon, &item->pos, hgt, item->height, depth) != 0.0f) {
-                                    k->unk57A = 1;
+                                r = n->owner;
+                                func_8004A378(&r->body, &item->pos, hgt, item->height, depth);
+                                if (r->unk576 && !r->unk57A && func_8004A378(&r->attack.weapon, &item->pos, hgt, item->height, depth) != 0.0f) {
+                                    r->unk57A = 1;
                                 }
                             } else if (n->type == 3) {
                                 prop = n->owner;
@@ -1157,18 +1157,18 @@ void RR_collideStaticRun(void) {
                         hgt = w->u.edge.h * 0.25f * 0.5f;
                         while (n != NULL) {
                             if (n->type == 1) {
-                                r = n->owner;
-                                hit = func_8004B758(r, &v0, &v1, hgt);
+                                k = n->owner;
+                                hit = func_8004B758(k, &v0, &v1, hgt);
                                 if (hit > 100.0f) {
-                                    r->unk81A = 1;
-                                    func_80056F10(r, hit);
-                                    D_800B0AA8[r->racer->unk8] = 10;
+                                    k->unk81A = 1;
+                                    func_80056F10(k, hit);
+                                    D_800B0AA8[k->racer->unk8] = 10;
                                 }
                             } else if (n->type == 2) {
-                                k = n->owner;
-                                func_8004B2E4(&k->body, &v0, &v1, hgt);
-                                if (k->unk576 && !k->unk57A && func_8004B2E4(&k->attack.weapon, &v0, &v1, hgt) != 0.0f) {
-                                    k->unk57A = 1;
+                                r = n->owner;
+                                func_8004B2E4(&r->body, &v0, &v1, hgt);
+                                if (r->unk576 && !r->unk57A && func_8004B2E4(&r->attack.weapon, &v0, &v1, hgt) != 0.0f) {
+                                    r->unk57A = 1;
                                 }
                             } else if (n->type == 3) {
                                 prop = n->owner;
@@ -1193,19 +1193,19 @@ void RR_collideStaticRun(void) {
                         depth = w->unk0;
                         while (n != NULL) {
                             if (n->type == 1) {
-                                r = n->owner;
-                                hit = func_8004CBFC(r, &v0, &v1, hgt, depth);
+                                k = n->owner;
+                                hit = func_8004CBFC(k, &v0, &v1, hgt, depth);
                                 if (hit > 100.0f) {
-                                    r->unk81A = 1;
-                                    RR_sfxCrash(r, hit);
-                                    D_800B0AA8[r->racer->unk8] = 10;
+                                    k->unk81A = 1;
+                                    RR_sfxCrash(k, hit);
+                                    D_800B0AA8[k->racer->unk8] = 10;
                                 }
                             } else if (n->type == 2) {
-                                k = n->owner;
-                                hit = func_8004C8F4(&k->body, &v0, &v1, hgt, depth);
-                                if (k->unk576 && !k->unk57A && func_8004C8F4(&k->attack.weapon, &v0, &v1, hgt, depth) != 0.0f) {
-                                    k->unk57A = 1;
-                                    func_800565BC(k, hit);
+                                r = n->owner;
+                                hit = func_8004C8F4(&r->body, &v0, &v1, hgt, depth);
+                                if (r->unk576 && !r->unk57A && func_8004C8F4(&r->attack.weapon, &v0, &v1, hgt, depth) != 0.0f) {
+                                    r->unk57A = 1;
+                                    func_800565BC(r, hit);
                                 }
                             } else if (n->type == 3) {
                                 prop = n->owner;
@@ -1231,19 +1231,19 @@ void RR_collideStaticRun(void) {
                         v2.z = w->u.tri.z2 * 0.25f * 0.5f;
                         while (n != NULL) {
                             if (n->type == 1) {
-                                r = n->owner;
-                                hit = func_8004BF5C(&r->body, &v0, &v1, &v2);
-                                if (hit > 100.0f) {
-                                    r->unk81A = 1;
-                                    RR_sfxCrash(r, hit);
-                                    D_800B0AA8[r->racer->unk8] = 10;
-                                }
-                            } else if (n->type == 2) {
                                 k = n->owner;
                                 hit = func_8004BF5C(&k->body, &v0, &v1, &v2);
-                                if (k->unk576 && !k->unk57A && func_8004BF5C(&k->attack.weapon, &v0, &v1, &v2) != 0.0f) {
-                                    k->unk57A = 1;
-                                    func_800565BC(k, hit);
+                                if (hit > 100.0f) {
+                                    k->unk81A = 1;
+                                    RR_sfxCrash(k, hit);
+                                    D_800B0AA8[k->racer->unk8] = 10;
+                                }
+                            } else if (n->type == 2) {
+                                r = n->owner;
+                                hit = func_8004BF5C(&r->body, &v0, &v1, &v2);
+                                if (r->unk576 && !r->unk57A && func_8004BF5C(&r->attack.weapon, &v0, &v1, &v2) != 0.0f) {
+                                    r->unk57A = 1;
+                                    func_800565BC(r, hit);
                                 }
                             } else if (n->type == 3) {
                                 prop = n->owner;
@@ -1259,12 +1259,12 @@ void RR_collideStaticRun(void) {
     RR_collidePlacedRun();
 }
 
-void func_80063234(Rider *r) {
+void func_80063234(Bike *k) {
     s32 i;
 
     for (i = 0; i < 5; i++) {
-        r->unk564[i] = NULL;
-        r->unk578[i] = 0;
+        k->unk564[i] = NULL;
+        k->unk578[i] = 0;
     }
 }
 
@@ -1272,26 +1272,26 @@ void func_80063234(Rider *r) {
 void func_80063264(void) {
     Racer *racers = D_800D8570;
     u32 i;
-    Rider *r;
     Bike *k;
+    Rider *r;
     Inst *p;
     Prop *q;
 
     for (i = 0; i < D_800A656C; i++) {
         if (racers[i].unk24) {
-            r = racers[i].rider;
             k = racers[i].bike;
-            func_80063234(r);
-            r->unk81A = 0;
-            if (r->unk818 == 1) {
-                r->unk818 = 2;
-            } else if (r->unk818 == 2) {
-                r->unk818 = 3;
+            r = racers[i].rider;
+            func_80063234(k);
+            k->unk81A = 0;
+            if (k->unk818 == 1) {
+                k->unk818 = 2;
+            } else if (k->unk818 == 2) {
+                k->unk818 = 3;
             } else {
-                r->unk818 = 0;
+                k->unk818 = 0;
             }
-            RR_collideStaticAdd(&r->link[1], r->body.pos_next.x, r->body.pos_next.y);
             RR_collideStaticAdd(&k->link[1], k->body.pos_next.x, k->body.pos_next.y);
+            RR_collideStaticAdd(&r->link[1], r->body.pos_next.x, r->body.pos_next.y);
         }
     }
     for (p = D_800A1458; p != NULL; p = p->next) {
@@ -1307,8 +1307,8 @@ void func_80063264(void) {
 void func_800633C8(void) {
     Racer *racers = D_800D8570;
     u32 i;
-    Rider *r;
     Bike *k;
+    Rider *r;
     Inst *p;
     Prop *q;
     Traffic *v;
@@ -1316,10 +1316,10 @@ void func_800633C8(void) {
     RR_nearestRacersReset();
     for (i = 0; i < D_800A656C; i++) {
         if (racers[i].unk24) {
-            r = racers[i].rider;
             k = racers[i].bike;
-            RR_collideMovingAdd(&r->link[0], r->body.pos_next.x, r->body.pos_next.y);
+            r = racers[i].rider;
             RR_collideMovingAdd(&k->link[0], k->body.pos_next.x, k->body.pos_next.y);
+            RR_collideMovingAdd(&r->link[0], r->body.pos_next.x, r->body.pos_next.y);
         }
     }
     for (p = D_800A1458; p != NULL; p = p->next) {
@@ -1345,8 +1345,8 @@ void RR_collideAll(void) {
     func_80063264();
     func_800633C8();
     for (i = 0; i < D_800A656C; i++) {
-        if (racers[i].unk24 && racers[i].bike->unk57C) {
-            func_80036AD8(racers[i].bike, racers[i].rider);
+        if (racers[i].unk24 && racers[i].rider->unk57C) {
+            func_80036AD8(racers[i].rider, racers[i].bike);
         }
     }
 }

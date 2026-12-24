@@ -583,7 +583,7 @@ void func_80050F64(Racer *r) {
 
     if (v->unk0 < 0.0f) {
         v->unk0 = D_800D7620.unk50;
-        r->unkF0->unk4 = r->rider->unk7EC;
+        r->unkF0->unk4 = r->bike->unk7EC;
     }
 }
 

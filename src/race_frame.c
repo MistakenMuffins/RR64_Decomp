@@ -51,11 +51,11 @@ void RR_instancesToScene(void);
 s32 RR_posToScene(Vec3f *pos, Vec3f *out);
 void RR_cullSetup(s32 i);
 void RR_cullInsts(void);
-void RR_bikesAnimate(void);
+void RR_ridersAnimate(void);
 void RR_wheelsAnimate(void);
 void RR_weaponsAnimate(void);
 void RR_propsAnimate(void);
-void RR_riderExtrasDraw(void);
+void RR_bikeExtrasDraw(void);
 void RR_vec4Copy(Vec4f *src, Vec4f *dst);
 void RR_instDrawList(Inst *inst, u16 own_mtx);
 void RR_instListDraw(Inst *inst);
@@ -68,13 +68,13 @@ void RR_raceHudRender(s32 parts);
 void RR_collideAll(void);
 void func_8007A038(Racer *r);
 void func_8003FD60(Racer *p);
-void func_80045960(Rider *r);
-void RR_bikeGravityDrag(Bike *k);
+void func_80045960(Bike *k);
+void RR_riderGravityDrag(Rider *r);
 void RR_racerPlayerControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
 void func_800404BC(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
-void func_8003F4D4(Rider *r);
+void func_8003F4D4(Bike *k);
 void func_8003FE48(Racer *p);
-void func_80036B78(Bike *k);
+void func_80036B78(Rider *r);
 void func_800463D8(Prop *p);
 void func_800464B8(Traffic *p);
 
@@ -88,9 +88,9 @@ void RR_raceEventsRun(void) {
 // Not hidden, until the next culling.
 #define SHOW_RACER(r)                                                                              \
     {                                                                                              \
-        Inst *inst_ = (r).rider->inst;                                                             \
+        Inst *inst_ = (r).bike->inst;                                                              \
         inst_->model->flags &= ~1;                                                                 \
-        inst_ = (r).bike->inst;                                                                    \
+        inst_ = (r).rider->inst;                                                                   \
         inst_->model->flags &= ~1;                                                                 \
     }
 
@@ -153,7 +153,7 @@ void RR_raceRender(void) {
             RR_viewBuildMatrices();
             RR_cullSetup(0);
             RR_cullInsts();
-            RR_bikesAnimate();
+            RR_ridersAnimate();
             RR_wheelsAnimate();
             RR_weaponsAnimate();
             RR_propsAnimate();
@@ -168,7 +168,7 @@ void RR_raceRender(void) {
                 func_8007C524(view);
             }
             if (D_800A65BE) {
-                RR_riderExtrasDraw();
+                RR_bikeExtrasDraw();
             }
             if (D_800A65BC) {
                 DRAW_DECALS();
@@ -179,7 +179,7 @@ void RR_raceRender(void) {
             }
             for (i = 0; i < D_800A656C; i++) {
                 if (racers[i].info->unk54 && i != view) {
-                    if (RR_posToScene(&racers[i].bike->body.pos, &pos)) {
+                    if (RR_posToScene(&racers[i].rider->body.pos, &pos)) {
                         RR_spriteDraw(g_ui_sprites, 0xC5, pos.x, pos.y, pos.z + 10.0f, 0, 0, 2.0f, 2.0f, 0.75f,
                                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x1018,
                                       (u16)(view - 1) + (1 << D_800A4F24));
@@ -212,7 +212,7 @@ void RR_raceRender(void) {
             func_8007C524(0);
         }
         if (D_800A65BE) {
-            RR_riderExtrasDraw();
+            RR_bikeExtrasDraw();
         }
         if (D_800A65BC) {
             DRAW_DECALS();
@@ -223,7 +223,7 @@ void RR_raceRender(void) {
         }
         for (i = 0; i < D_800A656C; i++) {
             if (racers[i].info->unk54 && i != 0) {
-                if (RR_posToScene(&racers[i].bike->body.pos, &pos)) {
+                if (RR_posToScene(&racers[i].rider->body.pos, &pos)) {
                     RR_spriteDraw(g_ui_sprites, 0xC5, pos.x, pos.y, pos.z + 10.0f, 0, 0, 2.0f, 2.0f, 0.75f,
                                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x1018, 0);
                 }
@@ -284,8 +284,8 @@ void RR_raceUpdate(void) {
                 if (D_800A6578 >= 2 && !racers[i].unk26) {
                     func_8003FD60(&racers[i]);
                 }
-                func_80045960(racers[i].rider);
-                RR_bikeGravityDrag(racers[i].bike);
+                func_80045960(racers[i].bike);
+                RR_riderGravityDrag(racers[i].rider);
             }
         }
         for (i = 0; i < D_800A656C; i++) {
@@ -301,7 +301,7 @@ void RR_raceUpdate(void) {
                     if (racers[i].unk10C != NULL) {
                         racers[i].unk10C(&racers[i], &pressed, &held, &throttle, &brake, &steer);
                     }
-                    if (racers[i].bike->unk5C4 != 0.0f) {
+                    if (racers[i].rider->unk5C4 != 0.0f) {
                         func_800404BC(&racers[i], &pressed, &held, &throttle, &brake, &steer);
                     }
                     racers[i].unk110(&racers[i], pressed, held, throttle, brake, &steer);
@@ -312,9 +312,9 @@ void RR_raceUpdate(void) {
         D_800A6478 = 1;
         for (i = 0; i < D_800A656C; i++) {
             if (racers[i].unk24) {
-                func_8003F4D4(racers[i].rider);
+                func_8003F4D4(racers[i].bike);
                 func_8003FE48(&racers[i]);
-                func_80036B78(racers[i].bike);
+                func_80036B78(racers[i].rider);
             }
         }
         for (inst = D_800A1458; inst != NULL; inst = next) {
@@ -400,7 +400,7 @@ void RR_raceUpdate(void) {
         RR_cullInsts();
         D_800A65C2 = 1;
     }
-    RR_bikesAnimate();
+    RR_ridersAnimate();
     RR_weaponsAnimate();
     RR_wheelsAnimate();
     RR_propsAnimate();

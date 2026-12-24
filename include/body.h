@@ -75,7 +75,7 @@ typedef struct Hit {
 
 // Files something that can be hit into a square of the collision grids (collide_game.c).
 typedef struct CollideNode {
-    s32 type;               // 1 rider, 2 bike, 3 prop, 4 vehicle
+    s32 type;               // 1 bike, 2 rider, 3 prop, 4 vehicle
     void *owner;
     struct CollideNode *next;
 } CollideNode;
@@ -87,8 +87,8 @@ typedef char Body_size_check[(sizeof(Body) == 0x1F4) ? 1 : -1];
 
 // Physics tuning values.
 typedef struct PhysTune {
-    f32 unk0[12];           // 0: gravity, 1: gravity in the air, 2, 3: drag; 4..: RiderPoint.unk1C by unk14
-    f32 unk30[8];           // RiderPoint.unk18 by unk14
+    f32 unk0[12];           // 0: gravity, 1: gravity in the air, 2, 3: drag; 4..: BikeWheel.unk1C by unk14
+    f32 unk30[8];           // BikeWheel.unk18 by unk14
 } PhysTune;
 
 extern PhysTune D_8009F260;

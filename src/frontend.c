@@ -143,9 +143,9 @@ extern s32 D_800A7420[];   // and how many
 extern f32 D_800A74B0;
 extern f32 D_800A74B4;
 extern f32 D_800A74B8;
-extern u32 D_800BC9C0;     // Rider and Bike count
-extern Rider *D_800D1300;
-extern Bike *D_800D13C8;
+extern u32 D_800BC9C0;     // Bike and Rider count
+extern Bike *D_800D1300;
+extern Rider *D_800D13C8;
 extern u8 D_8009E1F4[4];
 extern char *D_8009E2AC;   // "NO CONTROLLER PAK DETECTED"
 extern char *D_8009E2B0;   // "GAME CANNOT BE SAVED"
@@ -267,8 +267,8 @@ char *RR_strCopyN(char *dst, char *src, s32 n);
 s32 RR_clampI(s32 x, s32 lo, s32 hi);
 void func_8002FF54(void);
 void func_8002FFC0(void);
-s32 func_80046F68(Rider *o, s32 arg1, u32 kind);
-void func_800470F0(Bike *o, s32 arg1, s32 skin, u32 kind);
+s32 func_80046F68(Bike *o, s32 arg1, u32 kind);
+void func_800470F0(Rider *o, s32 arg1, s32 skin, u32 kind);
 s32 func_80047D68(void);
 void func_80048034(void);
 f32 func_800696E0(Route *t);
@@ -1427,9 +1427,9 @@ void func_80024B9C(void) {
     }
 }
 
-// Split-screen line-up of n bikes, each with a second model beside it (n = -1: one 2:1 view).
-// The bikes come from D_800A1450 and their partners from D_800A1454; each pair turns with
-// g_frame_count, the partner circling the bike at the bike's own radius and height.
+// Split-screen line-up of n bikes, each with its rider (n = -1: one 2:1 view).
+// The bikes come from D_800A1450 and the riders from D_800A1454; each pair turns with
+// g_frame_count, the rider kept in place by the bike's own radius and height.
 void func_80024EB8(s32 n, Vec3f *unused, f32 dist) {
     Vec3f offs[4];
     Vec3f rot;
@@ -1528,7 +1528,7 @@ void func_80024EB8(s32 n, Vec3f *unused, f32 dist) {
         xb = b->model->xform;
         xa = a->model->xform;
         xb->pos.y = xa->pos.y + __sinf(rot.z) * D_8009F6B4[a->unk40].radius * 100.0f;
-        if (b->owner.bike->kind == 0) {
+        if (b->owner.rider->kind == 0) {
             b->model->xform->pos.z = a->model->xform->pos.z + D_8009F6B4[a->unk40].height * 100.0f + D_8009EB24 - 6.0f;
         } else {
             b->model->xform->pos.z = a->model->xform->pos.z + D_8009F6B4[a->unk40].height * 100.0f + D_8009EB24 + 3.0f;

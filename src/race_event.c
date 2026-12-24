@@ -238,75 +238,75 @@ void func_80064168(Racer *a, Racer *b);
 
 // A racer has crashed: counts it for whoever hit it first and last, and for the racer itself.
 void func_80063B7C(Racer *r) {
+    Bike *bk = r->bike;
     Rider *rd = r->rider;
-    Bike *k = r->bike;
 
-    if (rd->unkA8.unk0 != NULL) {
-        if (rd->unkA8.racer != NULL) {
-            if (rd->unkA8.racer != rd->unkA8.unk0) {
-                if (rd->unkA8.racer == r) {
-                    func_80063B50(&rd->unkA8.unk0->events, 5, r->name, 0);
-                    func_80064168(rd->unkA8.unk0, r);
+    if (bk->unkA8.unk0 != NULL) {
+        if (bk->unkA8.racer != NULL) {
+            if (bk->unkA8.racer != bk->unkA8.unk0) {
+                if (bk->unkA8.racer == r) {
+                    func_80063B50(&bk->unkA8.unk0->events, 5, r->name, 0);
+                    func_80064168(bk->unkA8.unk0, r);
                 } else {
-                    func_80063B50(&rd->unkA8.racer->events, 5, r->name, 0);
-                    func_80064168(rd->unkA8.racer, r);
-                    func_80063B50(&rd->unkA8.unk0->events, 13, r->name, 0);
+                    func_80063B50(&bk->unkA8.racer->events, 5, r->name, 0);
+                    func_80064168(bk->unkA8.racer, r);
+                    func_80063B50(&bk->unkA8.unk0->events, 13, r->name, 0);
                 }
                 if (r->unk20 == 7) {
-                    func_80063B50(&rd->unkA8.unk0->events, 33, r->name, 0);
-                } else if (r->unk20 == rd->unkA8.unk0->unk20) {
-                    func_80063B50(&rd->unkA8.unk0->events, 34, r->name, 0);
+                    func_80063B50(&bk->unkA8.unk0->events, 33, r->name, 0);
+                } else if (r->unk20 == bk->unkA8.unk0->unk20) {
+                    func_80063B50(&bk->unkA8.unk0->events, 34, r->name, 0);
                 } else {
-                    func_80063B50(&rd->unkA8.unk0->events, 35, r->name, 0);
+                    func_80063B50(&bk->unkA8.unk0->events, 35, r->name, 0);
                 }
-                func_80063B50(&rd->unkA8.racer->events, 10, r->name, 0);
-                func_80063B14(&rd->unkA8.racer->events, 11, rd->unkA8.unkC);
-                if (rd->unkA8.racer == r) {
+                func_80063B50(&bk->unkA8.racer->events, 10, r->name, 0);
+                func_80063B14(&bk->unkA8.racer->events, 11, bk->unkA8.unkC);
+                if (bk->unkA8.racer == r) {
                     func_80063B50(&r->events, 6, r->name, 0);
                     func_80063B50(&r->events, 7, r->name, 0);
                 } else {
-                    func_80063B50(&r->events, 6, rd->unkA8.racer->name, 0);
+                    func_80063B50(&r->events, 6, bk->unkA8.racer->name, 0);
                 }
             } else {
-                func_80063B50(&rd->unkA8.unk0->events, 5, r->name, 0);
-                func_80064168(rd->unkA8.unk0, r);
+                func_80063B50(&bk->unkA8.unk0->events, 5, r->name, 0);
+                func_80064168(bk->unkA8.unk0, r);
                 if (r->unk20 == 7) {
-                    func_80063B50(&rd->unkA8.unk0->events, 33, r->name, 0);
-                } else if (r->unk20 == rd->unkA8.unk0->unk20) {
-                    func_80063B50(&rd->unkA8.unk0->events, 34, r->name, 0);
+                    func_80063B50(&bk->unkA8.unk0->events, 33, r->name, 0);
+                } else if (r->unk20 == bk->unkA8.unk0->unk20) {
+                    func_80063B50(&bk->unkA8.unk0->events, 34, r->name, 0);
                 } else {
-                    func_80063B50(&rd->unkA8.unk0->events, 35, r->name, 0);
+                    func_80063B50(&bk->unkA8.unk0->events, 35, r->name, 0);
                 }
-                func_80063B50(&r->events, 6, rd->unkA8.unk0->name, 0);
-                rd->unkA8.racer = rd->unkA8.unk0;
-                rd->unkA8.unkC = 0;
-                k->unk10.racer = rd->unkA8.unk0;
-                k->unk10.unkC = 0;
+                func_80063B50(&r->events, 6, bk->unkA8.unk0->name, 0);
+                bk->unkA8.racer = bk->unkA8.unk0;
+                bk->unkA8.unkC = 0;
+                rd->unk10.racer = bk->unkA8.unk0;
+                rd->unk10.unkC = 0;
             }
         } else {
-            func_80063B50(&rd->unkA8.unk0->events, 5, r->name, 0);
-            func_80064168(rd->unkA8.unk0, r);
+            func_80063B50(&bk->unkA8.unk0->events, 5, r->name, 0);
+            func_80064168(bk->unkA8.unk0, r);
             if (r->unk20 == 7) {
-                func_80063B50(&rd->unkA8.unk0->events, 33, r->name, 0);
-            } else if (r->unk20 == rd->unkA8.unk0->unk20) {
-                func_80063B50(&rd->unkA8.unk0->events, 34, r->name, 0);
+                func_80063B50(&bk->unkA8.unk0->events, 33, r->name, 0);
+            } else if (r->unk20 == bk->unkA8.unk0->unk20) {
+                func_80063B50(&bk->unkA8.unk0->events, 34, r->name, 0);
             } else {
-                func_80063B50(&rd->unkA8.unk0->events, 35, r->name, 0);
+                func_80063B50(&bk->unkA8.unk0->events, 35, r->name, 0);
             }
-            func_80063B50(&r->events, 6, rd->unkA8.unk0->name, 0);
-            rd->unkA8.racer = rd->unkA8.unk0;
-            rd->unkA8.unkC = 0;
-            k->unk10.racer = rd->unkA8.unk0;
-            k->unk10.unkC = 0;
+            func_80063B50(&r->events, 6, bk->unkA8.unk0->name, 0);
+            bk->unkA8.racer = bk->unkA8.unk0;
+            bk->unkA8.unkC = 0;
+            rd->unk10.racer = bk->unkA8.unk0;
+            rd->unk10.unkC = 0;
         }
     } else {
         func_80063B50(&r->events, 6, r->name, 0);
         func_80063B50(&r->events, 7, r->name, 0);
         func_80064168(r, r);
-        rd->unkA8.racer = r;
-        rd->unkA8.unkC = 0;
-        k->unk10.racer = r;
-        k->unk10.unkC = 0;
+        bk->unkA8.racer = r;
+        bk->unkA8.unkC = 0;
+        rd->unk10.racer = r;
+        rd->unk10.unkC = 0;
     }
 }
 

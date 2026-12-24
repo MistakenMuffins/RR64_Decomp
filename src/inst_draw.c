@@ -392,17 +392,17 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
             gSPSegment(g_gfx_head++, 5, inst->unk5C[view].mtx[buf]);
             gSPSegment(g_gfx_head++, 6, &D_800B73E8[view][basis][buf]);
             if (inst->type == 1) {
-                RR_envColorSet(inst->owner.rider->obj[0].color);
+                RR_envColorSet(inst->owner.bike->obj[0].color);
                 gSPDisplayList(g_gfx_head++, inst->unk50[lod]);
             } else if (inst->type == 2) {
-                if (inst->owner.bike->unk57C) {
-                    RR_envColorSet(inst->owner.bike->rider->obj[0].color);
+                if (inst->owner.rider->unk57C) {
+                    RR_envColorSet(inst->owner.rider->bike->obj[0].color);
                 } else {
-                    RR_envColorSet(inst->owner.bike->wheel[0].color);
+                    RR_envColorSet(inst->owner.rider->obj[0].color);
                 }
                 gSPDisplayList(g_gfx_head++, inst->unk50[lod]);
-                if (inst->owner.bike->unk5BC != NULL && (inst->owner.bike->unk5B6 & inst->owner.bike->unk5B4)) {
-                    RR_modelDraw(inst->owner.bike->unk5BC, 0);
+                if (inst->owner.rider->unk5BC != NULL && (inst->owner.rider->unk5B6 & inst->owner.rider->unk5B4)) {
+                    RR_modelDraw(inst->owner.rider->unk5BC, 0);
                 }
             } else {
                 gSPDisplayList(g_gfx_head++, inst->unk50[lod]);

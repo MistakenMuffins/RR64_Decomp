@@ -44,7 +44,7 @@ void RR_hudReset(void) {
 #define VIEW_BIT(i) (1 << (i))
 #define VIEWED(i) racers[views[i]]
 
-#define SMOOTH_SPEED(i) g_hud_smooth[i] = g_hud_smooth[i] * 0.9f + VIEWED(i).rider->unk7E8 * 0.1f
+#define SMOOTH_SPEED(i) g_hud_smooth[i] = g_hud_smooth[i] * 0.9f + VIEWED(i).bike->unk7E8 * 0.1f
 
 #define DRAW_SPEED(i, x, y, scale)                                                             \
     if (flags[i]) {                                                                            \
@@ -86,11 +86,11 @@ void RR_hudReset(void) {
     gDPSetPrimColor(gfx++, r, g, 0, 255);                                                      \
     gRect(gfx++, x0, y0, x1, y1)
 
-// The bike's bar above y, the rider's below it.
+// The rider's bar above y, the bike's below it.
 #define DRAW_BARS(n, a1, a2, b1, b2)                                                           \
-    f = racers[n].bike->unk310 / racers[n].bike->unk30C;                                       \
+    f = racers[n].rider->unk310 / racers[n].rider->unk30C;                                     \
     DRAW_BAR(200.0f, - sy * a1, - sy * a2);                                                    \
-    f = racers[n].rider->unk4F8 / racers[n].rider->unk4FC;                                     \
+    f = racers[n].bike->unk4F8 / racers[n].bike->unk4FC;                                       \
     DRAW_BAR(255.0f, + sy * b1, + sy * b2)
 
 #define BARS_BEGIN()                                                                           \
@@ -106,16 +106,16 @@ void RR_hudReset(void) {
     RR_spriteDraw(g_ui_sprites, w + 163, x + sx * 32.0f, y, 0.0f, 0, 0,   \
                   sx, sy, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0, 0x400)
 #define DRAW_WEAPON_COUNT(i, w)                                                                   \
-    if (VIEWED(i).bike->rider->unk838[w] >= 2) {                          \
-        sprintf(buf, "%d", VIEWED(i).bike->rider->unk838[w]);             \
+    if (VIEWED(i).rider->bike->unk838[w] >= 2) {                          \
+        sprintf(buf, "%d", VIEWED(i).rider->bike->unk838[w]);             \
         RR_textDrawEx(buf, x + sx * 32.0f, y, 255, 255, 255, 255, 0, 0, 0, 0, 1, 0, 0, 0.5f);  \
     }
 #define DRAW_BAR_FRAME()                                                                       \
     RR_spriteDraw(g_ui_sprites, 61, x, y, 0.0f, 0, 0, sx, sy, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f,    \
                   1.0f, 1.0f, 0, 0)
 #define DRAW_ITEM(i)                                                                           \
-    if (VIEWED(i).bike->unk5D4 && (VIEWED(i).bike->unk5D8 > 5.0f || g_frame_count % 10 < 5)) { \
-        RR_spriteDraw(g_ui_sprites, D_8009F3DC[VIEWED(i).bike->unk5D4], x + sx * 32.0f, y,     \
+    if (VIEWED(i).rider->unk5D4 && (VIEWED(i).rider->unk5D8 > 5.0f || g_frame_count % 10 < 5)) { \
+        RR_spriteDraw(g_ui_sprites, D_8009F3DC[VIEWED(i).rider->unk5D4], x + sx * 32.0f, y,    \
                       0.0f, 0, 0, sx * 0.5f, sy * 0.5f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f,    \
                       0.0f, 0, 0);                                                             \
     }
@@ -125,7 +125,7 @@ void RR_hudReset(void) {
         sprintf(buf, "Wrecked");                                                               \
         DRAW_RED();                                                                            \
         done |= VIEW_BIT(i);                                                                        \
-    } else if (VIEWED(i).rider->unk858 > 0.15f) {                                              \
+    } else if (VIEWED(i).bike->unk858 > 0.15f) {                                               \
         sprintf(buf, "Glub glub");                                                             \
         DRAW_RED();                                                                            \
         done |= VIEW_BIT(i);                                                                        \
@@ -207,8 +207,8 @@ void RR_raceHudRender(s32 parts) {
             SMOOTH_SPEED(0);
             if (flags[0]) {
                 RR_speedometerDraw(sx * 260.0f, sy * 190.0f, 1.5f,
-                              VIEWED(0).rider->unk498 / VIEWED(0).rider->params.unk0,
-                              g_hud_smooth[0] * 2.237f, VIEWED(0).rider->unk48C);
+                              VIEWED(0).bike->unk498 / VIEWED(0).bike->params.unk0,
+                              g_hud_smooth[0] * 2.237f, VIEWED(0).bike->unk48C);
             }
         } else if (D_800A4F24 == 1) {
             DRAW_SPEED(0, 250.0f, 90.0f, 1.0f)
@@ -383,10 +383,10 @@ void RR_raceHudRender(s32 parts) {
                 y = sy * 30.0f;
                 DRAW_BARS(0, 6.0f, 3.0f, 3.0f, 6.0f);
                 {
-                    s32 weapon = VIEWED(0).bike->unk5B0;
+                    s32 weapon = VIEWED(0).rider->unk5B0;
                     DRAW_WEAPON(weapon);
                 }
-                DRAW_WEAPON_COUNT(0, VIEWED(0).bike->unk5B0)
+                DRAW_WEAPON_COUNT(0, VIEWED(0).rider->unk5B0)
                 DRAW_BAR_FRAME();
                 DRAW_ITEM(0)
                 gCmd(gfx++, 0xE2001D00, 0);
@@ -408,7 +408,7 @@ void RR_raceHudRender(s32 parts) {
 
                 x = sx * 40.0f;
                 y = sy * 25.0f;
-                weapon = VIEWED(0).bike->unk5B0;
+                weapon = VIEWED(0).rider->unk5B0;
                 DRAW_WEAPON_COUNT(0, weapon)
                 DRAW_BAR_FRAME();
                 DRAW_WEAPON(weapon);
@@ -419,7 +419,7 @@ void RR_raceHudRender(s32 parts) {
 
                 x = sx * 40.0f;
                 y = sy * 132.0f;
-                weapon = VIEWED(1).bike->unk5B0;
+                weapon = VIEWED(1).rider->unk5B0;
                 DRAW_WEAPON_COUNT(1, weapon)
                 DRAW_BAR_FRAME();
                 DRAW_WEAPON(weapon);
@@ -450,7 +450,7 @@ void RR_raceHudRender(s32 parts) {
             y = sy * 132.0f;
             DRAW_STATUS(3)
         }
-    } else if (VIEWED(0).rider->unk858 > 0.15f) {
+    } else if (VIEWED(0).bike->unk858 > 0.15f) {
         x = sx * 130.0f;
         y = sy * 23.0f;
         sprintf(buf, "Glub glub");

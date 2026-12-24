@@ -103,8 +103,8 @@ void RR_gridMapDraw(void) {
         }
     }
     gCmd(gfx++, 0xF7000000, 0xF801F801);
-    x = (D_800D8570[0].rider->body.pos.x * 4.0f + ((D_800DEA8C * D_800DACD0) >> 1)) / D_800DACD0;
-    y = (D_800D8570[0].rider->body.pos.y * 4.0f + ((D_800DEA8C * D_800DACD0) >> 1)) / D_800DACD0;
+    x = (D_800D8570[0].bike->body.pos.x * 4.0f + ((D_800DEA8C * D_800DACD0) >> 1)) / D_800DACD0;
+    y = (D_800D8570[0].bike->body.pos.y * 4.0f + ((D_800DEA8C * D_800DACD0) >> 1)) / D_800DACD0;
     gDPFillRectangle(gfx++, x + 219, 89 - y, x + 221, 91 - y);
     gDPPipeSync(gfx++);
     g_gfx_head = gfx;

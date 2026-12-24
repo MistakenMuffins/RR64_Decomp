@@ -10,18 +10,18 @@ extern void *RR_heapAlloc(s32 heap, u32 size);
 extern void _bzero(void *dst, s32 n);
 
 extern u32 D_800BC9B8;          // Prop count
-extern u32 D_800BC9C0;          // Rider and Bike count
+extern u32 D_800BC9C0;          // Bike and Rider count
 extern u32 D_800BC9C8;          // Traffic count
 
-extern Rider *D_800D37E8;       // Rider array
-extern Bike *D_800D37F4;        // Bike array
+extern Bike *D_800D37E8;       // Bike array
+extern Rider *D_800D37F4;       // Rider array
 extern Prop *D_800D31D8;       // Prop array
 extern Traffic *D_800D37EC;       // Traffic array
-extern Rider *D_800D1300;
-extern Bike *D_800D13C8;
+extern Bike *D_800D1300;
+extern Rider *D_800D13C8;
 
-extern Rider *D_800A142C;       // free lists
-extern Bike *D_800A1430;
+extern Bike *D_800A142C;       // free lists
+extern Rider *D_800A1430;
 extern Prop *D_800A1434;
 extern Traffic *D_800A1438;
 extern Obstacle *D_800D37E4;
@@ -41,10 +41,10 @@ extern PoolF D_800D14D0[10];
 extern PoolG D_800D31E0[35];
 
 void RR_poolsAlloc(void) {
-    D_800D37E8 = RR_heapAlloc(0, D_800BC9C0 * sizeof(Rider));
-    _bzero(D_800D37E8, D_800BC9C0 * sizeof(Rider));
-    D_800D37F4 = RR_heapAlloc(0, D_800BC9C0 * sizeof(Bike));
-    _bzero(D_800D37F4, D_800BC9C0 * sizeof(Bike));
+    D_800D37E8 = RR_heapAlloc(0, D_800BC9C0 * sizeof(Bike));
+    _bzero(D_800D37E8, D_800BC9C0 * sizeof(Bike));
+    D_800D37F4 = RR_heapAlloc(0, D_800BC9C0 * sizeof(Rider));
+    _bzero(D_800D37F4, D_800BC9C0 * sizeof(Rider));
     D_800D31D8 = RR_heapAlloc(0, D_800BC9B8 * sizeof(Prop));
     _bzero(D_800D31D8, D_800BC9B8 * sizeof(Prop));
     D_800D37EC = RR_heapAlloc(0, D_800BC9C8 * sizeof(Traffic));
@@ -69,8 +69,8 @@ void func_800461B0(void) {
     D_800A142C = D_800D37E8;
 }
 
-Rider *func_8004621C(void) {
-    Rider *p = D_800A142C;
+Bike *func_8004621C(void) {
+    Bike *p = D_800A142C;
 
     if (p != NULL) {
         D_800A142C = p->next;
@@ -79,8 +79,8 @@ Rider *func_8004621C(void) {
     return p;
 }
 
-void func_80046248(Rider *p) {
-    Rider *old = D_800A142C;
+void func_80046248(Bike *p) {
+    Bike *old = D_800A142C;
     s32 n = D_800A143C;
 
     D_800A142C = p;
@@ -105,8 +105,8 @@ void func_80046270(void) {
     D_800A1430 = D_800D37F4;
 }
 
-Bike *func_800462DC(void) {
-    Bike *p = D_800A1430;
+Rider *func_800462DC(void) {
+    Rider *p = D_800A1430;
 
     if (p != NULL) {
         D_800A1430 = p->next;
@@ -115,8 +115,8 @@ Bike *func_800462DC(void) {
     return p;
 }
 
-void func_80046308(Bike *p) {
-    Bike *old = D_800A1430;
+void func_80046308(Rider *p) {
+    Rider *old = D_800A1430;
     s32 n = D_800A1440;
 
     D_800A1430 = p;

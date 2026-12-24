@@ -9,30 +9,30 @@
 #include "road.h"
 #include "state.h"
 
-// Animation numbers of a figure, by Bike.kind (0x38 bytes).
-typedef struct BikeAnims {
+// Animation numbers of a figure, by Rider.kind (0x38 bytes).
+typedef struct RiderAnims {
     s32 lean;
     s32 slow;               // below 10: foot down
     s32 unk8;
     s32 unkC;
     s32 unk10;
     s32 unk14;
-    s32 unk18;              // + Rider.unk4E0
+    s32 unk18;              // + Bike.unk4E0
     s32 unk1C;
     s32 unk20;
-    s32 fall;               // + Bike.unk5D0
+    s32 fall;               // + Rider.unk5D0
     s32 unk28;              // + RacerInfo.unk60, 0 - 3
     s32 unk2C;              // the same from 4 on
     s32 unk30;
     s32 unk34;
-} BikeAnims;
+} RiderAnims;
 
-typedef char BikeAnims_size_check[(sizeof(BikeAnims) == 0x38) ? 1 : -1];
+typedef char RiderAnims_size_check[(sizeof(RiderAnims) == 0x38) ? 1 : -1];
 
 extern s32 D_800A63C4[];            // model by weapon, -1: none
 extern u16 D_800A2192;
 extern u16 D_800A65BC;
-extern BikeAnims D_800A4F30[];
+extern RiderAnims D_800A4F30[];
 extern ModelObj *D_800D4318[];
 extern ModelObj *D_800D43E8[];          // weapon models
 extern Racer D_800D8570[];
@@ -67,11 +67,11 @@ static inline f32 nearestView(f32 *dists) {
 }
 
 // Poses every figure: a fall, a mount, an attack, a celebration or the lean of plain riding.
-void RR_bikesAnimate(void) {
+void RR_ridersAnimate(void) {
     Inst *p = D_800A1454;
     Racer *racers = D_800D8570;
-    Bike *k;
     Rider *r;
+    Bike *k;
     Node *n;
     s32 kind;
     f32 dist;
@@ -81,14 +81,14 @@ void RR_bikesAnimate(void) {
         return;
     }
     while (p != NULL) {
-        k = p->owner.bike;
-        kind = k->kind;
-        r = k->rider;
+        r = p->owner.rider;
+        kind = r->kind;
+        k = r->bike;
         if (g_view_current == 0) {
-            if (k->unk5C8 != 0.0f) {
-                k->unk5C4 += g_frame_dt;
-            } else if (k->unk5CC != 0.0f) {
-                k->unk5C4 += g_frame_dt;
+            if (r->unk5C8 != 0.0f) {
+                r->unk5C4 += g_frame_dt;
+            } else if (r->unk5CC != 0.0f) {
+                r->unk5C4 += g_frame_dt;
             }
         }
         n = p->model;
@@ -96,7 +96,7 @@ void RR_bikesAnimate(void) {
             p = p->next;
             continue;
         }
-        if (r->unk7F6 == 0) {
+        if (k->unk7F6 == 0) {
             dist = nearestView(p->lod_dist);
             if (D_8009DC58.base.w < dist) {
                 p = p->next;
@@ -115,14 +115,14 @@ void RR_bikesAnimate(void) {
                     }
                 }
             }
-            if (k->unk5C8 != 0.0f) {
-                RR_animPose(n, D_800A4F30[kind].unk1C, 0x100, k->unk5C4 / k->unk5C8, 0.0f);
-            } else if (k->unk5CC != 0.0f) {
-                RR_animPose(n, D_800A4F30[kind].unk20, 0x100, k->unk5C4 / k->unk5CC, 0.0f);
-            } else if (k->unk558 != 0.0f) {
-                RR_animPose(n, k->unk568->unk4, 0x100, k->unk54C * k->unk55C, 0.0f);
-            } else if (r->unk85C != 0.0f) {
-                RR_animPose(n, D_800A4F30[kind].unk34, 0x100, r->unk85C * 0.5f, 0.0f);
+            if (r->unk5C8 != 0.0f) {
+                RR_animPose(n, D_800A4F30[kind].unk1C, 0x100, r->unk5C4 / r->unk5C8, 0.0f);
+            } else if (r->unk5CC != 0.0f) {
+                RR_animPose(n, D_800A4F30[kind].unk20, 0x100, r->unk5C4 / r->unk5CC, 0.0f);
+            } else if (r->unk558 != 0.0f) {
+                RR_animPose(n, r->unk568->unk4, 0x100, r->unk54C * r->unk55C, 0.0f);
+            } else if (k->unk85C != 0.0f) {
+                RR_animPose(n, D_800A4F30[kind].unk34, 0x100, k->unk85C * 0.5f, 0.0f);
             } else if (racers[p->unk40].info != NULL && racers[p->unk40].info->unk5C != 0.0f) {
                 RacerInfo *info = racers[p->unk40].info;
 
@@ -132,58 +132,58 @@ void RR_bikesAnimate(void) {
                     } else {
                         RR_animPose(n, D_800A4F30[kind].unk2C + info->unk60 - 4, 0x100, info->unk5C, 0.0f);
                     }
-                } else if (r->body.speed < 10.0f) {
-                    if (r->body.speed > 1.5f) {
-                        RR_animPoseBlend(n, D_800A4F30[kind].slow, 0x100, 1.0f - r->body.speed * 0.1f, 0.0f,
-                                      1.0f - r->body.speed * 0.05f);
+                } else if (k->body.speed < 10.0f) {
+                    if (k->body.speed > 1.5f) {
+                        RR_animPoseBlend(n, D_800A4F30[kind].slow, 0x100, 1.0f - k->body.speed * 0.1f, 0.0f,
+                                      1.0f - k->body.speed * 0.05f);
                     } else {
                         RR_animPoseBlend(n, D_800A4F30[kind].slow, 0x100, 1.0f, 0.0f, 1.0f);
                     }
                 }
                 p = p->next;
                 continue;
-            } else if (r->unk4DC != 0.0f) {
-                RR_animPose(n, D_800A4F30[kind].unk18 + r->unk4E0, 0x100, r->unk4DC * 2.0f, 0.0f);
+            } else if (k->unk4DC != 0.0f) {
+                RR_animPose(n, D_800A4F30[kind].unk18 + k->unk4E0, 0x100, k->unk4DC * 2.0f, 0.0f);
             } else {
-                r->unk4A0 = r->unk4A0 * 0.6f + r->unk49C * 0.4f;
-                lean = -r->unk4A0 * 1.193f;
+                k->unk4A0 = k->unk4A0 * 0.6f + k->unk49C * 0.4f;
+                lean = -k->unk4A0 * 1.193f;
                 RR_animPose(n, D_800A4F30[kind].lean, 0x100, lean, 0.0f);
                 if (D_8009DC58.base.z < dist) {
                     p = p->next;
                     continue;
                 }
-                RR_animPoseBlend(n, D_800A4F30[kind].unk14, 0x100, r->unk804, 0.0f,
-                              (1.0f - fabsf(lean)) * r->unk804 * 0.5f);
+                RR_animPoseBlend(n, D_800A4F30[kind].unk14, 0x100, k->unk804, 0.0f,
+                              (1.0f - fabsf(lean)) * k->unk804 * 0.5f);
                 if (D_8009DC58.base.z < dist) {
                     p = p->next;
                     continue;
                 }
-                if (r->unk4D4 > 0.0f) {
-                    RR_animPoseBlend(n, D_800A4F30[kind].unk10, 0x100, r->unk4D4 * 2.0f, 0.0f, r->unk4D4);
-                } else if (r->unk4C8 > 0.0f) {
-                    RR_animPoseBlend(n, D_800A4F30[kind].unkC, 0x100, r->unk4C8 * 2.0f, 0.0f, r->unk4D4);
-                } else if (r->body.speed < 10.0f) {
-                    if (r->body.speed > 1.5f) {
-                        RR_animPoseBlend(n, D_800A4F30[kind].slow, 0x100, 1.0f - r->body.speed * 0.1f, 0.0f,
-                                      1.0f - r->body.speed * 0.05f);
+                if (k->unk4D4 > 0.0f) {
+                    RR_animPoseBlend(n, D_800A4F30[kind].unk10, 0x100, k->unk4D4 * 2.0f, 0.0f, k->unk4D4);
+                } else if (k->unk4C8 > 0.0f) {
+                    RR_animPoseBlend(n, D_800A4F30[kind].unkC, 0x100, k->unk4C8 * 2.0f, 0.0f, k->unk4D4);
+                } else if (k->body.speed < 10.0f) {
+                    if (k->body.speed > 1.5f) {
+                        RR_animPoseBlend(n, D_800A4F30[kind].slow, 0x100, 1.0f - k->body.speed * 0.1f, 0.0f,
+                                      1.0f - k->body.speed * 0.05f);
                     } else {
                         RR_animPoseBlend(n, D_800A4F30[kind].slow, 0x100, 1.0f, 0.0f, 1.0f);
                     }
-                } else if (r->unk4F4 > 0.0f) {
-                    RR_animPoseAdd(n, D_800A4F30[kind].unk8, 0x100, r->unk4F4 * 0.5f, 0.0f);
+                } else if (k->unk4F4 > 0.0f) {
+                    RR_animPoseAdd(n, D_800A4F30[kind].unk8, 0x100, k->unk4F4 * 0.5f, 0.0f);
                 }
                 p = p->next;
                 continue;
             }
-        } else if (k->unk5D0 != 0) {
-            if (k->unk5D0 < 4) {
-                RR_animPose(n, D_800A4F30[kind].fall + k->unk5D0, 0x100, 0.0f, 0.0f);
-                r->unk4D0 = 0.0f;
+        } else if (r->unk5D0 != 0) {
+            if (r->unk5D0 < 4) {
+                RR_animPose(n, D_800A4F30[kind].fall + r->unk5D0, 0x100, 0.0f, 0.0f);
+                k->unk4D0 = 0.0f;
             } else {
-                RR_animPose(n, D_800A4F30[kind].fall + k->unk5D0 - 3, 0x100, r->unk4D0 * 1.33f, 0.0f);
+                RR_animPose(n, D_800A4F30[kind].fall + r->unk5D0 - 3, 0x100, k->unk4D0 * 1.33f, 0.0f);
             }
         } else {
-            RR_animPose(n, D_800A4F30[kind].fall, 0x900, r->unk4CC, 0.0f);
+            RR_animPose(n, D_800A4F30[kind].fall, 0x900, k->unk4CC, 0.0f);
         }
         p = p->next;
     }
@@ -192,45 +192,45 @@ void RR_bikesAnimate(void) {
 // Shows the model of the weapon each figure attacks with, and poses it.
 void RR_weaponsAnimate(void) {
     Inst *p;
-    Bike *k;
+    Rider *r;
     s32 id;
     Vec4f rot;
     Vec3f pos;
 
     for (p = D_800A1454; p != NULL; p = p->next) {
-        k = p->owner.bike;
+        r = p->owner.rider;
         if (p->model->flags & 1) {
             continue;
         }
-        if (k->unk558 != 0.0f) {
-            if (k->attack.model < 0) {
-                k->unk5B8 = k->attack.model;
-                if (k->unk5BC != NULL) {
-                    RR_nodeRemoveList(k->unk5BC);
-                    k->unk5BC = NULL;
+        if (r->unk558 != 0.0f) {
+            if (r->attack.model < 0) {
+                r->unk5B8 = r->attack.model;
+                if (r->unk5BC != NULL) {
+                    RR_nodeRemoveList(r->unk5BC);
+                    r->unk5BC = NULL;
                 }
             } else {
-                id = D_800A63C4[k->unk564];
+                id = D_800A63C4[r->unk564];
                 if (id != -1) {
-                    if (id != k->unk5B8) {
-                        k->unk5B8 = id;
-                        if (k->unk5BC != NULL) {
-                            RR_vec4Copy(&k->unk5BC->xform->rot, &rot);
-                            RR_vec3Copy(&k->unk5BC->xform->pos, &pos);
-                            RR_nodeRemoveList(k->unk5BC);
-                            k->unk5BC = RR_nodeListBuild(D_800D43E8[id]);
-                            RR_vec4Copy(&rot, &k->unk5BC->xform->rot);
-                            RR_vec3Copy(&pos, &k->unk5BC->xform->pos);
+                    if (id != r->unk5B8) {
+                        r->unk5B8 = id;
+                        if (r->unk5BC != NULL) {
+                            RR_vec4Copy(&r->unk5BC->xform->rot, &rot);
+                            RR_vec3Copy(&r->unk5BC->xform->pos, &pos);
+                            RR_nodeRemoveList(r->unk5BC);
+                            r->unk5BC = RR_nodeListBuild(D_800D43E8[id]);
+                            RR_vec4Copy(&rot, &r->unk5BC->xform->rot);
+                            RR_vec3Copy(&pos, &r->unk5BC->xform->pos);
                         } else {
-                            k->unk5BC = RR_nodeListBuild(D_800D43E8[id]);
+                            r->unk5BC = RR_nodeListBuild(D_800D43E8[id]);
                         }
                     }
-                    func_8001964C(k->unk5BC, k->unk568->unk3C, 0x100, k->unk54C * k->unk55C, 0.0f);
+                    func_8001964C(r->unk5BC, r->unk568->unk3C, 0x100, r->unk54C * r->unk55C, 0.0f);
                     continue;
                 }
             }
         }
-        k->unk5B6 = 0;
+        r->unk5B6 = 0;
     }
 }
 
@@ -262,10 +262,10 @@ void RR_skidMarksAdd(Vec3f *a, Vec3f *b, f32 len, Vec4f *rot, s32 model, f32 ste
 }
 
 // 1 if a wheel is leaving a mark.
-static inline s32 wheelSkids(Rider *r, RiderPoint *pt) {
+static inline s32 wheelSkids(Bike *k, BikeWheel *pt) {
     s32 skid = 0;
 
-    if (r->racer->unk26) {
+    if (k->racer->unk26) {
         skid = pt->unk20 == 3;
     } else if (pt->unk20 == 3 || (pt->unk20 == 2 && pt->unkB0 > 0.0f)) {
         skid = 1;
@@ -277,9 +277,9 @@ static inline s32 wheelSkids(Rider *r, RiderPoint *pt) {
 void RR_wheelsAnimate(void) {
     Inst *p = D_800A1450;
     Racer *racers = D_800D8570;
-    Rider *r;
+    Bike *k;
     Node *n;
-    RiderPoint *pt;
+    BikeWheel *pt;
     f32 len;
     Vec3f turn;
     Vec4f q;
@@ -293,8 +293,8 @@ void RR_wheelsAnimate(void) {
         return;
     }
     while (p != NULL) {
-        r = p->owner.rider;
-        if (D_800A65BC == 0 || r->body.speed < 10.0f || (p->model->flags & 1) || r->unk818 || r->unk4D4 > 0.0f) {
+        k = p->owner.bike;
+        if (D_800A65BC == 0 || k->body.speed < 10.0f || (p->model->flags & 1) || k->unk818 || k->unk4D4 > 0.0f) {
             p = p->next;
             continue;
         }
@@ -303,8 +303,8 @@ void RR_wheelsAnimate(void) {
             p = p->next;
             continue;
         }
-        pt = &r->point[1];
-        if (r->obj[1].surface != 13 && r->unk564[1] == NULL && r->unk578[1] == 0 && wheelSkids(r, pt)) {
+        pt = &k->wheel[1];
+        if (k->obj[1].surface != 13 && k->unk564[1] == NULL && k->unk578[1] == 0 && wheelSkids(k, pt)) {
             if (pt->unk20 == 3) {
                 if (racers[p->unk40].unk26 == 0) {
                     D_800B0AA8[racers[p->unk40].unk8] = 1;
@@ -325,14 +325,14 @@ void RR_wheelsAnimate(void) {
         turn.y = pt->unk2C;
         RR_eulerToQuat(&turn, &n->xform->rot);
         RR_vec3Copy(&((Obj12 *)n->data)->pos, &n->xform->pos);
-        n->xform->pos.z += RR_clampF(r->unk560 * 100.0f, -5.0f, 8.0f) * 0.75f;
+        n->xform->pos.z += RR_clampF(k->unk560 * 100.0f, -5.0f, 8.0f) * 0.75f;
         n = RR_nodeFollow(n, n->unk2);
         if (n == NULL) {
             p = p->next;
             continue;
         }
-        pt = &r->point[0];
-        if (r->obj[0].surface != 13 && r->unk564[0] == NULL && r->unk578[0] == 0 && wheelSkids(r, pt)) {
+        pt = &k->wheel[0];
+        if (k->obj[0].surface != 13 && k->unk564[0] == NULL && k->unk578[0] == 0 && wheelSkids(k, pt)) {
             if (pt->unk20 == 3) {
                 if (racers[p->unk40].unk26 == 0) {
                     D_800B0AA8[racers[p->unk40].unk8] = 1;
@@ -353,8 +353,8 @@ void RR_wheelsAnimate(void) {
         turn.y = pt->unk2C;
         RR_eulerToQuat(&turn, &n->xform->rot);
         RR_vec3Copy(&((Obj12 *)n->data)->pos, &n->xform->pos);
-        n->xform->pos.z += RR_clampF(r->unk55C * 100.0f - 2.0f, -10.0f, 4.0f) * 0.75f;
-        n->xform->pos.x -= RR_clampF(r->unk55C * 100.0f - 2.0f, -10.0f, 4.0f) * 0.75f * 0.352941f;
+        n->xform->pos.z += RR_clampF(k->unk55C * 100.0f - 2.0f, -10.0f, 4.0f) * 0.75f;
+        n->xform->pos.x -= RR_clampF(k->unk55C * 100.0f - 2.0f, -10.0f, 4.0f) * 0.75f * 0.352941f;
         p = p->next;
     }
 }

@@ -32,7 +32,7 @@ typedef struct RacerF4 {
     u8 unk9;                // group, 1 - 8 (Racer.unk20)
     u8 unkA;                // Racer.unk18
     u8 unkB;                // Racer.unk1C
-    u8 unkC;                // Bike.unk5B0
+    u8 unkC;                // Rider.unk5B0
     s8 unkD;
     s8 unkE;
     s8 unkF;
@@ -117,7 +117,7 @@ typedef struct Racer100 {
 
 // An attack to make (D_800A2490[]).
 typedef struct AttackPick {
-    s32 move;               // in D_800A5584[bike kind]
+    s32 move;               // in D_800A5584[rider kind]
     u16 unk4;               // 1: hold the buttons down
     u16 buttons;
 } AttackPick;

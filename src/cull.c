@@ -130,7 +130,7 @@ void RR_cullInsts(void) {
 
     for (inst = D_800A1450; inst != NULL; inst = inst->next) {
         if (!(inst->model->flags & 1)) {
-            if (RR_cullPointVisible(&inst->owner.rider->body.pos)) {
+            if (RR_cullPointVisible(&inst->owner.bike->body.pos)) {
                 inst->model->flags &= ~1;
             } else {
                 inst->model->flags |= 1;
@@ -139,7 +139,7 @@ void RR_cullInsts(void) {
     }
     for (inst = D_800A1454; inst != NULL; inst = inst->next) {
         if (!(inst->model->flags & 1)) {
-            if (RR_cullPointVisible(&inst->owner.bike->body.pos)) {
+            if (RR_cullPointVisible(&inst->owner.rider->body.pos)) {
                 inst->model->flags &= ~1;
             } else {
                 inst->model->flags |= 1;

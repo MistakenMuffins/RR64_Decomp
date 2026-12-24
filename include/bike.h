@@ -8,9 +8,9 @@
 
 struct Inst;
 struct Node;
-struct Rider;
-struct Traffic;
 struct Bike;
+struct Traffic;
+struct Rider;
 struct PoolF;
 struct RacerInfo;
 struct RacerEC;
@@ -53,7 +53,7 @@ typedef struct RacerEvents {
     RacerUnk88 msg;
 } RacerEvents;
 
-// One attack move (0x4C bytes, D_800A5584[bike kind][move]).
+// One attack move (0x4C bytes, D_800A5584[rider kind][move]).
 typedef struct AttackMove {
     s32 id;
     s32 unk4;
@@ -65,7 +65,7 @@ typedef struct AttackMove {
     s32 unk1C;
     u16 unk20;
     u8 pad22[2];
-    Vec3f reach;            // where the blow lands, in the bike's axes
+    Vec3f reach;            // where the blow lands, in the rider's axes
     f32 unk30;
     f32 unk34;
     f32 unk38;              // radius of the blow
@@ -99,8 +99,8 @@ typedef struct Racer {
     u16 unk26;
     s32 unk28;
     RacerEvents events;
-    struct Rider *rider;
     struct Bike *bike;
+    struct Rider *rider;
     struct RacerInfo *info;
     struct RacerEC *unkEC;
     RacerF0 *unkF0;
@@ -124,18 +124,18 @@ typedef struct HitInfo {
     s32 unkC;
 } HitInfo;
 
-// The attack a bike's rider is making (0x210 bytes).
-typedef struct BikeAttack {
-    u32 move;               // in D_800A5584[bike kind]
+// The attack a rider is making (0x210 bytes).
+typedef struct RiderAttack {
+    u32 move;               // in D_800A5584[rider kind]
     Body weapon;            // the weapon held, for its collisions
     Vec3f prev_pos;         // the weapon's pos of the last step
     s16 model;              // < 0: no weapon model shown
     u8 pad206[2];
     f32 damage;             // damage of a blow
     f32 push;               // the most it can push a body with
-} BikeAttack;
+} RiderAttack;
 
-typedef struct Bike {
+typedef struct Rider {
     s32 unk0;
     Racer *racer;
     struct Inst *inst;
@@ -145,8 +145,8 @@ typedef struct Bike {
     u32 unk24;
     Body body;
     Vec3f unk21C;
-    f32 unk228[2];          // by wheel: how far it is into the ground
-    Obj wheel[2];
+    f32 unk228[2];          // how far his feet and head are into the ground (< 0: above it)
+    Obj obj[2];             // ground under his feet, his head
     u16 unk308;
     u8 pad30A[2];
     f32 unk30C;
@@ -155,7 +155,7 @@ typedef struct Bike {
     f32 unk318;             // and how far
     Racer *unk31C;          // the next nearest
     f32 unk320;
-    BikeAttack attack;
+    RiderAttack attack;
     u16 unk534;
     u8 pad536[2];
     struct PoolF *unk538;   // the particles of the weapon's effect (NULL: none)
@@ -181,7 +181,7 @@ typedef struct Bike {
     u16 unk57E;
     u16 unk580;
     u8 pad582[2];
-    struct Rider *rider;
+    struct Bike *bike;
     u8 pad588[0x10];
     CollideNode link[2];    // in the moving grid, in the static grid
     s32 unk5B0;
@@ -189,7 +189,7 @@ typedef struct Bike {
     u16 unk5B6;
     s32 unk5B8;
     struct Node *unk5BC;
-    struct Bike *next;      // in the free list (pool.c)
+    struct Rider *next;     // in the free list (pool.c)
     f32 unk5C4;
     f32 unk5C8;
     f32 unk5CC;
@@ -198,10 +198,10 @@ typedef struct Bike {
     f32 unk5D8;
     Vec3f unk5DC;
     u8 pad5E8[8];
-} Bike; // 0x5F0
+} Rider; // 0x5F0
 
-// One of the rider's two contact points (0xC8 bytes).
-typedef struct RiderPoint {
+// A wheel of the bike and where it touches the ground (0xC8 bytes).
+typedef struct BikeWheel {
     u16 unk0;
     u8 pad2[2];
     f32 unk4;
@@ -234,10 +234,10 @@ typedef struct RiderPoint {
     f32 unkC0;
     u16 unkC4;
     u8 padC6[2];
-} RiderPoint;
+} BikeWheel;
 
-// What a rider starts from, one entry per kind (D_800A0800[Rider.unk0]).
-typedef struct RiderParams {
+// What a bike starts from, one entry per kind (D_800A0800[Bike.unk0]).
+typedef struct BikeParams {
     f32 unk0;
     f32 unk4;
     f32 unk8;
@@ -268,13 +268,13 @@ typedef struct RiderParams {
     f32 unk80;
     u8 pad84[4];
     f32 unk88;
-} RiderParams; // 0x8C
+} BikeParams; // 0x8C
 
-typedef struct Rider {
+typedef struct Bike {
     s32 unk0;
     Racer *racer;
     struct Inst *inst;
-    RiderParams params;
+    BikeParams params;
     f32 unk98;
     f32 unk9C;
     f32 unkA0;
@@ -289,7 +289,7 @@ typedef struct Rider {
     s32 unk100;
     s32 unk104;
     Body body;
-    RiderPoint point[2];
+    BikeWheel wheel[2];
     s16 unk48C;
     u8 pad48E[2];
     f32 unk490;
@@ -356,7 +356,7 @@ typedef struct Rider {
     u16 unk7FA;
     u16 unk7FC;
     u8 pad7FE[2];
-    Bike *bike;
+    Rider *rider;
     f32 unk804;
     u8 pad808[0x10];
     u16 unk818;
@@ -367,66 +367,66 @@ typedef struct Rider {
     s16 unk838[16];
     f32 unk858;
     f32 unk85C;
-    struct Rider *next;     // in the free list (pool.c)
+    struct Bike *next;      // in the free list (pool.c)
     s32 unk864;
-} Rider; // 0x868
+} Bike; // 0x868
 
 // Compile-time offset checks.
 #define BIKE_ASSERT_OFFSET(T, f, o) typedef char T##_##f##_check[((u32)&((T *)0)->f == (o)) ? 1 : -1]
-BIKE_ASSERT_OFFSET(Bike, unk228, 0x228);
-BIKE_ASSERT_OFFSET(Bike, wheel, 0x230);
+BIKE_ASSERT_OFFSET(Rider, unk228, 0x228);
+BIKE_ASSERT_OFFSET(Rider, obj, 0x230);
 BIKE_ASSERT_OFFSET(AttackMove, unk4A, 0x4A);
-BIKE_ASSERT_OFFSET(RiderPoint, unkC4, 0xC4);
-BIKE_ASSERT_OFFSET(Rider, unk98, 0x98);
-BIKE_ASSERT_OFFSET(Rider, body, 0x108);
-BIKE_ASSERT_OFFSET(Rider, point, 0x2FC);
-BIKE_ASSERT_OFFSET(Rider, unk48C, 0x48C);
-BIKE_ASSERT_OFFSET(Rider, unk4F8, 0x4F8);
-BIKE_ASSERT_OFFSET(Rider, unk54C, 0x54C);
-BIKE_ASSERT_OFFSET(Rider, obj, 0x5C0);
-BIKE_ASSERT_OFFSET(Rider, unk7F0, 0x7F0);
-BIKE_ASSERT_OFFSET(Rider, unk7FC, 0x7FC);
-BIKE_ASSERT_OFFSET(Rider, bike, 0x800);
-BIKE_ASSERT_OFFSET(Rider, unk85C, 0x85C);
-BIKE_ASSERT_OFFSET(Rider, unk4D4, 0x4D4);
-BIKE_ASSERT_OFFSET(Rider, unk4DC, 0x4DC);
-BIKE_ASSERT_OFFSET(Rider, unk4F4, 0x4F4);
-BIKE_ASSERT_OFFSET(Rider, unk508, 0x508);
-BIKE_ASSERT_OFFSET(Rider, unk564, 0x564);
-BIKE_ASSERT_OFFSET(Rider, unk578, 0x578);
-BIKE_ASSERT_OFFSET(Rider, unk584, 0x584);
-BIKE_ASSERT_OFFSET(Rider, unk598, 0x598);
-BIKE_ASSERT_OFFSET(Rider, params, 0xC);
-BIKE_ASSERT_OFFSET(Rider, unk838, 0x838);
-BIKE_ASSERT_OFFSET(Rider, unk4A4, 0x4A4);
-BIKE_ASSERT_OFFSET(Rider, unk7EC, 0x7EC);
-BIKE_ASSERT_OFFSET(Rider, link, 0x820);
-BIKE_ASSERT_OFFSET(Rider, unkA0, 0xA0);
-BIKE_ASSERT_OFFSET(Rider, unk858, 0x858);
-BIKE_ASSERT_OFFSET(RiderPoint, unk18, 0x18);
-BIKE_ASSERT_OFFSET(Rider, unk500, 0x500);
-BIKE_ASSERT_OFFSET(Rider, unk804, 0x804);
+BIKE_ASSERT_OFFSET(BikeWheel, unkC4, 0xC4);
+BIKE_ASSERT_OFFSET(Bike, unk98, 0x98);
+BIKE_ASSERT_OFFSET(Bike, body, 0x108);
+BIKE_ASSERT_OFFSET(Bike, wheel, 0x2FC);
+BIKE_ASSERT_OFFSET(Bike, unk48C, 0x48C);
+BIKE_ASSERT_OFFSET(Bike, unk4F8, 0x4F8);
+BIKE_ASSERT_OFFSET(Bike, unk54C, 0x54C);
+BIKE_ASSERT_OFFSET(Bike, obj, 0x5C0);
+BIKE_ASSERT_OFFSET(Bike, unk7F0, 0x7F0);
+BIKE_ASSERT_OFFSET(Bike, unk7FC, 0x7FC);
+BIKE_ASSERT_OFFSET(Bike, rider, 0x800);
+BIKE_ASSERT_OFFSET(Bike, unk85C, 0x85C);
+BIKE_ASSERT_OFFSET(Bike, unk4D4, 0x4D4);
+BIKE_ASSERT_OFFSET(Bike, unk4DC, 0x4DC);
+BIKE_ASSERT_OFFSET(Bike, unk4F4, 0x4F4);
+BIKE_ASSERT_OFFSET(Bike, unk508, 0x508);
+BIKE_ASSERT_OFFSET(Bike, unk564, 0x564);
+BIKE_ASSERT_OFFSET(Bike, unk578, 0x578);
+BIKE_ASSERT_OFFSET(Bike, unk584, 0x584);
+BIKE_ASSERT_OFFSET(Bike, unk598, 0x598);
+BIKE_ASSERT_OFFSET(Bike, params, 0xC);
+BIKE_ASSERT_OFFSET(Bike, unk838, 0x838);
+BIKE_ASSERT_OFFSET(Bike, unk4A4, 0x4A4);
+BIKE_ASSERT_OFFSET(Bike, unk7EC, 0x7EC);
+BIKE_ASSERT_OFFSET(Bike, link, 0x820);
+BIKE_ASSERT_OFFSET(Bike, unkA0, 0xA0);
+BIKE_ASSERT_OFFSET(Bike, unk858, 0x858);
+BIKE_ASSERT_OFFSET(BikeWheel, unk18, 0x18);
+BIKE_ASSERT_OFFSET(Bike, unk500, 0x500);
+BIKE_ASSERT_OFFSET(Bike, unk804, 0x804);
 BIKE_ASSERT_OFFSET(Racer, events, 0x2C);
 BIKE_ASSERT_OFFSET(RacerEvents, msg, 0x5C);
-BIKE_ASSERT_OFFSET(Bike, attack, 0x324);
-BIKE_ASSERT_OFFSET(BikeAttack, damage, 0x208);
-BIKE_ASSERT_OFFSET(Bike, unk534, 0x534);
-BIKE_ASSERT_OFFSET(Racer, rider, 0xE0);
+BIKE_ASSERT_OFFSET(Rider, attack, 0x324);
+BIKE_ASSERT_OFFSET(RiderAttack, damage, 0x208);
+BIKE_ASSERT_OFFSET(Rider, unk534, 0x534);
+BIKE_ASSERT_OFFSET(Racer, bike, 0xE0);
 BIKE_ASSERT_OFFSET(Racer, unk10C, 0x10C);
 BIKE_ASSERT_OFFSET(Racer, unk104, 0x104);
 extern AttackMove D_800A5584[][24];
 
-BIKE_ASSERT_OFFSET(Bike, unk568, 0x568);
-BIKE_ASSERT_OFFSET(Bike, link, 0x598);
-BIKE_ASSERT_OFFSET(Bike, next, 0x5C0);
-BIKE_ASSERT_OFFSET(Bike, unk5C4, 0x5C4);
-BIKE_ASSERT_OFFSET(Rider, next, 0x860);
+BIKE_ASSERT_OFFSET(Rider, unk568, 0x568);
+BIKE_ASSERT_OFFSET(Rider, link, 0x598);
+BIKE_ASSERT_OFFSET(Rider, next, 0x5C0);
+BIKE_ASSERT_OFFSET(Rider, unk5C4, 0x5C4);
+BIKE_ASSERT_OFFSET(Bike, next, 0x860);
 typedef char AttackMove_size_check[(sizeof(AttackMove) == 0x4C) ? 1 : -1];
-typedef char Bike_size_check[(sizeof(Bike) == 0x5F0) ? 1 : -1];
-typedef char RiderParams_size_check[(sizeof(RiderParams) == 0x8C) ? 1 : -1];
-typedef char Rider_size_check[(sizeof(Rider) == 0x868) ? 1 : -1];
+typedef char Rider_size_check[(sizeof(Rider) == 0x5F0) ? 1 : -1];
+typedef char BikeParams_size_check[(sizeof(BikeParams) == 0x8C) ? 1 : -1];
+typedef char Bike_size_check[(sizeof(Bike) == 0x868) ? 1 : -1];
 typedef char Racer_size_check[(sizeof(Racer) == 0x118) ? 1 : -1];
 
-extern RiderParams *D_800A0800;   // by Rider.unk0
+extern BikeParams *D_800A0800;   // by Bike.unk0
 
 #endif

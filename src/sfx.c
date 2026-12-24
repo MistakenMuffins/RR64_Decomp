@@ -21,7 +21,7 @@ f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
 void RR_vec2Sub(Vec2f *a, Vec2f *b, Vec2f *out);
 f32 func_8004F348(Vec2f *a, Vec2f *b);
 
-void func_800579D4(Bike *a, Bike *k);
+void func_800579D4(Rider *a, Rider *r);
 
 void func_80056000(s32 event) {
     s32 id;
@@ -53,7 +53,7 @@ void func_80056000(s32 event) {
 }
 
 // Something a character says, at most every 3 seconds.
-void func_80056084(Bike *k) {
+void func_80056084(Rider *r) {
     f32 vol;
     f32 pan;
     s32 priority;
@@ -62,21 +62,21 @@ void func_80056084(Bike *k) {
         return;
     }
     D_800A4820 = g_clock;
-    RR_bikeSoundVolume(k, &vol, &pan, &priority);
+    RR_riderSoundVolume(r, &vol, &pan, &priority);
     priority = 100;
     if (vol < 18.0f) {
         return;
     }
     vol *= 1.3;
-    RR_soundPlay(func_80059070(k->unk0), vol, pan, 0, priority);
+    RR_soundPlay(func_80059070(r->unk0), vol, pan, 0, priority);
 }
 
-void func_80056144(s32 kind, Bike *k) {
+void func_80056144(s32 kind, Rider *r) {
     f32 vol;
     f32 pan;
     s32 priority;
 
-    RR_bikeSoundVolume(k, &vol, &pan, &priority);
+    RR_riderSoundVolume(r, &vol, &pan, &priority);
     switch (kind) {
         case 0:
         default:
@@ -97,23 +97,23 @@ void func_800561D0(void) {
 }
 
 // The swing of an attack move.
-void func_80056208(Bike *k) {
-    AttackMove *move = k->unk568;
+void func_80056208(Rider *r) {
+    AttackMove *move = r->unk568;
     s32 id;
     f32 vol;
     f32 pan;
     s32 priority;
 
-    RR_bikeSoundVolume(k, &vol, &pan, &priority);
+    RR_riderSoundVolume(r, &vol, &pan, &priority);
     id = -1;
     switch (move->id) {
         case 7:
         case 8:
-            if (k->unk564 == 6 || k->unk564 == 8) {
+            if (r->unk564 == 6 || r->unk564 == 8) {
                 id = 0x134;
-            } else if (k->unk564 == 2) {
+            } else if (r->unk564 == 2) {
                 id = 0x135;
-            } else if (k->unk564 != 9) {
+            } else if (r->unk564 != 9) {
                 id = func_8005921C();
                 vol *= 0.9f;
             } else {
@@ -157,8 +157,8 @@ void func_80056208(Bike *k) {
     }
 }
 
-// k is hit by a.
-void func_80056330(Bike *a, Bike *k) {
+// r is hit by a.
+void func_80056330(Rider *a, Rider *r) {
     AttackMove *move = a->unk568;
     s32 hard;
     f32 pitch;
@@ -166,7 +166,7 @@ void func_80056330(Bike *a, Bike *k) {
     f32 pan;
     s32 priority;
 
-    func_80059324(a, k, &vol, &pan, &priority);
+    func_80059324(a, r, &vol, &pan, &priority);
     if (move->id == 1) {
         RR_soundPlay(func_8005915C(), vol, pan, 0, priority);
         hard = 0;
@@ -178,48 +178,48 @@ void func_80056330(Bike *a, Bike *k) {
         hard = 1;
     }
     pitch = 0.0f;
-    if (k->racer->unk0 & 1) {
+    if (r->racer->unk0 & 1) {
         pitch = -3.0f;
     }
-    if (k->unk310 <= 0.0f) {
-        RR_soundPlayLaterFreq(0.07f, func_800592DC(k->unk0), vol, pan, 0, priority, pitch);
-        func_800579D4(a, k);
+    if (r->unk310 <= 0.0f) {
+        RR_soundPlayLaterFreq(0.07f, func_800592DC(r->unk0), vol, pan, 0, priority, pitch);
+        func_800579D4(a, r);
     } else if (hard == 1) {
-        RR_soundPlayLaterFreq(0.07f, func_80059294(k->unk0), vol, pan, 0, priority, pitch);
-        func_800579D4(a, k);
+        RR_soundPlayLaterFreq(0.07f, func_80059294(r->unk0), vol, pan, 0, priority, pitch);
+        func_800579D4(a, r);
     } else {
-        RR_soundPlayLaterFreq(0.04f, func_8005924C(k->unk0), vol, pan, 0, priority, pitch);
+        RR_soundPlayLaterFreq(0.04f, func_8005924C(r->unk0), vol, pan, 0, priority, pitch);
     }
 }
 
-void func_800564E0(Bike *k, Prop *p) {
+void func_800564E0(Rider *r, Prop *p) {
     f32 vol;
     f32 pan;
     s32 priority;
 
-    RR_bikeSoundVolume(k, &vol, &pan, &priority);
+    RR_riderSoundVolume(r, &vol, &pan, &priority);
     RR_soundPlay(func_8005918C(), vol, pan, 0, priority);
     RR_soundPlayLater(0.4f, func_8005924C(0), vol, pan, 0, priority);
 }
 
-s32 func_8005656C(Bike *k, Rider *r) {
+s32 func_8005656C(Rider *r, Bike *k) {
     f32 vol;
     f32 pan;
     s32 priority;
 
-    func_800593F0(k, r, &vol, &pan, &priority);
+    func_800593F0(r, k, &vol, &pan, &priority);
     RR_soundPlay(0x136, vol, pan, 0, priority);
     return 1;
 }
 
 // A person hits something, by how hard.
-void func_800565BC(Bike *k, f32 hit) {
+void func_800565BC(Rider *r, f32 hit) {
     f32 vol;
     f32 pan;
     s32 priority;
 
-    if (hit > 50.0f && RR_racerSoundReady(k->racer->unk0, SFX_BIKE, 0.3f)) {
-        RR_bikeSoundVolume(k, &vol, &pan, &priority);
+    if (hit > 50.0f && RR_racerSoundReady(r->racer->unk0, SFX_RIDER, 0.3f)) {
+        RR_riderSoundVolume(r, &vol, &pan, &priority);
         if (hit < 200.0f) {
             RR_soundPlay(0x3A, vol * RR_clampF(hit * 0.001f, 0.8f, 1.0f), pan, 0, priority);
         } else if (hit < 600.0f) {
@@ -231,16 +231,16 @@ void func_800565BC(Bike *k, f32 hit) {
     }
 }
 
-void func_80056724(Rider *r, f32 hit) {
-    u16 surface = r->obj[2].surface;
+void func_80056724(Bike *k, f32 hit) {
+    u16 surface = k->obj[2].surface;
     f32 vol;
     f32 pan;
     s32 priority;
     s32 id;
     f32 v;
 
-    if (hit > 300.0f && RR_racerSoundReady(r->racer->unk0, SFX_LAND, 0.2f)) {
-        RR_riderSoundVolume(r, &vol, &pan, &priority);
+    if (hit > 300.0f && RR_racerSoundReady(k->racer->unk0, SFX_LAND, 0.2f)) {
+        RR_bikeSoundVolume(k, &vol, &pan, &priority);
         v = vol * RR_clampF(hit * 0.000625f, 0.65f, 1.0f);
         if (surface == 13) {
             if (hit < 1600.0f) {
@@ -255,16 +255,16 @@ void func_80056724(Rider *r, f32 hit) {
     }
 }
 
-void func_80056824(Rider *r, f32 hit) {
-    u16 surface = r->obj[2].surface;
+void func_80056824(Bike *k, f32 hit) {
+    u16 surface = k->obj[2].surface;
     f32 vol;
     f32 pan;
     s32 priority;
     s32 id;
     f32 v;
 
-    if (hit > 500.0f && RR_racerSoundReady(r->racer->unk0, SFX_LAND, 0.2f)) {
-        RR_riderSoundVolume(r, &vol, &pan, &priority);
+    if (hit > 500.0f && RR_racerSoundReady(k->racer->unk0, SFX_LAND, 0.2f)) {
+        RR_bikeSoundVolume(k, &vol, &pan, &priority);
         if (surface == 13) {
             if (hit < 1600.0f) {
                 id = 0x5A;
@@ -287,14 +287,14 @@ void func_80056824(Rider *r, f32 hit) {
     }
 }
 
-// Two riders bump into each other.
-void func_800569AC(Rider *a, Rider *b, f32 hit) {
+// Two bikes bump into each other.
+void func_800569AC(Bike *a, Bike *b, f32 hit) {
     f32 vol;
     f32 pan;
     s32 priority;
     s32 id;
 
-    if (hit > 200.0f && RR_racerSoundReady(a->racer->unk0, SFX_RIDERS, 0.2f)) {
+    if (hit > 200.0f && RR_racerSoundReady(a->racer->unk0, SFX_BIKES, 0.2f)) {
         func_800594BC(a, b, &vol, &pan, &priority);
         if (hit < 600.0f) {
             RR_soundPlay(0x136, vol * RR_clampF(hit * 0.002f, 0.7f, 1.0f), pan, 0, priority);
@@ -312,7 +312,7 @@ void func_800569AC(Rider *a, Rider *b, f32 hit) {
     }
 }
 
-void func_80056B04(Rider *r, f32 hit) {
+void func_80056B04(Bike *k, f32 hit) {
     f32 vol;
     f32 pan;
     s32 priority;
@@ -329,11 +329,11 @@ void func_80056B04(Rider *r, f32 hit) {
     } else {
         id = 0x26;
     }
-    RR_riderSoundVolume(r, &vol, &pan, &priority);
+    RR_bikeSoundVolume(k, &vol, &pan, &priority);
     RR_soundPlay(id, vol, pan, 0, priority);
 }
 
-void func_80056BA8(Rider *r, f32 hit) {
+void func_80056BA8(Bike *k, f32 hit) {
     f32 vol;
     f32 pan;
     s32 priority;
@@ -350,11 +350,11 @@ void func_80056BA8(Rider *r, f32 hit) {
     } else {
         id = 0x29;
     }
-    RR_riderSoundVolume(r, &vol, &pan, &priority);
+    RR_bikeSoundVolume(k, &vol, &pan, &priority);
     RR_soundPlay(id, vol, pan, 0, priority);
 }
 
-s32 func_80056C4C(Rider *a, Rider *b) {
+s32 func_80056C4C(Bike *a, Bike *b) {
     f32 vol;
     f32 pan;
     s32 priority;
@@ -370,29 +370,29 @@ s32 func_80056C4C(Rider *a, Rider *b) {
     return 1;
 }
 
-s32 func_80056CFC(Rider *r, Prop *p, f32 hit) {
+s32 func_80056CFC(Bike *k, Prop *p, f32 hit) {
     f32 vol;
     f32 pan;
     s32 priority;
 
-    if (RR_racerSoundReady(r->racer->unk0, SFX_THROWN, 0.4f)) {
-        RR_sfxCrash(r, hit);
-        RR_riderSoundVolume(r, &vol, &pan, &priority);
+    if (RR_racerSoundReady(k->racer->unk0, SFX_THROWN, 0.4f)) {
+        RR_sfxCrash(k, hit);
+        RR_bikeSoundVolume(k, &vol, &pan, &priority);
         RR_soundPlayLater(0.12f, func_8005924C(0), vol, pan, 0, priority);
         return 1;
     }
     return 0;
 }
 
-// A rider hits something, by how hard. 1 if there was a sound.
-s32 RR_sfxCrash(Rider *r, f32 hit) {
+// A bike hits something, by how hard. 1 if there was a sound.
+s32 RR_sfxCrash(Bike *k, f32 hit) {
     f32 vol;
     f32 pan;
     s32 priority;
     s32 id;
 
-    if (hit > 300.0f && RR_racerSoundReady(r->racer->unk0, SFX_CRASH, 0.4f)) {
-        RR_riderSoundVolume(r, &vol, &pan, &priority);
+    if (hit > 300.0f && RR_racerSoundReady(k->racer->unk0, SFX_CRASH, 0.4f)) {
+        RR_bikeSoundVolume(k, &vol, &pan, &priority);
         if (hit < 1500.0f) {
             RR_soundPlay(0x136, vol * RR_clampF(hit * 0.00066666666f, 0.7f, 1.0f), pan, 0, priority);
         } else if (hit < 8000.0f) {
@@ -410,19 +410,19 @@ s32 RR_sfxCrash(Rider *r, f32 hit) {
     return 0;
 }
 
-s32 func_80056F10(Rider *r, f32 hit) {
-    return RR_sfxCrash(r, hit);
+s32 func_80056F10(Bike *k, f32 hit) {
+    return RR_sfxCrash(k, hit);
 }
 
-s32 func_80056F2C(Rider *r, f32 hit) {
-    return RR_sfxCrash(r, hit);
+s32 func_80056F2C(Bike *k, f32 hit) {
+    return RR_sfxCrash(k, hit);
 }
 
 // The tyres of a rolling bike, by surface. 1 while it's to be heard.
-s32 RR_sfxRoll(Rider *r) {
-    SfxSlot *slot = &D_800D5C70[r->racer->unk0][SFX_ROLL];
-    EngineSfx *e = D_800A4B48[r->unk0];
-    u16 surface = r->obj[2].surface;
+s32 RR_sfxRoll(Bike *k) {
+    SfxSlot *slot = &D_800D5C70[k->racer->unk0][SFX_ROLL];
+    EngineSfx *e = D_800A4B48[k->unk0];
+    u16 surface = k->obj[2].surface;
     f32 pitch;
     f32 vol;
     f32 pan;
@@ -430,11 +430,11 @@ s32 RR_sfxRoll(Rider *r) {
     s32 id;
     f32 t;
 
-    if (r->racer->unk8 < 0) {
+    if (k->racer->unk8 < 0) {
         return 0;
     }
     pitch = 0.0f;
-    if (r->unk7F6 != 0 && r->unk4D4 < 0.12f) {
+    if (k->unk7F6 != 0 && k->unk4D4 < 0.12f) {
         switch (surface) {
             case 6:
             case 7:
@@ -454,7 +454,7 @@ s32 RR_sfxRoll(Rider *r) {
                 id = 0xC9;
                 break;
         }
-    } else if (r->unk100 == 2) {
+    } else if (k->unk100 == 2) {
         switch (surface) {
             case 6:
             case 7:
@@ -477,13 +477,13 @@ s32 RR_sfxRoll(Rider *r) {
     } else {
         return 0;
     }
-    RR_riderSoundVolume(r, &vol, &pan, &priority);
+    RR_bikeSoundVolume(k, &vol, &pan, &priority);
     if (vol < 18.0f) {
         return 0;
     }
-    t = RR_clampF(r->body.speed, 0.0f, 13.4109f) * 0.033333335f;
+    t = RR_clampF(k->body.speed, 0.0f, 13.4109f) * 0.033333335f;
     vol *= t * 1.4f;
-    t = RR_clampF(r->body.speed, 0.0f, 35.7624f) * 0.0125f;
+    t = RR_clampF(k->body.speed, 0.0f, 35.7624f) * 0.0125f;
     if (pitch == 0.0f) {
         pitch = t * 12.0f + -12.0f;
     }
@@ -504,19 +504,19 @@ s32 RR_sfxRoll(Rider *r) {
 }
 
 // The engine of a player's bike: the starting sound, then idling, pulling or coasting.
-s32 RR_sfxEngine(Rider *r) {
-    SfxSlot *slot = &D_800D5C70[r->racer->unk0][SFX_ENGINE];
-    EngineSfx *e = D_800A4B48[r->unk0];
+s32 RR_sfxEngine(Bike *k) {
+    SfxSlot *slot = &D_800D5C70[k->racer->unk0][SFX_ENGINE];
+    EngineSfx *e = D_800A4B48[k->unk0];
     f32 vol;
     f32 pan;
     s32 priority;
     s32 id;
     f32 pitch;
 
-    if (r->unk7F6 != 0) {
+    if (k->unk7F6 != 0) {
         return 0;
     }
-    RR_riderSoundVolume(r, &vol, &pan, &priority);
+    RR_bikeSoundVolume(k, &vol, &pan, &priority);
     if (slot->handle == -1 && D_800A1818 < 1.0f) {
         vol *= e->start_vol;
         slot->handle = RR_soundPlay(e->start, vol, pan, 0, priority);
@@ -535,20 +535,20 @@ s32 RR_sfxEngine(Rider *r) {
         }
         slot->handle = -1;
     }
-    if (r->unk490 - e->unk48 < r->unk494 && r->unk494 > 1010.0f) {
-        vol *= RR_clampF((r->unk494 - r->unk498) / ((r->params.unk0 - 1000.0f) * e->unk28), 0.0f, 1.0f)
+    if (k->unk490 - e->unk48 < k->unk494 && k->unk494 > 1010.0f) {
+        vol *= RR_clampF((k->unk494 - k->unk498) / ((k->params.unk0 - 1000.0f) * e->unk28), 0.0f, 1.0f)
             * (e->accel_vol_max - e->accel_vol_min) + e->accel_vol_min;
         pitch = e->accel_pitch_min + (e->accel_pitch_max - e->accel_pitch_min)
-            * (RR_clampF(r->unk498 - 1000.0f, 0.0f, r->params.unk0) / r->params.unk0);
+            * (RR_clampF(k->unk498 - 1000.0f, 0.0f, k->params.unk0) / k->params.unk0);
         id = e->accel;
-    } else if (r->unk490 <= e->unk48 + 1000.0f && e->idle_vol > 0.0f) {
+    } else if (k->unk490 <= e->unk48 + 1000.0f && e->idle_vol > 0.0f) {
         vol *= e->idle_vol;
         pitch = 0.0f;
         id = e->idle;
     } else {
         vol *= e->coast_vol;
         pitch = e->coast_pitch_min + (e->coast_pitch_max - e->coast_pitch_min)
-            * (RR_clampF(r->unk498 - 1000.0f, 0.0f, r->params.unk0) / r->params.unk0);
+            * (RR_clampF(k->unk498 - 1000.0f, 0.0f, k->params.unk0) / k->params.unk0);
         id = e->coast;
     }
     if (id != slot->id) {
@@ -567,20 +567,20 @@ s32 RR_sfxEngine(Rider *r) {
 }
 
 // Tyres skidding, by the worse of the two wheels. 1 while it's to be heard.
-s32 RR_sfxSkid(Rider *r) {
-    SfxSlot *slot = &D_800D5C70[r->racer->unk0][SFX_SKID];
+s32 RR_sfxSkid(Bike *k) {
+    SfxSlot *slot = &D_800D5C70[k->racer->unk0][SFX_SKID];
     f32 vol;
     f32 pan;
     s32 priority;
 
-    if (r->racer->unk8 < 0 && r->point[0].unkB0 < 0.9f && r->point[1].unkB0 < 0.9f) {
+    if (k->racer->unk8 < 0 && k->wheel[0].unkB0 < 0.9f && k->wheel[1].unkB0 < 0.9f) {
         return 0;
     }
-    if (r->unk7F6 != 0) {
+    if (k->unk7F6 != 0) {
         return 0;
     }
-    RR_riderSoundVolume(r, &vol, &pan, &priority);
-    vol *= RR_maxF(r->point[0].unkB0, r->point[1].unkB0) * 0.8f;
+    RR_bikeSoundVolume(k, &vol, &pan, &priority);
+    vol *= RR_maxF(k->wheel[0].unkB0, k->wheel[1].unkB0) * 0.8f;
     if (vol < 18.0f) {
         return 0;
     }
@@ -595,16 +595,16 @@ s32 RR_sfxSkid(Rider *r) {
 }
 
 // A police bike's siren. There is one for all of them: the loudest.
-void RR_sfxSiren(Rider *r) {
+void RR_sfxSiren(Bike *k) {
     SfxSlot *slot = &D_800D5C70[0][SFX_SIREN];
     f32 vol;
     f32 pan;
     s32 priority;
 
-    if (r->unk0 >= 0x1B && r->unk0 <= 0x1F) {
-        RR_riderSoundVolume(r, &vol, &pan, &priority);
+    if (k->unk0 >= 0x1B && k->unk0 <= 0x1F) {
+        RR_bikeSoundVolume(k, &vol, &pan, &priority);
         priority = 100;
-        if (r->racer->unk26 == 0) {
+        if (k->racer->unk26 == 0) {
             if (D_800A4820 < g_clock - 5.0f) {
                 return;
             }
@@ -627,16 +627,16 @@ void RR_sfxSiren(Rider *r) {
 
 // What a policeman shouts when he's close to the racer he's after, at most every 20 seconds and
 // never the same twice in a row.
-void func_80057860(Rider *r) {
+void func_80057860(Bike *k) {
     SfxSlot *slot = &D_800D5C70[0][SFX_COP];
-    Racer *racer = r->racer;
+    Racer *racer = k->racer;
     f32 dt;
     f32 vol;
     f32 pan;
     s32 priority;
     s32 id;
 
-    if (r->unk0 >= 0x1B && r->unk0 <= 0x1F) {
+    if (k->unk0 >= 0x1B && k->unk0 <= 0x1F) {
         dt = g_clock - slot->time;
         if (dt > -80000.0f && dt < 20.0f) {
             return;
@@ -644,10 +644,10 @@ void func_80057860(Rider *r) {
         if (racer->unk104->unk20 == NULL) {
             return;
         }
-        if (RR_vec2Distance((Vec2f *)&racer->unk104->unk20->rider->body.pos, (Vec2f *)&r->body.pos) > 3.0f) {
+        if (RR_vec2Distance((Vec2f *)&racer->unk104->unk20->bike->body.pos, (Vec2f *)&k->body.pos) > 3.0f) {
             return;
         }
-        RR_riderSoundVolume(r, &vol, &pan, &priority);
+        RR_bikeSoundVolume(k, &vol, &pan, &priority);
         priority = 100;
         if (vol < 18.0f) {
             return;
@@ -667,23 +667,23 @@ void func_80057860(Rider *r) {
 }
 
 // Cuts a policeman's shout short when he's hit.
-void func_800579D4(Bike *a, Bike *k) {
-    if (k->unk0 >= 0x28 && k->unk0 <= 0x2C && a->racer->unk26 == 0 && D_800D5C70[0][SFX_COP].handle != -1) {
+void func_800579D4(Rider *a, Rider *r) {
+    if (r->unk0 >= 0x28 && r->unk0 <= 0x2C && a->racer->unk26 == 0 && D_800D5C70[0][SFX_COP].handle != -1) {
         func_800806B4(D_800D5C70[0][SFX_COP].handle, 0);
     }
 }
 
-s32 func_80057A24(Rider *r) {
-    SfxSlot *slot = &D_800D5C70[r->racer->unk0][SFX_ENGINE_2];
-    EngineSfx *e = D_800A4B48[r->unk0];
+s32 func_80057A24(Bike *k) {
+    SfxSlot *slot = &D_800D5C70[k->racer->unk0][SFX_ENGINE_2];
+    EngineSfx *e = D_800A4B48[k->unk0];
     f32 vol;
     f32 pan;
     s32 priority;
 
-    if (r->unk7F6 != 0) {
+    if (k->unk7F6 != 0) {
         return 0;
     }
-    RR_riderSoundVolume(r, &vol, &pan, &priority);
+    RR_bikeSoundVolume(k, &vol, &pan, &priority);
     if (vol < 18.0f) {
         return 0;
     }
@@ -760,8 +760,8 @@ s32 RR_sfxTraffic(Traffic *v) {
             }
             break;
     }
-    RR_vec2Sub((Vec2f *)&v->body.vel, (Vec2f *)&D_800D8570[0].rider->body.vel, &vel);
-    RR_vec2Sub((Vec2f *)&v->body.pos, (Vec2f *)&D_800D8570[0].rider->body.pos, &pos);
+    RR_vec2Sub((Vec2f *)&v->body.vel, (Vec2f *)&D_800D8570[0].bike->body.vel, &vel);
+    RR_vec2Sub((Vec2f *)&v->body.pos, (Vec2f *)&D_800D8570[0].bike->body.pos, &pos);
     pitch = RR_clampF(func_8004F348(&pos, &vel) * -4.0f * 0.0029585799f, -11.99f, 11.99f);
     if (vol < 18.0f) {
         if (v->unk350 != -1) {

@@ -15,7 +15,7 @@ typedef struct RacerInfo {
     f32 unk10;
     f32 unk14;              // distance covered along the track while off it
     f32 unk18;              // distance skipped by leaving the track (shortcuts)
-    f32 unk1C;              // Rider.unk7EC when it left the track (-1: on it)
+    f32 unk1C;              // Bike.unk7EC when it left the track (-1: on it)
     f32 unk20;
     u16 unk24;              // off the track
     u8 pad26[2];

@@ -24,8 +24,8 @@ extern s32 D_800A6418;
 
 s32 RR_pathCross(Racer *r, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
 void func_80050F64(Racer *r);
-void RR_riderSoundsReset(Rider *r);
-void RR_riderSoundsUpdate(Rider *r);
+void RR_bikeSoundsReset(Bike *k);
+void RR_bikeSoundsUpdate(Bike *k);
 f32 RR_randF(f32 max);
 f32 RR_rand01(void);
 s32 RR_randI(s32 n);
@@ -57,7 +57,7 @@ void func_80051150(Racer *r, Vec3f *start) {
     Vec2f out;
     f32 t;
     RacerF0 *f = r->unkF0;
-    Rider *rd = r->rider;
+    Bike *bk = r->bike;
     RacerEC *e = r->unkEC;
     s32 i;
 
@@ -66,10 +66,10 @@ void func_80051150(Racer *r, Vec3f *start) {
     f->seg = 0;
     f->dist = 0.0f;
     f->t = 0.0f;
-    f->dir.x = rd->unkDC.x;
-    f->dir.y = rd->unkDC.y;
-    f->unk1C.x = rd->unkDC.x;
-    f->unk1C.y = rd->unkDC.y;
+    f->dir.x = bk->unkDC.x;
+    f->dir.y = bk->unkDC.y;
+    f->unk1C.x = bk->unkDC.x;
+    f->unk1C.y = bk->unkDC.y;
     f->unk24 = 0;
     e->unk0 = r->info->unk0;
     e->unkC = 0;
@@ -90,22 +90,22 @@ void func_80051150(Racer *r, Vec3f *start) {
     for (i = 0; i < 9; i++) {
         e->unk40[i] = 0;
     }
-    RR_pathCross(r, (Vec2f *)&rd->body.pos, &f->seg, &r->unk104->unk4, &t, &out, &f->dir);
-    RR_riderSoundsReset(r->rider);
+    RR_pathCross(r, (Vec2f *)&bk->body.pos, &f->seg, &r->unk104->unk4, &t, &out, &f->dir);
+    RR_bikeSoundsReset(r->bike);
 }
 
 void func_80051268(Racer *r) {
     RacerF0 *f = r->unkF0;
-    Rider *rd = r->rider;
+    Bike *bk = r->bike;
     RacerEC *e = r->unkEC;
 
     f->unk0 = -1.0f;
     f->dist = 0.0f;
     f->t = 0.0f;
-    f->dir.x = rd->unkDC.x;
-    f->dir.y = rd->unkDC.y;
-    f->unk1C.x = rd->unkDC.x;
-    f->unk1C.y = rd->unkDC.y;
+    f->dir.x = bk->unkDC.x;
+    f->dir.y = bk->unkDC.y;
+    f->unk1C.x = bk->unkDC.x;
+    f->unk1C.y = bk->unkDC.y;
     e->unkC = 0;
     e->unk10 = 0;
     e->unk14 = 0;
@@ -140,12 +140,12 @@ void func_800512C8(Racer *r, Vec3f *start) {
     r->unkF0->unk24 = 0;
     func_8004F478(r);
     func_8004F55C(r);
-    RR_riderSoundsReset(r->rider);
+    RR_bikeSoundsReset(r->bike);
 }
 
 void func_80051428(Racer *r) {
     Racer104 *q = r->unk104;
-    Rider *rd = r->rider;
+    Bike *bk = r->bike;
     RacerF8 *g = r->unkF8;
     RacerEC *e = r->unkEC;
     f32 *ta;
@@ -181,11 +181,11 @@ void func_80051428(Racer *r) {
     e->unk36 = 0;
     e->unk38 = 0;
     e->unk3A = 0;
-    rd->point[0].unk1C = (g->unkC + 1.0f) * ta[rd->point[0].unk14];
-    rd->point[0].unk18 = (g->unk10 + 1.0f) * tb[rd->point[0].unk14];
-    rd->point[1].unk1C = (g->unkC + 1.0f) * ta[rd->point[1].unk14];
-    rd->point[1].unk18 = (g->unk10 + 1.0f) * tb[rd->point[1].unk14];
-    rd->unkA4 = g->unk14 * RR_minF(rd->point[0].unk1C, rd->point[1].unk1C);
+    bk->wheel[0].unk1C = (g->unkC + 1.0f) * ta[bk->wheel[0].unk14];
+    bk->wheel[0].unk18 = (g->unk10 + 1.0f) * tb[bk->wheel[0].unk14];
+    bk->wheel[1].unk1C = (g->unkC + 1.0f) * ta[bk->wheel[1].unk14];
+    bk->wheel[1].unk18 = (g->unk10 + 1.0f) * tb[bk->wheel[1].unk14];
+    bk->unkA4 = g->unk14 * RR_minF(bk->wheel[0].unk1C, bk->wheel[1].unk1C);
 }
 
 // Control hook for a computer rider: no buttons from a pad.
@@ -198,12 +198,12 @@ void RR_cpuReadControls(Racer *r, u16 *a, u16 *b, f32 *c, f32 *d, Vec3f *v) {
     if (r->unkF4->type == 1) {
         m = -1000.0f;
         for (i = 0; i < D_800A656C; i++) {
-            if (D_800D8570[i].unk26 == 0 && m < D_800D8570[i].rider->unk490) {
-                m = D_800D8570[i].rider->unk494;
+            if (D_800D8570[i].unk26 == 0 && m < D_800D8570[i].bike->unk490) {
+                m = D_800D8570[i].bike->unk494;
             }
         }
         if (-1000.0f < m) {
-            *c = RR_clampF(m, 1000.0f, r->rider->params.unk0);
+            *c = RR_clampF(m, 1000.0f, r->bike->params.unk0);
         }
     }
     *d = 0.0f;
@@ -462,7 +462,7 @@ s32 func_80052038(Racer *r) {
     if (0.0f <= r->unkF0->unk0) {
         back = 1;
     }
-    if (!func_800507B0((Vec2f *)&r->bike->body.pos, &e->unk0, &dist, &t, &out, &dir)) {
+    if (!func_800507B0((Vec2f *)&r->rider->body.pos, &e->unk0, &dist, &t, &out, &dir)) {
         return 0;
     }
     e->unk4 = dist;
@@ -473,14 +473,14 @@ s32 func_80052038(Racer *r) {
     past_right = e->unk4 - right;
     if ((past_left > 8.0f && e->unk4 < -16.0f) || (past_right > 8.0f && e->unk4 > 16.0f)) {
         if (r->info->unk24 == 0) {
-            r->info->unk1C = r->rider->unk7EC;
+            r->info->unk1C = r->bike->unk7EC;
             r->info->unk14 = 0.0f;
         }
         r->info->unk24 = 1;
         r->info->unk14 += moved;
     } else if (back) {
         r->info->unk24 = 0;
-        rode = r->rider->unk7EC - r->unkF0->unk4;
+        rode = r->bike->unk7EC - r->unkF0->unk4;
         if (rode < moved) {
             skipped += moved - rode;
         }
@@ -488,7 +488,7 @@ s32 func_80052038(Racer *r) {
         r->info->unk1C = -1.0f;
     } else {
         if (r->info->unk24 == 1) {
-            rode = r->rider->unk7EC - r->info->unk1C;
+            rode = r->bike->unk7EC - r->info->unk1C;
             if (rode < r->info->unk14) {
                 skipped += r->info->unk14 - rode;
             }
@@ -526,22 +526,22 @@ s32 func_80052038(Racer *r) {
 // Follows the track path: every 28 frames a racer off the path (unkF0->unk0 >= 0) tries to get
 // back on; one on it tracks its segment, or drops off when that fails.
 void RR_cpuFollowPath(Racer *r) {
-    Rider *rd = r->rider;
     Bike *bk = r->bike;
+    Rider *rd = r->rider;
     RacerF0 *f = r->unkF0;
     Vec2f out;
     s32 idx;
     s32 seg;
 
-    RR_riderSoundsUpdate(rd);
+    RR_bikeSoundsUpdate(bk);
     func_8004F494(r);
     if (0.0f <= f->unk0) {
         if (g_state_frames % 28 == r->unk0 * 2) {
             seg = RR_racerFindNode(r);
             if (seg != -1) {
                 idx = seg;
-                func_80012A30(&rd->unkDC, &f->dir);
-                if (RR_pathCross(r, (Vec2f *)&bk->body.pos, &idx, &f->dist, &f->t, &out, &f->dir)) {
+                func_80012A30(&bk->unkDC, &f->dir);
+                if (RR_pathCross(r, (Vec2f *)&rd->body.pos, &idx, &f->dist, &f->t, &out, &f->dir)) {
                     if (func_80052038(r)) {
                         f->seg = idx;
                         f->unk0 = -1.0f;
@@ -551,7 +551,7 @@ void RR_cpuFollowPath(Racer *r) {
         }
     } else {
         seg = f->seg;
-        if (!RR_pathCross(r, (Vec2f *)&bk->body.pos, &seg, &f->dist, &f->t, &out, &f->dir) || !func_80052038(r)) {
+        if (!RR_pathCross(r, (Vec2f *)&rd->body.pos, &seg, &f->dist, &f->t, &out, &f->dir) || !func_80052038(r)) {
             func_80050F64(r);
         } else {
             f->seg = seg;
@@ -560,16 +560,16 @@ void RR_cpuFollowPath(Racer *r) {
 }
 
 void func_8005264C(Racer *r) {
-    RR_riderSoundsUpdate(r->rider);
+    RR_bikeSoundsUpdate(r->bike);
 }
 
 f32 func_80052668(Racer *r) {
-    Rider *rd = r->rider;
-    f32 k = rd->unk9C * 0.95f + 0.05f;
+    Bike *bk = r->bike;
+    f32 k = bk->unk9C * 0.95f + 0.05f;
     f32 m;
     f32 v;
-    f32 b = rd->point[1].unk1C;
-    f32 a = rd->point[0].unk1C;
+    f32 b = bk->wheel[1].unk1C;
+    f32 a = bk->wheel[0].unk1C;
 
     m = (a <= b) ? a : b;
     v = D_800A6458[D_800A6418];

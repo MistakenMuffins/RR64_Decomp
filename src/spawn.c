@@ -94,7 +94,7 @@ void RR_mathInit(void) {
     RR_atanTableInit();
 }
 
-void func_8004674C(Rider *o, s32 arg1, u32 kind) {
+void func_8004674C(Bike *o, s32 arg1, u32 kind) {
     Inst *inst = NULL;
     s32 m = D_800A174C[kind];
     s32 i;
@@ -106,7 +106,7 @@ void func_8004674C(Rider *o, s32 arg1, u32 kind) {
         }
         inst = RR_instAlloc();
         inst->type = 1;
-        inst->owner.rider = o;
+        inst->owner.bike = o;
         for (i = 0; i < 3; i++) {
             inst->lods[i] = RR_nodeListBuildB(D_800D40C0[m].p[i]);
         }
@@ -120,7 +120,7 @@ void func_8004674C(Rider *o, s32 arg1, u32 kind) {
         }
         inst = RR_instAlloc();
         inst->type = 1;
-        inst->owner.rider = o;
+        inst->owner.bike = o;
         for (i = 0; i < 3; i++) {
             inst->lods[i] = RR_nodeListBuildB(D_800D4340[m].p[i]);
         }
@@ -134,7 +134,7 @@ void func_8004674C(Rider *o, s32 arg1, u32 kind) {
         }
         inst = RR_instAlloc();
         inst->type = 1;
-        inst->owner.rider = o;
+        inst->owner.bike = o;
         for (i = 0; i < 3; i++) {
             inst->lods[i] = RR_nodeListBuildB(D_800D4228[m].p[i]);
         }
@@ -148,7 +148,7 @@ void func_8004674C(Rider *o, s32 arg1, u32 kind) {
         }
         inst = RR_instAlloc();
         inst->type = 1;
-        inst->owner.rider = o;
+        inst->owner.bike = o;
         for (i = 0; i < 3; i++) {
             inst->lods[i] = RR_nodeListBuildB(D_800D4870[m].p[i]);
         }
@@ -195,7 +195,7 @@ u32 func_80046B28(u32 n, s32 slot) {
     return n;
 }
 
-void func_80046C24(Bike *o, s32 arg1, s32 a2, u32 kind) {
+void func_80046C24(Rider *o, s32 arg1, s32 a2, u32 kind) {
     Inst *inst;
     s32 i;
     s32 idx;
@@ -204,7 +204,7 @@ void func_80046C24(Bike *o, s32 arg1, s32 a2, u32 kind) {
 
     inst = RR_instAlloc();
     inst->type = 2;
-    inst->owner.bike = o;
+    inst->owner.rider = o;
     skin = func_80046B28(a2, arg1);
     for (i = 0; i < 3; i++) {
         if (kind < 12) {
@@ -287,7 +287,7 @@ void func_80046C24(Bike *o, s32 arg1, s32 a2, u32 kind) {
     RR_instBuildLists(inst, D_800A1454);
 }
 
-s32 func_80046F68(Rider *o, s32 arg1, u32 kind) {
+s32 func_80046F68(Bike *o, s32 arg1, u32 kind) {
     s32 i;
     s32 v;
     s32 idx;
@@ -321,7 +321,7 @@ s32 func_80046F68(Rider *o, s32 arg1, u32 kind) {
     D_800DACD8[idx].time = g_frame_count + 4;
     inst = RR_instAlloc();
     inst->type = 1;
-    inst->owner.rider = o;
+    inst->owner.bike = o;
     inst->model = inst->lods[0] =
         RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
     inst->unk40 = kind;
@@ -329,7 +329,7 @@ s32 func_80046F68(Rider *o, s32 arg1, u32 kind) {
     return 1;
 }
 
-void func_800470F0(Bike *o, s32 arg1, s32 skin, u32 kind) {
+void func_800470F0(Rider *o, s32 arg1, s32 skin, u32 kind) {
     Inst *inst;
     Node *n;
     s32 idx;
@@ -340,7 +340,7 @@ void func_800470F0(Bike *o, s32 arg1, s32 skin, u32 kind) {
     inst = RR_instAlloc();
     off = 0;
     inst->type = 2;
-    inst->owner.bike = o;
+    inst->owner.rider = o;
     if (kind < 12) {
         o->kind = 0;
         off = (D_800A1574[skin].unk0 == 0) * 2;
@@ -724,9 +724,9 @@ void func_80048034(void) {
     RR_hudReset();
     if (D_800A1454 != NULL) {
         for (p = D_800A1454; p != NULL; p = p->next) {
-            if (p->owner.bike->unk5BC != NULL) {
-                RR_nodeRemoveList(p->owner.bike->unk5BC);
-                p->owner.bike->unk5BC = NULL;
+            if (p->owner.rider->unk5BC != NULL) {
+                RR_nodeRemoveList(p->owner.rider->unk5BC);
+                p->owner.rider->unk5BC = NULL;
             }
         }
         RR_instListFree(D_800A1454);

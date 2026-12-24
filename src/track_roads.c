@@ -211,8 +211,8 @@ s32 RR_junctionNextReverse(Route *r, s32 end, Junction *j) {
     return j->road[0];
 }
 
-// Finds the path node nearest to a racer's bike again, from its last node on, and puts it in
-// RacerEC.unk0. -1 if there is none within 80 or the bike faces the other way.
+// Finds the path node nearest to a racer's rider again, from its last node on, and puts it in
+// RacerEC.unk0. -1 if there is none within 80 or he faces the other way.
 s32 RR_racerFindNode(Racer *r) {
     Vec3f pos;
     Vec2f dir;
@@ -226,7 +226,7 @@ s32 RR_racerFindNode(Racer *r) {
     f32 best = 80.0f;
     f32 d;
 
-    RR_vec3Copy(&r->bike->body.pos, &pos);
+    RR_vec3Copy(&r->rider->body.pos, &pos);
     i = start;
     if (i < 2) {
         i = 2;
@@ -259,7 +259,7 @@ s32 RR_racerFindNode(Racer *r) {
         if (near < start) {
             near = start;
         }
-        if (dir.x * r->bike->body.axis_x.x + dir.y * r->bike->body.axis_x.y < -0.15f) {
+        if (dir.x * r->rider->body.axis_x.x + dir.y * r->rider->body.axis_x.y < -0.15f) {
             return -1;
         }
         ec->unk0 = near;

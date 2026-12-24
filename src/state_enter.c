@@ -53,7 +53,7 @@ void func_800721D0(s32 view) {
     Vec4f eye_q;
     f32 *height;
     f32 *dist;
-    Rider *r = D_800D8570[D_800A657C[view]].rider;
+    Bike *k = D_800D8570[D_800A657C[view]].bike;
 
     if (g_controller_buttons[0] & 1) {
         D_800A50E4.z -= 0.036f;
@@ -78,10 +78,10 @@ void func_800721D0(s32 view) {
     at_dir.x = 1.0f;
     at_dir.y = 0.0f;
     at_dir.z = 0.0f;
-    eye.y = -RR_angleWrap(r->unk4AC * D_800A5154 + D_800A5228[view]);
-    at.y = RR_angleWrap(r->unk4AC * D_800A5154);
-    eye.z = RR_angleWrap(D_800A1818 + PI - r->body.euler.x * D_800A5150);
-    at.z = RR_angleWrap(D_800A1818 - r->body.euler.x * D_800A5150);
+    eye.y = -RR_angleWrap(k->unk4AC * D_800A5154 + D_800A5228[view]);
+    at.y = RR_angleWrap(k->unk4AC * D_800A5154);
+    eye.z = RR_angleWrap(D_800A1818 + PI - k->body.euler.x * D_800A5150);
+    at.z = RR_angleWrap(D_800A1818 - k->body.euler.x * D_800A5150);
     D_800A5188[view] = D_800A5178[view] * (__sinf(D_800A1818 * 0.1f) * 0.5f + 1.0f);
     D_800A5168[view] = D_800A5158[view] * (__cosf(D_800A1818 * 0.125f) * 0.5f + 1.0f);
     eye.x = 0.0f;

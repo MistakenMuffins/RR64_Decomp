@@ -12,7 +12,7 @@ s32 func_800740A0(void) {
 
     switch (D_800D8520.mode) {
     case 8:
-        if (D_800D7620.perps == 0 || D_800D7620.unk3C > 0 || D_800D8570[0].rider->unk4F8 <= 0.0f) {
+        if (D_800D7620.perps == 0 || D_800D7620.unk3C > 0 || D_800D8570[0].bike->unk4F8 <= 0.0f) {
             over = 1;
         }
         break;

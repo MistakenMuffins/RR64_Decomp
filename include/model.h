@@ -131,10 +131,10 @@ typedef struct InstBuf {
     Mtx *mtx[2];            // per frame buffer
 } InstBuf;
 
-// What an instance shows: by type, 1 rider, 2 bike, 3 prop, 4 vehicle, 5 and 7 link.
+// What an instance shows: by type, 1 bike, 2 rider, 3 prop, 4 vehicle, 5 and 7 link.
 typedef union InstOwner {
-    struct Rider *rider;
     struct Bike *bike;
+    struct Rider *rider;
     struct Prop *prop;
     struct Traffic *traffic;
     struct Link *link;
@@ -165,7 +165,7 @@ typedef struct Inst {
 // Squared distances that pick the level of detail (inst.c).
 typedef struct LodDists {
     Vec4f base;             // up to which distance each level is shown
-    Vec4f bike;             // 0x10, added to it for bikes
+    Vec4f rider;            // 0x10, added to it for riders
 } LodDists; // 0x20
 
 typedef char Node_size_check[(sizeof(Node) == 0x18) ? 1 : -1];
@@ -176,8 +176,8 @@ extern u8 *g_texture_loaded;    // texels loaded last
 extern s32 g_combine_mode;      // set last (0: none)
 extern SharedTexture *D_800DEA84;
 extern CacheEnt D_800DACD8[];   // model cache
-extern Inst *D_800A1450;        // riders
-extern Inst *D_800A1454;        // bikes
+extern Inst *D_800A1450;        // bikes
+extern Inst *D_800A1454;        // riders
 extern Inst *D_800A1458;        // props
 extern Inst *D_800A145C;        // vehicles
 extern Inst *D_800A1460;        // the rest

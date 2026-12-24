@@ -33,7 +33,7 @@ Racer *RR_racerNearest(Racer *r);
 // Sets or clears the attack buttons (the low three bits) in *held.
 void RR_cpuAttack(Racer *r, u16 *held) {
     f32 now = D_800D7620.unk50;
-    Bike *k = r->bike;
+    Rider *rd = r->rider;
     RacerFC *c = r->unkFC;
     Racer104 *q = r->unk104;
     Vec3f hit;
@@ -145,13 +145,13 @@ void RR_cpuAttack(Racer *r, u16 *held) {
     }
     if (q->unkA0 & 7) {
         if (q->unk24->unk4 != 0) {
-            if (k->unk554 <= k->unk56C) {
+            if (rd->unk554 <= rd->unk56C) {
                 *held |= q->unk24->buttons;
                 return;
             }
             a = q->unk1C;
             b = q->unk20;
-            if (k->unk54C < 0.0f) {
+            if (rd->unk54C < 0.0f) {
                 if ((a == NULL || r->unkF0->dist > a->unkF0->dist + 0.15f)
                     && (b == NULL || r->unkF0->dist > b->unkF0->dist + 0.15f)) {
                     *held &= 0xFFF8;
@@ -169,18 +169,18 @@ void RR_cpuAttack(Racer *r, u16 *held) {
                 q->unk24 = NULL;
                 return;
             }
-            if (k->unk568 == NULL) {
+            if (rd->unk568 == NULL) {
                 t = 0.12f;
             } else {
-                t = (k->unk568->unkC - k->unk568->unk14) / k->unk568->unk8;
+                t = (rd->unk568->unkC - rd->unk568->unk14) / rd->unk568->unk8;
             }
             done = 0;
             if (a != NULL && q->unk60[a->unk0] != 0
-                && RR_vec2DistanceSq((Vec2f *)&a->bike->body.pos, (Vec2f *)&k->body.pos) < 36.0f) {
+                && RR_vec2DistanceSq((Vec2f *)&a->rider->body.pos, (Vec2f *)&rd->body.pos) < 36.0f) {
                 RR_attackPoint(&hit, r, q->unk24->move);
                 func_8004F20C(r, &hit, t, &hit);
-                func_8004F20C(r, &q->unk1C->bike->body.pos, t, &at);
-                if (RR_vec3Distance(&hit, &at) < D_800A5584[k->kind][q->unk24->move].unk38 + q->unk1C->bike->body.params.unk8) {
+                func_8004F20C(r, &q->unk1C->rider->body.pos, t, &at);
+                if (RR_vec3Distance(&hit, &at) < D_800A5584[rd->kind][q->unk24->move].unk38 + q->unk1C->rider->body.params.unk8) {
                     *held &= 0xFFF8;
                     q->unk24 = NULL;
                     done = 1;
@@ -190,12 +190,12 @@ void RR_cpuAttack(Racer *r, u16 *held) {
                 return;
             }
             if (q->unk20 != NULL && q->unk60[q->unk20->unk0] != 0
-                && RR_vec2DistanceSq((Vec2f *)&q->unk20->bike->body.pos, (Vec2f *)&k->body.pos) < 36.0f) {
+                && RR_vec2DistanceSq((Vec2f *)&q->unk20->rider->body.pos, (Vec2f *)&rd->body.pos) < 36.0f) {
                 RR_attackPoint(&hit, r, q->unk24->move);
                 func_8004F20C(r, &hit, t, &hit);
-                func_8004F20C(r, &q->unk20->bike->body.pos, t, &at);
+                func_8004F20C(r, &q->unk20->rider->body.pos, t, &at);
                 d = RR_vec3Distance(&hit, &at);
-                if (d < D_800A5584[k->kind][q->unk24->move].unk38 + q->unk20->bike->body.params.unk8) {
+                if (d < D_800A5584[rd->kind][q->unk24->move].unk38 + q->unk20->rider->body.params.unk8) {
                     *held &= 0xFFF8;
                     q->unk24 = NULL;
                     done = 1;
@@ -213,42 +213,42 @@ void RR_cpuAttack(Racer *r, u16 *held) {
         q->unk24 = NULL;
         return;
     }
-    if (k->unk572 != 0 && (q->unk90 < g_clock || q->unk90 > g_clock + 80000.0f)) {
+    if (rd->unk572 != 0 && (q->unk90 < g_clock || q->unk90 > g_clock + 80000.0f)) {
         if (q->unk24->unk4 != 0) {
             done = 0;
             if (q->unk1C != NULL && q->unk60[q->unk1C->unk0] != 0
-                && RR_vec2DistanceSq((Vec2f *)&q->unk1C->bike->body.pos, (Vec2f *)&k->body.pos) < 9.0f) {
+                && RR_vec2DistanceSq((Vec2f *)&q->unk1C->rider->body.pos, (Vec2f *)&rd->body.pos) < 9.0f) {
                 *held |= q->unk24->buttons;
                 done = 1;
             }
             if (!done && q->unk20 != NULL && q->unk60[q->unk20->unk0] != 0
-                && RR_vec2DistanceSq((Vec2f *)&q->unk20->bike->body.pos, (Vec2f *)&k->body.pos) < 9.0f) {
+                && RR_vec2DistanceSq((Vec2f *)&q->unk20->rider->body.pos, (Vec2f *)&rd->body.pos) < 9.0f) {
                 *held |= q->unk24->buttons;
                 done = 1;
             }
         } else {
-            if (k->unk568 == NULL) {
+            if (rd->unk568 == NULL) {
                 t = 0.12f;
             } else {
-                t = k->unk568->unk14 / k->unk568->unk8;
+                t = rd->unk568->unk14 / rd->unk568->unk8;
             }
             done = 0;
             if (q->unk1C != NULL && q->unk60[q->unk1C->unk0] != 0
-                && RR_vec2DistanceSq((Vec2f *)&q->unk1C->bike->body.pos, (Vec2f *)&k->body.pos) < 36.0f) {
+                && RR_vec2DistanceSq((Vec2f *)&q->unk1C->rider->body.pos, (Vec2f *)&rd->body.pos) < 36.0f) {
                 RR_attackPoint(&hit, r, q->unk24->move);
                 func_8004F20C(r, &hit, t, &hit);
-                func_8004F20C(r, &q->unk1C->bike->body.pos, t, &at);
-                if (RR_vec3Distance(&hit, &at) < D_800A5584[k->kind][q->unk24->move].unk38 + q->unk1C->bike->body.params.unk8) {
+                func_8004F20C(r, &q->unk1C->rider->body.pos, t, &at);
+                if (RR_vec3Distance(&hit, &at) < D_800A5584[rd->kind][q->unk24->move].unk38 + q->unk1C->rider->body.params.unk8) {
                     *held |= q->unk24->buttons;
                     done = 1;
                 }
             }
             if (!done && q->unk20 != NULL && q->unk60[q->unk20->unk0] != 0
-                && RR_vec2DistanceSq((Vec2f *)&q->unk20->bike->body.pos, (Vec2f *)&k->body.pos) < 36.0f) {
+                && RR_vec2DistanceSq((Vec2f *)&q->unk20->rider->body.pos, (Vec2f *)&rd->body.pos) < 36.0f) {
                 RR_attackPoint(&hit, r, q->unk24->move);
                 func_8004F20C(r, &hit, 0.12f, &hit);
-                func_8004F20C(r, &q->unk20->bike->body.pos, 0.12f, &at);
-                if (RR_vec3Distance(&hit, &at) < D_800A5584[k->kind][q->unk24->move].unk38 + q->unk20->bike->body.params.unk8) {
+                func_8004F20C(r, &q->unk20->rider->body.pos, 0.12f, &at);
+                if (RR_vec3Distance(&hit, &at) < D_800A5584[rd->kind][q->unk24->move].unk38 + q->unk20->rider->body.params.unk8) {
                     *held |= q->unk24->buttons;
                     done = 1;
                 }
@@ -283,7 +283,7 @@ void func_80054C6C(Racer *r, u16 *held) {
         q->unk88 = -1.0f;
         return;
     }
-    if (fabsf(r->rider->body.euler.x) > 0.3926991f) {
+    if (fabsf(r->bike->body.euler.x) > 0.3926991f) {
         q->unk88 = -1.0f;
         return;
     }
@@ -310,7 +310,7 @@ void func_80054DB4(Racer *r, u16 *held) {
     c = r->unkFC;
     if (RR_rand01() > c->unkAC
         || (fabsf(r->info->nearest_gap) < r->unkFC->unkB8 && q->unk20 != NULL && q->unk60[q->unk20->unk0] != 0)
-        || fabsf(r->rider->body.euler.x) > 0.3926991f) {
+        || fabsf(r->bike->body.euler.x) > 0.3926991f) {
         q->unk84 = -1.0f;
         return;
     }
@@ -319,7 +319,7 @@ void func_80054DB4(Racer *r, u16 *held) {
     q->unk88 = g_clock + c->unkB0 * 2.0f;
 }
 
-// a and b ran into each other (called by RR_collideRiderRider).
+// a and b ran into each other (called by RR_collideBikeBike).
 // a's own time is tested and set by a's index, b's is tested by b's but set by a's.
 void func_80054F08(Racer *a, Racer *b) {
     RacerEC *e;
@@ -356,7 +356,7 @@ void func_80055068(Racer *a, Racer *b) {
     if (b == NULL) {
         return;
     }
-    if (RR_vec3DistanceSq(&a->rider->body.pos, &b->rider->body.pos) > 5.0f) {
+    if (RR_vec3DistanceSq(&a->bike->body.pos, &b->bike->body.pos) > 5.0f) {
         return;
     }
     bit = 1 << b->unk0;
@@ -403,11 +403,11 @@ void func_80055224(Racer *a, Racer *b) {
     e->unk28[b->unk0]++;
     e->unk3A |= gang;
     e->unk40[b->unk20]++;
-    if (a->bike->unk314 != NULL && a->bike->unk314->unk26 != 0 && a->bike->unk314->unk104->unk60[a->unk0] == 0) {
-        a->bike->unk314->unk104->unk28[a->unk0] = D_800D7620.unk50 + a->bike->unk314->unkFC->unk68;
+    if (a->rider->unk314 != NULL && a->rider->unk314->unk26 != 0 && a->rider->unk314->unk104->unk60[a->unk0] == 0) {
+        a->rider->unk314->unk104->unk28[a->unk0] = D_800D7620.unk50 + a->rider->unk314->unkFC->unk68;
     }
-    if (a->bike->unk31C != NULL && a->bike->unk31C->unk26 != 0 && a->bike->unk31C->unk104->unk60[a->unk0] == 0) {
-        a->bike->unk31C->unk104->unk28[a->unk0] = D_800D7620.unk50 + a->bike->unk31C->unkFC->unk68;
+    if (a->rider->unk31C != NULL && a->rider->unk31C->unk26 != 0 && a->rider->unk31C->unk104->unk60[a->unk0] == 0) {
+        a->rider->unk31C->unk104->unk28[a->unk0] = D_800D7620.unk50 + a->rider->unk31C->unkFC->unk68;
     }
     a->unk104->unk84 = g_clock + 0.5f;
 }
@@ -415,28 +415,28 @@ void func_80055224(Racer *a, Racer *b) {
 // Which side to hit on: 1 or -1, towards the nearest racer (the second one if the first is in the
 // same gang), at random if there is none.
 f32 RR_attackSide(Racer *r) {
-    Bike *k = r->bike;
-    Racer *near = k->unk314;
+    Rider *rd = r->rider;
+    Racer *near = rd->unk314;
     Racer *next;
-    Bike *o;
+    Rider *o;
     Vec3f d;
 
     if (near != NULL) {
-        next = k->unk31C;
-        if (next != NULL && k->unk320 < 3.0f && r->unk20 == near->unk20 && r->unk20 != next->unk20) {
-            o = next->bike;
+        next = rd->unk31C;
+        if (next != NULL && rd->unk320 < 3.0f && r->unk20 == near->unk20 && r->unk20 != next->unk20) {
+            o = next->rider;
         } else {
-            o = near->bike;
+            o = near->rider;
         }
-        if (fabsf(k->racer->unkEC->unk4) < 10.0f
-            && r->unkF0->dir.y * r->rider->unkB8.x - r->unkF0->dir.x * r->rider->unkB8.y > 0.867f) {
-            if (k->racer->unkEC->unk4 <= o->racer->unkEC->unk4) {
+        if (fabsf(rd->racer->unkEC->unk4) < 10.0f
+            && r->unkF0->dir.y * r->bike->unkB8.x - r->unkF0->dir.x * r->bike->unkB8.y > 0.867f) {
+            if (rd->racer->unkEC->unk4 <= o->racer->unkEC->unk4) {
                 return -1.0f;
             }
             return 1.0f;
         }
-        RR_vec3Sub(&o->body.pos, &k->body.pos, &d);
-        if (RR_vec3Dot(&d, &r->rider->unkD0) < 0.0f) {
+        RR_vec3Sub(&o->body.pos, &rd->body.pos, &d);
+        if (RR_vec3Dot(&d, &r->bike->unkD0) < 0.0f) {
             return -1.0f;
         }
         return 1.0f;
@@ -449,13 +449,13 @@ f32 RR_attackSide(Racer *r) {
 
 // Where the blow of a move lands.
 void RR_attackPoint(Vec3f *out, Racer *r, s32 move) {
-    Bike *k = r->bike;
+    Rider *rd = r->rider;
     Vec3f v;
 
-    RR_vec3Copy(&D_800A5584[k->kind][move].reach, &v);
+    RR_vec3Copy(&D_800A5584[rd->kind][move].reach, &v);
     v.y *= RR_attackSide(r);
-    RR_vec3Transform(&v, &k->body.axis_x, &k->body.axis_y, &k->body.axis_z, out);
-    RR_vec3Add(&k->body.pos, out, out);
+    RR_vec3Transform(&v, &rd->body.axis_x, &rd->body.axis_y, &rd->body.axis_z, out);
+    RR_vec3Add(&rd->body.pos, out, out);
 }
 
 // The first target: the racer at D_800D7620.unk3C, else the nearest one.

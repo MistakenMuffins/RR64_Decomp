@@ -55,7 +55,7 @@ extern Racer D_800D8570[];
 extern Node *D_800DAC50[];
 extern Node *D_800DAC88[];
 
-typedef void (*CameraMode)(s32 view, Rider *r, Vec3f *at, Vec3f *eye);
+typedef void (*CameraMode)(s32 view, Bike *k, Vec3f *at, Vec3f *eye);
 
 extern s32 D_800A4F24;          // view layout (0: one view, 1: two, 2: four)
 extern s32 D_800A4FA0[];        // camera mode per view (index in D_800A5270)
@@ -208,27 +208,27 @@ void RR_cameraSetupClose(void) {
     D_800A5168[0] = 4.4f;
 }
 
-void RR_cameraModeNearest(s32 view, Rider *r, Vec3f *at, Vec3f *eye) {
-    f32 dx = r->racer->info->nearest->bike->body.pos.x - r->point[1].unk40.x;
-    f32 dy = r->racer->info->nearest->bike->body.pos.y - r->point[1].unk40.y;
+void RR_cameraModeNearest(s32 view, Bike *k, Vec3f *at, Vec3f *eye) {
+    f32 dx = k->racer->info->nearest->rider->body.pos.x - k->wheel[1].unk40.x;
+    f32 dy = k->racer->info->nearest->rider->body.pos.y - k->wheel[1].unk40.y;
 
-    at->y = RR_angleWrap(r->unk4AC * D_800A5154 + D_800A5218[view]);
-    eye->y = -RR_angleWrap(r->unk4AC * D_800A5154 + D_800A5228[view]);
+    at->y = RR_angleWrap(k->unk4AC * D_800A5154 + D_800A5218[view]);
+    eye->y = -RR_angleWrap(k->unk4AC * D_800A5154 + D_800A5228[view]);
     at->z = RR_angleWrap(RR_atan2Fast(dy, dx));
     eye->z = RR_angleWrap(at->z + PI);
 }
 
-void RR_cameraModePoint(s32 view, Rider *r, Vec3f *at, Vec3f *eye) {
-    f32 dx = D_800A4FB0.x - r->point[1].unk40.x;
-    f32 dy = D_800A4FB0.y - r->point[1].unk40.y;
+void RR_cameraModePoint(s32 view, Bike *k, Vec3f *at, Vec3f *eye) {
+    f32 dx = D_800A4FB0.x - k->wheel[1].unk40.x;
+    f32 dy = D_800A4FB0.y - k->wheel[1].unk40.y;
 
-    at->y = RR_angleWrap(r->unk4AC * D_800A5154 + D_800A5218[view]);
-    eye->y = -RR_angleWrap(r->unk4AC * D_800A5154 + D_800A5228[view]);
+    at->y = RR_angleWrap(k->unk4AC * D_800A5154 + D_800A5218[view]);
+    eye->y = -RR_angleWrap(k->unk4AC * D_800A5154 + D_800A5228[view]);
     at->z = RR_angleWrap(RR_atan2Fast(dy, dx));
     eye->z = RR_angleWrap(at->z + PI);
 }
 
-void RR_cameraModeOrbit(s32 view, Rider *r, Vec3f *at, Vec3f *eye) {
+void RR_cameraModeOrbit(s32 view, Bike *k, Vec3f *at, Vec3f *eye) {
     {
         f32 *now = D_800A5188;
         f32 *a = &now[view];
@@ -245,13 +245,13 @@ void RR_cameraModeOrbit(s32 view, Rider *r, Vec3f *at, Vec3f *eye) {
         *a = *b * (__cosf(D_800A1818 * 0.08f) * 0.5f + 1.0f);
         now[view] += 4.0f;
     }
-    at->y = RR_angleWrap(r->unk4AC * D_800A5154 + D_800A5218[view]);
-    eye->y = -RR_angleWrap(r->unk4AC * D_800A5154 + D_800A5228[view]);
+    at->y = RR_angleWrap(k->unk4AC * D_800A5154 + D_800A5218[view]);
+    eye->y = -RR_angleWrap(k->unk4AC * D_800A5154 + D_800A5228[view]);
     at->z = RR_angleWrap(D_800A1818 * 0.3f);
     eye->z = RR_angleWrap(at->z + PI);
 }
 
-void RR_cameraModeOrbitSlow(s32 view, Rider *r, Vec3f *at, Vec3f *eye) {
+void RR_cameraModeOrbitSlow(s32 view, Bike *k, Vec3f *at, Vec3f *eye) {
     {
         f32 *now = D_800A5188;
         f32 *a = &now[view];
@@ -274,7 +274,7 @@ void RR_cameraModeOrbitSlow(s32 view, Rider *r, Vec3f *at, Vec3f *eye) {
     eye->z = RR_angleWrap(at->z + PI);
 }
 
-void RR_cameraModeOrbitFast(s32 view, Rider *r, Vec3f *at, Vec3f *eye) {
+void RR_cameraModeOrbitFast(s32 view, Bike *k, Vec3f *at, Vec3f *eye) {
     {
         f32 *now = D_800A5188;
         f32 *a = &now[view];
@@ -297,39 +297,39 @@ void RR_cameraModeOrbitFast(s32 view, Rider *r, Vec3f *at, Vec3f *eye) {
     eye->z = RR_angleWrap(at->z + PI);
 }
 
-void RR_cameraModeFollow(s32 view, Rider *r, Vec3f *at, Vec3f *eye) {
-    eye->y = -RR_angleWrap(r->unk4AC * D_800A5154 + D_800A5228[view]);
-    at->y = RR_angleWrap(r->unk4AC * D_800A5154 + D_800A5218[view]);
-    if (r->body.speed > 5.0f) {
-        at->z = RR_angleWrap(RR_atan2Fast(r->body.vel.y, r->body.vel.x) - r->body.euler.x * D_800A5150);
+void RR_cameraModeFollow(s32 view, Bike *k, Vec3f *at, Vec3f *eye) {
+    eye->y = -RR_angleWrap(k->unk4AC * D_800A5154 + D_800A5228[view]);
+    at->y = RR_angleWrap(k->unk4AC * D_800A5154 + D_800A5218[view]);
+    if (k->body.speed > 5.0f) {
+        at->z = RR_angleWrap(RR_atan2Fast(k->body.vel.y, k->body.vel.x) - k->body.euler.x * D_800A5150);
     } else {
-        at->z = RR_angleWrap(r->body.euler.z - r->body.euler.x * D_800A5150);
+        at->z = RR_angleWrap(k->body.euler.z - k->body.euler.x * D_800A5150);
     }
     eye->z = RR_angleWrap(at->z + PI);
 }
 
-void RR_cameraModeRiderToBike(s32 view, Rider *r, Vec3f *at, Vec3f *eye) {
-    at->z = RR_angleWrap(RR_atan2Fast(r->bike->body.pos.y - r->point[1].unk40.y,
-                                      r->bike->body.pos.x - r->point[1].unk40.x));
+void RR_cameraModeBikeToRider(s32 view, Bike *k, Vec3f *at, Vec3f *eye) {
+    at->z = RR_angleWrap(RR_atan2Fast(k->rider->body.pos.y - k->wheel[1].unk40.y,
+                                      k->rider->body.pos.x - k->wheel[1].unk40.x));
     eye->z = RR_angleWrap(at->z + PI);
-    at->y = RR_angleWrap(r->unk4AC * D_800A5154 + D_800A5218[view]);
-    eye->y = -RR_angleWrap(r->unk4AC * D_800A5154 + D_800A5228[view]);
+    at->y = RR_angleWrap(k->unk4AC * D_800A5154 + D_800A5218[view]);
+    eye->y = -RR_angleWrap(k->unk4AC * D_800A5154 + D_800A5228[view]);
 }
 
-void RR_cameraModeBikeToRider(s32 view, Rider *r, Vec3f *at, Vec3f *eye) {
-    at->z = RR_angleWrap(RR_atan2Fast(r->point[1].unk40.y - r->bike->body.pos.y,
-                                      r->point[1].unk40.x - r->bike->body.pos.x));
+void RR_cameraModeRiderToBike(s32 view, Bike *k, Vec3f *at, Vec3f *eye) {
+    at->z = RR_angleWrap(RR_atan2Fast(k->wheel[1].unk40.y - k->rider->body.pos.y,
+                                      k->wheel[1].unk40.x - k->rider->body.pos.x));
     eye->z = RR_angleWrap(at->z + PI);
-    at->y = RR_angleWrap(r->unk4AC * D_800A5154 + D_800A5218[view]);
-    eye->y = -RR_angleWrap(r->unk4AC * D_800A5154 + D_800A5228[view]);
+    at->y = RR_angleWrap(k->unk4AC * D_800A5154 + D_800A5218[view]);
+    eye->y = -RR_angleWrap(k->unk4AC * D_800A5154 + D_800A5228[view]);
 }
 
-void RR_cameraModeAuto(s32 view, Rider *r, Vec3f *at, Vec3f *eye) {
+void RR_cameraModeAuto(s32 view, Bike *k, Vec3f *at, Vec3f *eye) {
     D_800A5258[view] = 0.025f;
-    if (fabsf(r->racer->info->nearest_gap) < 60.0f) {
-        RR_cameraModeNearest(view, r, at, eye);
+    if (fabsf(k->racer->info->nearest_gap) < 60.0f) {
+        RR_cameraModeNearest(view, k, at, eye);
     } else {
-        RR_cameraModeFollow(view, r, at, eye);
+        RR_cameraModeFollow(view, k, at, eye);
     }
 }
 
@@ -342,13 +342,13 @@ void RR_cameraUpdateDirs(s32 view) {
     Vec4f eye_q;
     f32 *height = &D_800A5178[view];
     f32 *dist = &D_800A5158[view];
-    Rider *r;
+    Bike *k;
 
     *height = D_800A5178[0];
     *dist = D_800A5158[0];
     D_8009CC50 = D_8009CC54;
-    r = D_800D8570[D_800A657C[view]].rider;
-    if (r->unk7F6 == 0) {
+    k = D_800D8570[D_800A657C[view]].bike;
+    if (k->unk7F6 == 0) {
         D_800A5188[view] = D_800A5178[view];
         D_800A5168[view] = D_800A5158[view];
     }
@@ -360,7 +360,7 @@ void RR_cameraUpdateDirs(s32 view) {
     at_dir.y = 0.0f;
     at_dir.z = 0.0f;
     if (D_800A2192 == 0 || D_800A5268[view]) {
-        D_800A5270[D_800A4FA0[view]](view, r, &at, &eye);
+        D_800A5270[D_800A4FA0[view]](view, k, &at, &eye);
         eye.x = 0.0f;
         at.x = 0.0f;
         RR_eulerToQuat(&eye, &eye_q);
@@ -467,10 +467,10 @@ void RR_cameraUpdate(s32 view) {
     Vec3f axis = {0.0f, 1.0f, 0.0f};
     Racer *racers = D_800D8570;
     f32 zoom = D_800A5248[view];
-    Rider *r;
     Bike *k;
+    Rider *r;
     Inst *p;
-    Inst *bi;
+    Inst *ri;
     f32 aspect;
     f32 dist;
     f32 ground;
@@ -486,9 +486,9 @@ void RR_cameraUpdate(s32 view) {
                 break;
             }
         }
-        r = racers[i].rider;
+        k = racers[i].bike;
     } else {
-        r = racers[D_800A657C[view]].rider;
+        k = racers[D_800A657C[view]].bike;
     }
     D_800A50E0 = RR_clampF(D_800A50E0, D_800A4FE8, g_draw_distance);
     if (D_800A21A4 > 350.0f) {
@@ -525,14 +525,14 @@ void RR_cameraUpdate(s32 view) {
     RR_quatFromAxisAngle(&axis, D_800A50E4.y, &q);
     RR_quatRotate(&q, &eye, &eye);
     RR_quatRotate(&q, &at, &at);
-    if (r->unk7F6 && D_800A4FA0[view] == 8) {
-        D_800D69F8.x = r->bike->body.pos.x;
-        D_800D69F8.y = r->bike->body.pos.y;
-        D_800D69F8.z = r->bike->body.pos.z;
+    if (k->unk7F6 && D_800A4FA0[view] == 8) {
+        D_800D69F8.x = k->rider->body.pos.x;
+        D_800D69F8.y = k->rider->body.pos.y;
+        D_800D69F8.z = k->rider->body.pos.z;
     } else {
-        D_800D69F8.x = r->unk7DC.x;
-        D_800D69F8.y = r->unk7DC.y;
-        D_800D69F8.z = r->unk7DC.z;
+        D_800D69F8.x = k->unk7DC.x;
+        D_800D69F8.y = k->unk7DC.y;
+        D_800D69F8.z = k->unk7DC.z;
     }
     dist = D_800A5168[view] * zoom;
     if (dist > 9.0f) {
@@ -623,26 +623,26 @@ void RR_cameraUpdate(s32 view) {
     D_800D6A18.y = D_800A4FD0.y;
     D_800D6A18.z = D_800A4FD0.z;
     RR_vec3Sub(&D_800D69F8, &D_800D6A28, &D_800D69E8);
-    if (r->unk7F6 == 0) {
-        RR_vec3RotateAxis(&D_800D6A18, &D_800D6A08, &D_800D69E8, r->body.euler.x * 0.1f);
+    if (k->unk7F6 == 0) {
+        RR_vec3RotateAxis(&D_800D6A18, &D_800D6A08, &D_800D69E8, k->body.euler.x * 0.1f);
     } else {
         RR_vec3Copy(&D_800D6A18, &D_800D6A08);
     }
     for (p = D_800A1450; p != NULL; p = p->next) {
         if (!(p->model->flags & 1)) {
-            r = p->owner.rider;
-            i = r->racer->unk0;
-            k = r->racer->bike;
-            bi = k->inst;
-            RR_vec3Sub(&r->point[1].unk40, &D_800D6A28, &D_800D6880[i]);
+            k = p->owner.bike;
+            i = k->racer->unk0;
+            r = k->racer->rider;
+            ri = r->inst;
+            RR_vec3Sub(&k->wheel[1].unk40, &D_800D6A28, &D_800D6880[i]);
             p->lod_dist[g_view_current] = RR_vec3LengthSq(&D_800D6880[i]);
-            RR_vec3Sub(&k->body.pos, &D_800D6A28, &D_800D6940[i]);
-            bi->lod_dist[g_view_current] = RR_vec3LengthSq(&D_800D6940[i]);
+            RR_vec3Sub(&r->body.pos, &D_800D6A28, &D_800D6940[i]);
+            ri->lod_dist[g_view_current] = RR_vec3LengthSq(&D_800D6940[i]);
             RR_instUpdateLod(p);
-            RR_instUpdateLod(bi);
+            RR_instUpdateLod(ri);
             s = g_view_far_scales[((Obj13 *)p->model->data)->unk12];
-            RR_vec3Sub(&r->unk53C, &D_800D69F8, &D_800D6880[i]);
-            RR_vec3Sub(&k->unk5DC, &D_800D69F8, &D_800D6940[i]);
+            RR_vec3Sub(&k->unk53C, &D_800D69F8, &D_800D6880[i]);
+            RR_vec3Sub(&r->unk5DC, &D_800D69F8, &D_800D6940[i]);
             RR_vec3Scale(&D_800D6880[i], &D_800D6880[i], s);
             RR_vec3Scale(&D_800D6940[i], &D_800D6940[i], 100.0f);
         }
@@ -661,33 +661,33 @@ void RR_cameraSet(Vec3f *eye, Vec3f *at, Vec3f *up) {
     RR_viewCameraSet(&D_800D6A28, &D_800D69F8, &D_800D6A18, g_view_current);
 }
 
-void RR_riderScenePlace(Rider *r, Vec4f *rot, Vec3f *pos) {
+void RR_bikeScenePlace(Bike *k, Vec4f *rot, Vec3f *pos) {
     Vec3f e;
 
-    RR_vec3Copy(&r->point[1].unk40, pos);
+    RR_vec3Copy(&k->wheel[1].unk40, pos);
     RR_vec3Sub(pos, &D_800A4FDC, pos);
-    pos->z = r->unk550;
-    e.z = r->body.euler.z;
-    e.y = r->unk4AC;
-    e.x = r->unk4B8;
+    pos->z = k->unk550;
+    e.z = k->body.euler.z;
+    e.y = k->unk4AC;
+    e.x = k->unk4B8;
     RR_eulerToQuat(&e, rot);
 }
 
-void RR_bikeScenePlace(Bike *k, Vec4f *rot, Vec3f *pos) {
-    Rider *r = k->rider;
+void RR_riderScenePlace(Rider *r, Vec4f *rot, Vec3f *pos) {
+    Bike *k = r->bike;
 
-    RR_vec3Copy(&k->body.pos, pos);
+    RR_vec3Copy(&r->body.pos, pos);
     RR_vec3Sub(pos, &D_800A4FDC, pos);
-    if (k->unk57C) {
-        pos->z = r->unk550;
+    if (r->unk57C) {
+        pos->z = k->unk550;
     } else {
-        pos->z = k->wheel[0].z * 0.25f;
+        pos->z = r->obj[0].z * 0.25f;
     }
 }
 
-void RR_ridersToScene(void) {
+void RR_bikesToScene(void) {
     Inst *p;
-    Rider *r;
+    Bike *k;
     Node *n;
     s32 i;
     u16 flags;
@@ -696,16 +696,16 @@ void RR_ridersToScene(void) {
     while (p != NULL) {
         flags = p->model->flags;
         if (!(flags & 1)) {
-            r = p->owner.rider;
-            i = r->racer->unk0;
+            k = p->owner.bike;
+            i = k->racer->unk0;
             if (D_800D8570[i].unk24
                 && g_view_far_scales[((Obj13 *)p->model->data)->unk12] * g_view_far_scales[((Obj13 *)p->model->data)->unk12]
                     * p->lod_dist[D_8009DBA8] < 268435008.0f) {
                 p->model->flags = flags & ~1;
-                RR_vec4Copy(&r->body.quat, &p->model->xform->rot);
+                RR_vec4Copy(&k->body.quat, &p->model->xform->rot);
                 RR_vec3Copy(&D_800D6880[i], &p->model->xform->pos);
                 n = D_800DAC50[i];
-                RR_riderScenePlace(r, &n->xform->rot, &n->xform->pos);
+                RR_bikeScenePlace(k, &n->xform->rot, &n->xform->pos);
                 RR_vec3Sub(&n->xform->pos, &D_800D69F8, &n->xform->pos);
                 RR_vec3Scale(&n->xform->pos, &n->xform->pos, g_view_far_scales[1]);
                 n->xform->pos.z += 10.0f;
@@ -720,9 +720,9 @@ void RR_ridersToScene(void) {
     }
 }
 
-void RR_bikesToScene(void) {
+void RR_ridersToScene(void) {
     Inst *p;
-    Bike *k;
+    Rider *r;
     Node *n;
     s32 i;
     u16 flags;
@@ -731,16 +731,16 @@ void RR_bikesToScene(void) {
     while (p != NULL) {
         flags = p->model->flags;
         if (!(flags & 1)) {
-            k = p->owner.bike;
-            i = k->racer->unk0;
+            r = p->owner.rider;
+            i = r->racer->unk0;
             if (D_800D8570[i].unk24
                 && g_view_far_scales[((Obj13 *)p->model->data)->unk12] * g_view_far_scales[((Obj13 *)p->model->data)->unk12]
                     * p->lod_dist[D_8009DBA8] < 268435008.0f) {
                 p->model->flags = flags & ~1;
-                RR_vec4Copy(&k->body.quat, &p->model->xform->rot);
+                RR_vec4Copy(&r->body.quat, &p->model->xform->rot);
                 RR_vec3Copy(&D_800D6940[i], &p->model->xform->pos);
                 n = D_800DAC88[i];
-                RR_bikeScenePlace(k, &n->xform->rot, &n->xform->pos);
+                RR_riderScenePlace(r, &n->xform->rot, &n->xform->pos);
                 RR_vec4Copy(&n->xform->rot, &n->xform->rot);
                 RR_vec3Sub(&n->xform->pos, &D_800D69F8, &n->xform->pos);
                 RR_vec3Scale(&n->xform->pos, &n->xform->pos, g_view_far_scales[1]);
@@ -748,10 +748,10 @@ void RR_bikesToScene(void) {
                 if (n->xform->pos.z < -32000.0f) {
                     n->xform->pos.z = 0.0f;
                 }
-                if (k->unk5BC != NULL) {
-                    k->unk5B6 = 1;
-                    RR_vec3Copy(&p->model->xform->pos, &k->unk5BC->xform->pos);
-                    RR_vec4Copy(&p->model->xform->rot, &k->unk5BC->xform->rot);
+                if (r->unk5BC != NULL) {
+                    r->unk5B6 = 1;
+                    RR_vec3Copy(&p->model->xform->pos, &r->unk5BC->xform->pos);
+                    RR_vec4Copy(&p->model->xform->rot, &r->unk5BC->xform->rot);
                 }
             } else {
                 p->model->flags = flags | 1;
@@ -875,8 +875,8 @@ s32 RR_posToScene(Vec3f *pos, Vec3f *out) {
 
 void RR_instancesToScene(void) {
     RR_viewBasisFromCamera(g_view_current);
-    RR_ridersToScene();
     RR_bikesToScene();
+    RR_ridersToScene();
     RR_propsToScene();
     RR_trafficToScene();
     RR_linksToScene();

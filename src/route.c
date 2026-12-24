@@ -40,7 +40,7 @@ extern Racer D_800D8570[];
 extern s32 D_800A6404;      // obstacles in the list D_800A6400
 extern s32 D_800A6408;      // obstacles asked for
 extern s32 D_800A6410;      // things to pick up on the road at the start (D_800A640C)
-extern f32 D_800A6480[];    // per view: which way the course goes from the bike's heading
+extern f32 D_800A6480[];    // per view: which way the course goes from the rider's heading
 
 f32 RR_bezier2LengthRough(Vec2f *a, Vec2f *b, Vec2f *c);
 s32 RR_roadOfNode(s32 node);
@@ -92,10 +92,10 @@ void RR_trackRoadsFree(void);
 f32 RR_minF(f32 a, f32 b);
 f32 RR_bezier2ExtremeT(Vec2f *a, Vec2f *b, Vec2f *c);
 f32 RR_bezier2Radius(Vec2f *a, Vec2f *b, Vec2f *c, f32 t);
-void RR_bikeReset(Bike *k);
-void RR_bikeRiderGetOn(Rider *r, Bike *k);
-void func_8003EBC0(Rider *r);
-void func_80041090(Rider *r, Vec2f *pos, f32 yaw, f32 speed);
+void RR_riderReset(Rider *r);
+void RR_bikeRiderGetOn(Bike *k, Rider *r);
+void func_8003EBC0(Bike *k);
+void func_80041090(Bike *k, Vec2f *pos, f32 yaw, f32 speed);
 s32 func_8004F650(Racer *r, s32 seg);
 s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
 void func_80051268(Racer *r);
@@ -313,15 +313,15 @@ void func_80066040(void) {
     }
 }
 
-// A speed from the speed class and the rider's unk4CC, much lower for the leader.
+// A speed from the speed class and the bike's unk4CC, much lower for the leader.
 f32 func_80066AC8(Racer *p) {
     if (p->info->unk50) {
         return 0.0f;
     }
     if (p->info->unk40 == 0 || ((s32)D_800A6578 >= 2 && p->info->unk40 == D_800D7620.leader)) {
-        return D_800A6458[D_800A6418] * 0.1f * p->rider->unk4CC;
+        return D_800A6458[D_800A6418] * 0.1f * p->bike->unk4CC;
     }
-    return D_800A6458[D_800A6418] * 0.45f * p->rider->unk4CC;
+    return D_800A6458[D_800A6418] * 0.45f * p->bike->unk4CC;
 }
 
 // Grows with the place in the race (0: first).
@@ -1115,8 +1115,8 @@ s32 func_80068E20(Racer *p, f32 dist, f32 range, u16 keep) {
     s32 node;
     f32 t;
     RacerF0 *f0 = p->unkF0;
-    Rider *r = p->rider;
-    Bike *bike = p->bike;
+    Bike *k = p->bike;
+    Rider *rider = p->rider;
     RacerEC *ec = p->unkEC;
     RacerInfo *info = p->info;
     f32 speed = 200.0f;
@@ -1143,9 +1143,9 @@ s32 func_80068E20(Racer *p, f32 dist, f32 range, u16 keep) {
         return 0;
     }
     base = D_800D77A0[info->unk40].dist - RR_clampF(info->unk8, 0.0f, 1.0f) * info->unkC;
-    if (r->unk4CC > 6.0f) {
+    if (k->unk4CC > 6.0f) {
         late = 1;
-        if (r->unk4CC > 6.5f) {
+        if (k->unk4CC > 6.5f) {
             force = 1;
         }
     }
@@ -1163,9 +1163,9 @@ s32 func_80068E20(Racer *p, f32 dist, f32 range, u16 keep) {
         for (i = info->unk40 - 1; i >= 0; i--) {
             o = D_800D77A0[i].unk0;
             if (!o->unk26 || p->unk26) {
-                if (D_800D77A0[i].dist - D_800A653C < base + dist && !o->rider->unk7F6) {
+                if (D_800D77A0[i].dist - D_800A653C < base + dist && !o->bike->unk7F6) {
                     if (fabsf(o->unkEC->unk4) < 8.0f) {
-                        speed = o->rider->body.speed;
+                        speed = o->bike->body.speed;
                     }
                     d = D_800D77A0[i].dist - D_800A653C - base;
                     break;
@@ -1176,8 +1176,8 @@ s32 func_80068E20(Racer *p, f32 dist, f32 range, u16 keep) {
         for (i = info->unk40 - 1; i >= 0; i--) {
             o = D_800D77A0[i].unk0;
             if (!o->unk26 || !late) {
-                if (D_800D77A0[i].dist - D_800A653C < base + dist && !o->rider->unk7F6) {
-                    speed = o->rider->body.speed;
+                if (D_800D77A0[i].dist - D_800A653C < base + dist && !o->bike->unk7F6) {
+                    speed = o->bike->body.speed;
                     d = D_800D77A0[i].dist - D_800A653C - base;
                     break;
                 }
@@ -1196,7 +1196,7 @@ s32 func_80068E20(Racer *p, f32 dist, f32 range, u16 keep) {
     if (safe && !force) {
         if (info->unk40 > (s32)D_800A656C - 1) {
             if (base + dist < D_800D77A0[info->unk40 + 1].dist +
-                                  D_800D77A0[info->unk40 + 1].unk0->rider->body.speed * 0.75f + 4.0f) {
+                                  D_800D77A0[info->unk40 + 1].unk0->bike->body.speed * 0.75f + 4.0f) {
                 return 0;
             }
         }
@@ -1249,26 +1249,26 @@ s32 func_80068E20(Racer *p, f32 dist, f32 range, u16 keep) {
     info->unk1C = -1.0f;
     info->unk14 = 0.0f;
     RR_bezier2Tangent(&from_node->pos, &to_node->pos, &mid_node->pos, &tan, t);
-    RR_bikeReset(bike);
-    func_8003EBC0(r);
+    RR_riderReset(rider);
+    func_8003EBC0(k);
     yaw = RR_angleWrap(RR_atan2Fast(tan.y, tan.x));
-    func_80041090(r, &pos, yaw, RR_maxF(6.8f, RR_minF(top, speed)));
-    RR_bikeRiderGetOn(r, bike);
+    func_80041090(k, &pos, yaw, RR_maxF(6.8f, RR_minF(top, speed)));
+    RR_bikeRiderGetOn(k, rider);
     if (p->unk26) {
         func_80051428(p);
     }
     func_80051268(p);
     ec->unk0 = info->unk0;
     f0->seg = func_8004F650(p, info->unk0);
-    RR_pathCross(p, (Vec2f *)&r->body.pos, &f0->seg, &f0->dist, &f0->t, &out, &f0->dir);
+    RR_pathCross(p, (Vec2f *)&k->body.pos, &f0->seg, &f0->dist, &f0->t, &out, &f0->dir);
     if (p->unk8 >= 0) {
         from.x = 0.0f;
-        from.y = r->unk4AC + from.x;
+        from.y = k->unk4AC + from.x;
         x = from.x;
         from.z = RR_angleWrap(yaw + PI);
         RR_eulerToQuat(&from, &D_800A5198[p->unk8]);
         to.x = x;
-        to.y = r->unk4AC + x;
+        to.y = k->unk4AC + x;
         to.z = yaw;
         RR_eulerToQuat(&to, &D_800A51D8[p->unk8]);
         if (D_800A4FC0 >= 0) {
@@ -1604,7 +1604,7 @@ void func_8006A254(Racer *p) {
     Vec2f pos;
     s32 node;
     f32 t;
-    f32 d = (p->rider->unk7EC - p->unkF0->unk4) * 0.7f;
+    f32 d = (p->bike->unk7EC - p->unkF0->unk4) * 0.7f;
 
     if (D_800D7620.unk5A) {
         f32 max = D_800D7620.unkC * 0.2f;
@@ -1614,8 +1614,8 @@ void func_8006A254(Racer *p) {
     }
     func_80067070(p->info->unk8 * p->info->unkC + d, D_800A6544, p->info, &node, &t);
     RR_bezier2Point(&D_800A6544[node].pos, &D_800A6544[node + 2].pos, &D_800A6544[node + 1].pos, &pos, t);
-    D_800A6480[p->unk8] = RR_angleDiff(RR_angleWrap(RR_atan2Fast(pos.y - p->bike->body.pos.y, pos.x - p->bike->body.pos.x)),
-                                       p->bike->body.euler.z);
+    D_800A6480[p->unk8] = RR_angleDiff(RR_angleWrap(RR_atan2Fast(pos.y - p->rider->body.pos.y, pos.x - p->rider->body.pos.x)),
+                                       p->rider->body.euler.z);
 }
 
 // The same for a point 50 further along the path.
@@ -1626,8 +1626,8 @@ void func_8006A380(Racer *p) {
 
     func_80067070(p->info->unk8 * p->info->unkC + 50.0f, D_800A6544, p->info, &node, &t);
     RR_bezier2Point(&D_800A6544[node].pos, &D_800A6544[node + 2].pos, &D_800A6544[node + 1].pos, &pos, t);
-    D_800A6480[p->unk8] = RR_angleDiff(RR_angleWrap(RR_atan2Fast(pos.y - p->bike->body.pos.y, pos.x - p->bike->body.pos.x)),
-                                       p->bike->body.euler.z);
+    D_800A6480[p->unk8] = RR_angleDiff(RR_angleWrap(RR_atan2Fast(pos.y - p->rider->body.pos.y, pos.x - p->rider->body.pos.x)),
+                                       p->rider->body.euler.z);
 }
 
 // The arrow to show a racer and its colour: the way back to the track, or the way to turn at
@@ -1638,7 +1638,7 @@ s32 func_8006A460(s32 racer, f32 *r, f32 *g, f32 *b) {
     f32 dist = D_800D77A0[info->unk40].dist;
     s32 i;
 
-    if (p->rider->unk7F6) {
+    if (p->bike->unk7F6) {
         return 0;
     }
     if (p->unkF0->unk0 >= 0.0f) {

@@ -114,14 +114,14 @@ s32 func_80059294(s32 voice);
 s32 func_800592DC(s32 voice);
 
 // Volume, pan and priority by the distance to player 1.
-void func_80059324(Bike *a, Bike *b, f32 *vol, f32 *pan, s32 *priority);
-void func_800593F0(Bike *a, Rider *b, f32 *vol, f32 *pan, s32 *priority);
-void func_800594BC(Rider *a, Rider *b, f32 *vol, f32 *pan, s32 *priority);
-void RR_bikeSoundVolume(Bike *k, f32 *vol, f32 *pan, s32 *priority);
+void func_80059324(Rider *a, Rider *b, f32 *vol, f32 *pan, s32 *priority);
+void func_800593F0(Rider *a, Bike *b, f32 *vol, f32 *pan, s32 *priority);
+void func_800594BC(Bike *a, Bike *b, f32 *vol, f32 *pan, s32 *priority);
 void RR_riderSoundVolume(Rider *r, f32 *vol, f32 *pan, s32 *priority);
+void RR_bikeSoundVolume(Bike *k, f32 *vol, f32 *pan, s32 *priority);
 void RR_trafficSoundVolume(Traffic *v, f32 *vol, f32 *pan, s32 *priority);
-void RR_riderSoundsReset(Rider *r);
-void RR_riderSoundsUpdate(Rider *r);
+void RR_bikeSoundsReset(Bike *k);
+void RR_bikeSoundsUpdate(Bike *k);
 s32 RR_racerSoundReady(s32 racer, s32 slot, f32 gap);
 
 #endif

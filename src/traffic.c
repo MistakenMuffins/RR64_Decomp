@@ -858,7 +858,7 @@ void func_80076290(Traffic *v) {
                 v->unk40 = 1;
             }
             if (v->unk40 == 2) {
-                v->unk328 = D_800D77A0[D_800D7620.unk44].unk0->rider->body.speed + 5.0f;
+                v->unk328 = D_800D77A0[D_800D7620.unk44].unk0->bike->body.speed + 5.0f;
                 if (v->unk328 > D_800A6458[D_800A6418] + 10.0f) {
                     v->unk328 = D_800A6458[D_800A6418] + 10.0f;
                 }

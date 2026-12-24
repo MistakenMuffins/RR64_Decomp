@@ -16,8 +16,8 @@ enum {
     SFX_CRASH = 6,
     SFX_LAND = 8,
     SFX_THROWN = 9,
-    SFX_RIDERS = 10,
-    SFX_BIKE = 11,
+    SFX_BIKES = 10,
+    SFX_RIDER = 11,
     SFX_COP = 12,           // in racer 0's slots
     SFX_SLOTS = 13
 };
@@ -47,15 +47,15 @@ typedef struct EngineSfx {
 
 typedef char EngineSfx_size_check[(sizeof(EngineSfx) == 0x4C) ? 1 : -1];
 
-extern EngineSfx *D_800A4B48[];             // by Rider.unk0
+extern EngineSfx *D_800A4B48[];             // by Bike.unk0
 
-s32 RR_sfxCrash(Rider *r, f32 hit);
-s32 RR_sfxRoll(Rider *r);
-s32 RR_sfxEngine(Rider *r);
-s32 RR_sfxSkid(Rider *r);
-void RR_sfxSiren(Rider *r);
-void func_80057860(Rider *r);
-s32 func_80057A24(Rider *r);
+s32 RR_sfxCrash(Bike *k, f32 hit);
+s32 RR_sfxRoll(Bike *k);
+s32 RR_sfxEngine(Bike *k);
+s32 RR_sfxSkid(Bike *k);
+void RR_sfxSiren(Bike *k);
+void func_80057860(Bike *k);
+s32 func_80057A24(Bike *k);
 s32 RR_sfxTraffic(Traffic *v);
 void func_80058044(s32 kind);
 void func_80058084(void);
