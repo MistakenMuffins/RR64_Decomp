@@ -94,5 +94,5 @@ char *g_mode_names[9] = {
 };
 static s32 s_unused_800A7480 = 1;
 
-// Which file it is from is not proven: 16-aligned, so not race_load.c; before event.c.
+// Which file it is from is not proven; see docs/data.md for the files that would match.
 Racer g_racers[14];

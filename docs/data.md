@@ -22,3 +22,18 @@ memory map (0x8009CB40), and the bytes between the files (the original linker's 
 Data lies in the order of the code: files come in the same order in .text, .data and .bss. Tables without code are files of
 their own (`ai/racer_profiles.c`, `race/race_tables.c` ...). A few owners are likely, not proven: `g_racers`,
 `g_track_length`, `g_grid_columns`, `g_physics` and its neighbours, `g_rsp_yield_data`.
+
+### Where `g_racers` belongs
+
+Tested by defining it in each file in turn and building the ROM (its address must be 0x800D8570):
+
+| File | ROM | Address |
+|---|---|---|
+| `race/race_setup.c` (uses it most) | different | 0x800D8508 |
+| `race/race_load.c` | different | 0x800D8568 |
+| `race/race_over.c`, `race/pause.c`, `race/density.c`, `core/state_hooks.c`, `world/traffic.c`, `world/particle.c` | identical | 0x800D8570 |
+| `race/race_tables.c` (where it is now) | identical | 0x800D8570 |
+
+So it comes after `race_load.c` and before `event.c`. None of the matching files has other .bss variables, so the ROM
+can't tell them apart. Only `race_over.c` and `pause.c` among them use it, once each. It stays in `race_tables.c`, next
+to the other shared race data.
