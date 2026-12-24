@@ -48,13 +48,13 @@ void func_8004F494(Racer *r);
 void func_8004F55C(Racer *r);
 f32 RR_cpuRandOffset(Racer *r);
 s32 RR_racerFindNode(Racer *r);
-void func_80051150(Racer *r, s32 arg1);
+void func_80051150(Racer *r, Vec3f *start);
 void func_80051428(Racer *r);
 void func_80051E24(Racer *r);
 s32 func_80052038(Racer *r);
 f32 func_80052668(Racer *r);
 
-void func_80051150(Racer *r, s32 arg1) {
+void func_80051150(Racer *r, Vec3f *start) {
     Vec2f out;
     f32 t;
     RacerF0 *f = r->unkF0;
@@ -116,14 +116,14 @@ void func_80051268(Racer *r) {
     e->unk3A = 0;
 }
 
-// arg1 (a stack address in the caller) is only passed on; func_80051150 ignores it.
-void func_800512C8(Racer *r, s32 arg1) {
+// start (where the race starts) is only passed on; func_80051150 ignores it.
+void func_800512C8(Racer *r, Vec3f *start) {
     RacerF8 *g = r->unkF8;
     Racer104 *q = r->unk104;
 
     D_800D5AA0[r->unk0] = D_800A6400;
     D_800A24C6 = D_800A54E0;
-    func_80051150(r, arg1);
+    func_80051150(r, start);
     func_80051428(r);
     q->unk8 = RR_cpuRandOffset(r);
     q->unk8C = g_clock + 15.0f + RR_randF(10.0f);
@@ -516,7 +516,7 @@ s32 func_80052038(Racer *r) {
             ev->time = D_800A1818 + 6.0f;
             ev->kind = 4;
             ev->target = RR_stateSetNext;
-            ev->arg = g_state_links[g_state].alt;
+            ev->arg.i = g_state_links[g_state].alt;
             D_800A658C = func_800791B0(ev, D_800A658C);
         }
     }

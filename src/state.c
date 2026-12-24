@@ -6,6 +6,7 @@
 #include "common.h"
 #include "pad.h"
 #include "state.h"
+#include "world.h"
 
 #define STATE_TRANSITION 57
 
@@ -29,7 +30,6 @@ extern s32 D_8009CD70;
 void osViBlack(s32 active);
 void RR_spriteRenderQueue(void);
 void func_80048034(void);
-void func_8007AB74(s32 arg0);
 void RR_pakStateReset(void);
 void func_800461B0(void);
 void func_80046270(void);

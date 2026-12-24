@@ -32,7 +32,7 @@ typedef struct RacerF4 {
     u8 unk9;                // group, 1 - 8 (Racer.unk20)
     u8 unkA;                // Racer.unk18
     u8 unkB;                // Racer.unk1C
-    u8 padC;
+    u8 unkC;                // Bike.unk5B0
     s8 unkD;
     s8 unkE;
     s8 unkF;
@@ -108,7 +108,7 @@ typedef struct Racer100 {
     f32 unk10;              // the same three for a racer on the path, off it or not
     f32 unk14;
     f32 unk18;
-    u8 pad1C[4];
+    f32 unk1C;              // scales the gap at which the rubber band (draft.c) reaches full strength
     f32 unk20;              // throttle
     f32 unk24;              // gap to the leader the pack is spread over
     f32 unk28;
@@ -162,5 +162,7 @@ typedef char RacerF8_size_check[(sizeof(RacerF8) == 0x34) ? 1 : -1];
 typedef char RacerFC_size_check[(sizeof(RacerFC) == 0xBC) ? 1 : -1];
 typedef char Racer100_size_check[(sizeof(Racer100) == 0x30) ? 1 : -1];
 typedef char Racer104_size_check[(sizeof(Racer104) == 0xBC) ? 1 : -1];
+
+void RR_cpuFollowPath(Racer *r);        // cpu.c
 
 #endif

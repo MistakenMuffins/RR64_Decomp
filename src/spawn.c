@@ -7,20 +7,9 @@
 #include "load.h"
 #include "model.h"
 #include "pad.h"
+#include "particle.h"
 #include "road.h"
-
-typedef struct ModelHdr {
-    u8 pad0[0xE];
-    u16 unkE;               // offset of the object tree, in 8-byte units
-} ModelHdr;
-
-// Model cache entry: pointer, ROM address, size, frame it expires.
-typedef struct CacheEnt {
-    ModelHdr *ptr;
-    u32 rom;
-    s32 size;
-    s32 time;
-} CacheEnt;
+#include "world.h"
 
 // Texture slot: pointer, ROM offset / 32, size / 8.
 typedef struct TexEnt {
@@ -49,7 +38,6 @@ void RR_hudReset(void);
 void RR_instBuildLists(Inst *p, Inst *list);
 void func_800465A0(void);
 void func_80046670(void);
-s32 func_8007B220(s32 a, s32 b);
 void func_8007D8D0(void);
 u32 func_80046B28(u32 n, s32 slot);
 void func_80047E08(void);
@@ -77,7 +65,6 @@ extern s32 D_800A17F4;
 extern s32 D_800A17F8;
 extern s32 D_800A17FC;
 extern u32 D_800A6574;
-extern s32 D_800A7570;
 extern ModelObj *D_800B0AD0;
 extern ModelObj *D_800B14D8;
 extern ModelObj *D_800B14DC;
@@ -102,7 +89,6 @@ extern NodeSet D_800D4870[];
 extern Racer D_800D8570[];
 extern Node *D_800DAC50[];
 extern Node *D_800DAC88[];
-extern CacheEnt D_800DACD8[];
 
 void RR_mathInit(void) {
     RR_atanTableInit();
@@ -444,7 +430,7 @@ void func_800470F0(Bike *o, s32 arg1, s32 skin, u32 kind) {
     RR_instListAppend(&D_800A1454, inst);
 }
 
-void func_800474CC(Prop *o) {
+void func_800474CC(Prop *o, s32 arg1) {
     s32 r;
     Inst *inst;
     Node *n;
@@ -764,7 +750,7 @@ void func_80048034(void) {
     }
     func_80046670();
     func_800465A0();
-    D_800A7570 = 0;
+    D_800A7570 = NULL;
     for (i = 0; i < 14; i++) {
         if (D_800D41F0[i] != NULL) {
             RR_heapFree(0, D_800D41F0[i]);

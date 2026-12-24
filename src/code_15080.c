@@ -138,7 +138,7 @@ s32 RR_objFindItem(Obj *o) {
     GridItem *it;
     u16 *offs;
 
-    if (b->count == 0) {
+    if ((u16)b->count == 0) {
         return 0;
     }
     x = (s32)(o->x + (D_800DF080 >> 1)) % D_800DACD0;
@@ -264,7 +264,7 @@ u16 RR_objFindGround(Obj *o) {
             if (v < hi) {
                 hi = v;
             }
-            v += D_8009F2B0[o->surface].height * 4.0f;
+            v += g_surface_props[o->surface].height * 4.0f;
             o->z = v;
             if (v >= z) {
                 above = 1;

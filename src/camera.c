@@ -9,6 +9,7 @@
 #include "sprite.h"
 #include "state.h"
 #include "view.h"
+#include "world.h"
 
 f32 RR_vec3LengthSq(Vec3f *v);
 void RR_vec3RotateAxis(Vec3f *v, Vec3f *out, Vec3f *axis, f32 angle);
@@ -31,7 +32,6 @@ void RR_viewSetFar(f32 far);
 void RR_viewSetAspect(f32 aspect);
 void RR_viewCameraSet(Vec3f *eye, Vec3f *at, Vec3f *up, s32 i);
 void RR_viewBasisFromCamera(s32 i);
-void func_8007B50C(Vec3f *eye, Vec3f *at, Vec3f *out);
 void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
                    f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
                    f32 arg15, u16 arg16, u16 arg17);

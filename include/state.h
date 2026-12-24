@@ -30,6 +30,7 @@ extern f32 D_800A1824;     // seconds since the state changed
 extern f32 D_800A1828;     // average frames per second since then (20 at the change)
 extern u32 g_state_frames;
 extern u32 g_frame_count;
+extern u16 D_800A65A8;     // a menu is up (the pause)
 
 void RR_stateSetNext(s32 state);
 

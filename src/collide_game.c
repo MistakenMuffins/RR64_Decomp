@@ -1331,7 +1331,7 @@ void func_800633C8(void) {
     for (p = D_800A145C; p != NULL; p = p->next) {
         v = p->owner.traffic;
         if (v->unk334) {
-            RR_collideMovingAdd(&v->link, v->body.pos.x, v->body.pos.y);
+            RR_collideMovingAdd(&v->link[0], v->body.pos.x, v->body.pos.y);
         }
     }
     RR_collideMovingRun();

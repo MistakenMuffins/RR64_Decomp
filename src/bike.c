@@ -38,8 +38,6 @@ void func_80036B78(Bike *k);
 void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out);
 f32 func_800458F0(f32 x, Vec3f *v, f32 mass);
 f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind);
-s32 func_800784B4(struct Inst *inst);
-void func_800786A8(Vec3f *p, Vec3f *v, Vec3f *n, u16 surface, u16 a4);
 void func_800565BC(Bike *k, f32 hit);
 
 void RR_bikeBodyParams(Body *b, s32 kind) {
@@ -372,14 +370,14 @@ void func_80035AF0(Bike *k) {
         r.x = k->wheel[0].x * 0.25f - k->body.pos_next.x;
         r.y = k->wheel[0].y * 0.25f - k->body.pos_next.y;
         r.z = k->wheel[0].z * 0.25f - k->body.pos_next.z;
-        mu = D_8009F2B0[k->wheel[0].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
+        mu = g_surface_props[k->wheel[0].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
         RR_vec3Copy(&k->body.vel_next, &v);
     } else {
         RR_vec3Copy(&k->wheel[1].normal, &n);
         r.x = k->wheel[1].x * 0.25f - k->body.pos_next.x;
         r.y = k->wheel[1].y * 0.25f - k->body.pos_next.y;
         r.z = k->wheel[1].z * 0.25f - k->body.pos_next.z;
-        mu = D_8009F2B0[k->wheel[1].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
+        mu = g_surface_props[k->wheel[1].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
         RR_vec3Copy(&k->body.vel_next, &v);
     }
     RR_vec3Cross(&b->ang_vel_next, &r, &c);
@@ -428,7 +426,7 @@ void func_80035AF0(Bike *k) {
             RR_vec3Add(&v, &c, &v);
             RR_vec3Reject(&v, &n, &v);
             RR_vec3Normalize(&v);
-            fric = D_8009F2B0[k->wheel[0].surface].unk0[1] * D_8009F260.unk30[b->params.unk24] * f;
+            fric = g_surface_props[k->wheel[0].surface].unk0[1] * D_8009F260.unk30[b->params.unk24] * f;
             RR_vec3Scale(&v, &drag, -fric);
             RR_vec3Add(&b->force, &drag, &b->force);
             RR_vec3Cross(&r, &drag, &drag_torque);
@@ -452,7 +450,7 @@ void func_80035AF0(Bike *k) {
             RR_vec3Add(&v, &c, &v);
             RR_vec3Reject(&v, &n, &v);
             RR_vec3Normalize(&v);
-            fric = D_8009F2B0[k->wheel[1].surface].unk0[1] * D_8009F260.unk30[b->params.unk24] * f;
+            fric = g_surface_props[k->wheel[1].surface].unk0[1] * D_8009F260.unk30[b->params.unk24] * f;
             RR_vec3Scale(&v, &drag, -fric);
             RR_vec3Add(&b->force, &drag, &b->force);
             RR_vec3Cross(&r, &drag, &drag_torque);
@@ -571,7 +569,7 @@ void func_80036218(Bike *k) {
             RR_vec3Add(&b->torque, &push_torque[i], &b->torque);
             if (f[i] > 0.0f) {
                 wheel = &k->wheel[i];
-                grip = &D_8009F2B0[wheel->surface].unk0[1];
+                grip = &g_surface_props[wheel->surface].unk0[1];
                 mu = &D_8009F260.unk30[b->params.unk24];
                 fric[i] = *grip * *mu * f[i];
                 RR_vec3Scale(&v[i], &drag[i], -fric[i]);

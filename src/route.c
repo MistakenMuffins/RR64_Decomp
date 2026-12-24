@@ -14,6 +14,7 @@
 #include "menu.h"
 #include "scenery.h"
 #include "state.h"
+#include "world.h"
 
 extern s32 D_800A6418;      // speed class
 extern f32 D_800A6458[];    // top speed by class
@@ -62,8 +63,6 @@ void RR_vec2Add(Vec2f *a, Vec2f *b, Vec2f *out);
 void RR_vec2Sub(Vec2f *a, Vec2f *b, Vec2f *out);
 void RR_eulerToQuat(Vec3f *e, Vec4f *q);
 void RR_objInit(Obj *o);
-void func_8007AB74(s32 arg0);
-void func_8007C0F8(s32 a, f32 x, f32 y, u16 b, s32 c);
 Link *RR_linkAlloc(void);
 void func_800478A4(Link *o, s32 arg1);
 void *RR_heapAlloc(s32 heap, u32 size);

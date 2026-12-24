@@ -485,6 +485,7 @@ RR_riderAutoShift = 0x800402B8;     // (rider): automatic gear changes
 RR_racerNoControls = 0x80040488;    // (racer, ...): controls of a racer that does nothing
 RR_racerPlayerControls = 0x80040664;// (racer, pressed, held, throttle, brake, steer): a player's controls
 func_80043774 = 0x80043774;  // empty function (splat matched it as libultra __dummy)
+func_8007A3E0 = 0x8007A3E0;  // empty function (splat matched it as libultra __dummy)
 RR_poolsAlloc = 0x80046030;  // allocates and clears the four heap pools (sizes set by RR_memLayoutInit)
 
 // ---- State machine (state.c) --------------------------------------------
@@ -695,3 +696,127 @@ g_texture_loaded = 0x8009DB2C;       // void *: pixels RR_textureSet loaded last
 // ---- The route through the road network (src/route_b.c) ----------------------
 RR_obstacleRemoveRandom = 0x80069900; // (head, n): takes a random one (never the first) out of the list
 RR_obstacleAdd = 0x80069978;          // (scenery item, distance): files it into the sorted list D_800A6400
+
+// ---- The race: frame hooks and setup (src/race_frame.c, src/race_setup.c) -----
+RR_raceEventsRun = 0x8006A600;        // hook: does what is due on the timed event list, for the states after the finish
+RR_raceRender = 0x8006A638;           // hook: draws the race once per view, then the HUD, countdown, sprites and texts
+RR_raceUpdate = 0x8006AFFC;           // hook: moves everything in the race
+RR_stateNop = 0x8006B72C;             // empty: the hook of states that have nothing to do there
+RR_racerPlaceRoadside = 0x8006B740;   // (racer, distance along the track): puts a cop at the edge of the road; 0 = not here
+RR_roadSpotFind = 0x8006B9E8;         // (distance, &node, &t): 1 if it is an ordinary bit of road
+RR_trafficPlace = 0x8006BA88;         // (vehicle, node, t): puts it in the lane for the way it goes
+RR_propPlace = 0x8006BC5C;            // (prop, distance): puts a pedestrian beside or on the road
+RR_copSpawn = 0x8006BEE4;             // (distance): brings in a cop that isn't out or has been off the bike for 5 s
+RR_trafficSpawn = 0x8006BFF4;         // (distance): puts one more vehicle on the road (at most 20)
+RR_propSpawn = 0x8006C120;            // (distance): puts up one more pedestrian
+RR_pickupSpot = 0x8006C194;           // (&out, distance): a random place across the road, a little above the ground
+RR_pickupSpawn = 0x8006C310;          // (distance): puts up one more thing to pick up
+RR_raceSetupSingle = 0x8006C414;      // hook: sets up a race for one player
+RR_racePlayersTake = 0x8006C6D4;      // fills in the players that take part
+RR_raceSetupMulti = 0x8006C88C;       // hook: sets up a race for several players
+RR_raceKeepWeapons = 0x8006DB08;      // hook: keeps the player's weapons in the career (D_800D6A40)
+RR_raceStart = 0x8006DB58;            // hook: controls on; plans cops, traffic, pedestrians and pick-ups
+RR_raceFinish = 0x8006E25C;           // hook: stops the events, end cameras
+
+// ---- State hooks of the race, its results and the attract mode (src/race_setup.c) ----
+RR_raceTick = 0x8006E5E0;            // orders the racers, runs the timed events, takes finishers out
+RR_racePost = 0x8006F2F8;            // race clocks; goes on once the race is over
+RR_raceIntroPost = 0x8006F43C;       // the same while the race hasn't started
+RR_raceResultsDraw = 0x8006F494;     // places and times
+RR_copResultsDraw = 0x8006F970;      // cop mode: escaped or busted
+RR_scoreResultsDraw = 0x8006FBDC;    // modes with a score
+RR_raceResultsPost = 0x8006FF28;
+RR_statTop = 0x8006FFDC;             // (event, event, &who, &second, &second_who): the most of an event
+RR_statLineHidden = 0x80070088;      // (line): not its turn yet
+RR_statLineIsNew = 0x800700CC;       // (line): 1 the first time
+RR_statLinesReset = 0x80070100;
+RR_statsCopDraw = 0x80070128;        // (&x, &y, &line)
+RR_statsMultiDraw = 0x800704D4;
+RR_statsSoloDraw = 0x80070C18;
+RR_statsAwardsDraw = 0x80071118;
+RR_statsPost = 0x80071AB0;
+func_80071D58 = 0x80071D58;          // empty hook (splat matched it as libultra __dummy)
+RR_attractNextTrack = 0x80071D60;    // (track)
+RR_attractLoadEnter = 0x80071D9C;
+func_80071DF8 = 0x80071DF8;          // empty hook (splat matched it as libultra __dummy)
+RR_attractRacePost = 0x80071E00;
+RR_titlePost = 0x80071F94;
+RR_attractRaceEnter = 0x80072068;    // sets up a race of computer riders
+RR_titleEnter = 0x80072524;
+RR_statsEnter = 0x80072564;
+RR_mainMenuEnter = 0x800725B0;
+RR_introTick = 0x800726C4;           // runs the timed events
+RR_menuTick = 0x80072704;            // the same
+RR_menuRender = 0x8007273C;
+func_80072778 = 0x80072778;          // empty hook (splat matched it as libultra __dummy)
+
+// ---- After a race, loading one, and the pause (race_end.c, shop_enter.c, race_load.c, race_over.c, pause.c) ----
+RR_combatBonus = 0x800727A0;       // (racer): the bonus for knocking others down
+func_80072804 = 0x80072804;        // empty function (splat matched it as libultra __dummy)
+RR_nameEntryEnter = 0x8007280C;    // state 44: eleven underscores, the letter M
+func_80072878 = 0x80072878;        // empty
+RR_screenReset = 0x80072880;       // clears the events and the text queue, stops the engines
+RR_wreckedEnter = 0x800728B8;      // state 48: pays for the repair
+func_80072928 = 0x80072928;        // empty
+RR_bustedEnter = 0x80072930;       // state 50: pays the fine
+func_800729D0 = 0x800729D0;        // empty
+RR_lineWaiting = 0x800729D8;       // (n): line n of the screen isn't due yet
+RR_raceEndEnter = 0x80072A14;      // state 52: placed 4th or lower
+RR_raceEndRender = 0x80072B40;
+RR_qualifiedEnter = 0x80072E74;    // state 53: placed in the first three
+func_80072FF8 = 0x80072FF8;        // empty
+RR_bikeLevel = 0x80073000;         // (bike): the level whose shop sells it
+RR_qualifiedRender = 0x80073054;
+func_80073514 = 0x80073514;        // calls func_800727F4 (not n_alSeqpDelete)
+func_80073538 = 0x80073538;        // empty
+RR_raceSelectEnter = 0x80073658;   // state 47: puts the cursor on the first race not qualified in
+RR_levelRaceEnter = 0x80073728;    // state 24: a race of the player's level
+func_80073938 = 0x80073938;        // empty
+RR_raceLoadUpdate = 0x80073A70;    // loads in steps, by the frames since the state changed
+RR_raceLoadRender = 0x80073AEC;    // "Get Ready..."
+RR_raceLoadEnter = 0x80073DE0;     // sets up the race from the route
+RR_raceLoadExit = 0x80073FF4;
+func_800741F4 = 0x800741F4;        // empty
+func_800743EC = 0x800743EC;        // empty
+
+// ---- Pedestrians and vehicles on the road (traffic.c) -----------------------
+RR_propContactForces = 0x80074400; // (prop): the ground's push and grip
+RR_propForces = 0x80074CC4;        // (prop): gravity and drag, then RR_propContactForces
+RR_propKeepOnGround = 0x80074E8C;  // (prop): lifts it out of the ground, takes the landing's blow
+RR_propFindGround = 0x8007536C;    // (prop): how far its feet are into the ground
+RR_propStandUpright = 0x80075570;  // (prop): the turning force while it stands
+RR_propBodyInit = 0x80075C08;      // (body)
+RR_trafficFollowGround = 0x80075EA0; // (vehicle): height and pitch from the ground under both axles
+RR_trafficBodyInit = 0x8007731C;   // (body)
+g_surface_props = 0x8009F2B0;      // SurfaceInfo[], per surface type
+
+// ---- Particles, timed events and decals ------------------------------
+RR_emitterInit = 0x80077780;        // (emitter, count, kind): takes its particles from the pool; 0 if there are too few
+RR_emitterClear = 0x80077844;       // gives its particles back
+RR_emitterLaunch = 0x800778AC;      // (emitter, pos, vel, dir, spread, speed, speed_rand, life, life_rand, size, size_rand)
+RR_emitterNew = 0x80078524;         // (kind, count)
+RR_particleBounce = 0x80078FCC;     // (particle, emitter): off the ground, if it has reached it
+RR_eventListInit = 0x80079188;    // an empty list (NULL); splat took it for __udiv_w_sdiv
+RR_eventFree = 0x80079218;          // back to the free list
+RR_eventFire = 0x80079230;          // sets the event's value or calls its function
+RR_decalFree = 0x80079B20;          // removes the model, back to the free list
+RR_decalListFree = 0x80079C84;      // all of a list (never called)
+
+// ---- The track cells around the players (src/world.c) -----------------------
+RR_sceneryModelsInit = 0x8007A824;    // loads the table of the roadside objects' models
+RR_cellSceneryLoad = 0x8007AB1C;      // (cell): loads its scenery
+RR_cellTexturesFree = 0x8007B080;     // frees the shared textures that no listed cell uses
+RR_cellTexturesLoad = 0x8007B6BC;     // (cell data): loads the textures it uses
+RR_cellModelsLoad = 0x8007B7A0;       // (cell): loads its scenery's models
+RR_worldDrawDirect = 0x8007C800;      // draws the cells without their display lists; nothing calls it
+RR_cellDrawDirect = 0x8007C8D0;       // (cell data): for RR_worldDrawDirect
+RR_cellPartDraw = 0x8007CA00;         // (part, flags): draws the triangles that share a texture
+RR_cellDrawCollision = 0x8007CB74;    // (block, cell data): draws the collision triangles
+RR_cellSceneryDraw = 0x8007CDA4;      // (x, y, scene x, scene y): draws a cell's scenery
+RR_cellPartMeasure = 0x8007CFFC;      // (part, flags, &gfx, &count): for RR_cellListMeasure
+RR_cellListMeasure = 0x8007D1A0;      // (cell data, &matrices, &textures): size of its display list
+RR_cellTextureSet = 0x8007D2B0;       // (obj, flags, tex, &gfx): as func_800114B4, with the texture's own address
+RR_cellPartBuild = 0x8007D4C4;        // (part, flags, &gfx): adds it to the cell's display list
+RR_cellListBuild = 0x8007D664;        // (cell data, gfx, list): writes its display list
+RR_cellListMake = 0x8007D750;         // (cell): allocates and builds its display list
+RR_cellMatrixSet = 0x8007D814;        // (cell): writes its matrix for the current view

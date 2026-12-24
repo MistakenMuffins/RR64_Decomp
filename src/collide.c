@@ -3,6 +3,7 @@
 // Body.spheres), against track triangles and against points, plus the impulse responses.
 #include "common.h"
 #include "bike.h"
+#include "particle.h"
 #include "road.h"
 
 static inline f32 *bodyRadii(Body *c) {
@@ -37,8 +38,6 @@ void func_80063B50(RacerEvents *e, s32 event, char *name, s32 kind);
 f32 RR_circlePointSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, f32 rc);
 f32 RR_vec3SegmentDistance(Vec3f *a, Vec3f *b, Vec3f *p);
 f32 RR_circleSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, Vec2f *d, f32 rc);
-s32 func_800784B4(struct Inst *inst);
-void func_80078588(Vec3f *pos, Vec3f *vel, Vec3f *n, s32 kind);
 s32 RR_solveQuadratic(f32 a, f32 b, f32 c, f32 *r1, f32 *r2);
 void RR_vec3Transform(Vec3f *v, Vec3f *a, Vec3f *b, Vec3f *c, Vec3f *out);
 

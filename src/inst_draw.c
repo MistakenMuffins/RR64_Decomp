@@ -8,8 +8,6 @@
 #include "road.h"
 #include "view.h"
 
-#define SEG_ADDR(seg) ((seg) << 24)
-
 void _bcopy(void *src, void *dst, s32 n);
 void *RR_heapAlloc(s32 heap, u32 size);
 void RR_heapFree(s32 heap, void *ptr);

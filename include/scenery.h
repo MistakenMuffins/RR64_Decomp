@@ -13,25 +13,29 @@ typedef struct SceneryItem {
     u8 pad24[4];
     u16 kind;               // 0x28, index into D_800DF210
     u16 unk2A;
-} SceneryItem;
+    u8 pad2C[4];
+} SceneryItem; // 0x30
 
 // The scenery of one 8 x 8 sub-square. Each offset counts back from itself to a SceneryItem.
 typedef struct SceneryList {
     u16 count;
-    u8 pad2[6];
+    u16 draw_count;         // the ones that are drawn
+    u8 pad4[4];
     u16 items[1];
 } SceneryList;
 
 typedef struct SceneryBlock {
-    u8 pad0[8];
+    s32 count;
+    u8 pad4[4];
     u16 lists[8 * 8];       // offset from here to the SceneryList, 0 = none
+    SceneryItem items[1];   // 0x88
 } SceneryBlock;
 
 // The scenery of a track cell, loaded when it is needed.
 typedef struct SceneryCell {
     SceneryBlock *data;
-    void *rom;
-    s32 state;
+    u32 rom;
+    s32 state;              // 1: may be loaded, 2: none, 5: loaded
     s32 size;
 } SceneryCell;
 

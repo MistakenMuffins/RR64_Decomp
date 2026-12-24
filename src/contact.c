@@ -40,7 +40,7 @@ void func_8003F0E8(Rider *r);
 // normal force at that point and its friction, with some random extra when the surface has just
 // changed, then pushes each of the three points that is in the ground back out.
 void func_800415E0(Rider *r) {
-    SurfaceInfo *surf = D_8009F2B0;
+    SurfaceInfo *surf = g_surface_props;
     Body *b = &r->body;
     Vec3f n, arm, v, tq, vxa, axn, c, push, drag, push_torque, drag_torque;
     f32 mu = 0.0f;
@@ -207,7 +207,7 @@ void func_80041F9C(Rider *r) {
     Vec3f a, c, d, e, g, h, lift, f0, f1;
     f32 force1, limit1, force0, limit0;
     f32 fx, fy, rhs1, rhs2, rhs3, a1, a2, b1, b2, c2, d2, n1, n2, ba;
-    SurfaceInfo *surf = D_8009F2B0;
+    SurfaceInfo *surf = g_surface_props;
     f32 k0, k1, drive, t, brake, grip, f, c1, d1, c3, d3, rhs4, rhs5, p, m, det, inv;
 
     if (-0.3f < r->unk598[0]) {
@@ -553,8 +553,8 @@ void func_8004377C(Rider *r) {
     RR_vec3Normalize(&u1);
     RR_vec3Cross(&r->point[1].unk64, &u1, &q1);
     rhs = -RR_vec3Dot(&b->force, &r->unkC4) + k1 + k0;
-    e0 = RR_vec3Dot(&a, &r->unkD0) - D_8009F2B0[r->obj[0].surface].unk0[1] * r->point[0].unk18 * RR_vec3Dot(&q0, &r->unkD0);
-    e1 = RR_vec3Dot(&c, &r->unkD0) - D_8009F2B0[r->obj[1].surface].unk0[1] * r->point[1].unk18 * RR_vec3Dot(&q1, &r->unkD0);
+    e0 = RR_vec3Dot(&a, &r->unkD0) - g_surface_props[r->obj[0].surface].unk0[1] * r->point[0].unk18 * RR_vec3Dot(&q0, &r->unkD0);
+    e1 = RR_vec3Dot(&c, &r->unkD0) - g_surface_props[r->obj[1].surface].unk0[1] * r->point[1].unk18 * RR_vec3Dot(&q1, &r->unkD0);
     x = RR_vec3Dot(&b->torque, &r->unkD0);
     y = RR_vec3Dot(&f1, &r->unkD0);
     z = RR_vec3Dot(&f0, &r->unkD0);
@@ -570,7 +570,7 @@ void func_8004377C(Rider *r) {
         if (100000.0f < fabsf(r->point[1].unk8C.z)) {
             r->point[1].unk8C.z = 100000.0f;
         }
-        w = D_8009F2B0[r->obj[0].surface].unk0[1] * r->point[0].unk18 * r->point[0].unk8C.z;
+        w = g_surface_props[r->obj[0].surface].unk0[1] * r->point[0].unk18 * r->point[0].unk8C.z;
         if (r->obj[0].surface != r->unk5AC[0]) {
             s = fabsf(RR_vec3Dot(&r->point[0].unk7C, &r->unkD0));
             if (0.0f < s) {
@@ -587,7 +587,7 @@ void func_8004377C(Rider *r) {
         r->point[0].unk8C.x += w * RR_vec3Dot(&u0, &r->unkB8);
         w *= RR_vec3Dot(&u0, &r->unkD0);
         r->point[0].unk8C.y += w;
-        w = D_8009F2B0[r->obj[1].surface].unk0[1] * r->point[1].unk18 * r->point[1].unk8C.z;
+        w = g_surface_props[r->obj[1].surface].unk0[1] * r->point[1].unk18 * r->point[1].unk8C.z;
         if (r->obj[1].surface != r->unk5AC[1]) {
             s = fabsf(RR_vec3Dot(&r->point[1].unk7C, &r->unkD0));
             if (0.0f < s) {
@@ -641,10 +641,10 @@ void func_80043D70(Rider *r) {
     RR_vec3Cross(&r->point[1].unk64, &u1, &q1);
     rhs1 = -RR_vec3Dot(&b->force, &r->unkC4) + k1 + k0;
     a1 = RR_vec3Dot(&a, &r->unkD0);
-    b1 = RR_vec3Dot(&e, &r->unkD0) - D_8009F2B0[r->obj[1].surface].unk0[1] * r->point[1].unk18 * RR_vec3Dot(&q1, &r->unkD0);
+    b1 = RR_vec3Dot(&e, &r->unkD0) - g_surface_props[r->obj[1].surface].unk0[1] * r->point[1].unk18 * RR_vec3Dot(&q1, &r->unkD0);
     rhs2 = -RR_vec3Dot(&b->torque, &r->unkD0) - r->point[0].unk8C.x * RR_vec3Dot(&d, &r->unkD0) + RR_vec3Dot(&f1, &r->unkD0) + RR_vec3Dot(&f0, &r->unkD0);
     a2 = RR_vec3Dot(&a, &r->unkB8);
-    b2 = RR_vec3Dot(&e, &r->unkB8) - D_8009F2B0[r->obj[1].surface].unk0[1] * r->point[1].unk18 * RR_vec3Dot(&q1, &r->unkB8);
+    b2 = RR_vec3Dot(&e, &r->unkB8) - g_surface_props[r->obj[1].surface].unk0[1] * r->point[1].unk18 * RR_vec3Dot(&q1, &r->unkB8);
     c2 = RR_vec3Dot(&c, &r->unkB8);
     rhs3 = -RR_vec3Dot(&b->torque, &r->unkB8) - r->point[0].unk8C.x * RR_vec3Dot(&d, &r->unkB8) + RR_vec3Dot(&f1, &r->unkB8) + RR_vec3Dot(&f0, &r->unkB8);
     c1 = 0.0f;
@@ -654,7 +654,7 @@ void func_80043D70(Rider *r) {
         r->point[0].unk8C.z = (rhs1 * (b2 * c1 - b1 * c2) + rhs2 * c2 - rhs3 * c1) * inv;
         r->point[1].unk8C.z = (rhs1 * a1 * c2 - rhs1 * c1 * a2 - rhs2 * c2 + rhs3 * c1) * inv;
         r->point[0].unk8C.y = (rhs1 * (b1 * a2 - a1 * b2) + rhs2 * (b2 - a2) + rhs3 * (a1 - b1)) * inv;
-        n = D_8009F2B0[r->obj[1].surface].unk0[1] * r->point[1].unk18 * r->point[1].unk8C.z;
+        n = g_surface_props[r->obj[1].surface].unk0[1] * r->point[1].unk18 * r->point[1].unk8C.z;
         k0 = fabsf(RR_vec3Dot(&r->point[1].unk7C, &r->unkD0));
         if (0.0f < k0) {
             k0 /= r->point[1].unk88;
@@ -710,10 +710,10 @@ void func_80044358(Rider *r) {
     RR_vec3Cross(&r->point[0].unk64, &u0, &q0);
     rhs1 = -RR_vec3Dot(&b->force, &r->unkC4) + k1 + k0;
     a1 = RR_vec3Dot(&a, &r->unkD0);
-    b1 = RR_vec3Dot(&e, &r->unkD0) - D_8009F2B0[r->obj[0].surface].unk0[1] * r->point[0].unk18 * RR_vec3Dot(&q0, &r->unkD0);
+    b1 = RR_vec3Dot(&e, &r->unkD0) - g_surface_props[r->obj[0].surface].unk0[1] * r->point[0].unk18 * RR_vec3Dot(&q0, &r->unkD0);
     rhs2 = -RR_vec3Dot(&b->torque, &r->unkD0) - r->point[1].unk8C.x * RR_vec3Dot(&d, &r->unkD0) + RR_vec3Dot(&f1, &r->unkD0) + RR_vec3Dot(&f0, &r->unkD0);
     a2 = RR_vec3Dot(&a, &r->unkB8);
-    b2 = RR_vec3Dot(&e, &r->unkB8) - D_8009F2B0[r->obj[0].surface].unk0[1] * r->point[0].unk18 * RR_vec3Dot(&q0, &r->unkB8);
+    b2 = RR_vec3Dot(&e, &r->unkB8) - g_surface_props[r->obj[0].surface].unk0[1] * r->point[0].unk18 * RR_vec3Dot(&q0, &r->unkB8);
     c2 = RR_vec3Dot(&c, &r->unkB8);
     rhs3 = -RR_vec3Dot(&b->torque, &r->unkB8) - r->point[1].unk8C.x * RR_vec3Dot(&d, &r->unkB8) + RR_vec3Dot(&f1, &r->unkB8) + RR_vec3Dot(&f0, &r->unkB8);
     c1 = 0.0f;
@@ -723,7 +723,7 @@ void func_80044358(Rider *r) {
         r->point[1].unk8C.z = (rhs1 * (b2 * c1 - b1 * c2) + rhs2 * c2 - rhs3 * c1) * inv;
         r->point[0].unk8C.z = (rhs1 * a1 * c2 - rhs1 * c1 * a2 - rhs2 * c2 + rhs3 * c1) * inv;
         r->point[1].unk8C.y = (rhs1 * (b1 * a2 - a1 * b2) + rhs2 * (b2 - a2) + rhs3 * (a1 - b1)) * inv;
-        n = D_8009F2B0[r->obj[0].surface].unk0[1] * r->point[0].unk18 * r->point[0].unk8C.z;
+        n = g_surface_props[r->obj[0].surface].unk0[1] * r->point[0].unk18 * r->point[0].unk8C.z;
         k1 = fabsf(RR_vec3Dot(&r->point[0].unk7C, &r->unkD0));
         if (0.0f < k1) {
             k1 /= r->point[0].unk88;
@@ -773,7 +773,7 @@ void func_80044964(Rider *r) {
     } else {
         r->point[0].unk8C.z = v;
     }
-    fr = D_8009F2B0[r->obj[0].surface].unk0[1] * r->point[0].unk18 * r->point[0].unk8C.z;
+    fr = g_surface_props[r->obj[0].surface].unk0[1] * r->point[0].unk18 * r->point[0].unk8C.z;
     RR_vec3Cross(&b->ang_vel, &r->point[0].unk58, &d);
     RR_vec3Add(&d, &b->vel_next, &dir);
     RR_vec3Normalize(&dir);
@@ -812,7 +812,7 @@ void func_80044BE0(Rider *r) {
     } else {
         r->point[1].unk8C.z = v;
     }
-    fr = D_8009F2B0[r->obj[1].surface].unk0[1] * r->point[1].unk18 * r->point[1].unk8C.z;
+    fr = g_surface_props[r->obj[1].surface].unk0[1] * r->point[1].unk18 * r->point[1].unk8C.z;
     RR_vec3Cross(&b->ang_vel, &r->point[1].unk58, &d);
     RR_vec3Add(&d, &b->vel_next, &dir);
     RR_vec3Normalize(&dir);
@@ -843,12 +843,12 @@ void func_80044E5C(Rider *r) {
     }
     drive = func_80037AC0(r);
     t0 = drive / r->point[0].unk4;
-    if (D_8009F2B0[r->obj[0].surface].unk0[0] * r->point[0].unk1C * r->point[0].unk8C.z < t0 || r->point[0].unkC4) {
-        t0 = D_8009F2B0[r->obj[0].surface].unk0[1] * r->point[0].unk1C * r->point[0].unk8C.z;
+    if (g_surface_props[r->obj[0].surface].unk0[0] * r->point[0].unk1C * r->point[0].unk8C.z < t0 || r->point[0].unkC4) {
+        t0 = g_surface_props[r->obj[0].surface].unk0[1] * r->point[0].unk1C * r->point[0].unk8C.z;
         r->point[0].unk24 = 3;
     }
     t1 = func_8003DE40(r);
-    f = D_8009F2B0[r->obj[1].surface].unk0[0] * r->point[1].unk1C * r->point[1].unk8C.z;
+    f = g_surface_props[r->obj[1].surface].unk0[0] * r->point[1].unk1C * r->point[1].unk8C.z;
     if (f < t1) {
         t1 = f;
         r->point[1].unk24 = 3;
@@ -917,13 +917,13 @@ void func_80045188(Rider *r) {
     u0.z = r->point[0].unk7C.z;
     RR_vec3Reject(&u0, &r->unkC4, &u0);
     RR_vec3Normalize(&u0);
-    RR_vec3Scale(&u0, &t0, -D_8009F2B0[r->obj[0].surface].unk0[1] * r->point[0].unk18);
+    RR_vec3Scale(&u0, &t0, -g_surface_props[r->obj[0].surface].unk0[1] * r->point[0].unk18);
     u1.x = r->point[1].unk7C.x - r->point[1].unk28 * r->point[1].unk4 * r->unk98 * r->unkB8.x;
     u1.y = r->point[1].unk7C.y - r->point[1].unk28 * r->point[1].unk4 * r->unk98 * r->unkB8.y;
     u1.z = r->point[1].unk7C.z - r->point[1].unk28 * r->point[1].unk4 * r->unk98 * r->unkB8.z;
     RR_vec3Reject(&u1, &r->unkC4, &u1);
     RR_vec3Normalize(&u1);
-    RR_vec3Scale(&u1, &t1, -D_8009F2B0[r->obj[1].surface].unk0[1] * r->point[1].unk18);
+    RR_vec3Scale(&u1, &t1, -g_surface_props[r->obj[1].surface].unk0[1] * r->point[1].unk18);
     RR_vec3Cross(&r->point[1].unk64, &t1, &q1);
     {
         f32 a1, b1, tx, e, c1, rhs1, rhs3;

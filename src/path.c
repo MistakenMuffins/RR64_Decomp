@@ -5,6 +5,7 @@
 #include "bike.h"
 #include "race.h"
 #include "path.h"
+#include "world.h"
 
 extern s32 D_800A21C0;      // start segment
 extern f32 D_800A21CC;      // t where the joins start
@@ -26,8 +27,6 @@ f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
 f32 RR_vec2Normalize(Vec2f *v);
 f32 RR_sqrtfSafe(f32 x);
 void RR_objInit(Obj *o);
-void func_8007AB74(s32 arg0);
-void func_8007C0F8(s32 a, f32 x, f32 y, u16 b, s32 c);
 void osSyncPrintf(const char *fmt, ...);
 void RR_heapFree(s32 heap, void *p);
 void *RR_heapAlloc(s32 heap, u32 size);

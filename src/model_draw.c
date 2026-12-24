@@ -9,15 +9,6 @@
 #include "sprite.h"
 #include "view.h"
 
-// A texture shared by several models, loaded from ROM when first drawn.
-typedef struct SharedTexture {
-    Texture *ptr;
-    u32 rom;
-    u32 time;               // frame it was last drawn in
-    u16 state;              // 1: may be loaded, 5: loaded
-    u16 size;               // in 8-byte units
-} SharedTexture; // 0x10
-
 // Something in a list with a model to draw (what it is isn't known: nothing calls func_800103DC).
 typedef struct ModelLink {
     u8 pad0[0x1C];
@@ -58,7 +49,6 @@ extern Mtx D_800B19D0;
 extern u16 D_800B1A10;
 extern s32 D_800B1A1C;          // triangles drawn
 extern u16 D_800B1A2A;
-extern SharedTexture *D_800DEA84;
 
 void RR_mtxF2L(f32 mf[4][4], Mtx *m) {
     guMtxF2L(mf, m);
@@ -266,9 +256,6 @@ void RR_textureSet(Obj10 *obj, u32 flags, Texture *tex) {
     }
     g_gfx_head = gfx;
 }
-
-// Half a triangle command: the three vertex indices of a packed triangle, doubled.
-#define TRI(cmd, t) ((cmd) | ((t) << 7 & 0x3E0000) | ((t) << 4 & 0x3E00) | ((t) << 1 & 0x3E))
 
 // Adds the commands for the object's vertices and triangles.
 void RR_polysetAddTris(Obj10 *obj, Gfx **gfx) {
@@ -553,10 +540,10 @@ void RR_instListDraw(Inst *inst) {
                 }
             }
         } else if (inst->type == 3) {
-            RR_envColorSet(inst->owner.prop->obj.color);
+            RR_envColorSet(inst->owner.prop->obj[0].color);
             RR_modelDrawSkin(inst->model, 0);
         } else if (inst->type == 4) {
-            RR_envColorSet(inst->owner.traffic->obj.color);
+            RR_envColorSet(inst->owner.traffic->obj[0].color);
             RR_modelDraw(inst->model, 0);
         } else {
             RR_envColorWhite();

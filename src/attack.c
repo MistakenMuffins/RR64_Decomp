@@ -29,8 +29,6 @@ void func_80055068(Racer *a, Racer *b);
 void func_80056000(s32 weapon);
 void func_80056084(Bike *k);
 void func_80056208(Bike *k);
-PoolF *func_80078E0C(void);
-PoolF *func_80078EF0(void);
 void func_80065240(PoolF *p);
 void RR_weaponBodySetup(Bike *k, s32 weapon, s32 move);
 

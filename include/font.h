@@ -17,4 +17,6 @@ extern FontImage *g_font_image_large;
 extern FontImage *D_800B14EC;       // the large font's second and third image
 extern FontImage *D_800B14F0;
 
+void RR_fontLoadSmall(void);
+
 #endif

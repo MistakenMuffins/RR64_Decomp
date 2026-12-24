@@ -109,11 +109,11 @@ typedef struct Racer {
     struct RacerFC *unkFC;
     struct Racer100 *unk100;
     struct Racer104 *unk104;
-    u8 pad108[4];
+    void (*unk108)(struct Racer *r);    // moves the racer along the path (RR_cpuFollowPath, func_8004EB6C and others)
     // Control hooks: unk10C reads the controls (NULL: none), unk110 applies them.
     void (*unk10C)(struct Racer *r, u16 *a, u16 *b, f32 *c, f32 *d, Vec3f *v);
     void (*unk110)(struct Racer *r, u16 a, u16 b, f32 c, f32 d, Vec3f *v);
-    u8 pad114[4];
+    s32 unk114;
 } Racer;
 
 // A racer and a timer; all cleared when the timer runs out (func_80063668).

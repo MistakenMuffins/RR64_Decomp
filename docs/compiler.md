@@ -236,8 +236,9 @@ What has moved registers or instructions so far, when the logic was already righ
 - **A global's name can change the code.** gcse gives out new registers in the order of a hash table,
   and a symbol's hash comes from the text of its name. So any rename needs a full build. If the only
   difference left is swapped stack slots of spilled values, give the globals involved proper names:
-  `RR_multiSetupRender` only matches with `g_menu_slide_x`, and `func_8000A550` with
-  `g_fog_col_red`, `g_fog_col_green` and `g_fog_col_blue`.
+  `RR_multiSetupRender` only matches with `g_menu_slide_x`, `func_8000A550` with
+  `g_fog_col_red`, `g_fog_col_green` and `g_fog_col_blue`, and `RR_propContactForces` with
+  `g_surface_props`. To test a name quickly, `#define` it over the old one.
 - **Identical string literals are merged within one C file**, so functions sharing a literal
   have to be in the same file.
 
@@ -391,6 +392,14 @@ branch structure, registers last. Fix types before tuning registers: a member's 
 - **A global loaded into a scratch float register, copied to a saved one, then divided by the scratch one:**
   fresh block-local variables, the division declared first (`f32 step = D / n; f32 k = D;`).
 - **Only `$v0`/`$v1`/`$a2` choices around a call off:** the callee's prototype is missing.
+- **A parameter and a local with swapped saved registers:** copy the parameter to a local at the top (`RR_cellDrawDirect`).
+- **A copy `addu a2,v0,zero` after every call:** one variable for the whole function, not one per block
+  (`RR_raceStart`).
+- **The quotient's register off in a remainder:** `x - x / 5 * 5` and `x % 5` differ (`func_8007AE98`).
+- **`oldest = frame = g_x` and `frame = oldest = g_x` differ** (`func_8007B8D4`).
+- **`li 0xFFFF; addu` for a "- 1":** `(u16)(view - 1)` (`RR_raceRender`).
+- **A colour byte kept in a register while the same number is loaded again elsewhere:** `u8` locals for the byte
+  parameters (`RR_scoreResultsDraw`).
 
 **Stack**
 - **Spilled locals, integers too, take their slots in declaration order.** If the wrong one of two nearly tied
@@ -418,6 +427,17 @@ branch structure, registers last. Fix types before tuning registers: a member's 
   `if`, each in its own new local.
 - **An unused parameter still copied to a saved register, or a constant that loads late:** the source has a dead
   `if` there. Use this only when the ROM shows such traces, and say in a comment that it's inferred.
+- **A sort loop that ends in `bgtz swaps, top`, tests `i` at the top and has no copy of that test before it:**
+  `swaps = 1; for (i = 0; swaps > 0 && i < n; i++)` (`func_8006E3D4`).
+- **`slt; beqz` before a loop whose counter was just set to 0 (we give `blez`):** the counter is set again in the skipped
+  body of the `if` before the loop, after another variable got the same value (`n = i = 0;`, `RR_raceResultsDraw`).
+- **`beql` with the next statement's store in its slot:** `if (i < 4) a = x; b = y;`, not `b = y` in both branches
+  (`func_8006CB8C`).
+- **Address and float registers off where two branches run the same test and tail:** write the whole `if`/`else` body in
+  each branch; egcs merges the tails (`func_80076290`).
+- **`sltiu` in a `switch` on a member:** the member is unsigned (`Traffic.unk3C`).
+- **Loops with a `goto` out of them:** pointer locals for the list and its element, and nested `if`s instead of `&&`
+  (`func_8007AE98`).
 - **A zeroed register tested in a loop around dead printf code:** `s32 debug = 0;` at the top and `if (debug)`
   in the loop.
 
@@ -430,6 +450,12 @@ branch structure, registers last. Fix types before tuning registers: a member's 
 - **Several locals zeroed before a loop, stores in the wrong order:** the order follows their last uses in the
   function, not the assignments.
 - **Only the loop counters' increments in the wrong order:** move them from the `for` header to the end of the body.
+- **Two loop pointers stepped in the wrong order:** they follow the statements that step them (`y += 15; n++;`,
+  `RR_scoreResultsDraw`).
+- **A global reloaded after a store through a struct pointer:** store through an `f32 *` to the member (`func_8007B50C`).
+- **A base plus an index plus a value from a table:** put base + index in a variable of its own first (`func_8007A930`).
+  In `index[n] = a * w + (b + j)` the brackets decide which sum the loop turns into a counter.
+- **A global loaded and not used:** `X += Y;` with `Y` just set to 0 (`RR_levelRaceEnter`, `RR_attractRaceEnter`).
 - **The wrong things hoisted out of a loop:** try an inline accessor, or a local in the outer loop, instead of a macro.
 - **A float constant loaded between two calls into a saved register:** pass the literal in both calls.
 - **Several `|=` on one struct:** a local struct pointer and local masks (`bit = 1 << id;`), which also keep

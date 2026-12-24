@@ -120,9 +120,12 @@ extern Mtx *D_800B6550[2];      // matrix pool per frame buffer
                        (((w) >> 1) + 7) >> 3)
 #define gDPSetTextureLUT(pkt, type) gCmd(pkt, 0xE3001001, type)
 #define gSPTexture(pkt, s, t, on) gCmd(pkt, 0xD7000000 | (on), SHIFTL(s, 16, 16) | SHIFTL(t, 0, 16))
+#define SEG_ADDR(seg) ((seg) << 24)
 #define gSPSegment(pkt, seg, base) gCmd(pkt, 0xDB060000 | SHIFTL((seg) * 4, 0, 16), (u32)(base))
 #define gSPVertex(pkt, v, n, v0)                                                                 \
     gCmd(pkt, SHIFTL(0x01, 24, 8) | SHIFTL(n, 12, 8) | SHIFTL((v0) + (n), 1, 7), (u32)(v))
+// Half a triangle command: the three vertex indices of a packed triangle, doubled.
+#define TRI(cmd, t) ((cmd) | ((t) << 7 & 0x3E0000) | ((t) << 4 & 0x3E00) | ((t) << 1 & 0x3E))
 #define gSPPopMatrix(pkt) gCmd(pkt, 0xD8380002, 0x40)
 #define gSPDisplayList(pkt, dl) gCmd(pkt, 0xDE000000, (u32)(dl))
 #define gSPEndDisplayList(pkt) gCmd(pkt, 0xDF000000, 0)

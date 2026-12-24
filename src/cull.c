@@ -8,14 +8,6 @@
 #include "road.h"
 #include "view.h"
 
-// A box on the ground.
-typedef struct CullBox {
-    f32 max_x;
-    f32 min_y;
-    f32 min_x;
-    f32 max_y;
-} CullBox; // 0x10
-
 void RR_vec3Copy(Vec3f *src, Vec3f *dst);
 void RR_vec3Add(Vec3f *a, Vec3f *b, Vec3f *out);
 void RR_vec3Sub(Vec3f *a, Vec3f *b, Vec3f *out);

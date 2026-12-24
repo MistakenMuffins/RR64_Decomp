@@ -5,6 +5,7 @@
 #include "common.h"
 #include "bike.h"
 #include "pad.h"
+#include "particle.h"
 #include "race.h"
 #include "road.h"
 #include "sfx.h"
@@ -71,13 +72,6 @@ void RR_objCopy(Obj *src, Obj *dst);
 void func_8003F0E8(Rider *r);
 void func_80056724(Rider *r, f32 hit);
 void func_80056824(Rider *r, f32 hit);
-s32 func_800784B4(struct Inst *inst);
-void func_80078588(Vec3f *pos, Vec3f *vel, Vec3f *n, s32 kind);
-void func_800786A8(Vec3f *p, Vec3f *v, Vec3f *n, u16 surface, u16 a4);
-void func_8007880C(Vec3f *p, Vec3f *v, Vec3f *n, u16 surface, u16 a4);
-void func_800789F4(Vec3f *p, Vec3f *v, Vec3f *n, u16 a3);
-void func_80078B34(Vec3f *p, Vec3f *v, Vec3f *n, u16 a3);
-void func_80078C5C(Vec3f *p, Vec3f *v, Vec3f *n, u16 surface, u16 a4);
 void RR_riderUpdate(Rider *r);
 void func_8003E0A4(Rider *r);
 void func_80063B50(RacerEvents *e, s32 event, char *name, s32 kind);
@@ -882,7 +876,7 @@ void func_8003A000(Rider *r) {
     if (r->unk100 == 8) {
         r->unk7F0 = 1.0f;
     } else {
-        r->unk7F0 = 1.0f - D_8009F2B0[r->obj[1].surface].unk0[2];
+        r->unk7F0 = 1.0f - g_surface_props[r->obj[1].surface].unk0[2];
         r->unk7F0 *= __sinf(r->unk4AC) * 0.2f + 1.0f;
     }
     r->unk498 += D_800A1408 * RR_clampF(r->unk7F0 * r->unk490 - r->unk498, -D_800A140C, D_800A140C);
@@ -1132,7 +1126,7 @@ void func_8003AC7C(Body *b, Vec3f *v, Vec3f *n, u16 kind) {
 // the rider out of the ground.
 void RR_riderUpdate(Rider *r) {
     Body *b = &r->body;
-    SurfaceInfo *tbl = D_8009F2B0;
+    SurfaceInfo *tbl = g_surface_props;
     f32 depth[5];           // how far each obj is into the ground
     Vec3f spray;
     Vec3f imp;
@@ -1802,7 +1796,7 @@ void func_8003D4BC(RiderPoint *p) {
 // The contact point's grip: how far the sideways force is over the limit (p->unkB0) and the
 // friction to use. *force gets the force, *limit the limit.
 f32 func_8003D4F8(Rider *r, RiderPoint *p, f32 *force, f32 *limit) {
-    SurfaceInfo *tbl = D_8009F2B0;
+    SurfaceInfo *tbl = g_surface_props;
     f32 slide;
     f32 grip;
     f32 max;
@@ -1862,7 +1856,7 @@ f32 func_8003D4F8(Rider *r, RiderPoint *p, f32 *force, f32 *limit) {
 // A contact point that is gripping or rolling (states 1 and 2): rolling resistance, braking
 // and the sideways grip limit.
 void func_8003D710(Rider *r, RiderPoint *p) {
-    SurfaceInfo *tbl = D_8009F2B0;
+    SurfaceInfo *tbl = g_surface_props;
     Body *b = &r->body;
     Vec3f d;
     Vec3f t;

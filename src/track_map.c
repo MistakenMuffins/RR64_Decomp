@@ -6,6 +6,7 @@
 #include "race.h"
 #include "path.h"
 #include "sprite.h"
+#include "world.h"
 
 extern s32 D_800A4EB0;      // dots on the whole map
 extern s32 D_800A4EB4;      // dots so far
@@ -28,8 +29,6 @@ void func_80066040(void);
 void func_80067070(f32 dist, PathNode *nodes, RacerInfo *info, s32 *node, f32 *t);
 f32 func_8006736C(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
 void func_80068C70(RacerInfo *info);
-void func_8007AB74(s32 arg0);
-void func_8007C0F8(s32 a, f32 x, f32 y, u16 b, s32 c);
 void RR_objInit(Obj *o);
 void RR_heapFree(s32 heap, void *p);
 void *RR_heapAlloc(s32 heap, u32 size);

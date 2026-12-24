@@ -9,5 +9,7 @@ void RR_textDraw(char *str, f32 x, f32 y, u8 *rgba, s16 font, f32 scale);
 // x and y in pixels; r - a colour the letters, r2 - a2 the box behind them.
 void RR_textDrawEx(char *str, f32 x, f32 y, u8 r, u8 g, u8 b, u8 a, u8 r2, u8 g2, u8 b2, u8 a2,
                    s16 font, u16 box, u16 shadow, f32 scale);
+void RR_boxQueueFlush(void);
+void RR_textQueueDraw(void);
 
 #endif

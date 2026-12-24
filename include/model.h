@@ -71,6 +71,28 @@ typedef struct Texture {
     u8 texels[1];           // 0x40
 } Texture;
 
+// A texture shared by several models, loaded from ROM when first drawn.
+typedef struct SharedTexture {
+    Texture *ptr;
+    u32 rom;
+    u32 time;               // frame it was last drawn in
+    u16 state;              // 1: may be loaded, 5: loaded
+    u16 size;               // in 8-byte units
+} SharedTexture; // 0x10
+
+typedef struct ModelHdr {
+    u8 pad0[0xE];
+    u16 unkE;               // offset of the object tree, in 8-byte units
+} ModelHdr;
+
+// Model cache entry: pointer, ROM address, size, frame it expires.
+typedef struct CacheEnt {
+    ModelHdr *ptr;
+    u32 rom;
+    s32 size;
+    s32 time;
+} CacheEnt;
+
 // Some vertices and the triangles between them; the triangles follow the vertices, three 5-bit indices each.
 typedef struct Mesh {
     u16 tri_count;
@@ -152,6 +174,8 @@ typedef char Inst_size_check[(sizeof(Inst) == 0x148) ? 1 : -1];
 extern LodDists D_8009DC58;
 extern u8 *g_texture_loaded;    // texels loaded last
 extern s32 g_combine_mode;      // set last (0: none)
+extern SharedTexture *D_800DEA84;
+extern CacheEnt D_800DACD8[];   // model cache
 extern Inst *D_800A1450;        // riders
 extern Inst *D_800A1454;        // bikes
 extern Inst *D_800A1458;        // props
@@ -166,6 +190,9 @@ void RR_objectBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **
 
 // Drawing (model_draw.c).
 void RR_mtxF2L(f32 mf[4][4], Mtx *m);
+void RR_textureSet(Obj10 *obj, u32 flags, Texture *tex);
+void RR_textureLoad(Texture *tex, u8 *texels, Gfx **gfx, s8 masks, s8 maskt);
+void func_80010FD0(Obj10 *obj, u32 flags, Texture *tex, Gfx **gfx, s16 *count);
 s32 RR_textureFind(Obj10 *obj, u32 flags, Texture *tex, Texture **out);
 void RR_textureMasks(Texture *tex, s8 *masks, s8 *maskt);
 void RR_textureSetCombine(Texture *tex, Gfx **gfx, u32 flags);

@@ -165,7 +165,32 @@ segments:
       - [0x73E4, rodata]    # three stray words (0x96, 0x0D00F600, 0x24000000): end of the attack file's rodata
       - [0x73F0, rodata]
       - [0x7484, .rodata, route]    # its strings ("race0.nav" ..., used only from .data) are before it
-      - [0x7600, rodata]
+      - [0x7600, .rodata, race_frame]
+      - [0x7634, rodata]    # nine stray words: end of the race frame file's rodata
+      - [0x7658, .rodata, race_setup]
+      - [0x7CAC, rodata]    # one stray word ("\nop_"): end of the race setup file's rodata
+      - [0x7CB0, .rodata, state_enter]
+      - [0x7CDC, rodata]    # one stray word ("op_v"): end of the state_enter file's rodata
+      - [0x7CE0, .rodata, race_end]
+      - [0x7ECC, rodata]    # one stray word ("op_S"): end of the race end file's rodata
+      - [0x7ED0, .rodata, race_load]
+      - [0x7F88, rodata]    # two stray words (0, "\0\nop"): end of the race load file's rodata
+      - [0x7F90, rodata]    # strings only ("Cop Mode" .. "MT_NULL"): names for .data tables
+      - [0x7FE0, .rodata, race_over]
+      - [0x8004, rodata]    # three stray words (0, "\nop_MFVe"): end of the race over file's rodata
+      - [0x8010, .rodata, traffic]
+      - [0x8214, rodata]    # three stray words (0x9410, 0x000B0000, 7): end of the traffic file's rodata
+      - [0x8220, .rodata, particle]
+      - [0x8490, .rodata, event]
+      - [0x84A8, rodata]    # two stray words ("\0\0\x04size\x08"): end of the event file's rodata
+      - [0x84B0, .rodata, text]
+      - [0x84D0, .rodata, decal]
+      - [0x84DC, rodata]    # one stray word (0): end of the decal file's rodata
+      - [0x84E0, .rodata, draft]
+      - [0x8544, rodata]    # three stray words (0x94, 0x08000D00, 0): end of the drafting file's rodata
+      - [0x8550, .rodata, world]
+      - [0x85F4, rodata]    # three stray words (0x96, 0x08000800, 0x0C000000): end of the world file's rodata
+      - [0x8600, rodata]
       - [0x9230, asm]    # SN Systems' debug stub: C from another compiler, then hand-written exception code
       - [0xAB60, c, main]
       - [0xAC58, textbin]    # 8 bytes, "bject\x05N6": end of the main file, not code
@@ -272,7 +297,41 @@ segments:
       - [0x66C38, textbin]    # 8 bytes, "player\x0en": end of the attack file, not code
       - [0x66C40, c, route]
       - [0x6B1F4, textbin]    # 12 bytes ("4_NORMAL@", zeros): end of the route file, not code
-      - [0x6B200, asm]
+      - [0x6B200, c, race_frame]
+      - [0x6C334, textbin]    # 12 bytes, "i_attack_pro": end of the race frame file, not code
+      - [0x6C340, c, race_setup]    # the setup, then the race's state hooks
+      - [0x72DD0, c, state_enter]
+      - [0x7339C, textbin]    # 4 bytes (0x00040008): end of the state_enter file, not code
+      - [0x733A0, c, race_end]
+      - [0x74524, textbin]    # 12 bytes, a zero word and "\x07.72fake": end of the race end file, not code
+      - [0x74530, c, shop_enter]
+      - [0x7466C, textbin]    # 4 bytes (a zero word): end of the shop file, not code
+      - [0x74670, c, race_load]
+      - [0x74C98, textbin]    # 8 bytes, "e\x04.eos\0\0": end of the race load file, not code
+      - [0x74CA0, c, race_over]
+      - [0x74DFC, textbin]    # 4 bytes (a zero word): end of the race over file, not code
+      - [0x74E00, c, pause]
+      - [0x74FB4, textbin]    # 12 bytes (0x00090008, 0, 0x00072E38): end of the pause file, not code
+      - [0x74FC0, c, code_74FC0]
+      - [0x74FC8, textbin]    # 8 bytes: end of a file, not code
+      - [0x74FD0, c, code_74FD0]
+      - [0x74FF4, textbin]    # 12 bytes (1, 0x00040000, 0xB50): end of a file, not code
+      - [0x75000, c, traffic]
+      - [0x78378, textbin]    # 8 bytes, "layer_s\x04": end of the traffic file, not code
+      - [0x78380, c, particle]
+      - [0x79D30, c, event]
+      - [0x79FF8, textbin]    # 8 bytes, "ordinate": end of the event file, not code
+      - [0x7A000, c, text]
+      - [0x7A548, textbin]    # 8 bytes, "N64CHART": end of the text queue file, not code
+      - [0x7A550, c, decal]
+      - [0x7A908, textbin]    # 8 bytes, "n64_smal": end of the decal file, not code
+      - [0x7A910, c, draft]
+      - [0x7AFD8, textbin]    # 8 bytes (0x000D0000, 5): end of the drafting file, not code
+      - [0x7AFE0, c, world]
+      - [0x7E4C4, textbin]    # 12 bytes (0x001800F0, 0, 0x0010735F): end of the world file, not code
+      - [0x7E4D0, asm]
+      - [0x8A9D8, textbin]    # 8 bytes: end of a library file, not code (as code it branches into another piece)
+      - [0x8A9E0, asm]
       - [0x9D740, data]
       - { type: bss, vram: 0x800A98C0 }
 

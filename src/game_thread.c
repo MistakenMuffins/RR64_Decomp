@@ -10,6 +10,7 @@
 #include "sound.h"
 #include "sprite.h"
 #include "video.h"
+#include "world.h"
 
 extern u32 osMemSize;
 extern u16 g_low_memory;
@@ -33,8 +34,6 @@ void RR_audioInit(void);
 void RR_memLayoutInit(u16 hires);
 void RR_spriteLoadsReset(void);
 SpriteBank *RR_spriteBankLoad(u32 start, u32 end, u32 data, u32 data_end, u16 streamed);
-void func_8007A3E8(void);
-void func_8007A930(void);
 void func_800698E4(RouteList *p);
 void RR_nodePoolInit(void);
 void func_80047EB8(void);

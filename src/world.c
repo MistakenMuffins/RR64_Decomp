@@ -1,0 +1,1291 @@
+// The track cells around the players (0x8007A3E0 - 0x8007D8D0): loads their ground, textures, roadside
+// objects and models from ROM when they come near, forgets them again, and draws them.
+#include "common.h"
+#include "body.h"
+#include "gfx.h"
+#include "load.h"
+#include "model.h"
+#include "obj.h"
+#include "road.h"
+#include "scenery.h"
+#include "sched.h"
+#include "state.h"
+#include "view.h"
+#include "world.h"
+
+#define PHASES 3            // cell lists kept per view: this frame's and the two before
+#define CELL_LISTS 96       // display lists for cells
+#define CELL_MODEL 0x3F     // GridCellData.type
+
+// Size of a file before its table.
+#define HEADER_SIZE(file, entry) (sizeof(file) - sizeof(entry))
+
+// The start of the track file; its textures' entries come first, then the cells'. Offsets count from the entry.
+typedef struct TrackFile {
+    u8 pad0[0xC];
+    s32 size;               // width of the world
+    u16 cell_size;          // 0x10
+    u8 pad12[2];
+    u16 texture_count;      // 0x14
+    u8 sub_shift;           // 0x16
+    u8 width;               // 0x17, in cells
+    TexHdrEnt entries[1];   // 0x18
+} TrackFile;
+
+// The start of the file with the roadside objects' models.
+typedef struct ModelFile {
+    u8 pad0[0xC];
+    s32 count;
+    u8 pad10[0x30];
+    TexHdrEnt entries[1];   // 0x40
+} ModelFile;
+
+// The start of the scenery file: an offset per cell (0: none), counted from itself.
+typedef struct SceneryFile {
+    u8 pad0[0x10];
+    s32 offsets[1];
+} SceneryFile;
+
+// The start of a cell's scenery.
+typedef struct SceneryHdr {
+    s32 unk0;
+    s32 size;
+} SceneryHdr;
+
+// The cells that a view needs.
+typedef struct CellList {
+    GridCell *cells[31];
+    s32 index[31];          // 0x7C, in D_800DDEA4
+    s32 count;              // 0xF8
+} CellList; // 0xFC
+
+void RR_heapFree(s32 heap, void *ptr);
+void *RR_heapAlloc(s32 heap, u32 size);
+Node *RR_nodeListBuild(ModelObj *obj);
+void RR_nodeRemoveList(Node *n);
+void RR_nodeToScene(Node *n, Vec3f *pos, Vec4f *rot, s32 scale);
+void RR_nodeToSceneFacing(Node *n, Vec3f *pos, Vec4f *rot, s32 scale);
+void func_8000CE14(void *dst, s32 heap, s32 size, u32 rom);
+f32 RR_clampF(f32 x, f32 min, f32 max);
+s32 RR_clampI(s32 x, s32 lo, s32 hi);
+f32 RR_atan2Fast(f32 y, f32 x);
+f32 RR_angleWrap(f32 a);
+void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 m[4][4]);
+void RR_mtxLoad(Mtx *m);
+void RR_viewLoadMatrices(s32 i);
+void RR_envColorBlack(void);
+void RR_envColorWhite(void);
+void RR_primColorClear(void);
+
+extern TrackFile D_B018D380;    // cartridge addresses: the track file,
+extern u8 D_B101D440;           // the models (scalar u8: see -G1 in tools/egcs_cc.sh)
+extern u8 D_B1265C40;           // and the scenery
+
+extern s32 g_view_current;
+extern s32 D_8009CC58;          // brightness
+extern u16 D_8009DB20;
+extern s32 D_8009DBD4;          // matrix buffer
+extern s32 D_8009DBEC;          // basis whose matrices are loaded
+extern s32 D_800A4F24;          // view layout (0: one view, 1: two, 2: four)
+extern u32 D_800A7704[4];       // per view: updates done
+extern s32 D_800A7714;          // models in D_800DACD8
+extern u16 D_800A7718;          // set: a cell is being loaded
+extern f32 D_800A771C;          // direction the camera looks in
+extern s32 D_800A7720;
+extern s32 D_800A7724;
+extern u16 D_800A772C;          // set: draw the cells from their collision triangles
+extern s32 D_800A7734[];        // models per group
+extern OSMesgQueue D_800B14C0;  // loads done that nobody waited for
+extern s32 D_800B1A1C;          // triangles drawn
+extern Gfx D_800B1A38[];        // scratch list, to measure
+extern Mtx *D_800DDCD8[2][4];   // cell matrices: buffer, view
+extern u16 D_800DDCF8;
+extern Gfx *D_800DDD00[CELL_LISTS]; // the cells' display lists
+extern Vec3f D_800DDE80;        // middle of the camera's cell
+extern s32 D_800DDE8C;          // the camera's cell
+extern s32 D_800DDE90;
+extern s32 D_800DDE94;          // shared texture count
+extern u16 D_800DDE9C;          // set while waiting for a cell to load
+extern TrackFile *D_800DDEA0;
+extern SceneryFile *D_800DDEA8;
+extern CellList D_800DDEB0[PHASES][4];
+extern s32 D_800DEA80;          // view and matrix buffer being drawn
+extern s32 D_800DEA94;
+extern TrackFile *D_800DEA90;
+extern ModelFile *D_800DEA98;
+extern Node *D_800DEAA0[];      // the models' node lists
+extern CellList *D_800DF084;    // the current view's
+extern Gfx *D_800DF088[CELL_LISTS]; // the end commands of D_800DDD00
+
+void RR_cellDrawDirect(GridCellData *data);
+void RR_cellPartDraw(GridPart *part, u32 flags);
+void RR_cellDrawCollision(GridBlock *block, GridCellData *data);
+void RR_cellSceneryDraw(f32 x, f32 y, f32 scene_x, f32 scene_y);
+void RR_cellListMake(GridCell *cell);
+void RR_cellMatrixSet(GridCell *cell);
+
+void func_8007A3E0(void) {
+}
+
+// Loads the track file's table of textures and cells.
+void func_8007A3E8(void) {
+    TexHdrEnt *e;
+    s32 i;
+    s32 j;
+
+    D_800A7704[0] = 0;
+    D_800A7704[1] = 0;
+    D_800A7704[2] = 0;
+    D_800A7704[3] = 0;
+    func_8000CD34(&D_800DDEA0, 0, HEADER_SIZE(TrackFile, TexHdrEnt), (u32)&D_B018D380);
+    D_800DEA90 = D_800DDEA0;
+    D_800DF080 = D_800DDEA0->size;
+    D_800DEA8C = D_800DDEA0->width;
+    D_800DACD0 = D_800DDEA0->cell_size;
+    D_800DDE94 = D_800DDEA0->texture_count;
+    D_800DEA88 = D_800DDEA0->sub_shift;
+    RR_heapFree(0, D_800DDEA0);
+    func_8000CD34(&D_800DDEA0, 0,
+                  (D_800DDE94 + D_800DEA8C * D_800DEA8C) * sizeof(TexHdrEnt) + HEADER_SIZE(TrackFile, TexHdrEnt),
+                  (u32)&D_B018D380);
+    D_800DEA90 = D_800DDEA0;
+    e = D_800DDEA0->entries;
+    D_800DDEA4 = RR_heapAlloc(0, D_800DEA8C * D_800DEA8C * sizeof(GridCell));
+    D_800DEA84 = RR_heapAlloc(0, D_800DDE94 * sizeof(SharedTexture));
+    for (i = 0; i < D_800DDE94; i++) {
+        D_800DEA84[i].ptr = NULL;
+        D_800DEA84[i].state = 1;
+        D_800DEA84[i].rom = (u8 *)&e[i] - (u8 *)D_800DEA90 + e[i].a + (u32)&D_B018D380;
+        D_800DEA84[i].size = e[i].b >> 3;
+        D_800DEA84[i].time = 0;
+    }
+    for (i = 0; i < D_800DEA8C; i++) {
+        for (j = 0; j < D_800DEA8C; j++) {
+            if (e[D_800DDE94 + (i * D_800DEA8C + j)].a != 0) {
+                D_800DDEA4[i * D_800DEA8C + j].data = NULL;
+                D_800DDEA4[i * D_800DEA8C + j].type = 1;
+                D_800DDEA4[i * D_800DEA8C + j].list = -1;
+                D_800DDEA4[i * D_800DEA8C + j].rom =
+                    (u8 *)&e[D_800DDE94 + (i * D_800DEA8C + j)] - (u8 *)D_800DEA90 +
+                    e[D_800DDE94 + (i * D_800DEA8C + j)].a + (u32)&D_B018D380;
+                D_800DDEA4[i * D_800DEA8C + j].size = e[D_800DDE94 + (i * D_800DEA8C + j)].b >> 3;
+            } else {
+                D_800DDEA4[i * D_800DEA8C + j].data = NULL;
+                D_800DDEA4[i * D_800DEA8C + j].type = 2;
+                D_800DDEA4[i * D_800DEA8C + j].list = -1;
+                D_800DDEA4[i * D_800DEA8C + j].rom = 0;
+                D_800DDEA4[i * D_800DEA8C + j].size = 0;
+            }
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 31; j++) {
+            D_800DDEB0[0][i].cells[j] = NULL;
+            D_800DDEB0[1][i].cells[j] = NULL;
+            D_800DDEB0[2][i].cells[j] = NULL;
+        }
+        D_800DDEB0[0][i].count = 0;
+        D_800DDEB0[1][i].count = 0;
+        D_800DDEB0[2][i].count = 0;
+    }
+    func_8007A3E0();
+    RR_heapFree(0, D_800DEA90);
+    for (i = 0; i < 4; i++) {
+        D_800DDCD8[0][i] = RR_heapAlloc(0, CELL_LISTS * sizeof(Mtx));
+        D_800DDCD8[1][i] = RR_heapAlloc(0, CELL_LISTS * sizeof(Mtx));
+    }
+}
+
+// Loads the table of the roadside objects' models.
+void RR_sceneryModelsInit(void) {
+    s32 i;
+    s32 n;
+    s32 size;
+    TexHdrEnt *e;
+    ModelFile *file;
+
+    file = D_800DEA98;
+    n = file->count;
+    D_800A7714 = n;
+    size = n * sizeof(TexHdrEnt) + HEADER_SIZE(ModelFile, TexHdrEnt);
+    RR_heapFree(0, file);
+    func_8000CD34(&D_800DEA98, 0, size, (u32)&D_B101D440);
+    file = D_800DEA98;
+    e = file->entries;
+    for (i = 0; i < n; i++) {
+        D_800DACD8[i].ptr = NULL;
+        D_800DACD8[i].rom = (u8 *)&e[i] - (u8 *)file + e[i].a + (u32)&D_B101D440;
+        D_800DACD8[i].size = e[i].b;
+        D_800DACD8[i].time = 0;
+        D_800DEAA0[i] = NULL;
+    }
+    RR_heapFree(0, D_800DEA98);
+}
+
+// Loads the tables of the scenery and of its models.
+void func_8007A930(void) {
+    SceneryHdr *hdr;
+    SceneryFile *file;
+    s32 *offsets;
+    u32 i;
+    u32 j;
+    s32 n;
+    u32 entry;              // cartridge address of offsets[n]
+
+    if (D_800DEA98 != NULL) {
+        RR_heapFree(0, D_800DEA98);
+    }
+    func_8000CD34(&D_800DEA98, 0, HEADER_SIZE(ModelFile, TexHdrEnt), (u32)&D_B101D440);
+    func_8000CD34(&D_800DDEA8, 0, D_800DEA8C * D_800DEA8C * sizeof(s32) + HEADER_SIZE(SceneryFile, s32),
+                  (u32)&D_B1265C40);
+    RR_sceneryModelsInit();
+    file = D_800DDEA8;
+    offsets = file->offsets;
+    D_800DDE98 = RR_heapAlloc(0, D_800DEA8C * D_800DEA8C * sizeof(SceneryCell));
+    for (i = 0; i < D_800DEA8C; i++) {
+        for (j = 0; j < D_800DEA8C; j++) {
+            n = j * D_800DEA8C + i;
+            if (offsets[n] != 0) {
+                D_800DDE98[n].data = NULL;
+                D_800DDE98[n].state = 1;
+                entry = (u32)((SceneryFile *)&D_B1265C40)->offsets + n * sizeof(offsets[0]);
+                D_800DDE98[n].rom = entry + offsets[n];
+                func_8000CD34(&hdr, 0, sizeof(SceneryHdr), D_800DDE98[n].rom);
+                D_800DDE98[n].size = hdr->size;
+                RR_heapFree(0, hdr);
+            } else {
+                D_800DDE98[n].data = NULL;
+                D_800DDE98[n].state = 2;
+                D_800DDE98[n].rom = 0;
+                D_800DDE98[n].size = 0;
+            }
+        }
+    }
+    RR_heapFree(0, file);
+}
+
+// Loads the scenery of cell i.
+void RR_cellSceneryLoad(s32 i) {
+    SceneryCell *c = &D_800DDE98[i];
+
+    if (c->state == 1) {
+        func_8000CD34(&c->data, 4, c->size, c->rom);
+        c->state = 5;
+    }
+}
+
+// Forgets all cells and textures; with models set, the roadside objects' models too.
+void func_8007AB74(u16 models) {
+    s32 i;
+    s32 j;
+
+    D_800A7704[0] = 0;
+    D_800A7704[1] = 0;
+    D_800A7704[2] = 0;
+    D_800A7704[3] = 0;
+    if (D_800A7718) {
+        osRecvMesg(&D_800B14C0, NULL, 0);
+        D_800A7718 = 0;
+    }
+    for (i = 0; i < D_800DEA8C; i++) {
+        for (j = 0; j < D_800DEA8C; j++) {
+            if (D_800DDEA4[i * D_800DEA8C + j].type != 2) {
+                if (D_800DDEA4[i * D_800DEA8C + j].data != NULL) {
+                    RR_heapFree(1, D_800DDEA4[i * D_800DEA8C + j].data);
+                }
+                if (D_800DDEA4[i * D_800DEA8C + j].list != -1) {
+                    if (D_800DDD00[D_800DDEA4[i * D_800DEA8C + j].list] != NULL) {
+                        RR_heapFree(2, D_800DDD00[D_800DDEA4[i * D_800DEA8C + j].list]);
+                    }
+                    D_800DDD00[D_800DDEA4[i * D_800DEA8C + j].list] = NULL;
+                    D_800DDEA4[i * D_800DEA8C + j].list = -1;
+                }
+                D_800DDEA4[i * D_800DEA8C + j].data = NULL;
+                D_800DDEA4[i * D_800DEA8C + j].type = 1;
+            }
+            if (D_800DDE98[i * D_800DEA8C + j].data != NULL) {
+                RR_heapFree(4, D_800DDE98[i * D_800DEA8C + j].data);
+                D_800DDE98[i * D_800DEA8C + j].data = NULL;
+                D_800DDE98[i * D_800DEA8C + j].state = 1;
+            }
+        }
+    }
+    for (i = 0; i < D_800DDE94; i++) {
+        if (D_800DEA84[i].ptr != NULL) {
+            RR_heapFree(3, D_800DEA84[i].ptr);
+        }
+        D_800DEA84[i].ptr = NULL;
+        D_800DEA84[i].state = 1;
+        D_800DEA84[i].time = 0;
+    }
+    if (models) {
+        for (i = 0; i < D_800A7714; i++) {
+            if (D_800DACD8[i].ptr != NULL) {
+                RR_heapFree(5, D_800DACD8[i].ptr);
+            }
+            if (D_800DEAA0[i] != NULL) {
+                RR_nodeRemoveList(D_800DEAA0[i]);
+            }
+            D_800DACD8[i].ptr = NULL;
+            D_800DACD8[i].time = 0;
+            D_800DEAA0[i] = NULL;
+        }
+    }
+    D_800A7718 = 0;
+}
+
+// Forgets the textures (a fifth of them each frame) that weren't drawn lately and that no listed cell uses.
+void func_8007AE98(void) {
+    SharedTexture *tex = D_800DEA84;
+    u32 frame = g_frame_count;
+    s32 views = 1;
+    s32 i;
+    s32 view;
+    s32 phase;
+    s32 k;
+    CellList *list;
+    GridCellData *data;
+    s32 word;
+    u32 bit;
+
+    for (i = frame - frame / 5 * 5; i < D_800DDE94; i += 5) {
+        if (tex[i].state == 5 && tex[i].time + 5 < frame) {
+            word = i / 32;
+            bit = 1 << (i % 32);
+            if (D_800A4F24 == 0) {
+                views = 1;
+            } else if (D_800A4F24 == 1) {
+                views = 2;
+            } else if (D_800A4F24 == 2) {
+                views = 4;
+            }
+            for (view = 0; view < views; view++) {
+                for (phase = 0; phase < PHASES; phase++) {
+                    list = &D_800DDEB0[phase][view];
+                    for (k = 0; k < list->count; k++) {
+                        data = list->cells[k]->data;
+                        if (data != NULL) {
+                            if (bit & data->textures[word]) {
+                                goto next;
+                            }
+                        }
+                    }
+                }
+            }
+            RR_heapFree(3, tex[i].ptr);
+            tex[i].ptr = NULL;
+            tex[i].state = 1;
+            tex[i].time = 0;
+        }
+    next:;
+    }
+}
+
+// Forgets all textures that no listed cell uses.
+void RR_cellTexturesFree(void) {
+    SharedTexture *tex = D_800DEA84;
+    s32 views = 1;
+    s32 i;
+    s32 view;
+    s32 phase;
+    s32 k;
+    CellList *list;
+    GridCellData *data;
+    s32 word;
+    u32 bit;
+
+    for (i = 0; i < D_800DDE94; i++) {
+        if (tex[i].state == 5) {
+            word = i / 32;
+            bit = 1 << (i % 32);
+            if (D_800A4F24 == 0) {
+                views = 1;
+            } else if (D_800A4F24 == 1) {
+                views = 2;
+            } else if (D_800A4F24 == 2) {
+                views = 4;
+            }
+            for (view = 0; view < views; view++) {
+                for (phase = 0; phase < PHASES; phase++) {
+                    list = &D_800DDEB0[phase][view];
+                    for (k = 0; k < list->count; k++) {
+                        data = list->cells[k]->data;
+                        if (data != NULL) {
+                            if (bit & data->textures[word]) {
+                                goto next;
+                            }
+                        }
+                    }
+                }
+            }
+            RR_heapFree(3, tex[i].ptr);
+            tex[i].ptr = NULL;
+            tex[i].state = 1;
+            tex[i].time = 0;
+        }
+    next:;
+    }
+}
+
+// Index in D_800DACD8 of model id of a group.
+s32 func_8007B220(s32 group, s32 id) {
+    s32 i;
+    s32 n = 0;
+
+    for (i = 0; i < group; i++) {
+        n += D_800A7734[i];
+    }
+    return n + id;
+}
+
+// Forgets the models (a fifth of them each frame) that weren't drawn lately and that no listed cell's scenery uses.
+void func_8007B254(void) {
+    u32 frame = g_frame_count;
+    s32 views = 1;
+    s32 i;
+    s32 view;
+    s32 phase;
+    s32 k;
+    s32 n;
+    s32 count;
+    SceneryBlock *block;
+    DfEnt *d;
+    CellList *list;
+
+    for (i = frame - frame / 5 * 5; i < D_800A7714; i += 5) {
+        if (D_800DACD8[i].ptr != NULL && (u32)(D_800DACD8[i].time + 30) < frame) {
+            if (D_800A4F24 == 0) {
+                views = 1;
+            } else if (D_800A4F24 == 1) {
+                views = 2;
+            } else if (D_800A4F24 == 2) {
+                views = 4;
+            }
+            for (view = 0; view < views; view++) {
+                for (phase = 0; phase < PHASES; phase++) {
+                    list = &D_800DDEB0[phase][view];
+                    for (k = 0; k < list->count; k++) {
+                        block = D_800DDE98[list->index[k]].data;
+                        if (block != NULL) {
+                            count = block->count;
+                            for (n = 0; n < count; n++) {
+                                d = D_800DF210[block->items[n].kind];
+                                if (i == func_8007B220(d->unk4, d->unk3)) {
+                                    goto next;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (D_800DEAA0[i] != NULL) {
+                RR_nodeRemoveList(D_800DEAA0[i]);
+                D_800DEAA0[i] = NULL;
+            }
+            RR_heapFree(5, D_800DACD8[i].ptr);
+            D_800DACD8[i].ptr = NULL;
+            D_800DEA84[i].time = 0;     // the ROM does this: a texture's time, not the model's
+        }
+    next:;
+    }
+}
+
+// Finds the cell that at is in; makes at and eye count from its middle, which goes to out.
+void func_8007B50C(Vec3f *eye, Vec3f *at, Vec3f *out) {
+    f32 *x = &out->x;
+    f32 *y = &out->y;
+
+    RR_clampF(at->x, -31000.0f, 31000.0f);
+    RR_clampF(at->y, -31000.0f, 31000.0f);
+    D_800DDE8C = (at->x * 4.0f + ((D_800DEA8C * D_800DACD0) >> 1)) / D_800DACD0;
+    D_800DDE90 = (at->y * 4.0f + ((D_800DEA8C * D_800DACD0) >> 1)) / D_800DACD0;
+    *x = D_800DDE8C * D_800DACD0 - ((D_800DEA8C * D_800DACD0) >> 1) + (D_800DACD0 >> 1);
+    *y = D_800DDE90 * D_800DACD0 - ((D_800DEA8C * D_800DACD0) >> 1) + (D_800DACD0 >> 1);
+    out->z = 0.0f;
+    RR_vec3Copy(out, &D_800DDE80);
+    RR_vec3Scale(out, out, 0.25f);
+    RR_vec3Sub(at, out, at);
+    RR_vec3Sub(eye, out, eye);
+    D_800A771C = RR_angleWrap(RR_atan2Fast(at->x - eye->x, at->y - eye->y));
+}
+
+// Loads the textures of a cell.
+void RR_cellTexturesLoad(GridCellData *data) {
+    SharedTexture *tex = D_800DEA84;
+    u32 *bits;
+    s32 i;
+    s32 j;
+
+    for (i = 0; i < 40; i++) {
+        bits = &data->textures[i];
+        if (bits != NULL) {
+            for (j = 0; j < 32; j++) {
+                if ((1 << j) & *bits) {
+                    if (tex[i * 32 + j].state == 1) {
+                        func_8000CD34(&tex[i * 32 + j].ptr, 3, tex[i * 32 + j].size * 8, tex[i * 32 + j].rom);
+                        tex[i * 32 + j].state = 5;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Loads the models of cell i's scenery.
+void RR_cellModelsLoad(s32 i) {
+    SceneryBlock *block = D_800DDE98[i].data;
+    s32 count;
+    s32 n;
+    s32 id;
+    DfEnt *d;
+
+    if (block != NULL) {
+        count = block->count;
+        for (n = 0; n < count; n++) {
+            d = D_800DF210[block->items[n].kind];
+            id = func_8007B220(d->unk4, d->unk3);
+            if (D_800DACD8[id].ptr == NULL) {
+                func_8000CD34(&D_800DACD8[id], 5, D_800DACD8[id].size, D_800DACD8[id].rom);
+            }
+            if (D_800DEAA0[id] == NULL) {
+                D_800DEAA0[id] =
+                    RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[id].ptr + D_800DACD8[id].ptr->unkE * 8));
+            }
+        }
+    }
+}
+
+// Lists the cells that a view needs, forgets those of its oldest list that no view wanted since, and
+// loads one of the others without waiting for it.
+void func_8007B8D4(s32 view) {
+    CellList *cur;
+    CellList *old;
+    u32 oldest;
+    s32 pick;
+    u32 updates;
+    u16 waited;
+    s32 *index;
+    GridCell **cells;
+    s32 min_x;
+    s32 max_x;
+    s32 max_y;
+    s32 min_y;
+    s32 n;
+    u32 frame;
+    s32 side;
+    s32 back;
+    f32 angle;
+    f32 dist;
+    s32 far;
+    s32 i;
+    s32 j;
+    s32 drop;
+
+    min_x = 0;
+    max_x = 0;
+    max_y = 0;
+    min_y = 0;
+    pick = -1;
+    waited = 0;
+    n = 0;
+    updates = D_800A7704[view];
+    oldest = frame = g_frame_count;
+    back = D_800A7724;
+    cur = &D_800DDEB0[updates % PHASES][view];
+    old = &D_800DDEB0[(updates + 1) % PHASES][view];
+    angle = D_800A771C;
+    side = D_800A7720;
+    dist = RR_viewGetFarScaled(0);
+    D_800A7704[view]++;
+    if (dist >= 3000.0f) {
+        far = 4;
+    } else if (dist >= 2000.0f) {
+        far = 3;
+    } else {
+        far = 1;
+        if (dist >= 1000.0f) {
+            far = 2;
+        }
+        back = 1;
+    }
+    if (far != back) {
+        if (angle > -0.392 && angle <= 0.392) {
+            min_x = -back;
+            max_x = back;
+            max_y = far;
+            min_y = -side;
+        } else if (angle > 0.392 && angle <= 1.177) {
+            min_x = -side;
+            max_x = far - 1;
+            max_y = far - 1;
+            min_y = -side;
+        } else if (angle > 1.177 && angle <= 1.963) {
+            min_x = -side;
+            max_x = far;
+            max_y = back;
+            min_y = -back;
+        } else if (angle > 1.963 && angle <= 2.749) {
+            min_x = -side;
+            max_x = far - 1;
+            max_y = side;
+            min_y = -far + 1;
+        } else if (angle > 2.749 || angle <= -2.749) {
+            min_x = -back;
+            max_x = back;
+            max_y = side;
+            min_y = -far;
+        } else if (angle <= -0.392 && angle > -1.177) {
+            min_x = -far + 1;
+            max_x = side;
+            max_y = far - 1;
+            min_y = -side;
+        } else if (angle <= -1.177 && angle > -1.963) {
+            min_x = -far;
+            max_x = side;
+            max_y = back;
+            min_y = -back;
+        } else if (angle <= -1.963 && angle > -2.749) {
+            min_x = -far + 1;
+            max_x = side;
+            max_y = side;
+            min_y = -far + 1;
+        }
+    } else {
+        min_x = -1;
+        max_x = 1;
+        max_y = 1;
+        min_y = -1;
+    }
+    D_800DF084 = cur;
+    index = cur->index;
+    for (i = min_x; i < max_x + 1; i++) {
+        for (j = min_y; j < max_y + 1; j++) {
+            index[n] = (D_800DDE8C + i) * D_800DEA8C + (D_800DDE90 + j);
+            if (index[n] < 0) {
+                index[n] = 0;
+            }
+            cur->cells[n] = &D_800DDEA4[index[n]];
+            cur->cells[n]->time = frame;
+            n++;
+        }
+    }
+    cur->count = n;
+    for (i = 0; i < old->count; i++) {
+        drop = 0;
+        if (old->cells[i]->type == 5 && old->cells[i]->time < frame - 1) {
+            drop = 1;
+        } else if (old->cells[i]->type == 3 && old->cells[i]->time < frame - 1) {
+            old->cells[i]->type = 1;
+        } else if (old->cells[i]->type == 4) {
+            if (old->cells[i]->time < frame - 1) {
+                waited = 1;
+                D_800DDE9C = 1;
+                osRecvMesg(&D_800B14C0, NULL, 1);
+                D_800DDE9C = 0;
+                D_800A7718 = 0;
+                drop = 1;
+                old->cells[i]->type = 5;
+            } else if (old->cells[i]->time == frame - 1) {
+                osRecvMesg(&D_800B14C0, NULL, 1);
+                D_800A7718 = 0;
+                // The ROM does this: the numbers come from the new list, the cells from the old one.
+                RR_cellSceneryLoad(index[i]);
+                RR_cellModelsLoad(index[i]);
+                RR_cellTexturesLoad(old->cells[i]->data);
+                RR_cellListMake(old->cells[i]);
+                old->cells[i]->type = 5;
+            }
+        }
+        if (drop) {
+            old->cells[i]->type = 1;
+            RR_heapFree(1, old->cells[i]->data);
+            if (old->cells[i]->list != -1) {
+                if (D_800DDD00[old->cells[i]->list] != NULL) {
+                    RR_heapFree(2, D_800DDD00[old->cells[i]->list]);
+                    D_800DDD00[old->cells[i]->list] = NULL;
+                }
+                old->cells[i]->list = -1;
+            }
+            old->cells[i]->data = NULL;
+            if (D_800DDE98[old->index[i]].data != NULL) {
+                RR_heapFree(4, D_800DDE98[old->index[i]].data);
+                D_800DDE98[old->index[i]].data = NULL;
+                D_800DDE98[old->index[i]].state = 1;
+            }
+        }
+    }
+    for (i = 0; i < n; i++) {
+        if (cur->cells[i]->type == 1) {
+            cur->cells[i]->time = frame;
+            cur->cells[i]->type = 3;
+            if (cur->cells[i]->time == oldest) {
+                pick = i;
+            }
+        } else if (cur->cells[i]->type == 3) {
+            if (cur->cells[i]->time <= oldest) {
+                oldest = cur->cells[i]->time;
+                pick = i;
+            }
+        } else if (cur->cells[i]->type == 4) {
+            waited = 1;
+            if (osRecvMesg(&D_800B14C0, NULL, 0) == 0) {
+                D_800A7718 = 0;
+                RR_cellSceneryLoad(index[i]);
+                RR_cellModelsLoad(index[i]);
+                RR_cellTexturesLoad(cur->cells[i]->data);
+                RR_cellListMake(cur->cells[i]);
+                cur->cells[i]->type = 5;
+            }
+        }
+    }
+    D_800A7718 &= waited;
+    if (!D_800A7718 && pick != -1) {
+        D_800A7718 = 1;
+        cells = cur->cells;
+        func_8000CE14(&cells[pick]->data, 1, cells[pick]->size * 8, cells[pick]->rom);
+        cells[pick]->type = 4;
+        cells[pick]->time = frame;
+    }
+}
+
+// Loads the cells around x, y at once, for a view; with textures and with their scenery if those are set.
+void func_8007C0F8(s32 view, f32 x, f32 y, u16 textures, u16 scenery) {
+    CellList *cur;
+    CellList *old;
+    s32 *index;
+    u32 frame = g_frame_count;
+    s32 n = 0;
+    s32 half;
+    s32 cx;
+    s32 cy;
+    s32 i;
+    s32 j;
+    s32 drop;
+
+    cur = &D_800DDEB0[D_800A7704[view] % PHASES][view];
+    old = &D_800DDEB0[(D_800A7704[view] + 1) % PHASES][view];
+    D_800A7704[view]++;
+    index = cur->index;
+    half = (D_800DEA8C * D_800DACD0) >> 1;
+    cx = (x * 4.0f + half) / D_800DACD0;
+    cy = (y * 4.0f + half) / D_800DACD0;
+    RR_clampI(cx, 3, 66);
+    RR_clampI(cy, 3, 66);
+    D_800DF084 = cur;
+    for (i = -1; i < 2; i++) {
+        for (j = -1; j < 2; j++) {
+            index[n] = (cx + i) * D_800DEA8C + (cy + j);
+            if (index[n] < 0) {
+                index[n] = 0;
+            }
+            cur->cells[n] = &D_800DDEA4[index[n]];
+            cur->cells[n]->time = frame;
+            n++;
+        }
+    }
+    cur->count = n;
+    for (i = 0; i < old->count; i++) {
+        drop = 0;
+        if (old->cells[i]->type == 5) {
+            drop = 1;
+        } else if (old->cells[i]->type == 3) {
+            old->cells[i]->type = 1;
+        } else if (old->cells[i]->type == 4) {
+            osRecvMesg(&D_800B14C0, NULL, 1);
+            drop = 1;
+            D_800A7718 = 0;
+            old->cells[i]->type = 5;
+        }
+        if (drop) {
+            old->cells[i]->type = 1;
+            RR_heapFree(1, old->cells[i]->data);
+            if (old->cells[i]->list != -1) {
+                if (D_800DDD00[old->cells[i]->list] != NULL) {
+                    RR_heapFree(2, D_800DDD00[old->cells[i]->list]);
+                    D_800DDD00[old->cells[i]->list] = NULL;
+                }
+                old->cells[i]->list = -1;
+            }
+            old->cells[i]->data = NULL;
+            if (D_800DDE98[old->index[i]].data != NULL) {
+                RR_heapFree(4, D_800DDE98[old->index[i]].data);
+                D_800DDE98[old->index[i]].data = NULL;
+                D_800DDE98[old->index[i]].state = 1;
+            }
+        }
+    }
+    RR_cellTexturesFree();
+    for (i = 0; i < n; i++) {
+        if (cur->cells[i]->type == 1) {
+            cur->cells[i]->time = frame;
+            cur->cells[i]->type = 3;
+            func_8000CD34(&cur->cells[i]->data, 1, cur->cells[i]->size * 8, cur->cells[i]->rom);
+            if (scenery) {
+                RR_cellSceneryLoad(cur->index[i]);
+                RR_cellModelsLoad(cur->index[i]);
+            }
+            if (textures) {
+                RR_cellTexturesLoad(cur->cells[i]->data);
+                RR_cellListMake(cur->cells[i]);
+            }
+            cur->cells[i]->type = 5;
+        }
+    }
+}
+
+// Draws the current view's cells that are in sight, then their scenery.
+void func_8007C524(s32 view) {
+    CellList *list = D_800DF084;
+    s32 count = list->count;
+    u16 visible[32];
+    CullBox box;
+    GridCellData *data;
+    s32 i;
+
+    D_8009DBEC = -1;
+    D_800DEA94 = D_8009DBD4;
+    D_800DEA80 = g_view_current;
+    RR_envColorBlack();
+    RR_viewLoadMatrices(0);
+    gDPSetPrimColor(g_gfx_head++, D_8009CC58, D_8009CC58, D_8009CC58, 0xFF);
+    gSPSegment(g_gfx_head++, 5, D_800DDCD8[D_800DEA94][D_800DEA80]);
+    for (i = 0; i < count; i++) {
+        if (list->cells[i]->type == 5) {
+            data = list->cells[i]->data;
+            if (data != NULL) {
+                data->pos.x = data->origin_x - D_800DDE80.x;
+                data->pos.y = data->origin_y - D_800DDE80.y;
+                data->pos.z = 0.0f;
+                box.min_y = data->pos.y + data->box.min_y;
+                box.max_y = data->pos.y + data->box.max_y;
+                box.min_x = data->pos.x + data->box.min_x;
+                box.max_x = data->pos.x + data->box.max_x;
+                visible[i] = RR_cullBoxVisible(&box);
+                if (visible[i]) {
+                    gSPDisplayList(g_gfx_head++, D_800DDD00[list->cells[i]->list]);
+                    RR_cellMatrixSet(list->cells[i]);
+                    gSPEndDisplayList(D_800DF088[list->cells[i]->list]);
+                }
+            }
+        }
+    }
+    RR_primColorClear();
+    RR_envColorWhite();
+    g_combine_mode = 0;
+    g_texture_loaded = NULL;
+    RR_viewLoadMatrices(1);
+    for (i = 0; i < count; i++) {
+        if (list->cells[i]->type == 5) {
+            data = list->cells[i]->data;
+            if (data != NULL && visible[i]) {
+                RR_cellSceneryDraw(data->origin_x, data->origin_y, D_800DDE80.x, D_800DDE80.y);
+            }
+        }
+    }
+}
+
+// Draws the current view's cells without their display lists.
+void RR_worldDrawDirect(void) {
+    CellList *list = D_800DF084;
+    s32 count = list->count;
+    GridCellData *data;
+    s32 i;
+
+    RR_envColorBlack();
+    RR_viewLoadMatrices(0);
+    for (i = 0; i < count; i++) {
+        if (list->cells[i]->type == 5) {
+            data = list->cells[i]->data;
+            if (data != NULL) {
+                data->pos.x = data->origin_x - D_800DDE80.x;
+                data->pos.y = data->origin_y - D_800DDE80.y;
+                data->pos.z = 0.0f;
+                RR_cellDrawDirect(data);
+            }
+        }
+    }
+    RR_envColorWhite();
+}
+
+// Draws a cell without its display list.
+void RR_cellDrawDirect(GridCellData *arg) {
+    GridCellData *data = arg;
+    f32 mf[4][4];
+    Mtx mtx;
+    s32 count;
+    s32 i;
+    ObjRef *ref;
+    ObjRef *refs;
+    GridPart *part;
+
+    if (data->type == CELL_MODEL) {
+        RR_quatToMatrix(&data->rot, &data->pos, mf);
+        mf[2][0] *= 0.5f;
+        mf[2][1] *= 0.5f;
+        mf[2][2] *= 0.5f;
+        mf[2][3] *= 0.5f;
+        D_800DDCF8 = 1;
+        RR_mtxF2L(mf, &mtx);
+        D_800DDCF8 = 0;
+        RR_mtxLoad(&mtx);
+        count = data->part_count;
+        refs = data->parts;
+        if (!D_800A772C) {
+            for (i = 0; i < count; i++) {
+                ref = &refs[i];
+                part = (GridPart *)((u8 *)ref + ref->offset);
+                ref->ptr = part;
+                if (part->count != 0) {
+                    RR_cellPartDraw(part, 0);
+                }
+            }
+        } else {
+            RR_cellDrawCollision((GridBlock *)((u8 *)data + data->block_offset), data);
+        }
+    }
+}
+
+// Draws a part of a cell with its texture.
+void RR_cellPartDraw(GridPart *part, u32 flags) {
+    Gfx *gfx;
+    Mesh *mesh;
+    s32 i;
+    s32 n;
+    u16 *tri;
+    Gfx *end;
+
+    g_texture_loaded = NULL;
+    // RR_textureFind only reads the texture slot, which is at the same place in both types.
+    RR_textureSet((Obj10 *)part, flags | 0x40000000, NULL);
+    gfx = g_gfx_head;
+    mesh = part->meshes;
+    for (i = part->count; i > 0; i--) {
+        n = mesh->tri_count;
+        tri = (u16 *)((Mesh *)((u8 *)mesh + mesh->vtx_size))->vtx;
+        gSPVertex(gfx++, mesh->vtx, mesh->vtx_count, 0);
+        D_800B1A1C += n;
+        if (n & 1) {
+            gfx->w0 = TRI(0x05000000, *tri);
+            n--;
+            tri++;
+            gfx++;
+        }
+        end = gfx + (n >> 1);
+        while (gfx != end) {
+            gfx->w0 = TRI(0x06000000, tri[0]);
+            gfx->w1 = TRI(0, tri[1]);
+            tri += 2;
+            gfx++;
+        }
+        mesh = (Mesh *)((u8 *)mesh + mesh->size);
+    }
+    g_gfx_head = gfx;
+}
+
+// Draws the triangles that a cell has for collisions.
+void RR_cellDrawCollision(GridBlock *block, GridCellData *data) {
+    Gfx *gfx = g_gfx_head;
+    GridItem *item;
+    TriGroup *group;
+    u16 *tri;
+    u16 *offs;
+    Vtx *vtx;
+    Gfx *end;
+    u32 i;
+    u32 j;
+    u32 n;
+    u32 odd;
+    u32 count;
+    u32 group_count;
+
+    if (g_combine_mode != 10) {
+        gDPPipeSync(gfx++);
+        gCmd(gfx++, 0xFCFFFFFF, 0xFFFDF638);
+        gCmd(gfx++, 0xE200001C, 0xC8112078);
+        gCmd(gfx++, 0xE3001201, 0x2000);
+        gCmd(gfx++, 0xE2001E01, 1);
+        gCmd(gfx++, 0xF9000000, 0xFFFFFF00);
+        g_combine_mode = 10;
+    }
+    count = block->count;
+    offs = block->offsets;
+    for (i = 0; i < count; i++) {
+        item = (GridItem *)((u8 *)block + offs[i]);
+        group_count = item->count;
+        group = (TriGroup *)(item + 1);
+        for (j = 0; j < group_count; j++) {
+            n = group->count;
+            vtx = (Vtx *)((u8 *)data + group->vtx_offset);
+            gSPVertex(gfx++, vtx, 32, 0);
+            tri = group->tris;
+            odd = n & 1;
+            if (odd) {
+                gfx->w0 = TRI(0x05000000, *tri);
+                n--;
+                tri++;
+                gfx++;
+            }
+            end = gfx + (n >> 1);
+            while (gfx != end) {
+                gfx->w0 = TRI(0x06000000, tri[0]);
+                gfx->w1 = TRI(0, tri[1]);
+                tri += 2;
+                gfx++;
+            }
+            group = (TriGroup *)(tri + odd);
+        }
+    }
+    g_gfx_head = gfx;
+}
+
+// Draws the scenery of the cell at x, y, and loads the models it still needs.
+void RR_cellSceneryDraw(f32 x, f32 y, f32 scene_x, f32 scene_y) {
+    s32 half = (D_800DEA8C * D_800DACD0) >> 1;
+    s32 cx = (x + half) / D_800DACD0;
+    s32 cy = (y + half) / D_800DACD0;
+    SceneryBlock *block = D_800DDE98[cx * D_800DEA8C + cy].data;
+    SceneryList *list;
+    SceneryItem *item;
+    DfEnt *d;
+    Node *node;
+    u16 *sub;
+    u16 *p;
+    s32 i;
+    s32 j;
+    s32 id;
+
+    if (block != NULL) {
+        sub = block->lists;
+        for (i = 0; i < 64; i++, sub++) {
+            if (*sub != 0) {
+                list = (SceneryList *)((u8 *)sub + *sub);
+                p = list->items;
+                for (j = 0; j < list->draw_count; j++, p++) {
+                    item = (SceneryItem *)((u8 *)p - *p);
+                    d = D_800DF210[item->kind];
+                    id = func_8007B220(d->unk4, d->unk3);
+                    if (g_frame_count > D_800DACD8[id].time) {
+                        D_800DACD8[id].time = g_frame_count;
+                    }
+                    node = D_800DEAA0[id];
+                    if (node != NULL) {
+                        if (d->unk4 == 1) {
+                            RR_nodeToSceneFacing(node, &item->pos, &item->rot, 2);
+                        } else {
+                            RR_nodeToScene(node, &item->pos, &item->rot, 2);
+                        }
+                        if (!(node->flags & 1) && RR_cullPointVisible(&item->pos)) {
+                            RR_modelDraw(node, 0);
+                        }
+                    } else {
+                        if (D_800DACD8[id].ptr == NULL) {
+                            func_8000CD34(&D_800DACD8[id], 5, D_800DACD8[id].size, D_800DACD8[id].rom);
+                        }
+                        if (D_800DEAA0[id] == NULL) {
+                            D_800DEAA0[id] = RR_nodeListBuild(
+                                (ModelObj *)((u8 *)D_800DACD8[id].ptr + D_800DACD8[id].ptr->unkE * 8));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Adds a part of a cell to the list that RR_cellListMeasure measures.
+void RR_cellPartMeasure(GridPart *part, u32 flags, Gfx **gfx, s16 *count) {
+    Mesh *mesh;
+    s32 i;
+    s32 n;
+    u16 *tri;
+    Gfx *end;
+
+    g_texture_loaded = NULL;
+    func_80010FD0((Obj10 *)part, flags | 0x40000000, NULL, gfx, count);
+    mesh = part->meshes;
+    for (i = part->count; i > 0; i--) {
+        n = mesh->tri_count;
+        tri = (u16 *)((Mesh *)((u8 *)mesh + mesh->vtx_size))->vtx;
+        gSPVertex((*gfx)++, mesh->vtx, mesh->vtx_count, 0);
+        D_800B1A1C += n;
+        if (n & 1) {
+            (*gfx)->w0 = TRI(0x05000000, *tri);
+            n--;
+            tri++;
+            (*gfx)++;
+        }
+        end = *gfx + (n >> 1);
+        while (*gfx != end) {
+            (*gfx)->w0 = TRI(0x06000000, tri[0]);
+            (*gfx)->w1 = TRI(0, tri[1]);
+            tri += 2;
+            (*gfx)++;
+        }
+        mesh = (Mesh *)((u8 *)mesh + mesh->size);
+    }
+}
+
+// Builds the cell's list in the scratch buffer: counts its matrices and textures, returns its size in bytes.
+s32 RR_cellListMeasure(GridCellData *data, s32 *mtx_count, s16 *tex_count) {
+    Gfx *buf = D_800B1A38;
+    Gfx *gfx = buf;
+    s32 count;
+    s32 i;
+    ObjRef *ref;
+    ObjRef *refs;
+    GridPart *part;
+
+    *mtx_count = 0;
+    *tex_count = 0;
+    g_combine_mode = 0;
+    g_texture_loaded = NULL;
+    if (data->type == CELL_MODEL) {
+        gCmd(gfx++, 0xDA380001, 0);
+        (*mtx_count)++;
+        count = data->part_count;
+        refs = data->parts;
+        for (i = 0; i < count; i++) {
+            ref = &refs[i];
+            part = (GridPart *)((u8 *)ref + ref->offset);
+            ref->ptr = part;
+            if (part->count != 0) {
+                RR_cellPartMeasure(part, 0, &gfx, tex_count);
+            }
+        }
+    }
+    gSPEndDisplayList(gfx++);
+    return (u8 *)gfx - (u8 *)buf;
+}
+
+// Sets up the object's texture (or none) in the list. As func_800114B4, but the texture is loaded from
+// its own address.
+void RR_cellTextureSet(Obj10 *obj, u32 flags, Texture *tex, Gfx **gfx) {
+    Texture *t = NULL;
+    s8 masks;
+    s8 maskt;
+    u8 *texels;
+
+    if (RR_textureFind(obj, flags, tex, &t)) {
+        texels = t->texels;
+        RR_textureSetCombine(t, gfx, flags);
+        if (texels != g_texture_loaded) {
+            gDPPipeSync((*gfx)++);
+            if (!(t->flags & 4)) {
+                g_texture_loaded = texels;
+            }
+            gSPTexture((*gfx)++, 0x8000, 0x8000, 2);
+            RR_textureMasks(t, &masks, &maskt);
+            RR_textureLoad(t, texels, gfx, masks, maskt);
+        }
+    } else {
+        gSPTexture((*gfx)++, 0, 0, 0);
+        if (D_8009DB20) {
+            if (g_combine_mode != 1) {
+                gDPPipeSync((*gfx)++);
+                gCmd((*gfx)++, 0xFC5FDFFF, 0xFFFFFE38);
+                gCmd((*gfx)++, 0xE200001C, 0xC8107858);
+                g_combine_mode = 1;
+            }
+        } else if (g_combine_mode != 2) {
+            gDPPipeSync((*gfx)++);
+            gCmd((*gfx)++, 0xFCFFFFFF, 0xFFFE7838);
+            gCmd((*gfx)++, 0xE200001C, 0xC8112230);
+            g_combine_mode = 2;
+        }
+    }
+}
+
+// Adds a part of a cell to its list.
+void RR_cellPartBuild(GridPart *part, u32 flags, Gfx **gfx) {
+    Mesh *mesh;
+    s32 i;
+    s32 n;
+    u16 *tri;
+    Gfx *end;
+
+    g_texture_loaded = NULL;
+    RR_cellTextureSet((Obj10 *)part, flags | 0x40000000, NULL, gfx);
+    mesh = part->meshes;
+    for (i = part->count; i > 0; i--) {
+        n = mesh->tri_count;
+        tri = (u16 *)((Mesh *)((u8 *)mesh + mesh->vtx_size))->vtx;
+        gSPVertex((*gfx)++, mesh->vtx, mesh->vtx_count, 0);
+        D_800B1A1C += n;
+        if (n & 1) {
+            (*gfx)->w0 = TRI(0x05000000, *tri);
+            n--;
+            tri++;
+            (*gfx)++;
+        }
+        end = *gfx + (n >> 1);
+        while (*gfx != end) {
+            (*gfx)->w0 = TRI(0x06000000, tri[0]);
+            (*gfx)->w1 = TRI(0, tri[1]);
+            tri += 2;
+            (*gfx)++;
+        }
+        mesh = (Mesh *)((u8 *)mesh + mesh->size);
+    }
+}
+
+// Builds the cell's list in gfx, with matrix list of segment 5.
+void RR_cellListBuild(GridCellData *data, Gfx *gfx, s32 list) {
+    s16 slot = list;
+    s32 count;
+    s32 i;
+    ObjRef *ref;
+    ObjRef *refs;
+    GridPart *part;
+
+    g_combine_mode = 0;
+    g_texture_loaded = NULL;
+    if (data->type == CELL_MODEL) {
+        gCmd(gfx++, 0xDA380003, SEG_ADDR(5) + slot * sizeof(Mtx));
+        count = data->part_count;
+        refs = data->parts;
+        for (i = 0; i < count; i++) {
+            ref = &refs[i];
+            part = (GridPart *)((u8 *)ref + ref->offset);
+            ref->ptr = part;
+            if (part->count != 0) {
+                RR_cellPartBuild(part, 0, &gfx);
+            }
+        }
+    }
+    gSPEndDisplayList(gfx++);
+}
+
+// Makes a cell's display list, in the first free place.
+void RR_cellListMake(GridCell *cell) {
+    s32 mtx_count;
+    s16 tex_count;
+    s32 slot = -1;
+    s32 size;
+    s32 i;
+
+    for (i = 0; i < CELL_LISTS; i++) {
+        if (D_800DDD00[i] == NULL) {
+            slot = i;
+            cell->list = slot;
+            break;
+        }
+    }
+    size = RR_cellListMeasure(cell->data, &mtx_count, &tex_count);
+    D_800DDD00[slot] = RR_heapAlloc(2, size);
+    D_800DF088[slot] = (Gfx *)((u8 *)D_800DDD00[slot] + size) - 1;
+    RR_cellListBuild(cell->data, D_800DDD00[slot], slot);
+}
+
+// Writes the cell's matrix for the view being drawn.
+void RR_cellMatrixSet(GridCell *cell) {
+    f32 mf[4][4];
+    GridCellData *data = cell->data;
+    Mtx *mtx = &D_800DDCD8[D_800DEA94][D_800DEA80][cell->list];
+
+    RR_quatToMatrix(&data->rot, &data->pos, mf);
+    mf[2][0] *= 0.5f;
+    mf[2][1] *= 0.5f;
+    mf[2][2] *= 0.5f;
+    mf[2][3] *= 0.5f;
+    RR_mtxF2L(mf, mtx);
+}

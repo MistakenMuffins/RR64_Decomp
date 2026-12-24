@@ -927,7 +927,7 @@ functions = [
     { name = "func_8006A600", vram = 0x8006A600, size = 0x38 },
     { name = "func_8006A638", vram = 0x8006A638, size = 0x9C4 },
     { name = "func_8006AFFC", vram = 0x8006AFFC, size = 0x730 },
-    { name = "__dummy_copy_8006B72C", vram = 0x8006B72C, size = 0x8 }, # exact signature: __dummy
+    { name = "func_8006B72C", vram = 0x8006B72C, size = 0x8 }, # empty function
     { name = "func_8006B740", vram = 0x8006B740, size = 0x2A8 },
     { name = "func_8006B9E8", vram = 0x8006B9E8, size = 0xA0 },
     { name = "func_8006BA88", vram = 0x8006BA88, size = 0x1D4 },
@@ -968,10 +968,10 @@ functions = [
     { name = "func_80071CD8", vram = 0x80071CD8, size = 0x24 },
     { name = "func_80071CFC", vram = 0x80071CFC, size = 0x54 },
     { name = "func_80071D50", vram = 0x80071D50, size = 0x8 },
-    { name = "__dummy_copy_80071D58", vram = 0x80071D58, size = 0x8 }, # exact signature: __dummy
+    { name = "func_80071D58", vram = 0x80071D58, size = 0x8 }, # exact signature: __dummy
     { name = "func_80071D60", vram = 0x80071D60, size = 0x3C },
     { name = "func_80071D9C", vram = 0x80071D9C, size = 0x5C },
-    { name = "__dummy_copy_80071DF8", vram = 0x80071DF8, size = 0x8 }, # exact signature: __dummy
+    { name = "func_80071DF8", vram = 0x80071DF8, size = 0x8 }, # exact signature: __dummy
     { name = "func_80071E00", vram = 0x80071E00, size = 0x194 },
     { name = "func_80071F94", vram = 0x80071F94, size = 0xD4 },
     { name = "func_80072068", vram = 0x80072068, size = 0x168 },
@@ -984,7 +984,7 @@ functions = [
     { name = "func_800726C4", vram = 0x800726C4, size = 0x40 },
     { name = "func_80072704", vram = 0x80072704, size = 0x38 },
     { name = "func_8007273C", vram = 0x8007273C, size = 0x3C },
-    { name = "__dummy_copy_80072778", vram = 0x80072778, size = 0x8 }, # exact signature: __dummy
+    { name = "func_80072778", vram = 0x80072778, size = 0x8 }, # exact signature: __dummy
     { name = "func_80072780", vram = 0x80072780, size = 0x1C },
     { name = "func_800727A0", vram = 0x800727A0, size = 0x54 },
     { name = "func_800727F4", vram = 0x800727F4, size = 0x8 },
@@ -1060,7 +1060,7 @@ functions = [
     { name = "func_80078EF0", vram = 0x80078EF0, size = 0xDC },
     { name = "func_80078FCC", vram = 0x80078FCC, size = 0x164 },
     { name = "func_80079130", vram = 0x80079130, size = 0x58 },
-    { name = "__udiv_w_sdiv_copy_80079188", vram = 0x80079188, size = 0x8 }, # exact signature: __udiv_w_sdiv
+    { name = "func_80079188", vram = 0x80079188, size = 0x8 }, # returns 0; was taken for __udiv_w_sdiv
     { name = "func_80079190", vram = 0x80079190, size = 0x20 },
     { name = "func_800791B0", vram = 0x800791B0, size = 0x68 },
     { name = "func_80079218", vram = 0x80079218, size = 0x18 },

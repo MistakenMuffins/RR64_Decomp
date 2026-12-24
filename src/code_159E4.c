@@ -42,7 +42,7 @@ found:
         o->color[1] = color[1];
         o->color[2] = color[2];
         v = h * 0.5f;
-        v += D_8009F2B0[o->surface].height * 4.0f;
+        v += g_surface_props[o->surface].height * 4.0f;
         o->z = v;
         return 1;
     }

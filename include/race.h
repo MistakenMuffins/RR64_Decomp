@@ -47,6 +47,12 @@ typedef struct TrackPos {
     f32 dist;
 } TrackPos;
 
+// A racer and its score.
+typedef struct ScorePos {
+    Racer *racer;
+    s32 score;
+} ScorePos;
+
 typedef struct RaceState {
     Route *unk0;            // the way through the road network (NULL: none)
     s32 unk4;               // riding direction along the road at the finish (1 or -1)
@@ -65,9 +71,9 @@ typedef struct RaceState {
     s32 unk38;              // racers knocked out
     s32 unk3C;
     s32 unk40;
-    u8 pad44[4];
-    s32 leader;
-    u8 pad4C[4];
+    s32 unk44;              // first racer still in the race, computer riders too (index in D_800D77A0): sets the pace, police cars chase it
+    s32 leader;             // first player still in the race (index in D_800D77A0)
+    f32 unk4C;              // average index in D_800D77A0 of the players still in the race
     f32 unk50;
     f32 unk54;
     u16 unk58;
@@ -76,7 +82,9 @@ typedef struct RaceState {
     u16 unk5E;
     u16 unk60;
     u16 reverse;            // the route is ridden backwards
-    u8 pad64[0xC];
+    s32 unk64;
+    s32 unk68;
+    u8 pad6C[4];
 } RaceState;
 
 typedef char RaceState_size_check[(sizeof(RaceState) == 0x70) ? 1 : -1];
@@ -133,8 +141,8 @@ typedef struct PlayerInfo {
     s32 unk24;              // index in unk54 of the last one stepped up
     s32 unk28;
     s32 unk2C;
-    s32 unk30;
-    u8 pad34[4];
+    s32 unk30;              // times wrecked
+    s32 unk34;              // sum of Racer.unk28 over the races
     s32 money;
     s32 level;
     s32 wins[5];            // per level, 4 bits a race
@@ -151,9 +159,24 @@ extern u32 D_800A6578;         // players
 extern u32 D_800A656C;         // racer count
 extern TrackPos D_800D77A0[];
 extern RaceState D_800D7620;
+extern RacerInfo D_800D7810[];
+extern ScorePos D_800D7730[14];    // the racers by score, best first
 extern Unk800D8510 D_800D8510;
 extern RaceSetup D_800D8520;
 extern PlayerInfo D_800D6A40;
 extern s32 D_800A6690;         // level
+extern s32 D_800A66B4;
+extern s32 D_800A6414;         // things to pick up that may be put up during the race
+extern char D_800A6490[][5];   // " 1st" ... "14th" by place, 13 for the last one
+extern u16 D_800A65C2;         // the scene is already set up for the view
+extern f32 D_800A65F4;         // when the last player finished
+extern f32 D_800A666C;         // text scale of the statistics
+extern s32 D_800A6600;         // countdown to the start: 0, 1, 2, then 3; -1: not begun
+
+void RR_statLinesReset(void);
+void RR_screenReset(void);              // clears the events and the text queue, stops the engines
+void func_8006CB8C(void);               // takes the racers from the pools and sets them up
+void func_8006CF60(void);               // puts them on the grid, starts the countdown
+void func_8006E3D4(void);               // sorts the vehicles by distance
 
 #endif
