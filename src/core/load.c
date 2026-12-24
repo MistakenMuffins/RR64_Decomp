@@ -15,8 +15,8 @@
 #define LOAD_FIRST 0x5          // any of these puts a request before the others; nothing sets 0x4
 
 typedef struct LoadRequest {
-    s32 unused_1;           // always 0, never read
-    u16 unused_2;           // always 1, never read
+    s32 unused_1;           // UNUSED: always 0, never read
+    u16 unused_2;           // UNUSED: always 1, never read
     u16 flags;              // LOAD_ bits
     void *dst;
     u32 rom;
@@ -48,9 +48,9 @@ FontImage *g_font_image_large_3;
 static OSMesg s_load_async_done_buf[8];
 static OSMesgQueue s_load_done_queue;           // loads done that the caller waits for
 static u16 s_load_late_requests[LOAD_REQUEST_COUNT];    // put-off requests
-static s32 s_unused_800B1570;
+static s32 s_unused_800B1570;                   // UNUSED: never read or set
 SkinFile *g_skin_file;
-static s32 s_unused_800B1578;
+static s32 s_unused_800B1578;                   // UNUSED: never read or set
 static OSMesg s_load_done_buf[1];
 static u16 s_load_free_requests[LOAD_REQUEST_COUNT];
 static LoadRequest s_load_requests[LOAD_REQUEST_COUNT];
@@ -81,7 +81,8 @@ extern u8 s_weapon_models_rom;
 extern u8 s_weapon_models_rom_end;
 extern u8 s_spawn_points_rom_end;
 
-// Takes a free request and returns its index.
+// Takes a free request from the end of the list of free ones and returns its index in s_load_requests. Interrupts are
+// off meanwhile, because several threads load. Doesn't check whether there is one left.
 u16 RR_loadRequestAlloc(void) {
     u32 mask = osSetIntMask(1);
     u16 request = s_load_free_requests[--s_load_free_count];
@@ -90,7 +91,7 @@ u16 RR_loadRequestAlloc(void) {
     return request;
 }
 
-// Gives a request back.
+// Puts a request back at the end of the list of free ones, with interrupts off.
 void RR_loadRequestFree(u16 request) {
     u32 mask = osSetIntMask(1);
 
@@ -98,7 +99,12 @@ void RR_loadRequestFree(u16 request) {
     osSetIntMask(mask);
 }
 
-// The loader thread: takes a request, copies its data and tells whoever waits for it.
+// The loader thread: for ever takes a request, copies its data from the cartridge and tells whoever waits for it.
+// Requests that nobody waits for go into a ring of put-off ones first; one is taken from there, the oldest, only when
+// the queue has no urgent request. The data comes in pieces of at most 16 KB. For an urgent one the thread asks again
+// and again whether a piece is there, so threads of a lower priority stand still; else it sleeps until then. At the end
+// it sets *done, sends a message to the queue of the waiting or of the other requests, and gives the request back.
+// UNUSED: arg (never read)
 void RR_loadThread(void *arg) {
     OSIoMesg io;
     OSMesg msg;
@@ -168,7 +174,8 @@ void RR_loadThread(void *arg) {
     }
 }
 
-// Starts the loader.
+// Starts the loader, once at start-up: puts all requests into the list of free ones, empties the ring of put-off ones,
+// makes the message queues and starts the thread, with a higher priority than the game thread.
 void RR_loadInit(void) {
     u16 i;
 
@@ -186,7 +193,9 @@ void RR_loadInit(void) {
     osStartThread(&s_load_thread);
 }
 
-// Copies size bytes from ROM to dst and waits for it.
+// Copies size bytes from the cartridge address rom to dst and waits for it: fills a request, sends its index to the
+// loader thread and sleeps until that says it is done.
+// UNUSED: nothing calls it
 void RR_loadRom(void *dst, s32 size, u32 rom) {
     u16 request = RR_loadRequestAlloc();
 
@@ -202,7 +211,9 @@ void RR_loadRom(void *dst, s32 size, u32 rom) {
     osRecvMesg(&s_load_done_queue, NULL, OS_MESG_BLOCK);
 }
 
-// The same, and sets *done to done_value at the end.
+// RR_loadRom that also sets *done to done_value at the end (done can be NULL). For the pixels and palettes of streamed
+// sprites. In spite of the name it waits as well.
+// UNUSED: unused (never read; sprite.c passes 1 or 4, which look like LoadRequest flags)
 void RR_loadRomNotify(void *dst, s32 size, u32 rom, u16 *done, u16 done_value, s32 unused) {
     u16 request = RR_loadRequestAlloc();
 
@@ -218,7 +229,8 @@ void RR_loadRomNotify(void *dst, s32 size, u32 rom, u16 *done, u16 done_value, s
     osRecvMesg(&s_load_done_queue, NULL, OS_MESG_BLOCK);
 }
 
-// Allocates size bytes (rounded up to 16) from heap, stores the address in *dst, fills them from ROM and waits for it.
+// Loads a file into new memory and waits for it: allocates size bytes, rounded up to a multiple of 16, from heap,
+// stores the address in *dst and has the loader thread fill them from the cartridge address rom.
 void RR_loadAlloc(void *dst, s32 heap, s32 size, u32 rom) {
     u32 padded_size = ((u32)(size + 15) >> 4) << 4;
     u16 request = RR_loadRequestAlloc();
@@ -236,7 +248,8 @@ void RR_loadAlloc(void *dst, s32 heap, s32 size, u32 rom) {
     osRecvMesg(&s_load_done_queue, NULL, OS_MESG_BLOCK);
 }
 
-// The same, but goes on without waiting.
+// RR_loadAlloc without the waiting, for the track's cells while the race goes on: *dst is set at once, but the data is
+// only there when a message comes in g_load_async_done_queue.
 void RR_loadAllocAsync(void *dst, s32 heap, s32 size, u32 rom) {
     u32 padded_size = ((u32)(size + 15) >> 4) << 4;
     u16 request = RR_loadRequestAlloc();
@@ -253,7 +266,9 @@ void RR_loadAllocAsync(void *dst, s32 heap, s32 size, u32 rom) {
     osSendMesg(&s_load_request_queue, (OSMesg)(u32)request, OS_MESG_BLOCK);
 }
 
-// Loads the files that stay in memory all the time.
+// Loads the files that stay in memory all the time, one after the other: routes, animations, decals, fonts,
+// speedometer, weapons, spawn points. Of the skin file only the first 16 bytes, which say how long its list is
+// (RR_skinFileInit).
 void RR_loadStartupFiles(void) {
     RR_loadAlloc(&g_route_list, HEAP_GENERAL, 0x1E00, (u32)&s_routes_rom);
     RR_loadAlloc(&g_rider_anim_file, HEAP_GENERAL, &s_rider_anims_rom_end - &g_rider_anims_rom,

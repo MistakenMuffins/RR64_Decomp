@@ -4,9 +4,12 @@
 #include "physics/body.h"
 #include "world/obj.h"
 
-// Keeps the object on the ground: re-tests the triangle it was on, then the
-// saved previous one, and only then searches its grid cell. Returns 0 (and
-// clears the lookup state) if no ground was found.
+// Puts the object on the ground at its x, y: z in is where it is now, z out the height of the ground there. Called all
+// the time (wheels, bodies, props, vehicles, particles, camera), so it tries the cheap things first: the triangle it
+// was on, if it still is in the same cell, then the one in the prev_ members. Only when both fail does it look up the
+// square's item and test its triangles.
+// Sets the normal, surface and colour to match. Returns 0 if there is no ground (outside the grid, a cell that isn't
+// loaded, a hole): then z is 0 and the normal points up.
 s32 RR_objUpdateGround(Obj *obj) {
     u8 color[4];
     f32 height;
@@ -86,7 +89,8 @@ fail:
     return found;
 }
 
-// Same as RR_objUpdateGround; with reset set, forgets the cached triangles first.
+// Same as RR_objUpdateGround, but with reset set it forgets both remembered triangles first, so that it searches anew.
+// Returns 0 if there is no ground.
 s32 RR_objUpdateGroundReset(Obj *obj, u16 reset) {
     if (reset) {
         obj->tri[0] = NULL;

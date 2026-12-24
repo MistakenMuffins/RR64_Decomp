@@ -25,7 +25,7 @@ s32 g_view_camera = 0;                  // view whose camera is being set up or 
 
 // By basis: VIEW_BASIS_TRACK, NEAR, FAR.
 f32 g_view_far_scales[VIEW_BASIS_COUNT] = {4.0f, 100.0f, 10.0f};                    // the scale it is drawn in
-static f32 s_view_far_scales_inverse[VIEW_BASIS_COUNT] = {0.25f, 0.01f, 0.1f};      // 1 / that; unused
+static f32 s_view_far_scales_inverse[VIEW_BASIS_COUNT] = {0.25f, 0.01f, 0.1f};      // UNUSED: never read: 1 / that
 
 f32 g_view_fov = 70.0f;                 // field of view (degrees)
 static f32 s_view_near = 1.0f;
@@ -34,7 +34,7 @@ static f32 s_view_aspect = 4.0f / 3.0f;
 s32 g_view_mtx_buffer = 0;              // frame buffer the matrices were built for
 static f32 s_view_fov_scales[VIEW_BASIS_COUNT] = {1.0f, 1.0f, 1.0f};       // by basis
 static f32 s_persp_norm_scale = 1.0f;
-static u32 s_mtx_count_max = 0;         // most matrices used in any frame
+static u32 s_mtx_count_max = 0;         // UNUSED: only compared with itself: most matrices used in any frame
 s32 g_view_basis_loaded = -1;           // basis whose matrices are loaded, -1: none
 
 Mtx *g_mtx_pool[2];                     // matrix pool per frame buffer
@@ -57,10 +57,11 @@ static s32 s_view_y;
 static s32 s_view_right;
 static s32 s_view_bottom;
 
-static u16 s_in_look_at;                // 1 during guLookAt; never read
-static u16 s_in_perspective;            // 1 during guPerspective; never read
+static u16 s_in_look_at;                // UNUSED: only written: 1 during guLookAt
+static u16 s_in_perspective;            // UNUSED: only written: 1 during guPerspective
 
-// Splits the screen: layout is a SPLIT_SCREEN_ number. RR_viewSelect has to follow.
+// Splits the screen: works out how many views there are and how large each is. layout is a SPLIT_SCREEN_ number. Does
+// nothing if it is so already. No view is current after that: RR_viewSelect has to follow.
 void RR_viewSetLayout(s32 layout) {
     s32 width;
     s32 height;
@@ -78,8 +79,10 @@ void RR_viewSetLayout(s32 layout) {
     s_view_height = height;
 }
 
-// Makes this view current: its scale, offset and edges (shrunk by border), the viewport and the
-// scissor. With clear, also fills the view's part of the z buffer and the frame buffer.
+// Makes a view current, before it is drawn: works out its row and column, its edges (shrunk by border pixels) and its
+// scale, puts its viewport into the frame's list (in quarter pixels) and sets the scissor, so that nothing is drawn
+// outside it. clear: also fills its part of the depth buffer and, in grey, of the picture; every caller passes 0, as
+// RR_frameBegin has cleared all of it.
 void RR_viewSelect(s32 view, s32 border, u16 clear) {
     Gfx *gfx = g_gfx_head;
     s32 row;
@@ -140,48 +143,60 @@ void RR_viewSelect(s32 view, s32 border, u16 clear) {
     g_gfx_head = gfx;
 }
 
-// Full-screen x to the current view's x; the next one the same for y.
+// Full-screen x to the current view's x: x times the view's part of the width, plus its left edge.
+// UNUSED: nothing calls it.
 f32 RR_viewMapX(f32 x) {
     return x * s_view_scale_x + s_view_x;
 }
 
+// Full-screen y to the current view's y: y times the view's part of the height, plus its top edge.
+// UNUSED: nothing calls it.
 f32 RR_viewMapY(f32 y) {
     return y * s_view_scale_y + s_view_y;
 }
 
-// Where the camera of a view is, what it looks at and which way is up. The next three set one of these.
+// Notes where the camera of a view is, what it looks at and which way is up. RR_viewBasisFromCamera then works with
+// these. The next three set one of them.
 void RR_viewCameraSet(Vec3f *eye, Vec3f *at, Vec3f *up, s32 view) {
     RR_vec3Copy(eye, &s_view_cameras[view].eye);
     RR_vec3Copy(at, &s_view_cameras[view].at);
     RR_vec3Copy(up, &s_view_cameras[view].up);
 }
 
+// Notes only where the camera of a view is.
+// UNUSED: nothing calls it.
 void RR_viewCameraSetEye(Vec3f *eye, s32 view) {
     RR_vec3Copy(eye, &s_view_cameras[view].eye);
 }
 
+// Notes only what the camera of a view looks at.
+// UNUSED: nothing calls it.
 void RR_viewCameraSetAt(Vec3f *at, s32 view) {
     RR_vec3Copy(at, &s_view_cameras[view].at);
 }
 
+// Notes only which way is up for the camera of a view.
+// UNUSED: nothing calls it.
 void RR_viewCameraSetUp(Vec3f *up, s32 view) {
     RR_vec3Copy(up, &s_view_cameras[view].up);
 }
 
-// Chooses the view whose camera is set up and culled against from now on.
+// Chooses the view whose camera is set up and culled against from now on: sets g_view_camera.
 void RR_viewUseCamera(s32 view) {
     g_view_camera = view;
 }
 
-// Stores v (eye, look-at point, up) as a basis of the current view, scaled but for the up vector.
+// Stores v (eye, look-at point, up) as a basis of the current view, the first two times scale; the up vector is only a
+// direction and stays as it is.
 void RR_viewBasisSet(Vec3f *v, s32 basis, f32 scale) {
     RR_vec3Scale(&v[0], &g_view_bases[g_view_current][basis].v[0], scale);
     RR_vec3Scale(&v[1], &g_view_bases[g_view_current][basis].v[1], scale);
     RR_vec3Scale(&v[2], &g_view_bases[g_view_current][basis].v[2], 1.0f);
 }
 
-// Sets up the current view's three bases from the camera of view; the near and far ones are
-// only enabled while they stay within 16384.
+// Sets up the current view's three bases from the camera of view. Models are drawn in different scales, to use the
+// RSP's 16-bit matrices well: the track times 4 from its own origin, near models times 100 and far ones times 10, both
+// from the point looked at. The last two are only enabled while the eye stays within 16384 of it in their scale.
 void RR_viewBasisFromCamera(s32 view) {
     Vec3f minus_at;
     Vec3f eye_from_at;
@@ -205,19 +220,23 @@ void RR_viewBasisFromCamera(s32 view) {
         RR_vec3Length(g_view_bases[g_view_current][VIEW_BASIS_FAR].v) < 16384.0f;
 }
 
-// 1 if the basis can be used: the near and far ones not when the eye is too far from the point looked at.
+// 1 if a basis of the current view can be used: the near and far ones not when the eye is too far from the point looked
+// at.
+// UNUSED: nothing calls it.
 u16 RR_viewBasisEnabled(s32 basis) {
     return g_view_bases[g_view_current][basis].enabled;
 }
 
-// Field of view, in degrees.
+// Sets the field of view from top to bottom, in degrees; ignores 360 and more. Used by the next RR_viewBuildMatrices
+// and RR_cullSetup.
 void RR_viewSetFov(f32 fov) {
     if (fov < 360.0f) {
         g_view_fov = fov;
     }
 }
 
-// Distance from which on things are drawn: less than the far one and at most 1000.
+// Sets the distance from which on things are drawn, in metres. Ignores it unless it is more than 0 and less than the
+// far one, and limits it to 1000.
 void RR_viewSetNear(f32 near) {
     if (0.0f < near && near < s_view_far) {
         s_view_near = near;
@@ -227,27 +246,33 @@ void RR_viewSetNear(f32 near) {
     }
 }
 
-// Distance up to which things are drawn: more than the near one, less than 16384.
+// Sets the distance up to which things are drawn, in metres. Ignores it unless it is more than the near one and less
+// than 16384.
 void RR_viewSetFar(f32 far) {
     if (far < 16384.0f && s_view_near < far) {
         s_view_far = far;
     }
 }
 
-// The far distance in the scale of a basis.
+// Returns the far distance in the scale of a basis: the distance times g_view_far_scales.
 f32 RR_viewGetFarScaled(s32 basis) {
     return s_view_far * g_view_far_scales[basis];
 }
 
+// Sets the aspect ratio (width / height) of the views' pictures.
 void RR_viewSetAspect(f32 aspect) {
     s_view_aspect = aspect;
 }
 
+// Returns the aspect ratio set last.
 f32 RR_viewGetAspect(void) {
     return s_view_aspect;
 }
 
-// Builds the current view's matrices for each basis that can be used.
+// Builds the current view's matrices for each basis that is enabled, once its camera is set: the projection from the
+// field of view, the aspect and the two distances in the basis's scale (the far one at most 32767), and the look-at
+// from its eye, point and up vector. They go to the buffer of this frame, as the RSP may still read the other, and
+// g_view_mtx_buffer says which that is.
 void RR_viewBuildMatrices(void) {
     s32 buf;
     s32 basis;
@@ -279,7 +304,8 @@ void RR_viewBuildMatrices(void) {
     g_view_mtx_buffer = buf;
 }
 
-// Loads the matrices of a basis (this frame's buffer) into the display list.
+// Loads the projection and look-at matrices of a basis into the display list, with the number the RSP needs to keep the
+// perspective precise, before a model of that basis is drawn. Does nothing if they are the ones loaded last.
 void RR_viewLoadMatrices(s32 basis) {
     Gfx *gfx = g_gfx_head;
 
@@ -297,7 +323,8 @@ void RR_viewLoadMatrices(s32 basis) {
     }
 }
 
-// Puts a copy of m in the matrix pool and loads it instead of the current matrix.
+// Puts a copy of m in the frame's matrix pool and adds the command that loads it instead of the current modelview
+// matrix. The copy is needed as the RSP reads it later.
 void RR_mtxLoad(Mtx *m) {
     Gfx *gfx = g_gfx_head;
 
@@ -309,7 +336,9 @@ void RR_mtxLoad(Mtx *m) {
     }
 }
 
-// The same with a matrix built from a quaternion and a position.
+// Builds a matrix from a rotation and a position in the frame's matrix pool and loads it instead of the current
+// modelview matrix.
+// UNUSED: nothing calls it.
 void RR_mtxLoadQuat(Vec4f *q, Vec3f *pos) {
     Gfx *gfx = g_gfx_head;
     f32 mf[4][4];
@@ -325,7 +354,9 @@ void RR_mtxLoadQuat(Vec4f *q, Vec3f *pos) {
     }
 }
 
-// Puts a copy of m in the pool and multiplies the current matrix by it; gSPPopMatrix brings that back.
+// Puts a copy of m in the frame's matrix pool and multiplies the modelview matrix by it; puts the modelview matrix on
+// the stack first, so that gSPPopMatrix brings it back.
+// UNUSED: nothing calls it.
 void RR_mtxMul(Mtx *m) {
     Gfx *gfx = g_gfx_head;
 
@@ -337,7 +368,8 @@ void RR_mtxMul(Mtx *m) {
     }
 }
 
-// Multiplies the current matrix by one built from a quaternion and a position.
+// Builds a matrix from a rotation and a position in the frame's matrix pool and multiplies the modelview matrix by it,
+// for a group of a model. It puts the modelview matrix on the stack first, so that gSPPopMatrix brings it back.
 void RR_mtxMulQuat(Vec4f *q, Vec3f *pos) {
     Gfx *gfx = g_gfx_head;
     f32 mf[4][4];
@@ -353,12 +385,14 @@ void RR_mtxMulQuat(Vec4f *q, Vec3f *pos) {
     }
 }
 
-// Copies m into the matrix pool without loading it.
+// Copies m into the frame's matrix pool without loading it, for the two functions below.
+// UNUSED: nothing calls it.
 void RR_mtxPoolAdd(Mtx *m) {
     _bcopy(m, g_mtx_pool[g_gfx_buffer] + g_mtx_count++, sizeof(Mtx));
 }
 
-// Loads matrix i of the pool.
+// Loads matrix i of the frame's pool instead of the current modelview matrix.
+// UNUSED: nothing calls it.
 void RR_mtxPoolLoad(s32 i) {
     Gfx *gfx = g_gfx_head;
 
@@ -366,7 +400,9 @@ void RR_mtxPoolLoad(s32 i) {
     g_gfx_head = gfx;
 }
 
-// Multiplies by matrix i of the pool.
+// Multiplies the modelview matrix by matrix i of the frame's pool; puts the modelview matrix on the stack first, so
+// that gSPPopMatrix brings it back.
+// UNUSED: nothing calls it.
 void RR_mtxPoolMul(s32 i) {
     Gfx *gfx = g_gfx_head;
 
@@ -374,7 +410,9 @@ void RR_mtxPoolMul(s32 i) {
     g_gfx_head = gfx;
 }
 
-// One full-screen view with camera 0 looking from eye to at. near is unused.
+// Sets up one full-screen view with a camera looking from eye to at, in one call: layout, view, field of view
+// (degrees), far distance, aspect ratio, camera, bases and matrices. The near distance stays as it was.
+// UNUSED: nothing calls it. near (never read).
 void RR_viewInit(Vec3f *eye, Vec3f *at, Vec3f *up, f32 aspect, f32 near, f32 far, f32 fov) {
     RR_viewSetLayout(SPLIT_SCREEN_1_VIEW);
     RR_viewSelect(0, 0, 0);

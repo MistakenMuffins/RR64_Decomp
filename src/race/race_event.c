@@ -31,7 +31,7 @@ static char *s_weapon_hit_words[WEAPON_COUNT] = {
     "Cracked",     // chain
 };
 
-// Turns a racer's messages off, both lines empty.
+// Turns a racer's messages off: both lines invisible (alpha 0) and their places 0. The texts stay but aren't drawn.
 void RR_eventMessageClear(EventMessage *msg) {
     msg->is_on = 0;
     msg->top_x = 0;
@@ -42,7 +42,8 @@ void RR_eventMessageClear(EventMessage *msg) {
     msg->bottom_alpha = 0.0f;
 }
 
-// Turns the messages on, for the upper (0) or lower (1) view.
+// Turns a player's messages on and sets where his two lines go, on a 320 x 240 screen: for the upper (0) or lower (1)
+// view. Other views get no places, as four views show no messages.
 void RR_eventMessageOn(RacerEvents *events, s32 view) {
     EventMessage *msg = &events->msg;
 
@@ -60,7 +61,7 @@ void RR_eventMessageOn(RacerEvents *events, s32 view) {
     }
 }
 
-// Sets all of a racer's event counts to 0 and turns his messages off.
+// Sets all of a racer's event counts to 0 and turns his messages off, before a race.
 void RR_racerEventsClear(RacerEvents *events) {
     s32 i;
 
@@ -70,7 +71,7 @@ void RR_racerEventsClear(RacerEvents *events) {
     RR_eventMessageClear(&events->msg);
 }
 
-// Nobody is to blame.
+// Nobody is to blame any more: clears who hit last, who started the chain, its length and the time left.
 void RR_hitInfoClear(HitInfo *blame) {
     blame->last_hitter = NULL;
     blame->racer = NULL;
@@ -78,7 +79,8 @@ void RR_hitInfoClear(HitInfo *blame) {
     blame->chain = 0;
 }
 
-// Counts the time down for which somebody is to blame.
+// Counts down the time for which somebody is to blame for a hit, by a frame. When it runs out the blame is cleared. A
+// time of 0 doesn't run out, so blame set without a time stays.
 void RR_hitInfoTick(HitInfo *blame) {
     if (blame->time > 0.0f) {
         blame->time -= g_frame_dt;
@@ -91,8 +93,11 @@ void RR_hitInfoTick(HitInfo *blame) {
     }
 }
 
-// Writes the message for an event: name is the other racer's; value is the weapon (WAS_HIT, HIT_BY_COP) or the angle
-// in degrees (ROTATION, ENDO, BARREL_ROLL).
+// Writes the message for an event, if the racer's messages are on: what he did goes to the upper line, what was done
+// to him or how he rode to the lower one, and that line gets its full alpha again. Events without a case have no
+// message.
+// name is the other racer's; value is the weapon (WAS_HIT, HIT_BY_COP) or the angle in degrees (ROTATION, ENDO,
+// BARREL_ROLL), which is rounded to quarter turns. The pedestrian events also show their total.
 void RR_eventMessageSet(RacerEvents *events, s32 event, char *name, s32 value) {
     EventMessage *msg = &events->msg;
 
@@ -244,7 +249,8 @@ void RR_eventMessageSet(RacerEvents *events, s32 event, char *name, s32 value) {
     }
 }
 
-// Raises an event's count to count, if it is lower.
+// Raises an event's count to count and shows its message, if it was lower: for records such as the longest chain of
+// crashes. The message gets no name.
 void RR_racerEventRaise(RacerEvents *events, s32 event, s32 count) {
     if (events->count[event] < count) {
         events->count[event] = count;
@@ -252,7 +258,8 @@ void RR_racerEventRaise(RacerEvents *events, s32 event, s32 count) {
     }
 }
 
-// Counts an event.
+// Counts an event for a racer and shows its message. The counts are used by the statistics, the bonus and some rules.
+// name and value: see RR_eventMessageSet.
 void RR_racerEventAdd(RacerEvents *events, s32 event, char *name, s32 value) {
     events->count[event]++;
     RR_eventMessageSet(events, event, name, value);
@@ -260,8 +267,12 @@ void RR_racerEventAdd(RacerEvents *events, s32 event, char *name, s32 value) {
 
 void RR_scoreCrash(Racer *hitter, Racer *victim);
 
-// A racer has crashed: counts it for whoever is to blame, and for the racer itself. blame.last_hitter hit him last;
-// blame.racer, if there is one, started the chain of crashes.
+// A racer has crashed: counts it for whoever is to blame, scores it (RR_scoreCrash), and counts it for the racer
+// itself. blame.last_hitter hit him last; blame.racer, if there is one, started the chain of crashes.
+// Two different ones: the starter gets the crash (the last hitter, if the racer himself started it) and the chain's
+// length, the last hitter the event for a cop, his own gang or another. Only the last hitter: he gets it all and
+// starts a new chain. Nobody: the racer's own fault. A new chain is noted in the bike's and the rider's blame, so that
+// those they knock over count for it.
 void RR_racerCrashCount(Racer *racer) {
     Bike *bike = racer->bike;
     Rider *rider = racer->rider;
@@ -335,7 +346,8 @@ void RR_racerCrashCount(Racer *racer) {
     }
 }
 
-// Draws the two message lines and lets them fade.
+// Draws a player's two message lines, white on green for the upper and on red for the lower one, and lets them fade in
+// 4 seconds. A line is drawn while its alpha is above a third. Called by the HUD once a frame.
 void RR_eventMessageDraw(EventMessage *msg) {
     if (msg->is_on) {
         if (msg->top_alpha > 84.15f) {
@@ -353,7 +365,10 @@ void RR_eventMessageDraw(EventMessage *msg) {
     }
 }
 
-// hitter has made victim crash: scores it in the game modes that count that.
+// hitter has made victim crash: scores it in the game modes that count that, unless the race is over or it was his own
+// fault.
+// Deathmatch: a point. Cop mode: if the player did it to a perp still in the race, a point, and the perp is busted and
+// out. Tag: a point if the victim is "it"; if the hitter is, he passes it on.
 void RR_scoreCrash(Racer *hitter, Racer *victim) {
     if (g_race.is_over == 0 && hitter != victim) {
         if (g_race_setup.mode == GAME_MODE_DEATHMATCH) {
@@ -378,7 +393,8 @@ void RR_scoreCrash(Racer *hitter, Racer *victim) {
     }
 }
 
-// The same for knocking victim out.
+// hitter has knocked victim out: scores it by the same rules as RR_scoreCrash. A point in deathmatch, a perp busted in
+// cop mode, and in tag a point for getting the one who is "it", or passing it on.
 void RR_scoreKnockout(Racer *hitter, Racer *victim) {
     if (g_race.is_over == 0 && hitter != victim) {
         if (g_race_setup.mode == GAME_MODE_DEATHMATCH) {
@@ -403,7 +419,8 @@ void RR_scoreKnockout(Racer *hitter, Racer *victim) {
     }
 }
 
-// Tag mode: from passes "it" on to to.
+// Tag mode: from passes "it" on to to, if he has it and the race isn't over. Called when from's bike runs into to, who
+// is off his bike.
 void RR_tagPass(Racer *from, Racer *to) {
     if (g_race.is_over == 0 && g_race_setup.mode == GAME_MODE_TAG && from->info->is_it) {
         from->info->is_it = 0;
@@ -411,7 +428,7 @@ void RR_tagPass(Racer *from, Racer *to) {
     }
 }
 
-// A racer has hit a pedestrian: a point in Ped Hunt.
+// A racer has hit or run over a pedestrian: a point in Ped Hunt, nothing in the other modes or once the race is over.
 void RR_scorePedHit(Racer *racer) {
     if (g_race.is_over == 0 && g_race_setup.mode == GAME_MODE_PED_HUNT) {
         racer->info->score++;

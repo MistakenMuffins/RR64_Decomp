@@ -6,11 +6,11 @@
 
 typedef struct Link {
     void *unused_1;         // always NULL, so RR_linkFree never puts one back
-    void *unused_2;         // always NULL, never read
+    void *unused_2;         // UNUSED: always NULL, never read
     Vec4f rot;
     Vec3f pos;              // 0x18
-    s16 unused_3;           // always -1, never read
-    s16 unused_4;           // always 0, never read
+    s16 unused_3;           // UNUSED: always -1, never read
+    s16 unused_4;           // UNUSED: always 0, never read
     struct Link *prev;
     struct Link *next;
 } Link;

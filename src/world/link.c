@@ -9,12 +9,14 @@ typedef struct LinkList {
 } LinkList;
 
 static Link *s_link_pool = NULL;
-static s32 s_link_used = 0;
+static s32 s_link_used = 0;         // UNUSED: the number in use, only counted, never read
 static Link *s_link_free;
 
 u64 g_rsp_yield_data[0x180];
 
-// Allocates the pool (g_link_pool_size links) and chains them all into the free list.
+// Allocates the pool (g_link_pool_size links) and chains all of them into the free list, cleared: at the origin, not
+// turned. Links hold the place of signs and pickups. Called each time a new state empties the pools; the old pool is
+// freed first, which takes back all links that were in use.
 void RR_linkPoolInit(void) {
     s16 i;
     Link *links;
@@ -48,14 +50,16 @@ void RR_linkPoolInit(void) {
     s_link_pool[g_link_pool_size - 1].next = NULL;
 }
 
-// Clears a link and puts it back on the free list.
-// ROM quirk: only if unused_1 is set, which it never is, so links are never given back.
+// Clears a link and puts it at the head of the free list. It never does, see ORIGINAL BUG below.
+// UNUSED: only RR_linkRemove calls it, and nothing calls that.
 void RR_linkFree(Link *link) {
     Link *next;
     f32 zero;
     f32 one;
 
     s_link_used--;
+    // ORIGINAL BUG: unused_1 is NULL in every link, so none is ever given back. No effect, because nothing frees single
+    // links: RR_linkPoolInit takes back all of them. Probably meant: leave links alone that are free already.
     if (link != NULL && link->unused_1 != NULL) {
         zero = 0.0f;
         one = 1.0f;
@@ -77,7 +81,7 @@ void RR_linkFree(Link *link) {
     }
 }
 
-// Takes a link off the free list.
+// Takes the first link off the free list and returns it, for a sign or a pickup (NULL: none left).
 Link *RR_linkAlloc(void) {
     Link *link;
 
@@ -90,7 +94,8 @@ Link *RR_linkAlloc(void) {
     return link;
 }
 
-// Makes a link the list's head, in front of the old head; nothing calls it.
+// Puts a link at the head of a list, in front of the old head, and links the two both ways.
+// UNUSED: nothing calls it.
 void RR_linkPush(LinkList *list, Link *link) {
     Link *head = list->head;
 
@@ -105,7 +110,9 @@ void RR_linkPush(LinkList *list, Link *link) {
     }
 }
 
-// Unlinks the list's head link and frees it; nothing calls it.
+// Unlinks a list's head and frees it; the next one becomes the head. A head that has a link before it is taken out of
+// the middle instead, and the list's head stays as it was.
+// UNUSED: nothing calls it.
 void RR_linkRemove(LinkList *list) {
     Link *link = list->head;
     Link *prev = link->prev;

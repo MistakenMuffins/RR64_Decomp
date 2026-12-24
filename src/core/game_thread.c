@@ -22,7 +22,7 @@
 #include "world/spawn.h"
 #include "world/world.h"
 
-static s32 s_unused_800A4F20 = 0;
+static s32 s_unused_800A4F20 = 0;       // UNUSED: never read or set
 s32 g_split_screen = SPLIT_SCREEN_1_VIEW;
 u16 g_low_memory = 0;
 
@@ -34,7 +34,12 @@ extern u8 s_ui_sprites_rom_end[];
 
 #define LOW_MEMORY (osMemSize <= 0x400000)     // 4 MB: no expansion pak
 
-// The game thread. The heaps are at fixed addresses, one after the other up to the end of the memory.
+// The game thread: sets everything up, then runs the game frame by frame and never returns.
+// 1. Looks whether there is an expansion pak (more than 4 MB) and makes the six heaps, larger with one. They are at
+//    fixed addresses, one after the other up to the end of the memory. With 4 MB the draw distance is shorter as well.
+// 2. The sound, the frame buffers and pools (RR_memLayoutInit), and the video, which stays black for now.
+// 3. Loads the files that always stay in memory, then sets up what needs them: controllers, routes, models, music.
+// UNUSED: arg (never read)
 void RR_gameThreadEntry(void *arg) {
     if (LOW_MEMORY) {
         g_low_memory = 1;

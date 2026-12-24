@@ -27,14 +27,17 @@ enum {
     GFX_FINISHED = 2            // was done before it could stop: its message has to be sent again
 };
 
-static s32 s_retrace_count;
+static s32 s_retrace_count;     // UNUSED: counted, never read
 
 void RR_schedRetraceThread(void *arg);
 void RR_schedAudioThread(void *arg);
 void RR_schedGfxThread(void *arg);
 void RR_schedNotifyClients(Sched *sc);
 
-// Sets up the queues and the video, and starts the three threads. Returns 0.
+// Sets up the scheduler, once at start-up: empties its state, makes the message queues, sets the video mode with a
+// black screen, has the hardware's events (retrace, RSP done, RDP done, reset button) send messages to those queues,
+// and starts the three threads. numGfxMsgs: how many graphics tasks can wait (at most 16). Returns 0.
+// UNUSED: unused (never read; main.c passes 2)
 s32 RR_schedInit(Sched *sc, s32 unused, u16 numGfxMsgs) {
     sc->curGfx = NULL;
     sc->curAudio = NULL;
@@ -66,7 +69,9 @@ s32 RR_schedInit(Sched *sc, s32 unused, u16 numGfxMsgs) {
     return 0;
 }
 
-// Waits for retraces and wakes the clients; on pre-NMI blanks the screen and shuts down.
+// The thread that waits for retraces (60 a second on NTSC) and tells the clients of each. The first message is passed
+// over. When the reset button is pressed: blanks the screen, stops the music and the rumble motors, and waits in an
+// endless loop for the reset, which comes about half a second later.
 void RR_schedRetraceThread(void *arg) {
     OSMesg msg = 0;
     Sched *sc = arg;
@@ -91,7 +96,8 @@ void RR_schedRetraceThread(void *arg) {
     }
 }
 
-// Sends every client a message. It is sc itself, whose first member is retraceMsg.
+// Sends every client in the list a message, without waiting if its queue is full. The message is sc itself, whose first
+// member is retraceMsg, so that the receiver can read the type.
 void RR_schedNotifyClients(Sched *sc) {
     SchedClient *client;
 
@@ -100,7 +106,8 @@ void RR_schedNotifyClients(Sched *sc) {
     }
 }
 
-// From now on mq gets a message each retrace. client is linked in, so it must stay in memory.
+// From now on mq gets a message at each retrace. Puts client, which has to stay in memory, at the front of the list of
+// clients, with interrupts off.
 void RR_schedAddClient(Sched *sc, SchedClient *client, OSMesgQueue *mq) {
     u32 mask = osSetIntMask(1);
 
@@ -110,7 +117,8 @@ void RR_schedAddClient(Sched *sc, SchedClient *client, OSMesgQueue *mq) {
     osSetIntMask(mask);
 }
 
-// No more messages for client.
+// No more messages for client: looks for it in the list and takes it out, with interrupts off. Does nothing if it isn't
+// there.
 void RR_schedRemoveClient(Sched *sc, SchedClient *client) {
     SchedClient *cur = sc->clients;
     SchedClient *prev = NULL;
@@ -131,15 +139,21 @@ void RR_schedRemoveClient(Sched *sc, SchedClient *client) {
     osSetIntMask(mask);
 }
 
+// The queue to send audio tasks (SchedTask) to.
 OSMesgQueue *RR_schedGetAudioQ(Sched *sc) {
     return &sc->audioQ;
 }
 
+// The queue to send graphics tasks (SchedTask) to.
 OSMesgQueue *RR_schedGetGfxQ(Sched *sc) {
     return &sc->gfxQ;
 }
 
-// Runs the audio tasks. They go first: a graphics task that is running has to stop and goes on afterwards.
+// The thread that runs the audio tasks on the RSP, one at a time. They go first, or the sound would stutter: if a
+// graphics task is running it is asked to stop. Then it runs the audio task, waits for its end and sends the task's
+// message. After that it lets a graphics task go on that was waiting to start (audioDoneQ), and continues the stopped
+// one; if that had been done before it could stop, it sends the "RSP done" message again that it took from the graphics
+// thread.
 void RR_schedAudioThread(void *arg) {
     Sched *sc = arg;
     SchedTask *task;
@@ -176,8 +190,10 @@ void RR_schedAudioThread(void *arg) {
     }
 }
 
-// Runs the graphics tasks: waits for a running audio task, then for the RSP, the RDP and the next retrace as the flags
-// say.
+// The thread that runs the graphics tasks, one at a time. Waits for an audio task that is running, starts the task and
+// waits until the RSP is done. As the task's flags say it then also waits for the RDP, shows the new picture (and ends
+// the black screen after the first one) and waits for the next retrace, so that the old frame buffer is free. The
+// task's message is sent after the step that the flags name.
 void RR_schedGfxThread(void *arg) {
     Sched *sc = arg;
     SchedClient client;

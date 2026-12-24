@@ -13,7 +13,11 @@
 u16 g_pause_resume = 0;
 s32 g_pause_player = 0;
 
-// Looks for a player pressing Start, or runs the pause menu. Returns whether the race is paused.
+// Pauses the race and lets it go on; called every frame of a race and its countdown. Returns whether the menu is up.
+// Not paused: looks for a player pressing Start, who then has the menu to himself (g_pause_player); effects and rumble
+// stop. The racer's number serves as the controller's, which is the same for players. Paused: reads the buttons and
+// runs RR_pauseMenuRender, which draws the menu and sets g_pause_resume, or g_pause_quit to leave the race by the
+// state's alt link. g_state_back_request then says that quitting is under way.
 u16 RR_pauseUpdate(void) {
     s32 i;
     Racer *racers = g_racers;
@@ -55,11 +59,12 @@ u16 RR_pauseUpdate(void) {
     return g_menu_up;
 }
 
-// Starts loading a single race; nothing calls it.
+// Starts loading a single race, by asking for its loading state.
+// UNUSED: nothing calls it.
 void RR_raceLoadRequest(void) {
     RR_stateRequest(GAME_STATE_SINGLE_LOAD);
 }
 
-// Empty hook of GAME_STATE_RACE_SETUP.
+// Does nothing: the state table needs a post hook for GAME_STATE_RACE_SETUP.
 void RR_raceSetupPost(void) {
 }

@@ -10,7 +10,7 @@
 
 u32 g_gfx_list_size;
 u32 g_link_pool_size;
-static u32 s_unused_800BC9A8;   // set to 0 for the low resolution, never read
+static u32 s_unused_800BC9A8;   // UNUSED: set to 0 for the low resolution, never read
 u32 g_decal_pool_size;
 static u32 s_mtx_pool_size;     // matrices for a frame
 u32 g_inst_pool_size;
@@ -21,8 +21,11 @@ u32 g_screen_width_max;
 u32 g_traffic_pool_size;
 u32 g_screen_height_max;
 
-// Screen size, pool sizes, framebuffers and work buffers; hires: 640 wide, buffers at fixed
-// addresses in the expansion pak.
+// Shares out the general heap, once at start-up: sets the largest screen size and how many bikes, props, instances and
+// so on there can be, then allocates the two frame buffers, the depth buffer, the RSP's work memory, and for each of
+// the two frames a display list and matrices. The pools themselves come last (RR_poolsAlloc).
+// hires (8 MB): up to 640 x 240, larger pools, the screen buffers at fixed addresses. Else up to 320 x 240, smaller
+// pools, everything one after the other.
 void RR_memLayoutInit(u16 hires) {
     if (hires) {
         g_screen_height_max = 240;

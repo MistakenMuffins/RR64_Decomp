@@ -1,6 +1,6 @@
 // 2D, 3D and 4D vectors, angles and triangles (0x80012870 - 0x8001447C). The original file may start earlier.
-// Functions without a comment do what their name says, one axis at a time: out is the result. Sq: squared, without
-// the root. Lerp: a at t = 0, b at t = 1. Angles are in radians.
+// out is the result; it can be one of the inputs unless a comment says otherwise. Sq: squared, without the slow root.
+// Angles are in radians; a turn is positive from x to y, from y to z and from z to x.
 
 #include "common.h"
 #include "ultra.h"
@@ -11,11 +11,12 @@
 // rounds one bit higher and doesn't match).
 #define ONE_OVER_127 0.007874015f
 
+// a . b = a.x b.x + a.y b.y: 0 at a right angle, negative if they point away from each other.
 f32 RR_vec2Dot(Vec2f *a, Vec2f *b) {
     return a->x * b->x + a->y * b->y;
 }
 
-// Scales v to length 1 in place. Returns its old length.
+// Scales v to length 1 in place, by dividing it by its length; (0, 0) stays as it is. Returns the old length.
 f32 RR_vec2Normalize(Vec2f *v) {
     f32 len = sqrtf(v->x * v->x + v->y * v->y);
 
@@ -27,49 +28,57 @@ f32 RR_vec2Normalize(Vec2f *v) {
     return len;
 }
 
+// The length of v: the root of x^2 + y^2.
 f32 RR_vec2Length(Vec2f *v) {
     return sqrtf(v->x * v->x + v->y * v->y);
 }
 
+// The distance between the points a and b.
 f32 RR_vec2Distance(Vec2f *a, Vec2f *b) {
     f32 dx = a->x - b->x;
     f32 dy = a->y - b->y;
     return sqrtf(dx * dx + dy * dy);
 }
 
+// The distance between a and b squared: enough for comparing distances.
 f32 RR_vec2DistanceSq(Vec2f *a, Vec2f *b) {
     f32 dx = a->x - b->x;
     f32 dy = a->y - b->y;
     return dx * dx + dy * dy;
 }
 
+// out = a + b, axis by axis.
 void RR_vec2Add(Vec2f *a, Vec2f *b, Vec2f *out) {
     out->x = a->x + b->x;
     out->y = a->y + b->y;
 }
 
+// out = a - b, axis by axis: the way from b to a.
 void RR_vec2Sub(Vec2f *a, Vec2f *b, Vec2f *out) {
     out->x = a->x - b->x;
     out->y = a->y - b->y;
 }
 
+// dst = src.
 void RR_vec2Copy(Vec2f *src, Vec2f *dst) {
     dst->x = src->x;
     dst->y = src->y;
 }
 
-// The x and y of a 3D vector.
+// dst = the x and y of the 3D vector src.
 void RR_vec3ToVec2(Vec3f *src, Vec2f *dst) {
     dst->x = src->x;
     dst->y = src->y;
 }
 
-// Same code as RR_vec2Copy. Sets the x and y of a 3D vector, passed as a Vec2f.
+// Sets the x and y of a 3D vector, which is passed as a Vec2f; its z stays. Same code as RR_vec2Copy.
 void RR_vec3SetXy(Vec2f *src, Vec2f *dst) {
     dst->x = src->x;
     dst->y = src->y;
 }
 
+// out = a x b, the vector at right angles to both, as long as the area between them. Worked out in tmp first, so out
+// can be a or b.
 void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out) {
     Vec3f tmp;
 
@@ -79,11 +88,12 @@ void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out) {
     RR_vec3Copy(&tmp, out);
 }
 
+// a . b = a.x b.x + a.y b.y + a.z b.z: 0 at a right angle, negative if they point away from each other.
 f32 RR_vec3Dot(Vec3f *a, Vec3f *b) {
     return a->x * b->x + a->y * b->y + a->z * b->z;
 }
 
-// Scales v to length 1 in place. Returns its old length.
+// Scales v to length 1 in place, by dividing it by its length; (0, 0, 0) stays as it is. Returns the old length.
 f32 RR_vec3Normalize(Vec3f *v) {
     f32 len = sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
 
@@ -96,14 +106,17 @@ f32 RR_vec3Normalize(Vec3f *v) {
     return len;
 }
 
+// The length of v: the root of x^2 + y^2 + z^2.
 f32 RR_vec3Length(Vec3f *v) {
     return sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
 }
 
+// The length of v squared, without the root.
 f32 RR_vec3LengthSq(Vec3f *v) {
     return v->x * v->x + v->y * v->y + v->z * v->z;
 }
 
+// The distance between the points a and b.
 f32 RR_vec3Distance(Vec3f *a, Vec3f *b) {
     f32 dx = a->x - b->x;
     f32 dy = a->y - b->y;
@@ -111,6 +124,7 @@ f32 RR_vec3Distance(Vec3f *a, Vec3f *b) {
     return sqrtf(dx * dx + dy * dy + dz * dz);
 }
 
+// The distance between a and b squared: enough for comparing distances.
 f32 RR_vec3DistanceSq(Vec3f *a, Vec3f *b) {
     f32 dx = a->x - b->x;
     f32 dy = a->y - b->y;
@@ -118,91 +132,108 @@ f32 RR_vec3DistanceSq(Vec3f *a, Vec3f *b) {
     return dx * dx + dy * dy + dz * dz;
 }
 
+// out = a + b, axis by axis.
 void RR_vec3Add(Vec3f *a, Vec3f *b, Vec3f *out) {
     out->x = a->x + b->x;
     out->y = a->y + b->y;
     out->z = a->z + b->z;
 }
 
+// out = a - b, axis by axis: the way from b to a.
 void RR_vec3Sub(Vec3f *a, Vec3f *b, Vec3f *out) {
     out->x = a->x - b->x;
     out->y = a->y - b->y;
     out->z = a->z - b->z;
 }
 
+// out = -v: the opposite direction.
 void RR_vec3Negate(Vec3f *v, Vec3f *out) {
     out->x = -v->x;
     out->y = -v->y;
     out->z = -v->z;
 }
 
+// dst = src.
 void RR_vec3Copy(Vec3f *src, Vec3f *dst) {
     dst->x = src->x;
     dst->y = src->y;
     dst->z = src->z;
 }
 
-// Packed vector (each axis -127..127) to floats in -1..1.
+// Turns a packed vector (each axis -127 to 127) into floats from -1 to 1.
 void RR_vec3sToVec3f(Vec3s *in, Vec3f *out) {
     out->x = in->x * ONE_OVER_127;
     out->y = in->y * ONE_OVER_127;
     out->z = in->z * ONE_OVER_127;
 }
 
-// Same code as RR_vec3Copy.
+// Sets the x, y and z of a 4D vector, which is passed as a Vec3f; its w stays. Same code as RR_vec3Copy.
 void RR_vec3ToVec4(Vec3f *src, Vec3f *dst) {
     dst->x = src->x;
     dst->y = src->y;
     dst->z = src->z;
 }
 
+// out = s * v, axis by axis.
 void RR_vec3Scale(Vec3f *v, Vec3f *out, f32 s) {
     out->x = s * v->x;
     out->y = s * v->y;
     out->z = s * v->z;
 }
 
+// out = v with x and y times s.
+// UNUSED: nothing calls it
 void RR_vec3ScaleXy(Vec3f *v, Vec3f *out, f32 s) {
     out->x = s * v->x;
     out->y = s * v->y;
     out->z = v->z;
 }
 
+// out = v with x times s.
+// UNUSED: nothing calls it
 void RR_vec3ScaleX(Vec3f *v, Vec3f *out, f32 s) {
     out->x = s * v->x;
     out->y = v->y;
     out->z = v->z;
 }
 
+// out = v with y times s.
+// UNUSED: nothing calls it
 void RR_vec3ScaleY(Vec3f *v, Vec3f *out, f32 s) {
     out->x = v->x;
     out->y = s * v->y;
     out->z = v->z;
 }
 
+// out = v with z times s.
+// UNUSED: nothing calls it
 void RR_vec3ScaleZ(Vec3f *v, Vec3f *out, f32 s) {
     out->x = v->x;
     out->y = v->y;
     out->z = s * v->z;
 }
 
+// v = (0, 0, 0).
 void RR_vec3Zero(Vec3f *v) {
     v->x = v->y = v->z = 0.0f;
 }
 
-// The direction up, 0, 0, 1.
+// v = (0, 0, 1), the direction up.
+// UNUSED: nothing calls it
 void RR_vec3SetUp(Vec3f *v) {
     v->x = v->y = 0.0f;
     v->z = 1.0f;
 }
 
-// out = v.x * a + v.y * b + v.z * c, one axis at a time.
+// out = v.x a + v.y b + v.z c. With an object's axes as a, b and c it turns v from the object's directions into the
+// world's. out must not be one of the inputs: it is written while they are still read.
 void RR_vec3Transform(Vec3f *v, Vec3f *a, Vec3f *b, Vec3f *c, Vec3f *out) {
     out->x = v->x * a->x + v->y * b->x + v->z * c->x;
     out->y = v->x * a->y + v->y * b->y + v->z * c->y;
     out->z = v->x * a->z + v->y * b->z + v->z * c->z;
 }
 
+// out = v turned by angle about the x axis, y towards z, with the sine and cosine. x stays.
 void RR_vec3RotateX(Vec3f *v, Vec3f *out, f32 angle) {
     f32 c = __cosf(angle);
     f32 s = __sinf(angle);
@@ -214,6 +245,7 @@ void RR_vec3RotateX(Vec3f *v, Vec3f *out, f32 angle) {
     out->z = tmp.z * c + tmp.y * s;
 }
 
+// out = v turned by angle about the y axis, z towards x, with the sine and cosine. y stays.
 void RR_vec3RotateY(Vec3f *v, Vec3f *out, f32 angle) {
     f32 c = __cosf(angle);
     f32 s = __sinf(angle);
@@ -225,6 +257,7 @@ void RR_vec3RotateY(Vec3f *v, Vec3f *out, f32 angle) {
     out->z = tmp.z * c - tmp.x * s;
 }
 
+// out = v turned by angle about the z axis (up), x towards y, with the sine and cosine. z stays.
 void RR_vec3RotateZ(Vec3f *v, Vec3f *out, f32 angle) {
     f32 c = __cosf(angle);
     f32 s = __sinf(angle);
@@ -236,7 +269,8 @@ void RR_vec3RotateZ(Vec3f *v, Vec3f *out, f32 angle) {
     out->y = tmp.y * c + tmp.x * s;
 }
 
-// Rotates v by angle around axis: turn the axis onto Z, rotate, turn back.
+// out = v turned by angle about any axis, which can have any length. Turns everything about y and x so that the axis
+// lies on z, turns by angle about z, and undoes the first two turns.
 void RR_vec3RotateAxis(Vec3f *v, Vec3f *out, Vec3f *axis, f32 angle) {
     Vec3f turned;
     Vec3f turned_2;
@@ -251,13 +285,14 @@ void RR_vec3RotateAxis(Vec3f *v, Vec3f *out, Vec3f *axis, f32 angle) {
     RR_vec3RotateY(&turned_2, out, yaw);
 }
 
+// out = the point between a (t = 0) and b (t = 1): (1 - t) a + t b.
 void RR_vec3Lerp(Vec3f *a, Vec3f *b, Vec3f *out, f32 t) {
     out->x = (1.0f - t) * a->x + t * b->x;
     out->y = (1.0f - t) * a->y + t * b->y;
     out->z = (1.0f - t) * a->z + t * b->z;
 }
 
-// Lerp between two packed vectors (-127..127), result as floats in -1..1.
+// RR_vec3Lerp between two packed vectors (each axis -127 to 127); the result is in floats from -1 to 1.
 void RR_vec3sLerp(Vec3s *a, Vec3s *b, Vec3f *out, f32 t) {
     f32 a_weight = (1.0f - t) * ONE_OVER_127;
     f32 b_weight = t * ONE_OVER_127;
@@ -267,7 +302,8 @@ void RR_vec3sLerp(Vec3s *a, Vec3s *b, Vec3f *out, f32 t) {
     out->z = a_weight * a->z + b_weight * b->z;
 }
 
-// Same code as RR_vec3Normalize.
+// Scales v to length 1 in place and returns the old length. Same code as RR_vec3Normalize.
+// UNUSED: nothing calls it
 f32 RR_vec3Normalize2(Vec3f *v) {
     f32 len = sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
 
@@ -280,28 +316,32 @@ f32 RR_vec3Normalize2(Vec3f *v) {
     return len;
 }
 
-// Same code as RR_vec3Length.
+// The length of v. Same code as RR_vec3Length.
+// UNUSED: nothing calls it
 f32 RR_vec3Length2(Vec3f *v) {
     return sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
 }
 
-// The quaternion that turns nothing.
+// q = (0, 0, 0, 1), the quaternion that turns nothing.
+// UNUSED: nothing calls it
 void RR_vec4Identity(Vec4f *q) {
     q->x = q->y = q->z = 0.0f;
     q->w = 1.0f;
 }
 
+// q = (0, 0, 0, 0).
 void RR_vec4Zero(Vec4f *q) {
     q->x = q->y = q->z = q->w = 0.0f;
 }
 
-// Same code as RR_vec3Copy.
+// dst = the x, y and z of a 4D vector, which is passed as a Vec3f. Same code as RR_vec3Copy.
 void RR_vec4ToVec3(Vec3f *src, Vec3f *dst) {
     dst->x = src->x;
     dst->y = src->y;
     dst->z = src->z;
 }
 
+// dst = src.
 void RR_vec4Copy(Vec4f *src, Vec4f *dst) {
     dst->x = src->x;
     dst->y = src->y;
@@ -309,7 +349,7 @@ void RR_vec4Copy(Vec4f *src, Vec4f *dst) {
     dst->w = src->w;
 }
 
-// Packed 4-vector (each -127..127) to floats in -1..1.
+// Turns a packed 4D vector (each member -127 to 127), an animation key's rotation, into floats from -1 to 1.
 void RR_vec4cToVec4f(Vec4c *in, Vec4f *out) {
     out->x = in->x * ONE_OVER_127;
     out->y = in->y * ONE_OVER_127;
@@ -317,6 +357,7 @@ void RR_vec4cToVec4f(Vec4c *in, Vec4f *out) {
     out->w = in->w * ONE_OVER_127;
 }
 
+// out = a + b, member by member.
 void RR_vec4Add(Vec4f *a, Vec4f *b, Vec4f *out) {
     out->x = a->x + b->x;
     out->y = a->y + b->y;
@@ -324,6 +365,8 @@ void RR_vec4Add(Vec4f *a, Vec4f *b, Vec4f *out) {
     out->w = a->w + b->w;
 }
 
+// out = a - b, member by member.
+// UNUSED: nothing calls it
 void RR_vec4Sub(Vec4f *a, Vec4f *b, Vec4f *out) {
     out->x = a->x - b->x;
     out->y = a->y - b->y;
@@ -331,6 +374,8 @@ void RR_vec4Sub(Vec4f *a, Vec4f *b, Vec4f *out) {
     out->w = a->w - b->w;
 }
 
+// out = s * v, member by member.
+// UNUSED: nothing calls it
 void RR_vec4Scale(Vec4f *v, Vec4f *out, f32 s) {
     out->x = s * v->x;
     out->y = s * v->y;
@@ -338,7 +383,8 @@ void RR_vec4Scale(Vec4f *v, Vec4f *out, f32 s) {
     out->w = s * v->w;
 }
 
-// Wraps an angle in radians into -PI..PI.
+// The same angle within -PI to PI. Takes off the whole half turns, and one more if their number was odd, so that whole
+// turns are taken off in the end.
 f32 RR_angleWrap(f32 angle) {
     s32 half_turns;
 
@@ -358,16 +404,18 @@ f32 RR_angleWrap(f32 angle) {
     return angle;
 }
 
-// Signed difference a - b, wrapped into -PI..PI.
+// How far to turn from b to a, the short way round: a - b, wrapped to -PI to PI.
 f32 RR_angleDiff(f32 a, f32 b) {
     return RR_angleWrap(a - b);
 }
 
-// Blend across a triangle: b + u * (a - b) + v * (c - b).
+// A value at a place in a triangle, blended from the values a, b and c at its corners: b + u (a - b) + v (c - b). u and
+// v say how far the place is from b's corner towards a's and c's.
 f32 RR_barycentric(f32 a, f32 b, f32 c, f32 u, f32 v) {
     return b + u * (a - b) + v * (c - b);
 }
 
+// out = v turned by angle, x towards y, with the sine and cosine.
 void RR_vec2Rotate(Vec2f *v, Vec2f *out, f32 angle) {
     f32 s = __sinf(angle);
     f32 c = __cosf(angle);
@@ -378,7 +426,8 @@ void RR_vec2Rotate(Vec2f *v, Vec2f *out, f32 angle) {
     out->y = tmp.y * c + tmp.x * s;
 }
 
-// Distance from p to the line segment a-b.
+// Distance from p to the line from a to b. t is how far along the line the point nearest to p lies: before a the
+// distance to a counts, past b that to b, else the one straight to the line. a and b must not be the same point.
 f32 RR_vec2SegmentDistance(Vec2f *a, Vec2f *b, Vec2f *p) {
     Vec2f ab;
     Vec2f ap;
@@ -401,45 +450,52 @@ f32 RR_vec2SegmentDistance(Vec2f *a, Vec2f *b, Vec2f *p) {
     return sqrtf(dx * dx + dy * dy);
 }
 
-// Same code as RR_vec3Dot.
+// a . b. Same code as RR_vec3Dot.
+// UNUSED: nothing calls it
 f32 RR_vec3Dot2(Vec3f *a, Vec3f *b) {
     return a->x * b->x + a->y * b->y + a->z * b->z;
 }
 
-// 1 if all four are the same.
+// 1 if all four members of a and b are the same, else 0.
+// UNUSED: nothing calls it
 s32 RR_vec4Equal(Vec4f *a, Vec4f *b) {
     return a->x == b->x && a->y == b->y && a->z == b->z && a->w == b->w;
 }
 
-// Whole numbers to floats, not scaled.
+// out = in, whole numbers to floats, not scaled.
+// UNUSED: nothing calls it
 void RR_vec3sToVec3fRaw(Vec3s *in, Vec3f *out) {
     out->x = in->x;
     out->y = in->y;
     out->z = in->z;
 }
 
-// Same code as RR_vec3sToVec3fRaw.
+// Same code as RR_vec3sToVec3fRaw: whole numbers to floats.
+// UNUSED: nothing calls it
 void RR_vec3sToVec3fRaw2(Vec3s *in, Vec3f *out) {
     out->x = in->x;
     out->y = in->y;
     out->z = in->z;
 }
 
-// Floats to whole numbers, cut off.
+// out = in, floats to whole numbers; the fraction is cut off.
+// UNUSED: nothing calls it
 void RR_vec3fToVec3s(Vec3f *in, Vec3s *out) {
     out->x = in->x;
     out->y = in->y;
     out->z = in->z;
 }
 
-// Same code as RR_vec3fToVec3s.
+// Same code as RR_vec3fToVec3s: floats to whole numbers.
+// UNUSED: nothing calls it
 void RR_vec3fToVec3s2(Vec3f *in, Vec3s *out) {
     out->x = in->x;
     out->y = in->y;
     out->z = in->z;
 }
 
-// Copies a vertex's position and colour (not its flag or texture coords).
+// Copies a vertex's position and colour (or normal), but not its texture coordinates.
+// UNUSED: nothing calls it
 void RR_vtxCopyPosColor(Vtx *src, Vtx *dst) {
     dst->ob[0] = src->ob[0];
     dst->ob[1] = src->ob[1];
@@ -450,7 +506,9 @@ void RR_vtxCopyPosColor(Vtx *src, Vtx *dst) {
     dst->cn[3] = src->cn[3];
 }
 
-// Distance from p to the infinite line through a and b.
+// Distance from p to the endless line through a and b, by Pythagoras: the way from a to p squared, minus its part along
+// the line squared.
+// UNUSED: nothing calls it
 f32 RR_vec3LineDistance(Vec3f *a, Vec3f *b, Vec3f *p) {
     Vec3f ab;
     Vec3f ap;
@@ -469,7 +527,9 @@ f32 RR_vec3LineDistance(Vec3f *a, Vec3f *b, Vec3f *p) {
     return sqrtf(dist_sq);
 }
 
-// Distance from p to the line segment a-b.
+// Distance from p to the line from a to b. Before a it is the distance to a, past b that to b; between them it comes
+// from Pythagoras: the way from a to p squared, minus its part along the line squared. a and b must not be the same
+// point.
 f32 RR_vec3SegmentDistance(Vec3f *a, Vec3f *b, Vec3f *p) {
     Vec3f ab;
     Vec3f ap;
@@ -496,7 +556,9 @@ f32 RR_vec3SegmentDistance(Vec3f *a, Vec3f *b, Vec3f *p) {
     return sqrtf(dist_sq);
 }
 
-// 1 if (x, y) is inside triangle a-b-c (edge-crossing test).
+// 1 if (x, y) is inside the triangle a, b, c, else 0. Goes from the point towards +x and counts the sides that it
+// crosses: an odd number means inside.
+// UNUSED: nothing calls it
 s32 RR_vec2InTriangle(Vec2f *a, Vec2f *b, Vec2f *c, f32 x, f32 y) {
     s32 inside = 0;
 
@@ -518,8 +580,10 @@ s32 RR_vec2InTriangle(Vec2f *a, Vec2f *b, Vec2f *c, f32 x, f32 y) {
     return inside;
 }
 
-// Weights (u, v) of point (x, y) along edges o-p and o-q of a triangle with
-// whole-number corners. Returns 1 and the weights if the point is inside.
+// Finds where (x, y) lies in a triangle seen from above, with corners in whole numbers: *u and *v are how far it is
+// from o towards p and towards q (each 0 - 1), from cross products. Returns 1 if it is inside; else 0, and *u and *v
+// are no use. Only for corners that go round one way (p to q about o from +x towards +y); for the other way always 0.
+// UNUSED: nothing calls it
 s32 RR_vec3sTriangleUv(Vec3s *p, Vec3s *o, Vec3s *q, f32 x, f32 y, f32 *u, f32 *v) {
     f32 px = p->x - o->x;
     f32 qx = q->x - o->x;
@@ -547,8 +611,10 @@ s32 RR_vec3sTriangleUv(Vec3s *p, Vec3s *o, Vec3s *q, f32 x, f32 y, f32 *u, f32 *
     return inside;
 }
 
-// Height and lit colour at (x, y) on triangle p-o-q. Returns 1 if the point
-// is inside the triangle.
+// Height and light of the ground at (x, y), if that is in the triangle p, o, q of the track (seen from above). Finds u
+// and v as RR_vec3sTriangleUv does, with the same rule for the corners, then blends the corners' z into *height and
+// their colours into color (red, green, blue), which is made brighter. Returns 1 if inside; else 0, and nothing is
+// stored.
 s32 RR_vtxTriangleSample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *color) {
     f32 px = p->ob[0] - o->ob[0];
     f32 qx = q->ob[0] - o->ob[0];
@@ -587,7 +653,8 @@ s32 RR_vtxTriangleSample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *
     return 0;
 }
 
-// 1 if pt is inside triangle p-o-q.
+// 1 if pt is inside the triangle p, o, q, else 0. Finds how far pt is from o towards p (u) and towards q (v) from cross
+// products: inside, both are at least 0 and together at most 1. The corners can go round either way.
 s32 RR_vec2InTriangleUv(Vec2f *p, Vec2f *o, Vec2f *q, Vec2f *pt) {
     f32 px;
     f32 py;
@@ -615,7 +682,9 @@ s32 RR_vec2InTriangleUv(Vec2f *p, Vec2f *o, Vec2f *q, Vec2f *pt) {
     return 0;
 }
 
-// Distance of v from a plane (normal x, y, z and offset w); 0 within 1 of it.
+// Distance of point from a plane (normal x, y, z of length 1, offset w): negative behind it, 0 if it is less than 1
+// away.
+// UNUSED: nothing calls it
 f32 RR_planeDistance(Vec4f *plane, Vec3f *point) {
     f32 dist = plane->x * point->x + plane->y * point->y + plane->z * point->z + plane->w;
 
@@ -625,7 +694,8 @@ f32 RR_planeDistance(Vec4f *plane, Vec3f *point) {
     return dist;
 }
 
-// The same code again.
+// Same code as RR_planeDistance.
+// UNUSED: nothing calls it
 f32 RR_planeDistance2(Vec4f *plane, Vec3f *point) {
     f32 dist = plane->x * point->x + plane->y * point->y + plane->z * point->z + plane->w;
 
@@ -635,7 +705,8 @@ f32 RR_planeDistance2(Vec4f *plane, Vec3f *point) {
     return dist;
 }
 
-// The same for a point in whole numbers.
+// RR_planeDistance for a point in whole numbers.
+// UNUSED: nothing calls it
 f32 RR_planeDistanceVec3s(Vec4f *plane, Vec3s *point) {
     f32 dist = plane->x * point->x + plane->y * point->y + plane->z * point->z + plane->w;
 
@@ -645,7 +716,8 @@ f32 RR_planeDistanceVec3s(Vec4f *plane, Vec3s *point) {
     return dist;
 }
 
-// 1 if v is in front of the plane, or less than 1 behind it.
+// 1 if point is in front of the plane, or less than 1 behind it; else 0.
+// UNUSED: nothing calls it
 s32 RR_planeInFrontVec3s(Vec4f *plane, Vec3s *point) {
     f32 dist = plane->x * point->x + plane->y * point->y + plane->z * point->z + plane->w;
 
@@ -655,7 +727,8 @@ s32 RR_planeInFrontVec3s(Vec4f *plane, Vec3s *point) {
     return 0;
 }
 
-// 1 if a and b point away from each other (dot product -0.01 or less).
+// 1 if a and b point away from each other (dot product -0.01 or less), else 0.
+// UNUSED: nothing calls it
 s32 RR_vec3Opposed(Vec3f *a, Vec3f *b) {
     f32 dot = a->x * b->x + a->y * b->y + a->z * b->z;
 

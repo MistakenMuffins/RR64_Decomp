@@ -20,14 +20,16 @@ static OSMesgQueue s_pi_queue;  // PI manager's queue
 
 void RR_idleThread(void *arg);
 
-// The first C function: called by the entry point.
+// The first C function, called by the entry point (assembly): sets up libultra and starts the idle thread, which does
+// the rest.
 void RR_bootMain(void) {
     osInitialize();
     osCreateThread(&s_idle_thread, 1, RR_idleThread, NULL, &s_idle_stack[0x200], 8);
     osStartThread(&s_idle_thread);
 }
 
-// Starts all other threads, then does nothing at the lowest priority.
+// Starts everything else: the cartridge manager, the scheduler, the ROM loader, the render thread and the game thread.
+// Then takes the lowest priority and does nothing for ever: the N64 needs a thread that can run when all others wait.
 void RR_idleThread(void *arg) {
     osCreatePiManager(0x96, &s_pi_queue, s_pi_msgs, 8);
     RR_schedInit(&g_sched, 2, 1);

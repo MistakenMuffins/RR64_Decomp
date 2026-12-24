@@ -36,8 +36,9 @@ void RR_racerPredictPos(Racer *racer, Vec2f *out, f32 t);
 s32 RR_cpuIsStuck(Racer *racer);
 void RR_racerSmoothAccelUpdate(Racer *racer);
 
-// Racer.update of a computer rider after the finish: starts from controls that are all let go; one hook changes
-// them, the other applies them.
+// Racer.update of a computer rider after the finish: its bike rolls on under its filter hook alone.
+// Starts from controls that are all let go; filter_controls changes them, apply_controls puts them on the bike. Bike
+// sounds go on.
 void RR_racerRunControls(Racer *racer) {
     Vec3f steer;
     u16 changed;
@@ -55,8 +56,14 @@ void RR_racerRunControls(Racer *racer) {
     racer->apply_controls(racer, changed, held, throttle, turn, &steer);
 }
 
-// Drives a computer rider: follows the track path, leans towards the wanted offset
-// (CpuState.wanted_offset) and works out the buttons and throttle.
+// Racer.update of a computer rider in the race: its place on the path, how far to lean, buttons and throttle, then the
+// same control hooks as a player.
+// Finds the segment beside the rider and the one where the bike will be in 0.24 s. The lean (< 0: left) is the angle
+// whose tangent is sideways force / weight: 1.2 times mass * v^2 / radius for the bend there, plus a spring with just
+// enough damping (2 * sqrt(stiffness * mass)) towards CpuState.wanted_offset. It is kept within the bike's safe angle,
+// and eased off for as long as both wheels are short of grip.
+// Every 64 frames one that is stuck crashes on purpose, which puts it back on the road. One that has lost the path
+// looks for it every 28 frames; in the frames between its controls aren't touched at all.
 void RR_cpuDrive(Racer *racer) {
     Vec3f steer;
     Vec2f ahead;            // where the bike will be in 0.24 s, and its place on the path (the _ahead ones)
@@ -203,53 +210,65 @@ void RR_cpuDrive(Racer *racer) {
     racer->apply_controls(racer, pressed, held, throttle, turn, &steer);
 }
 
-// Where the bike will be after t seconds (x and y), with the smoothed acceleration.
+// Where the bike will be after t seconds (x and y), from its speed and the smoothed acceleration; for the computer
+// riders' look ahead. See ORIGINAL BUG below.
 void RR_racerPredictPos(Racer *racer, Vec2f *out, f32 t) {
     Bike *bike = racer->bike;
     Vec2f accel;
 
     RR_racerSmoothAccel(&accel, racer);
+    // ORIGINAL BUG: the acceleration's part lacks a t: t * t * accel / 2 was meant. At the 0.24 s it is called with,
+    // that part is 4 times too large, so a rider that turns or brakes looks too far into the bend; a small effect.
     out->x = bike->body.pos.x + t * bike->body.vel.x + t * accel.x * 0.5f;
     out->y = bike->body.pos.y + t * bike->body.vel.y + t * accel.y * 0.5f;
 }
 
-// The same for a point that moves with the bike.
+// Where a point that moves with the bike (a hand, a rider) will be after t seconds: in plus the bike's movement, into
+// *out. Used to time blows. See ORIGINAL BUG below.
 void RR_racerPredictPoint(Racer *racer, Vec3f *in, f32 t, Vec3f *out) {
     Bike *bike = racer->bike;
     Vec2f accel;
 
     RR_racerSmoothAccel(&accel, racer);
+    // ORIGINAL BUG: as in RR_racerPredictPos, the acceleration's part lacks a t; for z it lacks the half as well.
+    // Blows are timed a little off while speed or direction change.
     out->x = in->x + t * bike->body.vel.x + t * accel.x * 0.5f;
     out->y = in->y + t * bike->body.vel.y + t * accel.y * 0.5f;
     out->z = in->z + t * bike->body.vel.z + t * bike->body.accel.z;
 }
 
-// Speed along the bike's heading.
+// Speed along the bike's heading in m/s, < 0 backwards: velocity dot forward axis.
 f32 RR_racerForwardSpeed(Racer *racer) {
     Bike *bike = racer->bike;
 
     return RR_vec3Dot(&bike->forward_axis, &bike->body.vel);
 }
 
-// How far a is ahead of b along the track.
+// How far a is ahead of b along the track, by their distances in g_race_order (< 0: behind).
 f32 RR_racerGap(Racer *a, Racer *b) {
     return g_race_order[a->info->order].dist - g_race_order[b->info->order].dist;
 }
 
-// How far b is to the right of a.
+// How far b is to the right of a (< 0: left), by their offsets from the road's middle.
 f32 RR_racerSideGap(Racer *a, Racer *b) {
     return b->status->offset - a->status->offset;
 }
 
-// How much of b goes along a.
+// How much of b goes along a: their dot product divided by a's length.
 f32 RR_vec2Along(Vec2f *a, Vec2f *b) {
     return (a->x * b->x + a->y * b->y) / RR_vec2Length(a);
 }
 
-// 1 after three checks in a row off the road and its shoulders with the smoothed speed below 11.18 (25 mph).
+// 1 when a computer rider is stuck beside the road: three checks (one every 64 frames) off the road and its shoulders
+// with the smoothed speed below 11.18 m/s (25 mph).
+// Counts in s_stuck_checks, back to 0 when it moves faster or has been reported. Checks made on the road don't touch
+// the count, so the three needn't be in a row. See ORIGINAL BUG below.
 s32 RR_cpuIsStuck(Racer *racer) {
     f32 offset = racer->status->offset;
 
+    // ORIGINAL BUG: status->offset counts from the middle of the nodes' curve, the shoulders' edges from the path,
+    // which can lie a few units beside it. The road's edge is taken that much too near or too far; path->offset was
+    // probably meant.
     if (racer->cpu->left_shoulder < offset && offset < racer->cpu->right_shoulder) {
         return 0;
     }
@@ -265,16 +284,19 @@ s32 RR_cpuIsStuck(Racer *racer) {
     return 0;
 }
 
-// Nothing calls it.
+// The racer's smoothed speed along its heading, in m/s.
+// UNUSED: nothing calls it.
 f32 RR_racerSmoothSpeed(Racer *racer) {
     return s_smooth_speed[racer->id];
 }
 
+// Sets the racer's smoothed speed to 0, when it is made ready for a race.
 void RR_racerSmoothSpeedReset(Racer *racer) {
     s_smooth_speed[racer->id] = 0.0f;
 }
 
-// Smooths the speed over s_speed_smooth_time seconds.
+// Smooths the racer's forward speed over s_speed_smooth_time (2 s); called each frame.
+// With n frames in that time: new = old * (n - 1) / n + speed / n.
 void RR_racerSmoothSpeedUpdate(Racer *racer) {
     f32 frames = RR_clampF(s_speed_smooth_time * g_frame_rate, 1.0f, 10000.0f);
     f32 speed = RR_racerForwardSpeed(racer);
@@ -282,16 +304,19 @@ void RR_racerSmoothSpeedUpdate(Racer *racer) {
     s_smooth_speed[racer->id] = (frames - 1.0f) * s_smooth_speed[racer->id] / frames + speed / frames;
 }
 
+// Copies the racer's smoothed acceleration (x and y) to *out.
 void RR_racerSmoothAccel(Vec2f *out, Racer *racer) {
     RR_vec2Copy(&s_smooth_accel[racer->id], out);
 }
 
+// Sets the racer's smoothed acceleration to 0, when it is made ready for a race.
 void RR_racerSmoothAccelReset(Racer *racer) {
     s_smooth_accel[racer->id].x = 0.0f;
     s_smooth_accel[racer->id].y = 0.0f;
 }
 
-// Smooths the acceleration over s_accel_smooth_time seconds.
+// Smooths the acceleration (x and y) over s_accel_smooth_time (0.3 s), the same way as RR_racerSmoothSpeedUpdate;
+// called each frame for a computer rider.
 void RR_racerSmoothAccelUpdate(Racer *racer) {
     f32 frames = RR_clampF(s_accel_smooth_time * g_frame_rate, 1.0f, 10000.0f);
     f32 old_weight = frames - 1.0f;

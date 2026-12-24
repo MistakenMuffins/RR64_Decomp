@@ -5,7 +5,8 @@
 #include "world/obj.h"
 #include "world/world.h"
 
-// Gathers the even bits (0, 2, 4 ... 14) into one byte.
+// Gathers the even bits (0, 2, 4 ... 14) of a key into one byte: bit 2i goes to bit i.
+// UNUSED: only RR_bitsEvenOf and RR_bitsOdd call it, and nothing calls those.
 u8 RR_bitsEven(u16 bits) {
     u8 result = 0;
     u16 i;
@@ -16,16 +17,20 @@ u8 RR_bitsEven(u16 bits) {
     return result;
 }
 
-// The two halves of an interleaved key: RR_bitsEvenOf gives the first, RR_bitsOdd the second.
+// The first half of an interleaved key: its even bits, the ones that RR_bitsInterleave took from its first argument.
+// UNUSED: nothing calls it.
 u8 RR_bitsEvenOf(u16 bits) {
     return RR_bitsEven(bits);
 }
 
+// The second half of an interleaved key: its odd bits, moved down by one and gathered like the even ones.
+// UNUSED: nothing calls it.
 u8 RR_bitsOdd(u16 bits) {
     return RR_bitsEven(bits >> 1);
 }
 
-// Interleaves two bytes: even's bits go to the even positions, odd's to the odd ones.
+// Makes one key from two bytes: bit i of even goes to bit 2i, bit i of odd to bit 2i + 1. The items of a grid cell are
+// sorted by such keys, made of the square's x and y (RR_objFindItem).
 u16 RR_bitsInterleave(u8 even, u8 odd) {
     u16 result = 0;
     u16 i;
@@ -37,7 +42,8 @@ u16 RR_bitsInterleave(u8 even, u8 odd) {
     return result;
 }
 
-// Splits a key into its even and its odd bits.
+// Splits a key into its even and its odd bits, the reverse of RR_bitsInterleave; both results go to the out pointers.
+// UNUSED: nothing calls it.
 void RR_bitsSplit(u16 bits, u8 *even, u8 *odd) {
     u16 i;
 
@@ -48,7 +54,8 @@ void RR_bitsSplit(u16 bits, u8 *even, u8 *odd) {
     }
 }
 
-// Forgets what was found before.
+// Forgets what was found before (the prev_ members), so that the next search doesn't try that first. What is found now
+// stays. The old normal becomes 0, 0, 0 and the old surface the road.
 void RR_objReset(Obj *obj) {
     obj->prev_key = OBJ_KEY_NONE;
     obj->same_cell = 0;
@@ -63,7 +70,8 @@ void RR_objReset(Obj *obj) {
     RR_vec3Zero(&obj->prev_normal);
 }
 
-// Sets an object up: nothing found, level ground.
+// Sets an object up before its first search: no cell, item or triangle found, level ground (normal straight up), road
+// surface and grey (0x80) colour. Forgets what was found before too. x, y and z are for the caller to set.
 void RR_objInit(Obj *obj) {
     obj->key = OBJ_KEY_NONE;
     obj->item = NULL;
@@ -82,7 +90,9 @@ void RR_objInit(Obj *obj) {
     RR_objReset(obj);
 }
 
-// Makes what src has found the thing that dst tries first.
+// Hands on what src has found (triangle, cell, block, item, key, surface, normal) as the thing that dst tries first: it
+// goes into dst's prev_ members. Used for points close to each other, like a bike's wheels, which mostly are on the
+// same triangle.
 void RR_objCopy(Obj *src, Obj *dst) {
     dst->prev_tri[0] = src->tri[0];
     dst->prev_tri[1] = src->tri[1];
@@ -95,8 +105,10 @@ void RR_objCopy(Obj *src, Obj *dst) {
     RR_vec3Copy(&src->normal, &dst->prev_normal);
 }
 
-// Finds the grid cell under the object. Returns 0 if it is outside the grid
-// or the cell has no data.
+// Finds the grid cell under the object, the first step of a search. The cell's column and row are the position, counted
+// from the world's corner, divided by the cell size. Sets cell, block, cell_x and cell_y, and same_cell to 1 if it is
+// the cell of the last search.
+// Returns 0 if the place is outside the grid or if the cell isn't loaded, else 1.
 s32 RR_objFindCell(Obj *obj) {
     s32 width = g_grid_width;
     s32 cell_size = g_cell_size;
@@ -133,8 +145,11 @@ s32 RR_objFindCell(Obj *obj) {
     return 0;
 }
 
-// Finds the item for the object's square of the cell in the cell's sorted list: the same one as before, or by halving.
-// A square without an item gets the one before it. Returns 0 if the cell has none at all.
+// Finds the item (the triangles) for the object's square of its cell, the second step of a search. A cell has 8 x 8
+// squares (1 << g_grid_sub_shift each way); the square's x and y are interleaved to a key, and that is looked for in
+// the cell's sorted list by halving. A square without an item of its own gets the one before it; the first item of
+// every cell has key 0, so there always is one. Sets sub_x, sub_y, key and item. Returns 0 if the cell has no items at
+// all.
 s32 RR_objFindItem(Obj *obj) {
     GridBlock *block = obj->block;
     s32 x;
@@ -158,6 +173,9 @@ s32 RR_objFindItem(Obj *obj) {
     obj->sub_x = x / sub_size;
     obj->sub_y = y / sub_size;
     key = RR_bitsInterleave(obj->sub_x, obj->sub_y);
+    // ORIGINAL BUG (likely): the two short cuts here are never taken, because the only caller, RR_objUpdateGround,
+    // clears item and same_cell just before. No effect but lost time: it always searches. They were probably meant
+    // to be cleared only if the search fails.
     if (obj->same_cell != 0 && key == obj->key && obj->item != NULL) {
         return 1;
     }
@@ -190,8 +208,12 @@ s32 RR_objFindItem(Obj *obj) {
 // A group's vertices: its offset is counted in bytes from the start of the cell's data.
 #define GROUP_VERTICES(cell, g) ((Vtx *)((u8 *)(cell) + (g)->vtx_offset))
 
-// Finds the ground under the object among its item's triangles and sets its height, normal, surface and colour: the
-// first triangle that is below the object, else the lowest one above it. Returns nonzero if any was found.
+// Finds the ground under the object among its item's triangles, the last step of a search. Goes through the triangles
+// of each group that x, y is in: in a group, the first one lower than the object ends the search there; of those from
+// several groups the highest wins. If none is lower, it takes the lowest one above. Triangles seen from below don't
+// count.
+// Sets the object's z to the ground's height (plus the surface's own: water lies lower than its triangle), and its
+// normal, surface, colour and triangle. Returns nonzero if any was found.
 u16 RR_objFindGround(Obj *obj) {
     Vec3f edge_1;
     Vec3f edge_2;

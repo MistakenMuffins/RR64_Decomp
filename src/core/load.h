@@ -10,7 +10,7 @@
 typedef struct FileEntry {
     s32 offset;             // from this entry
     s32 size;               // in bytes
-    s32 c;
+    s32 c;                  // UNUSED: never read
 } FileEntry;
 
 typedef struct SkinFile {
@@ -62,8 +62,7 @@ void RR_loadStartupFiles(void);
 void RR_loadAlloc(void *dst, s32 heap, s32 size, u32 rom);
 void RR_loadAllocAsync(void *dst, s32 heap, s32 size, u32 rom);
 
-// Sets *done to done_value at the end. sprite.c passes 1 or 4 as the last argument, which look like LoadRequest
-// flags; the function never reads it.
+// Waits for the load and sets *done to done_value at the end. UNUSED: the last argument (never read).
 void RR_loadRomNotify(void *dst, s32 size, u32 rom, u16 *done, u16 done_value, s32 unused);
 
 #endif

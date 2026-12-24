@@ -12,13 +12,15 @@
 #include "gfx/view.h"
 #include "physics/bike.h"
 
-static u32 s_inst_list_size_max = 0;    // size of the longest list, in bytes
+static u32 s_inst_list_size_max = 0;    // UNUSED: only compared with itself: longest list, in bytes
 static u16 s_inst_lists_shared = 1;     // set: instances of the same model share their lists
 
 static s32 s_inst_texture_count;        // textures in the list so far
 Gfx g_scratch_gfx[2403];                // to measure a list (2403: up to the next file's variables)
 
-// Loads the texture from segment SEGMENT_TEXTURES + slot.
+// Adds the commands that load a texture when the list runs, from segment SEGMENT_TEXTURES + slot instead of an address,
+// so that lists can be shared. By bits per texel: 16 are colours; 8 and 4 are palette numbers, with the palette loaded
+// too, or intensities. masks, maskt: from RR_textureMasks.
 void RR_textureLoadSegment(Texture *tex, s32 slot, Gfx **gfx, s8 masks, s8 maskt) {
     switch (tex->bits) {
         case 16:
@@ -52,7 +54,10 @@ void RR_textureLoadSegment(Texture *tex, s32 slot, Gfx **gfx, s8 masks, s8 maskt
     }
 }
 
-// Sets up the object's texture (or none), counting the ones loaded.
+// Adds the commands for a piece's texture to the scratch list, only to see how long it gets: the combiner, then the
+// texture itself unless it is the one loaded last, else for a piece without one the commands that turn texturing off.
+// *count goes up for each texture loaded. Also used for the track's cells (world.c). flags, tex: as for RR_textureFind.
+// See ORIGINAL BUG below.
 void RR_textureSetMeasure(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, s16 *count) {
     Texture *found = NULL;
     s8 masks;
@@ -63,6 +68,9 @@ void RR_textureSetMeasure(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, s
         texels = found->texels;
         RR_textureSetCombine(found, gfx, flags);
         if (texels != g_texture_loaded) {
+            // ORIGINAL BUG: an animated texture is remembered as loaded here too, but not in RR_textureSetBuild. A
+            // model with two pieces in a row that use it would get a longer list than was measured and allocated. No
+            // effect: no model in the game has that. The test for TEXTURE_FLAG_ANIMATED is missing here.
             (*count)++;
             gDPPipeSync((*gfx)++);
             g_texture_loaded = texels;
@@ -76,18 +84,23 @@ void RR_textureSetMeasure(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, s
     }
 }
 
-// A piece with its own texture, for RR_instListSize.
+// Adds a piece with the texture from its own file to the scratch list, for RR_instListSize: the texture, then the
+// triangles.
 void RR_polysetMeasureTextured(N64Polyset *obj, u32 flags, Gfx **gfx, s16 *count) {
     RR_textureSetMeasure(obj, flags | TEXTURE_FROM_OBJECT, NULL, gfx, count);
     RR_polysetAddTris(obj, gfx);
 }
 
-// A piece whose texture is already set. flags is not used.
+// Adds the triangles of a piece whose texture is already set to the scratch list, for RR_instListSize.
+// UNUSED: flags (never read).
 void RR_polysetMeasure(N64Polyset *obj, u32 flags, Gfx **gfx) {
     RR_polysetAddTris(obj, gfx);
 }
 
-// Builds the model's list in the scratch buffer: counts its matrices and textures, returns its size in bytes.
+// Works out how much memory the display list of a model needs, by building one with the same commands in the scratch
+// buffer. Goes through the nodes: three matrices for the entity, one for a group, texture and triangles for a piece
+// (riders and props have their textures in the nodes, the others in their files), and a pop after the last node of a
+// group. Returns the size in bytes; *mtx_count and *tex_count are the matrices and textures it uses.
 s32 RR_instListSize(Node *node, s32 type, s32 *mtx_count, s16 *tex_count, u32 flags) {
     Gfx *buf = g_scratch_gfx;
     Gfx *gfx = buf;
@@ -141,7 +154,9 @@ s32 RR_instListSize(Node *node, s32 type, s32 *mtx_count, s16 *tex_count, u32 fl
     return (u8 *)gfx - (u8 *)buf;
 }
 
-// As RR_textureSetMeasure, putting the texture in list and in the next segment.
+// Adds the commands for a piece's texture to the real list. As RR_textureSetMeasure, but each texture loaded gets the
+// next segment and is noted in list, so that RR_instDrawList can fill in its address. An animated one is not remembered
+// as loaded, so the next piece loads it again.
 void RR_textureSetBuild(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, Texture **list) {
     Texture *found = NULL;
     s8 masks;
@@ -168,18 +183,22 @@ void RR_textureSetBuild(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, Tex
     }
 }
 
-// The same two for RR_instListBuild.
+// Adds a piece with the texture from its own file to the real list, for RR_instListBuild: the texture, then the
+// triangles.
 void RR_polysetBuildTextured(N64Polyset *obj, u32 flags, Gfx **gfx, Texture **list) {
     RR_textureSetBuild(obj, flags | TEXTURE_FROM_OBJECT, NULL, gfx, list);
     RR_polysetAddTris(obj, gfx);
 }
 
+// Adds the triangles of a piece whose texture is already set to the real list, for RR_instListBuild.
+// UNUSED: flags (never read).
 void RR_polysetBuild(N64Polyset *obj, u32 flags, Gfx **gfx) {
     RR_polysetAddTris(obj, gfx);
 }
 
-// Builds the model's list in gfx, with its matrices in SEGMENT_MATRICES and its textures (put in list) in
-// SEGMENT_TEXTURES and up. The matrices are counted in the same order as RR_instDrawList writes them.
+// Builds the model's display list in gfx, which has the size from RR_instListSize. Goes through the nodes as that does.
+// The matrices are taken from SEGMENT_MATRICES, counted in the same order as RR_instDrawList writes them (projection,
+// look-at, the model's own, then one a group), the textures from SEGMENT_TEXTURES and up; they are put in list.
 void RR_instListBuild(Node *node, s32 type, Gfx *gfx, Texture **list, u32 flags) {
     s32 mtx_count = 0;
     N64Polyset *obj;
@@ -234,8 +253,10 @@ void RR_instListBuild(Node *node, s32 type, Gfx *gfx, Texture **list, u32 flags)
     gSPEndDisplayList(gfx++);
 }
 
-// Makes the instance's display lists (or shares those of an instance of the same model in list) and matrix
-// buffers, then drops the nodes that are only needed for that.
+// Gets a new instance ready to be drawn: makes a display list for each level of detail and matrix buffers for each view
+// and frame buffer. If another instance in list shows the same model, its lists are shared: this one's are still built,
+// for the textures and the number of matrices, and freed again. At the end it takes away the nodes of the pieces, as
+// only the ones with a matrix are needed from then on.
 void RR_instBuildLists(Inst *inst, Inst *list) {
     s32 mtx_count;
     s32 mtx_max = 0;
@@ -312,8 +333,12 @@ void RR_instBuildLists(Inst *inst, Inst *list) {
     }
 }
 
-// Draws the shown instances of the list in the current view. own_mtx: with the matrices in g_ortho_proj_mtx
-// and g_ortho_look_mtx instead of the view's.
+// Draws the shown instances of the list in the current view with their ready-made display lists. For each it writes
+// this frame's matrices to the buffer of the view, points the segments at them and at the textures, sets the light (the
+// colour of the ground at a bike's front wheel or under a rider) and calls the list. A rider's weapon has no list and
+// is drawn with RR_modelDraw.
+// own_mtx: with the matrices in g_ortho_proj_mtx and g_ortho_look_mtx instead of the view's; every caller passes 0.
+// See ORIGINAL BUG below.
 void RR_instDrawList(Inst *inst, u16 own_mtx) {
     f32 mf[4][4];
     s32 buf = g_view_mtx_buffer;
@@ -369,10 +394,15 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
             }
             // The segments the list refers to, then the list itself with the colour of the light where it is.
             for (i = 0; i < inst->tex_count[lod]; i++) {
+                // ORIGINAL BUG: always the first picture of an animated texture. Only RR_textureSet moves a texture on
+                // and adds frame * frame_size, and a list doesn't go through it. The models of the cop bikes have one
+                // with 2 or 4 pictures (inferred: the lights), which stands still in a race. Adding the frame here was
+                // probably meant, as RR_textureSetBuild treats these textures differently.
                 inst->texels[lod][i] = inst->textures[lod][i]->texels;
                 gSPSegment(g_gfx_head++, i + SEGMENT_TEXTURES, inst->texels[lod][i]);
             }
             gSPSegment(g_gfx_head++, SEGMENT_MATRICES, inst->mtx_bufs[view].mtx[buf]);
+            // UNUSED: no list refers to this segment
             gSPSegment(g_gfx_head++, SEGMENT_PERSP_NORM, &g_persp_norms[view][basis][buf]);
             if (inst->type == INST_TYPE_BIKE) {
                 RR_envColorSet(inst->owner.bike->obj[BIKE_POINT_FRONT_WHEEL].color);

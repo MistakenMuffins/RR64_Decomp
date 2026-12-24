@@ -7,12 +7,14 @@
 
 s32 g_attract_race_type = PROFILE_TYPE_LEVEL_1;
 
-// The developers' names for PROFILE_TYPE_*; nothing uses them.
+// The developers' names for PROFILE_TYPE_*.
+// UNUSED: s_race_type_names (nothing reads it).
 static char *s_race_type_names[9] = {
     "NULL", "BIG_GAME_0", "BIG_GAME_1", "BIG_GAME_2", "BIG_GAME_3", "BIG_GAME_4", "Vespa", "Rocket", "Cop",
 };
 
 // And for GANG_*.
+// UNUSED: s_gang_names (nothing reads it).
 static char *s_gang_names[9] = {"NUL", "SA", "SB", "CA", "CB", "LS", "LC", "CP", "OT"};
 
 // By the player's gang: which gangs RaceSetup.count is for.

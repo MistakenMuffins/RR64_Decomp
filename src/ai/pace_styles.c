@@ -4,7 +4,7 @@
 #include "ai/racer.h"
 
 // PaceStyle.pack_places.
-static f32 s_pack_places_none[1] = {0.0f};      // style 19 has no pack, so nothing reads it
+static f32 s_pack_places_none[1] = {0.0f};      // UNUSED: style 19 has no pack (never read)
 static f32 s_pack_places[15] = {
     0.0f, 0.0f, 0.0f, 0.3f, 0.3f, 0.6f, 0.6f, 0.6f,
     0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f,
@@ -52,6 +52,6 @@ PaceStyle g_pace_styles[27] = {
     {43, 0.8f,  1800.0f,  1600.0f,  0.75f, 1100.0f,  400.0f,   3.0f, 0.95f, 10.0f, 180.0f, s_pack_places},
     {44, 0.8f,  1600.0f,  1300.0f,  0.75f, 600.0f,   300.0f,   3.0f, 0.9f,  10.0f, 180.0f, s_pack_places},
 
-    // unused
+    // UNUSED: style 47 (no profile has this id)
     {47, 0.5f,  600.0f,   200.0f,   0.5f,  1000.0f,  550.0f,   1.0f, 1.0f,  -1.0f, -1.0f,  s_pack_places},
 };

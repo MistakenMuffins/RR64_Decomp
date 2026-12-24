@@ -13,13 +13,14 @@
 
 static s32 s_road_end_count = 0;
 static s32 s_road_node_count = 0;
-static f32 s_unused_800A4F08[3] = {-3402.0f, 1006.0f, -0.78f};    // perhaps a place and a heading
+static f32 s_unused_800A4F08[3] = {-3402.0f, 1006.0f, -0.78f};    // UNUSED: perhaps a place and a heading
 
 s16 *g_road_ends;
 PathNode *g_road_nodes;
 extern u8 s_track_roads_rom;    // cartridge address of the road network (scalar u8: see -G1 in tools/egcs_cc.sh)
 
-// Loads the road network.
+// Loads the whole track's road network from the ROM into the texture heap, if it isn't there yet, and points
+// g_road_ends and g_road_nodes into it. Needed only while a race's path is built or its length worked out.
 void RR_trackRoadsLoad(void) {
     TrackRoads *roads;
     s32 *count;             // stepped past each count: only matches that way
@@ -36,7 +37,7 @@ void RR_trackRoadsLoad(void) {
     g_road_nodes = roads->nodes;
 }
 
-// Frees the road network.
+// Frees the road network and clears its counts and pointers; does no harm when it isn't loaded.
 void RR_trackRoadsFree(void) {
     if (g_track_roads != NULL) {
         RR_heapFree(HEAP_TEXTURES, g_track_roads);
@@ -48,7 +49,8 @@ void RR_trackRoadsFree(void) {
     g_road_nodes = NULL;
 }
 
-// The road a node is on (its first end), or -1.
+// The road a node is on, as the index of its first end in g_road_ends (always even), or -1. The junction nodes just
+// past both ends count as part of the road.
 s32 RR_roadOfNode(s32 node) {
     s32 i;
 
@@ -60,8 +62,9 @@ s32 RR_roadOfNode(s32 node) {
     return -1;
 }
 
-// The road node nearest to a place (x, y and in z the heading). dir: 1 if it heads along the road, -1 if against
-// it (then the node is the far end of the curve).
+// The road node nearest to a place (x, y and in z the heading), to find where a race starts or ends.
+// Goes through every curve of the network with a rough distance. *dir: 1 if the place heads along the road at the
+// curve's middle, -1 if against it (then the node returned is the far end of the curve).
 s32 RR_roadNodeNearest(Vec3f *place, s32 *dir) {
     Vec2f heading;
     Vec2f tangent;
@@ -93,8 +96,8 @@ s32 RR_roadNodeNearest(Vec3f *place, s32 *dir) {
     return node;
 }
 
-// t (0 - 1) where the line through a place, square to its heading, crosses the road curve from node on
-// in direction dir.
+// How far along a road curve a place is: t (0 - 1) where the line through it, square to its heading, crosses the curve
+// from node on in direction dir. 1 if it doesn't cross.
 f32 RR_roadNodeT(Vec3f *place, s32 node, s32 dir) {
     Vec2f line_end;
     Vec2f out;
@@ -116,7 +119,8 @@ f32 RR_roadNodeT(Vec3f *place, s32 node, s32 dir) {
     return t;
 }
 
-// The same for the race path's nodes.
+// The same as RR_roadNodeT for a curve of the race's own path nodes: t (0 - 1) beside the place, 1 if the line doesn't
+// cross.
 f32 RR_pathNodeT(Vec3f *place, s32 node) {
     Vec2f line_end;
     Vec2f out;
@@ -138,8 +142,9 @@ f32 RR_pathNodeT(Vec3f *place, s32 node) {
     return t;
 }
 
-// 1 if heading points along the road at a node, -1 if against it. Nothing calls it.
-// ROM quirk: at a control point road_dir is read without having been set.
+// 1 if heading points along the road at a node, -1 if against it: the sign of its dot product with the line between
+// the two neighbours; at a road's ends the way into the road. See ORIGINAL BUG below.
+// UNUSED: nothing calls it.
 s32 RR_roadDirAt(s32 node, Vec3f *heading) {
     Vec3f road_dir;
 
@@ -152,14 +157,16 @@ s32 RR_roadDirAt(s32 node, Vec3f *heading) {
     } else if (g_road_nodes[node].type == PATH_NODE_ROAD_END) {
         return -1;
     }
+    // ORIGINAL BUG: at a control point or a junction road_dir is read without having been set. No effect, because
+    // nothing calls the function.
     if (RR_vec3Dot(&road_dir, heading) < 0.0f) {
         return -1;
     }
     return 1;
 }
 
-// The road to take at a junction: the first one the route still has to pass (from step on), or
-// just the first.
+// The road to take at a junction, as an index in g_road_ends: the first one, in the route's order from step on, that
+// this junction has. If the route has none of them, the junction's first road.
 s32 RR_junctionNext(Route *route, s32 step, Junction *junction) {
     s32 i;
 
@@ -176,8 +183,10 @@ s32 RR_junctionNext(Route *route, s32 step, Junction *junction) {
     return junction->road[0];
 }
 
-// The road to take at a junction when the route is ridden backwards, coming from road end `end`:
-// the other end of the road before it, or the road the route starts on.
+// The road to take at a junction when the route is ridden backwards, coming from road end `end`.
+// Looks for end in the route and returns the other end of the road before it; at the first road the one the route
+// starts on, if the junction has it, else the junction's first road. Only for g_race.reverse, which the game never
+// sets.
 s32 RR_junctionNextReverse(Route *route, s32 end, Junction *junction) {
     s32 dir;
     s32 i;
@@ -207,8 +216,10 @@ s32 RR_junctionNextReverse(Route *route, s32 end, Junction *junction) {
     return junction->road[0];
 }
 
-// Finds the path node nearest to a racer's rider again, from its last node on, and puts it in
-// RacerStatus.node. -1 if there is none within 80 or he faces the other way.
+// Finds the path node nearest to a racer's rider again, for one that has lost the path.
+// Looks from its last node on (in a circuit only 2 curves further) by rough distance, takes the curve before if the
+// rider hasn't reached the node yet, but never goes back behind the last node. Puts it in RacerStatus.node and returns
+// it; -1 if there is none within 80 or he faces the other way.
 s32 RR_racerFindNode(Racer *racer) {
     Vec3f pos;
     Vec2f path_dir;

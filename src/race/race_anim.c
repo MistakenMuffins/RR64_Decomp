@@ -33,7 +33,7 @@ typedef struct RiderAnims {
     s32 fall;               // + Rider.fall_pose
     s32 finish;             // four, + RacerInfo's pose 0 - 3
     s32 finish_b;           // two, poses 4 and 5
-    s32 finish_last;        // the last of finish again, never read
+    s32 finish_last;        // UNUSED: never read; the last of finish again
     s32 start;              // kick-starts the engine
 } RiderAnims;
 
@@ -52,7 +52,8 @@ static RiderAnims s_rider_anim_ids[2] = {
 
 #define SKID_MARK_STEP 0.72f        // from one mark to the next
 
-// The squared distance to the nearest view, from an instance's distances.
+// Returns the squared distance to the view that is nearest, from an instance's squared distances to each view (at most
+// 256000000, that is 16000 units).
 static inline f32 nearestView(f32 *dists) {
     s32 i;
     f32 dist = 256000000.0f;
@@ -65,7 +66,13 @@ static inline f32 nearestView(f32 *dists) {
     return dist;
 }
 
-// Poses every figure: a fall, a mount, an attack, a celebration or the lean of plain riding.
+// Poses every figure that isn't hidden, unless the game is paused. Called once a frame from RR_raceUpdate and, on a
+// split screen, again for each view.
+// On the bike: far figures aren't posed at all, nearer ones only every fourth or second frame. Then the first that
+// fits: blinded, stunned, attacking, kick-starting, celebrating the finish, sliding, else plain riding. That is the
+// lean, which follows the wanted one smoothly (anim_lean), and near by the stick's pitch and one of airborne, wheelie,
+// foot down or brake over it; see ORIGINAL BUG below. Off the bike the pose goes by how he fell (fall_pose).
+// Also counts up daze_timer, the time he has been blind or stunned, in view 0 only so that it counts once a frame.
 void RR_ridersAnimate(void) {
     Inst *inst = g_rider_insts;
     Racer *racers = g_racers;
@@ -161,7 +168,7 @@ void RR_ridersAnimate(void) {
                 }
                 RR_animPoseBlend(node, s_rider_anim_ids[kind].pitch, ANIM_FLAG_T_IS_PART, bike->stick_pitch, 0.0f,
                               (1.0f - fabsf(lean)) * bike->stick_pitch * 0.5f);
-                // The same test again, in the ROM too.
+                // The same test again, in the ROM too; it can't be true here.
                 if (g_lod_dists.base.z < dist) {
                     inst = inst->next;
                     continue;
@@ -170,7 +177,8 @@ void RR_ridersAnimate(void) {
                     RR_animPoseBlend(node, s_rider_anim_ids[kind].airborne, ANIM_FLAG_T_IS_PART,
                                      bike->airborne_timer * 2.0f, 0.0f, bike->airborne_timer);
                 } else if (bike->wheelie_timer > 0.0f) {
-                    // ROM quirk: the weight is airborne_timer, which isn't above 0 here.
+                    // ORIGINAL BUG: the weight is airborne_timer, which is 0 here. The wheelie pose is worked out but
+                    // never shows. Meant: wheelie_timer.
                     RR_animPoseBlend(node, s_rider_anim_ids[kind].wheelie, ANIM_FLAG_T_IS_PART,
                                      bike->wheelie_timer * 2.0f, 0.0f, bike->airborne_timer);
                 } else if (bike->body.speed < 10.0f) {
@@ -204,7 +212,10 @@ void RR_ridersAnimate(void) {
     }
 }
 
-// Shows the model of the weapon each figure attacks with, and poses it.
+// Shows the model of the weapon each figure attacks with, and poses it. During an attack with a weapon that has a
+// model: builds the model if another one or none is there (it takes over the place and turn of the old one) and poses
+// it by the attack's animation. If the attack has none, the model is freed. Whoever isn't attacking with a model gets
+// weapon_posed 0, which keeps it from being drawn.
 void RR_weaponsAnimate(void) {
     Inst *inst;
     Rider *rider;
@@ -250,8 +261,8 @@ void RR_weaponsAnimate(void) {
     }
 }
 
-// Lays marks from from towards to, one every step, over len. model: index in g_decal_models. When the pool is empty the
-// oldest mark goes.
+// Lays skid marks from from towards to, one every step over the length len, all turned by rot. model: index in
+// g_decal_models. They stay for ever (frames_left -1), but when the pool is empty the oldest mark goes for a new one.
 void RR_skidMarksAdd(Vec3f *to, Vec3f *from, f32 len, Vec4f *rot, s32 model, f32 step) {
     Vec3f dir;
     Vec3f pos;
@@ -278,7 +289,7 @@ void RR_skidMarksAdd(Vec3f *to, Vec3f *from, f32 len, Vec4f *rot, s32 model, f32
     }
 }
 
-// 1 if a wheel is leaving a mark.
+// Returns 1 if a wheel is leaving a mark: it slides, or it is a player's and rolls with some sliding (sliding_fract).
 static inline s32 wheelSkids(Bike *bike, BikeWheel *wheel) {
     s32 skid = 0;
 
@@ -291,7 +302,13 @@ static inline s32 wheelSkids(Bike *bike, BikeWheel *wheel) {
     return skid;
 }
 
-// Turns the wheels, moves them with the suspension and lays skid marks.
+// Turns the bikes' wheels, moves them with the suspension and lays skid marks. Called once a frame from RR_raceUpdate
+// and, on a split screen, again for each view (see ORIGINAL BUG in RR_raceRender). Leaves out bikes that are slow,
+// hidden, hopping or in the air (see ORIGINAL BUG below).
+// For the rear wheel, then the front one: if it skids on ground that is neither water nor a vehicle, marks go from its
+// last place to this one, lying flat on the ground along the way it went, and a sliding wheel of a player rumbles his
+// controller. Then the wheel's angle goes on by its speed (omega) and its model is set to the suspension's travel; the
+// front one also moves along the slant of the fork.
 void RR_wheelsAnimate(void) {
     Inst *inst = g_bike_insts;
     Racer *racers = g_racers;
@@ -312,6 +329,8 @@ void RR_wheelsAnimate(void) {
     }
     while (inst != NULL) {
         bike = inst->owner.bike;
+        // ORIGINAL BUG (likely): this test is right for the marks, but it leaves out the turning as well. The wheels
+        // stand still below 10 m/s and in the air, and the suspension doesn't move them. Meant: only for the marks.
         if (g_skid_marks_on == 0 || bike->body.speed < 10.0f || (inst->model->flags & NODE_FLAG_HIDDEN) ||
             bike->hop_step || bike->airborne_timer > 0.0f) {
             inst = inst->next;
@@ -384,7 +403,8 @@ void RR_wheelsAnimate(void) {
     }
 }
 
-// Poses the pedestrians who stand or walk, up to a distance of 6000 (beyond 3000 their movements are scaled down).
+// Poses the pedestrians who stand, walk or run, by their own animation time. Beyond 3000 units their movements are
+// scaled down to a tenth, beyond 6000 they aren't posed. Other states keep the pose they had.
 void RR_propsAnimate(void) {
     Inst *inst = g_prop_insts;
     Prop *prop;

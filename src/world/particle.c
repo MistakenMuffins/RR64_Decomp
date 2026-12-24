@@ -15,6 +15,7 @@
 
 Emitter *g_emitters = NULL;
 
+// By PARTICLE_...: how each kind moves. PARTICLE_STONE and PARTICLE_UNUSED are never made.
 static ParticleKind s_particle_kinds[14] = {
     // kind, what it turns into on the ground, gravity, drag, bounce
     {PARTICLE_HIDDEN,    PARTICLE_HIDDEN,    0.0f,  0.0f,   -1.0f},
@@ -35,7 +36,9 @@ static ParticleKind s_particle_kinds[14] = {
 
 void RR_particleBounce(Particle *particle, Emitter *emitter);
 
-// Gives an emitter count particles of a kind. Returns 0 if there aren't enough left.
+// Gives an emitter count particles of a kind, taken from the pool and linked into its own list, and prepares its search
+// for the ground. Returns 0, with no particles, if the pool hasn't enough left, else 1. Where they are and how they fly
+// is set by RR_emitterLaunch.
 s32 RR_emitterInit(Emitter *emitter, s32 count, s32 kind) {
     Particle *particle;
     s32 i;
@@ -60,7 +63,7 @@ s32 RR_emitterInit(Emitter *emitter, s32 count, s32 kind) {
     return 1;
 }
 
-// Frees an emitter's particles.
+// Gives all of an emitter's particles back to the pool and leaves it empty. The emitter itself isn't freed.
 void RR_emitterClear(Emitter *emitter) {
     Particle *particle = emitter->particles;
     Particle *next;
@@ -75,7 +78,10 @@ void RR_emitterClear(Emitter *emitter) {
     emitter->particles = NULL;
 }
 
-// Sends the particles off from pos: at vel plus speed (up to speed_rand more) within spread of dir.
+// Sends an emitter's particles off from pos. Each gets the speed vel plus a push of its own: speed (up to speed_rand
+// more, m/s) along dir, turned by a random angle up to spread (radians) about a random axis across dir. Life is life to
+// life + life_rand seconds, size likewise.
+// See ORIGINAL BUG below.
 void RR_emitterLaunch(Emitter *emitter, Vec3f *pos, Vec3f *vel, Vec3f *dir, f32 spread, f32 speed, f32 speed_rand,
                       f32 life, f32 life_rand, f32 size, f32 size_rand) {
     Particle *particle = emitter->particles;
@@ -85,6 +91,9 @@ void RR_emitterLaunch(Emitter *emitter, Vec3f *pos, Vec3f *vel, Vec3f *dir, f32 
     s32 i;
 
     for (i = 0; i < emitter->count; i++) {
+        // ORIGINAL BUG (likely): the three random numbers are 0 to 1, never negative, so the axes don't go all the way
+        // round dir. The particles don't spread in a cone, but all to one side, the same compass direction each time.
+        // Probably meant: numbers from -1 to 1.
         RR_vec3Copy(pos, &particle->pos);
         RR_vec3Copy(vel, &particle->vel);
         axis.x = RR_rand01();
@@ -101,7 +110,11 @@ void RR_emitterLaunch(Emitter *emitter, Vec3f *pos, Vec3f *vel, Vec3f *dir, f32 
     }
 }
 
-// Moves an emitter's particles; frees it once they are all gone.
+// Moves an emitter's particles by one step (g_frame_dt), called each step of the race for every emitter in use. The
+// first call does nothing, so that the particles are seen where they start.
+// Each particle that is still shown falls and slows down by its kind's gravity and drag, then may bounce off the
+// ground; one that is older than its life is hidden. Once all are hidden the particles are freed, and the emitter is
+// taken out of g_emitters and freed as well.
 void RR_emitterUpdate(Emitter *emitter) {
     Particle *particle = emitter->particles;
     Emitter *prev;
@@ -156,7 +169,10 @@ void RR_emitterUpdate(Emitter *emitter) {
     RR_spriteDraw(g_ui_sprites, id, scene_pos.x, scene_pos.y, scene_pos.z, 0, 0, \
                   particle->size scale, particle->size scale, a, r, g, b, r2, g2, b2, mode, view)
 
-// Draws an emitter's particles in a view; t is how much of its life each has behind it.
+// Draws an emitter's particles in a view, each as a sprite that stands in the scene. With a split screen the view's
+// number is first turned into the part of the screen (SCREEN_PART_).
+// The kind decides sprite, size and colours. t, how much of its life a particle has behind it (0 - 1), makes smoke and
+// dust grow and fade, and sparks go from yellow to red. Hidden ones and those too far away are left out.
 void RR_emitterDraw(Emitter *emitter, s32 view) {
     Particle *particle = emitter->particles;
     Vec3f scene_pos;
@@ -243,7 +259,8 @@ void RR_emitterDraw(Emitter *emitter, s32 view) {
     }
 }
 
-// 1 if an instance is in sight and near enough to a view for effects to be worth it.
+// 1 if an instance is in sight and near enough to one of the views (its lod_dist, a squared distance, under
+// g_lod_dists.base.w) for effects like sparks and dust to be worth it; else 0.
 s32 RR_instNearView(struct Inst *inst) {
     s32 i;
 
@@ -258,7 +275,9 @@ s32 RR_instNearView(struct Inst *inst) {
     return 0;
 }
 
-// Takes an emitter with count particles of a kind. NULL: no emitter or too few particles left.
+// Takes an emitter from the pool and gives it count particles of a kind. If there are too few particles, the emitter
+// goes back. Returns NULL if there was no emitter or not enough particles: then the effect is just not shown. The
+// caller launches them and puts the emitter in the list g_emitters.
 Emitter *RR_emitterNew(s32 kind, s32 count) {
     Emitter *emitter = RR_emitterAlloc();
 
@@ -271,7 +290,9 @@ Emitter *RR_emitterNew(s32 kind, s32 count) {
     return NULL;
 }
 
-// Something scrapes along at vel: sparks fly back.
+// Sparks for something that scrapes along a hard surface (a bike on its side, a wall) at vel. Only the speed along the
+// surface counts, and nothing happens under 5 m/s. 4 sparks, 2 with few set, less with a split screen; they fly off
+// backwards, but still move along with the thing itself.
 void RR_scrapeSparksAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
     Emitter *emitter;
     s32 count;
@@ -296,7 +317,9 @@ void RR_scrapeSparksAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
     }
 }
 
-// A wheel on a loose surface throws some of it up.
+// A wheel, or a rider on the ground, throws up some of the surface: one particle of smoke on road and rock, grass on
+// grass, dust on dirt, nothing on anything else. It rises along the surface's normal and moves along at 0.9 of the
+// speed. Not under 5 m/s along the surface, not with few set and never with a split screen.
 void RR_wheelSprayAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few) {
     Emitter *emitter;
     s32 kind;
@@ -336,7 +359,9 @@ void RR_wheelSprayAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 fe
     }
 }
 
-// A body slides over the ground: what flies up depends on the surface, sparks where it's hard.
+// What flies up when a body slides over the ground faster than 5 m/s. The surface decides kind and number: water drops,
+// clods of earth from grass (these live longest), dust, bark, wood, else sparks. few halves the number, a split screen
+// takes one or two away, and if none are left there is no effect. They fly off backwards.
 void RR_slideDebrisAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few) {
     Emitter *emitter;
     s32 count;
@@ -396,7 +421,8 @@ void RR_slideDebrisAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 f
     }
 }
 
-// Something hits a hard surface: sparks off it.
+// Sparks for something that hits a hard surface at 7.5 m/s or more: 3, or 1 with few set, less with a split screen.
+// They fly off along the surface's normal and move along the surface at 0.9 of the speed.
 void RR_hitSparksAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
     Emitter *emitter;
     s32 count;
@@ -421,7 +447,8 @@ void RR_hitSparksAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
     }
 }
 
-// A puff of smoke, from a tyre that hits the road.
+// A puff of smoke from a tyre that hits the road at 7.5 m/s or more: one particle, which rises along the road's normal
+// and moves along at 0.9 of the speed. Left out if few is set and the screen is split.
 void RR_tireSmokeAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
     Emitter *emitter;
     Vec3f dir;
@@ -444,7 +471,9 @@ void RR_tireSmokeAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
     }
 }
 
-// Something hits the ground: what flies up depends on the surface, sparks where it's hard.
+// What flies up when something hits the ground at 7.5 m/s or more. The surface decides kind and number: water drops, a
+// clod of earth from grass, dust, wood, else sparks. few halves the number and a split screen takes one or two away.
+// They fly off along the surface's normal.
 void RR_hitDebrisAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few) {
     Emitter *emitter;
     s32 count;
@@ -496,7 +525,9 @@ void RR_hitDebrisAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few
     }
 }
 
-// The effects of two weapons (attack.c moves them along); they stay in the list until they burn out.
+// Makes the cloud of the spray can for a rider who uses it: an emitter with one particle, which attack.c then moves
+// along with the blow. It stays in g_emitters until it burns out. Returns NULL if there were no particles left. dir is
+// zero here, so the speeds given to RR_emitterLaunch have no effect.
 Emitter *RR_spraycanEffectNew(void) {
     Emitter *emitter;
     Vec3f pos;
@@ -516,6 +547,8 @@ Emitter *RR_spraycanEffectNew(void) {
     return emitter;
 }
 
+// Makes the flashes of the tazer and the cattle prod for a rider who uses one: as RR_spraycanEffectNew, but with three
+// particles of another kind, and larger ones. Returns NULL if there were no particles left.
 Emitter *RR_tazerEffectNew(void) {
     Emitter *emitter;
     Vec3f pos;
@@ -535,7 +568,11 @@ Emitter *RR_tazerEffectNew(void) {
     return emitter;
 }
 
-// Keeps a particle above the ground: it bounces, and may turn into another kind. Ground units are a quarter.
+// Keeps a particle above the ground. Finds the ground under it (all particles of an emitter share one search, so that
+// each starts from the triangle of the last one; it starts 1 m above the particle; ground units are a quarter).
+// A particle that is below the ground is put on it, loses bounce times its speed into the ground (1: it slides on, 1.5:
+// it springs back at half) and turns into the kind that its own kind becomes on the ground: a clod into a puff, a drop
+// into nothing.
 void RR_particleBounce(Particle *particle, Emitter *emitter) {
     f32 ground_z;
     Vec3f push;

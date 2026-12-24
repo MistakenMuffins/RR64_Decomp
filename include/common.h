@@ -39,8 +39,8 @@ typedef struct Vec3s {
 // N64 vertex (same layout as libultra's Vtx_t).
 typedef struct Vtx {
     s16 ob[3];
-    u16 flag;
-    s16 tc[2];
+    u16 flag;               // UNUSED: never read
+    s16 tc[2];              // texture coordinates; only the RSP reads them
     u8 cn[4];
 } Vtx;
 

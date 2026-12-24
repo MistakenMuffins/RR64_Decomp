@@ -23,12 +23,19 @@ static f32 s_path_nudge_max = 4.5f;         // how far to move the control point
 f32 RR_vec2SegmentNearest(Vec2f *a, Vec2f *b, Vec2f *pos, Vec2f *out, f32 *side);
 
 // The segment that starts at a node: they have the same numbers, as there are two of each per curve.
+// UNUSED: racer (never read).
 s32 RR_pathSegOfNode(Racer *racer, s32 node) {
     return node;
 }
 
-// Where the line through pos along dir crosses the path's segments (see path.h). At most 4 segments on; 0 if further
-// than 100 away.
+// Where the line through pos along dir crosses the path's segments: how a racer's place on the path is found, each
+// step.
+// Tries segment *idx first and goes on to the next while the crossing lies past the segment's t_max, up to 4 further;
+// two segments that the line doesn't cross at all end the search. Behind the race's start in a circuit it goes on with
+// segment 0. The t found is raised to t_min at least, where the join before it ends.
+// Out: segment *idx (unchanged on failure), signed distance *dist from pos to the path, *t, the point *out, and in
+// *dir the path's unit normal there. Returns 1, or 0 if nothing was found or it is more than 100 away.
+// UNUSED: unused (a racer, never read).
 s32 RR_pathCross(Racer *unused, Vec2f *pos, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
     Vec2f line_end;
     s32 pass = 0;
@@ -94,8 +101,8 @@ s32 RR_pathCross(Racer *unused, Vec2f *pos, s32 *idx, f32 *dist, f32 *t, Vec2f *
     return 1;
 }
 
-// Moves a segment along its normal: its control point, or for an odd one (a join) the ends it shares with its
-// neighbours.
+// Moves a segment sideways by amount, along its normal at the middle (> 0: left). For an even one, a curve, that moves
+// the control point; for an odd one, a join, the ends it shares with its neighbours.
 void RR_pathNudge(s32 seg, f32 amount) {
     Vec2f normal;
 
@@ -115,9 +122,12 @@ void RR_pathNudge(s32 seg, f32 amount) {
     }
 }
 
-// Nudges control points along the path, one run of segments (first to last) after the other. A run that bends the
-// same way moves only if it strays more than twice s_path_nudge_max from its chord; inside a nearly straight run each
-// segment moves by its distance from the chord, at most s_path_nudge_max.
+// Makes the path cut corners the way a rider would: nudges control points along it, one run of segments (first to
+// last) after the other; once, while the path is built.
+// A run that bends the same way moves only if it strays more than twice s_path_nudge_max from its chord: then towards
+// the chord, from 0 at its ends to s_path_nudge_max at its sharpest segment. Inside a nearly straight run each segment
+// moves by its distance from the chord, at most s_path_nudge_max. Also sets each segment's flags. See the ORIGINAL BUG
+// marks below.
 void RR_pathCutCorners(void) {
     Vec2f chord_start;
     Vec2f chord_end;
@@ -134,6 +144,9 @@ void RR_pathCutCorners(void) {
     f32 dist;
 
     for (first = 0; first < g_path_seg_count; first = last + 1) {
+        // ORIGINAL BUG: RR_bezier2Radius gives 0 for a straight, so a really straight segment counts as a left bend,
+        // and as the sharpest of its run. Where one lies next to a left bend, the nudge peaks at the straight instead
+        // of in the bend. Few segments are that straight.
         if (fabsf(g_path_segs[first].radius) <= s_path_bend_radius) {
             // a bend: the run goes on as long as it bends the same way
             if (g_path_segs[first].radius >= 0.0f) {
@@ -166,7 +179,8 @@ void RR_pathCutCorners(void) {
                     max_dist = dist;
                 }
                 if (i != last) {
-                    // the same point again: the ROM does it twice
+                    // ORIGINAL BUG (likely): measures the same point again. No effect, because the result is the same.
+                    // Another point of the segment (its end) was probably meant.
                     RR_bezier2Point(SEG_CURVE(&g_path_segs[i]), &mid, 0.5f);
                     dist = RR_vec2SegmentNearest(&chord_start, &chord_end, &mid, &nearest, &side);
                     if (max_dist < dist) {
@@ -222,10 +236,13 @@ void RR_pathCutCorners(void) {
     }
 }
 
-// Smooths the joins between segments. Every odd segment is rebuilt to start and end on its neighbours,
-// s_path_join_t of the way in (less on the longer side), with the shared corner as control point; the
-// neighbours' t ranges stop where it takes over. Then the turning point and radius of each segment are
-// found and, in the final pass, the slope of the ground there. The last segment runs straight on.
+// Smooths the joins between the curves and works out what the riders need to know about each segment; pass 0 before
+// the corners are cut, pass 1 after.
+// Every odd segment is rebuilt to start and end on its neighbours, s_path_join_t of the way in (less on the longer
+// side), with the shared corner as control point; the neighbours' t ranges stop where it takes over. Then the turning
+// point and radius of each segment are found and, in pass 1, the ground's normal there, for which the world is loaded
+// around it, and from that slope and bank. The last curve counts as level, and one more segment runs straight on from
+// the path's end. See ORIGINAL BUG below.
 void RR_pathSmoothJoins(s32 pass) {
     Vec2f start;
     Vec2f end;
@@ -292,7 +309,9 @@ void RR_pathSmoothJoins(s32 pass) {
                     RR_worldReset(0);
                     RR_worldLoadAround(0, segs[j]->mid.x, segs[j]->mid.y, 0, 0);
                 }
-                if (tries >= 4) {       // ROM quirk: never, the loop ends at 3
+                // ORIGINAL BUG: never true, the loop ends at 3. No effect, because RR_objInit has already set this
+                // same normal. tries >= 3 was meant.
+                if (tries >= 4) {
                     obj.normal.x = 0.0f;
                     obj.normal.y = 0.0f;
                     obj.normal.z = 1.0f;
@@ -355,7 +374,11 @@ void RR_pathSmoothJoins(s32 pass) {
     }
 }
 
-// Builds the path segments from the track nodes: two for each curve, the curve itself and the join to the next.
+// Builds g_path_segs from the track nodes, while a race loads: two segments for each curve, the curve itself and the
+// join to the next.
+// Counts the curves up to g_race.end plus two more, allocates room for one more pair than that, copies start, control
+// and end point of each curve, then smooths the joins, cuts the corners and smooths again. In a circuit
+// s_path_start_seg becomes the segment where the path starts over.
 void RR_pathBuild(void) {
     s32 node = 0;
     s32 curve_count = 0;
@@ -394,7 +417,12 @@ void RR_pathBuild(void) {
     RR_pathSmoothJoins(1);
 }
 
-// Where the line through pos along dir crosses the path's nodes (see path.h), up to 4 curves on.
+// Where the line through pos along dir crosses the race path's nodes, the middle of the road (RR_pathCross does the
+// same for the riders' path).
+// Tries the curve at *node first, then up to 4 further on while t is above 1; a second curve that the line doesn't
+// cross at all ends the search, and so does t below -2.
+// Out: *node (moved even on failure), signed distance *dist from pos to the curve, *t, the point *out, and in *dir the
+// unit normal there. Returns 1 if found, else 0.
 s32 RR_pathNodesCross(Vec2f *pos, s32 *node, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
     Vec2f line_end;
     s32 pass = 0;
@@ -435,7 +463,8 @@ s32 RR_pathNodesCross(Vec2f *pos, s32 *node, f32 *dist, f32 *t, Vec2f *out, Vec2
     return 1;
 }
 
-// The same, but not before the first curve, and it looks again twice along the normal it found.
+// The same as RR_pathNodesCross, but t below 0, before the first curve, fails, and it searches three times: from the
+// second repeat on along the normal it found, so that the line ends up square to the road.
 s32 RR_pathNodesCrossAhead(Vec2f *pos, s32 *node, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
     Vec2f line_end;
     s32 pass = 0;
@@ -476,7 +505,9 @@ s32 RR_pathNodesCrossAhead(Vec2f *pos, s32 *node, f32 *dist, f32 *t, Vec2f *out,
     return 1;
 }
 
-// The same, but also backwards, 4 curves at most; 0 at the start of the path.
+// The same as RR_pathNodesCrossAhead, but it also goes backwards, for vehicles that come the other way: to the
+// previous node for t below 0 (4 times at most) or when a curve isn't crossed, to the next for t from 1 to 2 (once).
+// Returns 0 too when it gets to the start of the path.
 s32 RR_pathNodesCrossBothWays(Vec2f *pos, s32 *node, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
     Vec2f line_end;
     s32 pass = 0;
@@ -527,7 +558,8 @@ s32 RR_pathNodesCrossBothWays(Vec2f *pos, s32 *node, f32 *dist, f32 *t, Vec2f *o
     return 1;
 }
 
-// The same as RR_pathNodesCrossAhead, up to 12 curves on and also a little before the first.
+// The same as RR_pathNodesCrossAhead, up to 12 curves on, and t may be as low as -2 (then it is still the first
+// curve). For obstacles and things to pick up, which lie further apart.
 s32 RR_pathNodesCrossFar(Vec2f *pos, s32 *node, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
     Vec2f line_end;
     s32 pass = 0;
@@ -568,7 +600,8 @@ s32 RR_pathNodesCrossFar(Vec2f *pos, s32 *node, f32 *dist, f32 *t, Vec2f *out, V
     return 1;
 }
 
-// Notes when a racer lost the path, and how far it had ridden then.
+// Notes that a racer lost the path: the race time in off_since and how far it had ridden in off_ridden. Nothing if it
+// was off it already.
 void RR_racerLeavePath(Racer *racer) {
     PathPos *path = racer->path;
 
@@ -578,8 +611,10 @@ void RR_racerLeavePath(Racer *racer) {
     }
 }
 
-// Distance from pos to the segment a-b; out gets the closest point, side +1 or -1 (which side pos is on).
-// ROM quirk: side is only set when the closest point is between the two ends.
+// Distance from pos to the straight line from a to b; out gets the closest point on it, *side which side pos is on: 1
+// right of the way from a to b, -1 left.
+// Projects pos on the line and stops at the two ends. The lengths are approximate (RR_approxHypot). See ORIGINAL BUG
+// below; when a and b are the same point, out isn't set either.
 f32 RR_vec2SegmentNearest(Vec2f *a, Vec2f *b, Vec2f *pos, Vec2f *out, f32 *side) {
     f32 dot;
     f32 len;
@@ -587,6 +622,8 @@ f32 RR_vec2SegmentNearest(Vec2f *a, Vec2f *b, Vec2f *pos, Vec2f *out, f32 *side)
     f32 dist;
 
     dot = (a->y - pos->y) * (a->y - b->y) - (a->x - pos->x) * (b->x - a->x);
+    // ORIGINAL BUG: here and in the two other early returns *side isn't set and keeps the caller's last value.
+    // RR_pathCutCorners can then nudge a segment to the wrong side, where its middle lies beyond an end of the chord.
     if (dot < 0.0f) {
         RR_vec2Copy(a, out);
         return RR_approxHypot(a->x - pos->x, a->y - pos->y);

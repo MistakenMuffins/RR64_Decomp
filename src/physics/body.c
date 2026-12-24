@@ -56,12 +56,14 @@ u16 g_item_sprites[PICKUP_CHAIN + 1] = {
     UI_SPRITE_PICKUP_CHAIN,
 };
 
-// Forces and torques act for a whole step, impulses all at once.
+// Sets a body's force and torque to 0, for the next step to add up anew. Forces and torques act for a whole step,
+// impulses all at once.
 void RR_bodyClearForces(Body *body) {
     RR_vec3Zero(&body->force);
     RR_vec3Zero(&body->torque);
 }
 
+// Sets a body's impulse and ang_impulse to 0, once they have been used or passed on.
 void RR_bodyClearImpulses(Body *body) {
     RR_vec3Zero(&body->impulse);
     RR_vec3Zero(&body->ang_impulse);
@@ -75,7 +77,10 @@ void RR_bodyClearImpulses(Body *body) {
 #define BODY_REST_SPEED 0.375f      // slower than both, it is stopped dead
 #define BODY_REST_SPIN 0.75f
 
-// One linear step into pos_next/vel_next. Returns 0 if the speed or position was clamped.
+// Works out where a body will be after this step, without moving it, so that collisions can be looked for in between.
+// pos_next = pos + vel * dt + accel * dt^2 / 2 and vel_next = vel + accel * dt, with the acceleration of the last step
+// (no forces or impulses of this one). The speed is limited to BODY_MAX_SPEED and the place to BODY_MAX_XY and
+// BODY_MAX_Z. Returns 0 if one of them had to be limited, else 1.
 s32 RR_bodyPredictLinear(Body *body) {
     s32 ok;
 
@@ -119,8 +124,11 @@ s32 RR_bodyPredictLinear(Body *body) {
     return ok;
 }
 
-// The linear step: applies force and impulse to pos/vel, puts the body out of rest when it
-// moves. Returns 0 if clamped.
+// Moves a body by one step (pos, vel) under the force and the impulse it collected.
+// The force divided by the mass is an acceleration for the whole step, and is kept in accel; the impulse divided by the
+// mass changes the speed at once (impulse is overwritten with it, as an acceleration over one step). A body at rest
+// feels its impulse only, and wakes up when that makes it faster than BODY_REST_SPEED. Speed and place are limited as
+// in RR_bodyPredictLinear; returns 0 if they had to be, else 1. The caller clears force and impulse.
 s32 RR_bodyIntegrateLinear(Body *body) {
     Vec3f accel;
     f32 inv_mass;
@@ -180,8 +188,13 @@ s32 RR_bodyIntegrateLinear(Body *body) {
     return ok;
 }
 
-// The angular step: torque and angular impulse into the angular momentum, then the
-// orientation. Puts the body to rest when it has almost stopped.
+// Turns a body by one step under the torque and the angular impulse it collected, and puts it to rest when it has
+// almost stopped.
+// Both are added to the angular momentum (at rest the impulse only). The momentum, seen in the body's own axes, times
+// inv_inertia is the angular velocity (radians a second). One that is over BODY_MAX_SPIN is cut by a tenth. Slow in
+// both speed and spin: both are set to 0 and BODY_FLAG_AT_REST is set, unless BODY_FLAG_NO_REST forbids it. Then
+// the spin turns the quaternion (quat += spin * quat * dt / 2, made length 1 again), and the axes and Euler angles
+// follow from it.
 void RR_bodyIntegrateAngular(Body *body) {
     Vec3f prev_ang_vel;
     Vec4f spin;
@@ -200,6 +213,7 @@ void RR_bodyIntegrateAngular(Body *body) {
         ang_mom_step.z = g_frame_dt * (body->torque.z + body->ang_impulse.z * g_frame_rate);
     }
     RR_vec3Add(&body->ang_mom, &ang_mom_step, &body->ang_mom);
+    // UNUSED: prev_ang_vel is set here, never read.
     RR_vec3Copy(&body->ang_vel, &prev_ang_vel);
     local_ang_mom.x = RR_vec3Dot(&body->ang_mom, &body->axis_x);
     local_ang_mom.y = RR_vec3Dot(&body->ang_mom, &body->axis_y);
@@ -239,10 +253,10 @@ void RR_bodyIntegrateAngular(Body *body) {
     RR_axesToEuler(&body->axis_x, &body->axis_y, &body->axis_z, &body->euler);
 }
 
-// One angular step into the *_next fields (torque only), using the mean of the old and new
-// angular velocity.
-
-// One angular step into the *_next fields (torque only), using the mean of the old and new angular velocity.
+// Works out how a body will be turned after this step (ang_vel_next, quat_next, axis_x_next ..., euler_next) without
+// turning it.
+// As RR_bodyIntegrateAngular, but with the torque only, no limit and no rest, and it turns by the mean of the old and
+// the new angular velocity.
 void RR_bodyPredictAngular(Body *body) {
     Vec4f spin;
     Vec4f dq;
@@ -279,13 +293,15 @@ void RR_bodyPredictAngular(Body *body) {
     RR_axesToEuler(&body->axis_x_next, &body->axis_y_next, &body->axis_z_next, &body->euler_next);
 }
 
-// Notes how far the body will move in this step. Its spheres' places are out of date after that.
+// Notes how far the body will move in this step (step = pos_next - pos). Its spheres' places are out of date after
+// that: spheres_ready = 0 makes the next collision test work them out again.
 void RR_bodyStepDelta(Body *body) {
     RR_vec3Sub(&body->pos_next, &body->pos, &body->step);
     body->spheres_ready = 0;
 }
 
-// out = a + b, with the direction of the sum and the length of the longer one.
+// out = a + b, with the direction of the sum but only the length of the longer one. Used to add up impulses, so that
+// several touches of the same thing in one step don't push it several times as hard.
 void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out) {
     f32 len_a = RR_vec3Length(a);
     f32 len_b = RR_vec3Length(b);

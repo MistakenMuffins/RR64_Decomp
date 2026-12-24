@@ -47,7 +47,7 @@
 
 #define STAT_LINES 20               // most lines the statistics can have
 
-static s32 s_unused_800A65F0 = 0;
+static s32 s_unused_800A65F0 = 0;           // UNUSED: never read
 f32 g_last_finish_time = -1.0f;
 f32 g_opponent_skill = 0.5f;
 static f32 s_police_car_share = 0.0f;       // share of police cars among the vehicles
@@ -55,7 +55,7 @@ s32 g_countdown = -1;
 // Events whose time is a distance along the track:
 static Event *s_front_events = NULL;        // of the first racer that is no cop (RacerInfo.is_cop)
 static Event *s_leader_events = NULL;       // and of the leader (RaceState.leader)
-static char *s_countdown_words[5] = {"3", "2", "1", "Go!", "Oops."};    // nothing uses them
+static char *s_countdown_words[5] = {"3", "2", "1", "Go!", "Oops."};    // UNUSED: never read
 s32 g_level_weapon[8][2] = {
     // RIDER_KIND_SPORT, RIDER_KIND_CRUISER
     {WEAPON_LEAD_PIPE, WEAPON_SPIKED_CLUB},
@@ -68,16 +68,17 @@ s32 g_level_weapon[8][2] = {
     {WEAPON_BATON, WEAPON_BATON},
 };
 static s32 s_traffic_spawned = 0;           // vehicles set up so far
-static s32 s_unused_800A6664 = 0;
+static s32 s_unused_800A6664 = 0;           // UNUSED: never read
 static s32 s_props_spawned = 0;             // and pedestrians
 f32 g_stat_text_scale = 1.0f;
 static f32 s_stat_line_time = 1.5f;
 static char s_stat_end_one[] = ".";
 static char s_stat_end_many[] = "s!";
 
-static char s_finish_place_text[MAX_RACERS][40];    // place at the finish, by racer
+// UNUSED: only written, never read; place at the finish, by racer
+static char s_finish_place_text[MAX_RACERS][40];
 static char s_finish_time_text[MAX_RACERS][40];     // time at the finish, by racer
-static u8 s_unused_800D8210[0x260];
+static u8 s_unused_800D8210[0x260];         // UNUSED: never read
 static u8 s_stat_line_shown[STAT_LINES];    // lines of the statistics that have been shown
 static RepeatEvent s_pickup_spawns;
 static RepeatEvent s_pedestrian_spawns;
@@ -91,8 +92,11 @@ static RepeatEvent s_traffic_spawns;
 #define COUNTDOWN_STEP 0.85f        // seconds
 #define TRAFFIC_LANE_OFFSET 2.75f   // from the middle of the road to the middle of a lane
 
-// Puts a racer (a cop) at the edge of the road at a distance along the track. Returns 0 if the
-// path node there won't do (its type and flags; see RR_roadSpotFind).
+// Puts a racer (a cop) at the edge of the road at a distance along the track, turned 10 degrees off its direction.
+// Returns 0 if the path node there won't do (its type and flags; see RR_roadSpotFind).
+// Resets the rider and his standing, moves the standing to the distance, takes the point, direction and side of the
+// road's curve there, and steps to the right by a part of the road's width. Then bike and rider go there and the path
+// following starts anew. On a 0 rider and standing have been reset already.
 s32 RR_racerPlaceRoadside(Racer *racer, f32 dist) {
     Vec2f pos;
     Vec2f tangent;
@@ -144,7 +148,9 @@ s32 RR_racerPlaceRoadside(Racer *racer, f32 dist) {
     return 1;
 }
 
-// Finds the place at a distance along the track; is it on an ordinary road?
+// Finds the place at a distance along the track: node and t get the path node and how far along its curve. Returns 1
+// if it is on an ordinary road, 0 if things mustn't be put there (between two nodes that aren't PATH_NODE_POINT, or
+// flagged PATH_NODE_FLAG_NO_PLACING).
 s32 RR_roadSpotFind(f32 dist, s32 *node, f32 *t) {
     RacerInfo info;
 
@@ -159,7 +165,9 @@ s32 RR_roadSpotFind(f32 dist, s32 *node, f32 *t) {
     return 1;
 }
 
-// Puts a vehicle on the road at a path node, in the lane that goes its way.
+// Puts a vehicle on the road at a path node and t. Notes its place on the path and files it at the end of
+// g_traffic_order; see ORIGINAL BUG below. Half of the vehicles come towards the racers (police cars never do); each
+// is put in the lane that goes its way, 2.75 units from the middle.
 void RR_trafficPlace(Traffic *car, s32 node, f32 t) {
     RacerInfo info;
     Vec2f pos;
@@ -184,7 +192,10 @@ void RR_trafficPlace(Traffic *car, s32 node, f32 t) {
     car->dist = info.node_dist + info.t * info.node_length;
     g_traffic_order[g_traffic_count] = car;
     car->index = g_traffic_count++;
-    g_police_car_count++;       // ROM quirk: counts every vehicle; RR_trafficSort counts them right
+    // ORIGINAL BUG: counts every vehicle as a police car. Hardly any effect: RR_trafficSort counts them anew each
+    // frame, so only when several vehicles come in the same frame a police car among them may be left out as one too
+    // many. Meant: only for TRAFFIC_KIND_POLICE_CAR.
+    g_police_car_count++;
     car->dir = 1.0f;
     if (car->kind != TRAFFIC_KIND_POLICE_CAR && RR_randI(100) < 50) {
         car->dir = -1.0f;
@@ -196,7 +207,9 @@ void RR_trafficPlace(Traffic *car, s32 node, f32 t) {
     RR_trafficPlaceAt(car, &pos, &tangent);
 }
 
-// Puts a pedestrian beside the road, on either side or (1 in 5) in the middle.
+// Puts a pedestrian beside the road at a distance along the track: 40 in 100 right, 40 left, 20 in the middle. The
+// place is the point on the path's curve, moved sideways by a part of the road's width and up to 0.5 of its shoulder.
+// Notes the road's direction and this place as his home, turns him along the road and has him start by walking.
 void RR_propPlace(Prop *prop, f32 dist) {
     RacerInfo info;
     Vec2f pos;
@@ -247,8 +260,9 @@ void RR_propPlace(Prop *prop, f32 dist) {
     prop->body.euler.z = yaw;
 }
 
-// Puts the first cop that isn't out on the road, or has been off the bike for a while, at a
-// distance along the track.
+// Brings a cop into the race at a distance along the track: the first who isn't out on the road, or has been off the
+// bike for more than 5 seconds. He stands at the roadside with his engine off until the first racer has passed him
+// (RR_racerControlsWaitForLeader). If the place won't do, no cop comes this time. Called by s_cop_spawns.
 void RR_copSpawn(f32 dist) {
     s32 i;
 
@@ -265,7 +279,9 @@ void RR_copSpawn(f32 dist) {
     }
 }
 
-// Puts a vehicle on the road at a distance along the track, if there's room for one more.
+// Puts a vehicle on the road at a distance along the track, if there's room for one more, the finish isn't within 100
+// units and the place will do. By chance (s_police_car_share) it is a police car, but only while there are fewer than
+// 3; else none comes. Takes a vehicle from the pool, sets it up and places it. Called by s_traffic_spawns.
 void RR_trafficSpawn(f32 dist) {
     s32 node;
     f32 t;
@@ -298,7 +314,8 @@ void RR_trafficSpawn(f32 dist) {
     }
 }
 
-// Puts a pedestrian at a distance along the track.
+// Puts a pedestrian at a distance along the track, if the pool has one left: sets him up, adds his model and places
+// him. Called by s_pedestrian_spawns, and for Ped Hunt at the start and the finish.
 void RR_propSpawn(f32 dist) {
     Prop *prop = RR_propAlloc();
 
@@ -310,7 +327,8 @@ void RR_propSpawn(f32 dist) {
     }
 }
 
-// Picks a place on the road at a distance along the track, a little above the ground.
+// Picks a place on the road at a distance along the track: the point on the path's curve, up to 5.5 units to either
+// side by chance, and 1 unit above the ground, which a probe from above finds. out gets it.
 void RR_pickupSpot(Vec3f *out, f32 dist) {
     RacerInfo info;
     Vec2f pos;
@@ -343,7 +361,10 @@ void RR_pickupSpot(Vec3f *out, f32 dist) {
     out->z = obj.z * 0.25f + 1.0f;
 }
 
-// Puts up one more thing to pick up at a distance along the track.
+// Puts up one more thing to pick up at a distance along the track, while there are fewer than g_pickup_max. The kind
+// is by chance; those that would do nothing are left out: double damage if everybody has it, both kinds if everybody
+// has quad damage. Without such a cheat or rule the modes from Ped Hunt to Cop Mode get quad damage instead of
+// repairs. Called by s_pickup_spawns.
 void RR_pickupSpawn(f32 dist) {
     SpawnPoint spot;
 
@@ -396,7 +417,10 @@ void RR_pickupSpawn(f32 dist) {
         (r).gang = GANG_NONE;                                                                       \
     }
 
-// Sets up a race for one player.
+// Sets up a race for one player and its countdown; enter hook of GAME_STATE_SINGLE_COUNTDOWN. Takes the racers by the
+// numbers set in the menu (cop mode: 3 more things to pick up), names the player "Player 1" and leaves out the prizes.
+// The cheat for mostly cops makes all but two of the racers cops. Then divides the racers over the gangs, picks the
+// player's gang by his bike and puts them on the grid.
 void RR_raceSetupSingle(void) {
     s32 i;
     s32 noncops;
@@ -431,7 +455,9 @@ void RR_raceSetupSingle(void) {
     RR_raceGridSetup();
 }
 
-// Fills in the players that take part, and with three of them who the view of the one missing shows.
+// Gives the first racers the bikes, outfits, names and controllers of the players that take part. With three of them
+// it also sets which racer each of the four views shows: the one with that controller, and for the view left over the
+// fourth racer, or one of the players by chance if there are only three racers.
 void RR_racePlayersTake(void) {
     s32 i;
     s32 j;
@@ -467,7 +493,9 @@ void RR_racePlayersTake(void) {
     }
 }
 
-// Sets up a race for several players.
+// Sets up a race for several players and its countdown; enter hook of GAME_STATE_MULTI_COUNTDOWN. As
+// RR_raceSetupSingle, with at least as many racers as players, always 3 more things to pick up, computer riders by the
+// track's level, and four pedestrians near the start in Ped Hunt.
 void RR_raceSetupMulti(void) {
     s32 i;
     s32 noncops;
@@ -502,7 +530,10 @@ void RR_raceSetupMulti(void) {
     }
 }
 
-// Takes a rider and a bike for every racer and clears the racers left over.
+// Fills in the racers that take part (g_racer_count) and clears the others. Each gets a rider and a bike from the
+// pools, his places in the tables for standing, path and status, and the functions that drive him: the players come
+// first, with controller, view and messages, the rest are computer riders. Views that the split screen doesn't have
+// are taken away again; views without a racer show one of the others.
 void RR_raceTakeRacers(void) {
     s32 i;
 
@@ -577,8 +608,13 @@ void RR_raceTakeRacers(void) {
     s_leader_events = RR_eventListInit(); \
     s_front_events = RR_eventListInit()
 
-// Picks the computer racers, resets everybody's standing, puts the racers on the grid and starts
-// the countdown.
+// Gets the race ready up to the countdown. In this order: the damage cheats; the computer riders are picked by skill,
+// the players get their profiles; everybody's standing is reset and the racers are counted (cops of the computer stay
+// out for now); in tag mode one becomes "it" by chance.
+// Then for each racer: bike and rider with their models, the weapons (computer rider: his profile's; player: his own
+// in the Big Game, else by cheat, mode or level; see ORIGINAL BUG below), health, the place on the grid behind the
+// start and the camera. Last it files the events that count 3, 2, 1 at 0.85 seconds each and then go on to the race's
+// state.
 void RR_raceGridSetup(void) {
     Event *event;
     Vec3f start;
@@ -688,7 +724,9 @@ void RR_raceGridSetup(void) {
             }
             if (g_state == GAME_STATE_LEVEL_COUNTDOWN) {
                 if (g_cheats[CHEAT_ALL_WEAPONS]) {
-                    // ROM quirk: this gives no weapon that the player doesn't have.
+                    // ORIGINAL BUG: the smaller of 1 and his count gives the player no weapon that he doesn't have, and
+                    // only one of each that he has. RR_raceKeepWeapons then keeps that, so in the Big Game the cheat
+                    // for all weapons takes the spare ones away. Meant: RR_maxI, at least one of each.
                     for (j = 0; j < WEAPON_COUNT; j++) {
                         g_racers[i].bike->weapon_count[j] = RR_minI(1, g_player_info.weapon_count[j]);
                     }
@@ -768,7 +806,8 @@ void RR_raceGridSetup(void) {
     ADD_EVENT(g_time_events, 3 * COUNTDOWN_STEP, EVENT_KIND_CALL_S32, RR_stateSetNext, i = g_state_links[g_state].next);
 }
 
-// Keeps the weapons the player has at the end of a race.
+// Keeps the weapons the player has at the end of a race of the Big Game: copies the one in hand and all counts from
+// his bike to g_player_info. Exit hook of GAME_STATE_LEVEL_RACE.
 void RR_raceKeepWeapons(void) {
     s32 i;
 
@@ -793,14 +832,18 @@ void RR_raceKeepWeapons(void) {
         REPEAT_NEVER(ev);                         \
     }
 
+// Makes a repeated event that never comes due.
 #define REPEAT_NEVER(ev) \
     ev.step = 0.0f;      \
     ev.count = 0;        \
     ev.max = 0;          \
     ev.event.time = FLT_MAX
 
-// The race starts: gives the players their controls and works out where cops, vehicles,
-// pedestrians and things to pick up will appear.
+// The race starts; enter hook of its state. Gives everybody the controls and the engine, and sets the clock to 0. Then
+// works out from the race's length and its numbers per km how many vehicles, pedestrians and cops there will be, and
+// spreads each kind evenly over the way as a repeated event, which puts them on the road about 350 units ahead of the
+// leader. Things to pick up come every 1000 units, in the modes that have extra ones. Ped Hunt also gets four
+// pedestrians at the finish. After 1.5 seconds g_countdown goes back to -1.
 void RR_raceStart(void) {
     Event *event;
     Vec4f lod_offsets;
@@ -861,7 +904,8 @@ void RR_raceStart(void) {
     ADD_EVENT(g_time_events, 1.5f, EVENT_KIND_SET_S32, &g_countdown, i = -1);
 }
 
-// A state that goes on to the next one after 4 seconds.
+// Shows the end of the attract mode's race for 4 seconds: drops all events and files one that goes on to the next
+// state. Enter hook of GAME_STATE_ATTRACT_FINISH.
 void RR_attractFinishEnter(void) {
     Event *event;
     Vec4f lod_offsets;
@@ -873,7 +917,8 @@ void RR_attractFinishEnter(void) {
     ADD_EVENT(g_time_events, 4.0f, EVENT_KIND_CALL_S32, RR_stateSetNext, i = g_state_links[g_state].next);
 }
 
-// The end of the race: stops the events and changes the cameras.
+// The end of the race: drops all events, has the cameras circle their racers and in cop mode takes the controls from
+// the player. Enter hook of the finish states, where the results are shown.
 void RR_raceFinish(void) {
     Vec4f lod_offsets;
     s32 i;
@@ -892,7 +937,8 @@ void RR_raceFinish(void) {
     }
 }
 
-// A state that goes on to the next one after 10 seconds.
+// Would show a state for 10 seconds: files an event that goes on to the next state then.
+// UNUSED: nothing calls it.
 void RR_stateWait10Enter(void) {
     Event *event;
     Vec4f lod_offsets;
@@ -903,7 +949,9 @@ void RR_stateWait10Enter(void) {
     ADD_EVENT(g_time_events, 10.0f, EVENT_KIND_CALL_S32, RR_stateSetNext, i = g_state_links[g_state].next);
 }
 
-// Closes the gaps in the list of vehicles, counts them and sorts them, the furthest first.
+// Brings the list of vehicles in order; called every frame and when one is taken away. First moves them up over the
+// gaps, and counts the vehicles and the police cars among them. Then sorts them by distance along the track, the
+// furthest first, by swapping neighbours until nothing changes. Each vehicle's index goes along.
 void RR_trafficSort(void) {
     Traffic **list = g_traffic_order;
     s32 i;
@@ -946,7 +994,8 @@ void RR_trafficSort(void) {
     }
 }
 
-// Sorts the racers by score, the best first.
+// Sorts the racers by score, the best first, until the race is over. Fetches the scores and swaps neighbours until
+// nothing changes; those with the same score keep their order.
 void RR_scoreSort(void) {
     s32 i;
     s32 j;
@@ -979,7 +1028,15 @@ void RR_scoreSort(void) {
     }
 }
 
-// Runs the race for a frame: the racers' order, the events that are due, who has finished.
+// Runs the race's rules for a frame; tick hook of the race and its countdown. Sorts vehicles, scores and racers (by
+// distance; those who have finished keep their place), works out the middle of the pack, and does the events that are
+// due by the clock and by how far the first racer and the leader are, which brings on cops, vehicles, pedestrians and
+// things to pick up.
+// Then for each racer: the place, not counting cheaters who have finished, the gaps to those before and behind him,
+// and whether he is over the finish line. If so he is out of the race: he rolls out, his camera looks at the middle of
+// the pack, his time is worked out to a part of the frame, and he gets a pose for the celebration.
+// Last, who is at the front (the police cars chase him) and who leads the players; races without a finish have a rule
+// of their own for that.
 void RR_raceTick(void) {
     char str[40];
     s32 cheaters;
@@ -1239,7 +1296,10 @@ void RR_raceTick(void) {
     }
 }
 
-// The pause menu, the race's clock and, a while after the race is over, the next state.
+// Runs the pause menu and, unless paused, the race's clock; post hook of the race. Asks once a frame whether the race
+// is over; then goes on to the next state after 2 seconds if nobody is left in the race, or after 8 if only computer
+// riders are. A player busted in the Big Game goes to the fine instead. While paused it lets the C buttons adjust the
+// camera.
 void RR_racePost(void) {
     g_menu_up = RR_pauseUpdate();
     if (g_paused == 0) {
@@ -1266,7 +1326,8 @@ void RR_racePost(void) {
     }
 }
 
-// The countdown: only the pause menu and its cameras.
+// Runs the pause menu during the countdown, with the C buttons for the camera if its page is up. Post hook of the
+// countdown.
 void RR_raceIntroPost(void) {
     g_menu_up = RR_pauseUpdate();
     if (g_pause_camera_adjust) {
@@ -1279,7 +1340,10 @@ void RR_raceIntroPost(void) {
     }
 }
 
-// Lists the racers after a race, the players' lines brighter; past the end of the list only players.
+// Lists the racers after a race, by their order: place, time and name, or "Cheater", "Busted", "Wrecked" or "Missing".
+// Up to 10 lines; players' lines are in another colour.
+// First come so many lines that there's room for the players who follow further down, then only those players, with
+// their real place. See ORIGINAL BUG below.
 void RR_raceResultsDraw(void) {
     char str[40];
     s32 total;
@@ -1318,6 +1382,9 @@ void RR_raceResultsDraw(void) {
                 sprintf(str, "Cheater   %s", g_race_order[i].racer->name);
                 shown++;
             } else {
+                // ORIGINAL BUG: the place is the line's number, and the lines of cheaters count. Behind a cheater
+                // everybody is shown a place worse than his real one, which leaves cheaters out (RR_raceTick) and
+                // is what the prize goes by. Meant: info->place, as for the players further down.
                 sprintf(str, "%s   %s   %s", g_place_names[shown], s_finish_time_text[g_race_order[i].racer->id],
                         g_race_order[i].racer->name);
                 shown++;
@@ -1368,7 +1435,8 @@ void RR_raceResultsDraw(void) {
     }
 }
 
-// The same in the mode where the player is a cop.
+// Lists the racers after a race in the mode where the player is a cop, up to 11 lines: "Busted" for the busted and the
+// wrecked, "Escaped" for those who finished or were still riding.
 void RR_copResultsDraw(void) {
     char str[40];
     s32 total;
@@ -1415,7 +1483,9 @@ void RR_copResultsDraw(void) {
     }
 }
 
-// The same in the modes with a score.
+// Lists the racers after a race in the modes with a score, the best first: place, score and name, up to 10 lines,
+// players in another colour. As in RR_raceResultsDraw room is kept for players further down. The place is the line's
+// number; a player in the last line is "Lame".
 void RR_scoreResultsDraw(void) {
     char str[40];
     s32 total;
@@ -1467,7 +1537,8 @@ void RR_scoreResultsDraw(void) {
     }
 }
 
-// The results after the finish, until A or Start is pressed.
+// Shows the results after the finish, the list that goes with the game mode, until A or Start is pressed. Post hook of
+// the finish states.
 void RR_raceResultsPost(void) {
     if (g_menu_up == 0) {
         if (g_race.has_score) {
@@ -1486,8 +1557,10 @@ void RR_raceResultsPost(void) {
     }
 }
 
-// The racer whose count of an event (and of event_2, if not 0) is the highest, and the next one after him.
-// Returns how often; -1: nobody.
+// Finds who did something most often: the racer whose count of an event (and of event_2, if not 0) is the highest, the
+// first one if several have it. Returns the count (0: nobody); who gets the racer's number (-1: nobody), second and
+// second_who the count and number of the next one.
+// UNUSED: second, second_who (set, but no caller reads them).
 s32 RR_statTop(s32 event, s32 event_2, s32 *who, s32 *second, s32 *second_who) {
     s32 i;
     s32 count;
@@ -1515,7 +1588,8 @@ s32 RR_statTop(s32 event, s32 event_2, s32 *who, s32 *second, s32 *second_who) {
     return best;
 }
 
-// 1 until it is the line's turn to appear.
+// Returns 1 until it is the line's turn to appear: line 0 comes 0.3 seconds after the screen, each next one 1.5
+// seconds later.
 s32 RR_statLineHidden(s32 line) {
     if ((line + 0.2f) * s_stat_line_time < g_state_time) {
         return 0;
@@ -1523,7 +1597,8 @@ s32 RR_statLineHidden(s32 line) {
     return 1;
 }
 
-// 1 the first time a line is shown.
+// Returns 1 the first time a line is shown, so that its sound plays once, and notes it in s_stat_line_shown. Lines
+// past the 20th are never new.
 s32 RR_statLineIsNew(s32 line) {
     if (line >= STAT_LINES) {
         return 0;
@@ -1535,7 +1610,7 @@ s32 RR_statLineIsNew(s32 line) {
     return 0;
 }
 
-// All lines of the statistics are new again.
+// Makes all lines of the statistics new again, before the screen is shown.
 void RR_statLinesReset(void) {
     s32 i;
 
@@ -1550,13 +1625,17 @@ void RR_statLinesReset(void) {
                   g_menu_text_color[3], 0, 0, 0, 0, font, 0, 1, g_stat_text_scale);              \
     *y += g_stat_text_scale * 24.0f * sy
 
-// Statistics of the mode where the player is a cop.
+// Draws the statistics of the mode where the player is a cop: perps busted (the wrecked count too), how many of them
+// by him, and how many are still at large. Goes line by line and stops at the first whose turn hasn't come. x is
+// scaled to the screen, y goes on to the next line, line counts them.
 void RR_statsCopDraw(f32 *x, f32 *y, s32 *line) {
     char str[60];
     s32 count;
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
 
+    // ORIGINAL BUG: the caller has already multiplied x by sx. No effect: the screen is 320 wide outside of races, so
+    // sx is 1. Meant: only once. The same in RR_statsMultiDraw and RR_statsSoloDraw.
     *x *= sx;
     if (RR_statLineHidden(*line)) {
         return;
@@ -1594,7 +1673,9 @@ void RR_statsCopDraw(f32 *x, f32 *y, s32 *line) {
     }
 }
 
-// Statistics of a race with several players: who did it most.
+// Draws the statistics of a race with several players: for each of five things (hits, crashes caused, pedestrians,
+// blows from cops and to cops) the player who did it most, with a sound when the line is new. Left out if nobody did
+// it or a computer rider did it most; "Nothing of interest" if that goes for all. x, y and line as in RR_statsCopDraw.
 void RR_statsMultiDraw(f32 *x, f32 *y, s32 *line) {
     char str[60];
     s32 who;
@@ -1605,7 +1686,7 @@ void RR_statsMultiDraw(f32 *x, f32 *y, s32 *line) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
 
-    *x *= sx;
+    *x *= sx;       // ORIGINAL BUG: a second time, see RR_statsCopDraw
     if (RR_statLineHidden(*line)) {
         return;
     }
@@ -1678,14 +1759,15 @@ void RR_statsMultiDraw(f32 *x, f32 *y, s32 *line) {
     }
 }
 
-// Statistics of a race with one player.
+// Draws the statistics of a race with one player: how often he did each of the five things of RR_statsMultiDraw,
+// without those he never did, with a sound when a line is new. x, y and line as in RR_statsCopDraw.
 void RR_statsSoloDraw(f32 *x, f32 *y, s32 *line) {
     char str[60];
     s32 count;
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
 
-    *x *= sx;
+    *x *= sx;       // ORIGINAL BUG: a second time, see RR_statsCopDraw
     if (RR_statLineHidden(*line)) {
         return;
     }
@@ -1750,7 +1832,10 @@ void RR_statsSoloDraw(f32 *x, f32 *y, s32 *line) {
     }
 }
 
-// The race's records, as long as there is room for them.
+// Draws the awards for the most in the race: "Most wanted", "Punching bag", "Master thief", "Cage rattler",
+// "Butterfingers" and "Lightning rod". Each goes to the racer with the highest count, but is only shown if that is a
+// player, the count is high enough and there is room above y 200. Names him if there are several players. y and line
+// go on as in RR_statsCopDraw.
 void RR_statsAwardsDraw(f32 *x, f32 *y, s32 *line) {
     char str[60];
     s32 who;
@@ -1873,7 +1958,10 @@ void RR_statsAwardsDraw(f32 *x, f32 *y, s32 *line) {
     }
 }
 
-// The statistics screen after a race; the text shrinks until it fits.
+// Draws the statistics screen after a race: the lines for the mode, then the awards (not in cop mode). While it is too
+// long for the screen the text shrinks a little each frame. After 0.9 seconds A or Start goes on: single races move on
+// to the level's next race, several players go back to the page where the race is picked. Post hook of the statistics
+// states.
 void RR_statsPost(void) {
     f32 x;
     f32 y;
@@ -1912,13 +2000,15 @@ void RR_statsPost(void) {
     }
 }
 
-// A single race ended with the bike wrecked.
+// A single race ended with the bike wrecked: clears the last screen's leftovers and plays the sound. Enter hook of
+// GAME_STATE_WRECKED_CARD.
 void RR_wreckedCardEnter(void) {
     RR_screenReset();
     RR_sfxWrecked();
 }
 
-// A single race ended with the player busted; picks a cop if none has done it.
+// A single race ended with the player busted: picks a cop's picture by chance if it isn't known who did it, and plays
+// the sound. Enter hook of GAME_STATE_BUSTED_CARD.
 void RR_bustedCardEnter(void) {
     RR_screenReset();
     if (g_cop_picture == COP_PICTURE_NONE) {
@@ -1927,15 +2017,16 @@ void RR_bustedCardEnter(void) {
     RR_sfxBusted(g_cop_picture);
 }
 
-// Empty hook of GAME_STATE_WRECKED_CARD.
+// Does nothing: the state table needs a post hook for GAME_STATE_WRECKED_CARD.
 void RR_wreckedCardPost(void) {
 }
 
-// Empty hook of GAME_STATE_BUSTED_CARD.
+// Does nothing: the state table needs a post hook for GAME_STATE_BUSTED_CARD.
 void RR_bustedCardPost(void) {
 }
 
-// The attract mode's next track; the camera changes too.
+// Returns the attract mode's track after this one: the next of the 38 tracks of the levels' races, then the first
+// again. Also changes to the other of the two cameras.
 s32 RR_attractNextTrack(s32 track) {
     g_attract_camera = (g_attract_camera + 1) % 2;
     track++;
@@ -1945,18 +2036,21 @@ s32 RR_attractNextTrack(s32 track) {
     return track;
 }
 
-// Loads the attract mode's next race.
+// Loads the attract mode's next race: picks the kind of computer riders from the last track's number (levels 1 to 4 in
+// turn), goes on to the next track and starts loading. Enter hook of GAME_STATE_ATTRACT_LOAD.
 void RR_attractLoadEnter(void) {
     g_attract_race_type = g_track_index % 4 + PROFILE_TYPE_LEVEL_1;
     g_track_index = g_race_track = RR_attractNextTrack(g_track_index);
     RR_raceLoadEnter();
 }
 
-// Empty hook of GAME_STATE_ATTRACT_FINISH.
+// Does nothing: the state table has an exit hook of its own for GAME_STATE_ATTRACT_FINISH.
 void RR_attractFinishExit(void) {
 }
 
-// The attract mode's race: "Press Start". Start leads to the main menu, any other button to the other camera.
+// Runs the attract mode's race: draws the pulsing "Press Start" (unless a cheat hides it) and keeps the race's clock;
+// 2 seconds after the race is over it goes on. Start, or 500 seconds, leads to the main menu; any other button changes
+// to the other camera. Post hook of GAME_STATE_ATTRACT_RACE.
 void RR_attractRacePost(void) {
     RR_colorPulse(g_pulse_yellow, g_pulse_grey);
     g_press_start_shown = g_cheats[CHEAT_NO_PRESS_START] == 0;
@@ -1983,7 +2077,9 @@ void RR_attractRacePost(void) {
     }
 }
 
-// "Press Start" on the title screen; also runs in the attract mode's countdown and finish.
+// Draws "Press Start" on the title screen; also runs in the attract mode's countdown and finish. Start, or 500
+// seconds, leads to the main menu. Does nothing while the Controller Pak menu is up (g_intro_skip) or without a
+// controller in the first port.
 void RR_titlePost(void) {
     if (g_title_frames && g_intro_skip == 0) {
         if (!(g_cont_pattern & 1)) {
@@ -1999,7 +2095,9 @@ void RR_titlePost(void) {
     }
 }
 
-// Sets up the attract mode's race: only computer riders.
+// Sets up the attract mode's race and its countdown: only computer riders, no prizes, fixed numbers of cops, vehicles
+// and pedestrians per km, and two gangs of the same size. Takes no more racers than there are bikes. Enter hook of
+// GAME_STATE_ATTRACT_COUNTDOWN.
 void RR_attractRaceEnter(void) {
     s32 i;
 

@@ -76,7 +76,7 @@ typedef struct AttackMove {
     s16 weapon_anim;
     u16 jams_wheel;
     u16 hits_rider;
-    u16 unused;             // 0 for every move, never read
+    u16 unused;             // UNUSED: 0 for every move, never read
     f32 hold_time;
     u16 stuns;              // RACER_EVENT_STUNNED
     u16 blinds;             // RACER_EVENT_BLINDED
@@ -115,7 +115,7 @@ typedef struct Racer {
     // Control hooks: filter_controls changes the controls (NULL: none) before apply_controls uses them.
     void (*filter_controls)(struct Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer);
     void (*apply_controls)(struct Racer *racer, u16 changed, u16 held, f32 throttle, f32 turn, Vec3f *steer);
-    s32 unused;             // always 0, never read
+    s32 unused;             // UNUSED: always 0, never read
 } Racer;
 
 // Who is to blame for a hit or a crash, for a while: all cleared when the timer runs out (RR_hitInfoTick).
@@ -253,8 +253,8 @@ typedef struct BikeParams {
     f32 nose_radius;
     f32 tail_radius;
     f32 wheelbase;
-    f32 rider_x;            // where the rider sits, used by the menus only
-    f32 rider_y;            // always 0, never read
+    f32 rider_x;            // where the rider sits, along the bike
+    f32 rider_y;            // UNUSED: always 0, never read
     f32 rider_height;
     f32 reduction;          // engine turns per wheel turn, before the gear's ratio
     s32 min_gear;
@@ -267,7 +267,7 @@ typedef struct BikeParams {
     f32 air_roll_spring;    // turns the bike to where the stick wants it in the air
     f32 air_pitch_spring;
     f32 air_yaw_spring;
-    f32 unused_angle;       // 54 degrees on every bike, never read
+    f32 unused_angle;       // UNUSED: 54 degrees on every bike, never read
     f32 max_slide_time;     // limit of the wheels' slide_timer
 } BikeParams; // 0x8C
 
@@ -286,7 +286,7 @@ typedef struct Bike {
     Vec3f side_axis;
     Vec3f level_side;
     Vec3f wheel_force;
-    Vec3f hit_impulse;      // summed up but never read
+    Vec3f hit_impulse;      // UNUSED: only added to, the sum is never read
     s32 state;              // BIKE_STATE_ number
     s32 new_state;          // the same for the next step
     Body body;

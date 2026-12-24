@@ -26,8 +26,6 @@
 #define CELL_LISTS 96       // display lists for cells
 #define WORLD_EDGE 31000.0f
 
-// Commands of the graphics chip, for TRI(): one triangle or two.
-
 // Directions the camera can look in, in eighths of a turn (RR_worldUpdate): the limits between them.
 #define ANGLE_22 0.392      // 22.5 degrees
 #define ANGLE_67 1.177
@@ -65,7 +63,7 @@ typedef struct SceneryFile {
 
 // The start of a cell's scenery.
 typedef struct SceneryHdr {
-    s32 count;              // of the things in the cell
+    s32 count;              // UNUSED: of the things in the cell; read as SceneryBlock.count instead
     s32 size;
 } SceneryHdr;
 
@@ -80,24 +78,24 @@ extern TrackFile s_track_file_rom;  // cartridge addresses: the track file,
 extern u8 s_models_rom;             // the models (scalar u8: see -G1 in tools/egcs_cc.sh)
 extern u8 s_scenery_rom;            // and the scenery
 
-static s32 s_unused_800A7700 = 0;
+static s32 s_unused_800A7700 = 0;           // UNUSED: nothing uses it
 static u32 s_world_updates[MAX_PLAYERS] = {0, 0, 0, 0};    // per view: updates done
 static s32 s_model_count = 0;               // models in g_models
 static u16 s_cell_loading = 0;              // set: a cell is being loaded
 static f32 s_world_view_angle = 0.0f;       // direction the camera looks in
-static s32 s_cells_behind = 1;
-static s32 s_cells_beside = 2;
-static s32 s_unused_800A7728 = 4;
-static u16 s_draw_collision = 0;            // set: draw the cells from their collision triangles
+static s32 s_cells_behind = 1;              // cells that a view lists behind the camera's cell
+static s32 s_cells_beside = 2;              // and to each side of it
+static s32 s_unused_800A7728 = 4;           // UNUSED: nothing uses it; perhaps the cells ahead
+static u16 s_draw_collision = 0;            // set: draw the cells from their collision triangles; nothing sets it
 
 static Mtx *s_cell_mtxs[2][MAX_PLAYERS];              // cell matrices: buffer, view
-static u16 s_in_cell_mtx;
+static u16 s_in_cell_mtx;                   // UNUSED: 1 while a cell's matrix is converted, never read
 static Gfx *s_cell_lists[CELL_LISTS];
 static Vec3f s_world_origin;                // middle of the camera's cell
 static s32 s_view_cell_x;                   // the camera's cell
 static s32 s_view_cell_y;
 static s32 s_shared_texture_count;
-static u16 s_cell_waiting;                  // set while waiting for a cell to load
+static u16 s_cell_waiting;                  // UNUSED: set while waiting for a cell to load, never read
 static TrackFile *s_track_file;
 static SceneryFile *s_scenery_file;
 static CellList s_view_cells[PHASES][MAX_PLAYERS];
@@ -125,11 +123,14 @@ void RR_cellSceneryDraw(f32 x, f32 y, f32 scene_x, f32 scene_y);
 void RR_cellListMake(GridCell *cell);
 void RR_cellMatrixSet(GridCell *cell);
 
-// Empty, called once by RR_worldInit.
+// Does nothing. RR_worldInit calls it once, when the tables are ready.
 void RR_worldInitHook(void) {
 }
 
-// Loads the track file's table of textures and cells.
+// Prepares the track, once at start-up: loads the start of the track file for the sizes, then the whole table, one
+// entry per shared texture and per cell. From the entries it notes in g_shared_textures and g_grid_cells where in the
+// ROM each one is and how large; nothing of them is loaded yet. Cells without an entry are marked empty.
+// Then it empties the views' cell lists, frees the table and allocates the cells' matrices (two buffers for each view).
 void RR_worldInit(void) {
     FileEntry *entries;
     s32 i;
@@ -202,7 +203,9 @@ void RR_worldInit(void) {
     }
 }
 
-// Loads the table of the roadside objects' models.
+// Prepares the roadside objects' models. The start of their file is loaded already and says how many there are; loads
+// the whole table, notes in g_models where in the ROM each model is and how large, and frees the table again. The
+// models themselves are loaded when a cell needs them.
 void RR_sceneryModelsInit(void) {
     s32 i;
     s32 count;
@@ -228,7 +231,10 @@ void RR_sceneryModelsInit(void) {
     RR_heapFree(HEAP_GENERAL, s_model_file);
 }
 
-// Loads the tables of the scenery and of its models.
+// Prepares the scenery (the roadside objects of each cell) and its models, once at start-up. Loads the start of the
+// model file and the scenery file's table, an offset per cell. For each cell with scenery it reads eight bytes from the
+// ROM to learn its size, and notes size and place in g_scenery_cells; the others are marked empty. Frees the table
+// again.
 void RR_sceneryInit(void) {
     SceneryHdr *hdr;
     SceneryFile *file;
@@ -271,7 +277,7 @@ void RR_sceneryInit(void) {
     RR_heapFree(HEAP_GENERAL, file);
 }
 
-// Loads the scenery of a cell; index: in g_scenery_cells.
+// Loads the scenery of a cell and waits for it, if there is any and it isn't loaded yet. index: in g_scenery_cells.
 void RR_cellSceneryLoad(s32 index) {
     SceneryCell *cell = &g_scenery_cells[index];
 
@@ -281,7 +287,9 @@ void RR_cellSceneryLoad(s32 index) {
     }
 }
 
-// Forgets all cells and textures; with models set, the roadside objects' models too.
+// Forgets everything that is loaded of the track, before another race or menu: frees all cells with their display lists
+// and scenery, and all shared textures, and marks them as not loaded. With models set it frees the roadside objects'
+// models and their node lists too. The views' lists stay as they are; they only name cells. See ORIGINAL BUG below.
 void RR_worldReset(u16 models) {
     s32 i;
     s32 j;
@@ -291,6 +299,10 @@ void RR_worldReset(u16 models) {
     s_world_updates[2] = 0;
     s_world_updates[3] = 0;
     if (s_cell_loading) {
+        // ORIGINAL BUG (likely): takes the message of the cell that is being loaded, but doesn't wait for it. If the
+        // load isn't done, the cell's memory is freed while it is still being filled, and the message that comes later
+        // makes the next cell look loaded too early. Mostly no effect: a change of state waits ten frames before this.
+        // Probably meant: OS_MESG_BLOCK, as in RR_worldLoadAround.
         osRecvMesg(&g_load_async_done_queue, NULL, OS_MESG_NOBLOCK);
         s_cell_loading = 0;
     }
@@ -341,7 +353,9 @@ void RR_worldReset(u16 models) {
     s_cell_loading = 0;
 }
 
-// Forgets the textures (a fifth of them each frame) that weren't drawn lately and that no listed cell uses.
+// Forgets shared textures that weren't drawn in the last five frames and that no cell in any view's three lists uses.
+// Called after each frame is drawn; looks at every fifth texture, beginning at another one each frame, so that all are
+// looked at in five frames. Each cell has a bit for every texture it uses (GridCellData.textures).
 void RR_worldTexturesExpire(void) {
     SharedTexture *tex = g_shared_textures;
     u32 frame = g_frame_count;
@@ -388,7 +402,8 @@ void RR_worldTexturesExpire(void) {
     }
 }
 
-// Forgets all textures that no listed cell uses.
+// Forgets all shared textures that no cell in any view's three lists uses, however lately they were drawn.
+// RR_worldLoadAround calls it to make room at once; otherwise the same as RR_worldTexturesExpire.
 void RR_cellTexturesFree(void) {
     SharedTexture *tex = g_shared_textures;
     s32 views = 1;
@@ -434,7 +449,8 @@ void RR_cellTexturesFree(void) {
     }
 }
 
-// Index in g_models of a group's model.
+// The index in g_models of a group's model: the models of the groups follow each other, so it adds up the sizes of the
+// groups before it.
 s32 RR_modelIndex(s32 group, s32 id) {
     s32 i;
     s32 first = 0;
@@ -445,7 +461,10 @@ s32 RR_modelIndex(s32 group, s32 id) {
     return first + id;
 }
 
-// Forgets the models (a fifth of them each frame) that weren't drawn lately and that no listed cell's scenery uses.
+// Forgets roadside objects' models that weren't drawn in the last 30 frames and that the scenery of no cell in any
+// view's three lists uses, with their node lists. Called after each frame is drawn; looks at every fifth model,
+// beginning at another one each frame. Models of vehicles and signs have a time far ahead and stay. See ORIGINAL BUG
+// below.
 void RR_worldModelsExpire(void) {
     u32 frame = g_frame_count;
     s32 views = 1;
@@ -491,18 +510,25 @@ void RR_worldModelsExpire(void) {
             }
             RR_heapFree(HEAP_MODELS, g_models[i].ptr);
             g_models[i].ptr = NULL;
-            g_shared_textures[i].time = 0;     // ROM quirk: a texture's time, not the model's
+            // ORIGINAL BUG: this clears the time of the texture with that number, not the model's (g_models[i].time).
+            // Hardly any effect: that texture may be forgotten up to five frames too early, and then is loaded again.
+            g_shared_textures[i].time = 0;
         }
     next:;
     }
 }
 
-// Finds the cell that at is in; makes at and eye count from its middle, which goes to out.
+// Moves the scene's middle along with the camera, so that what is drawn has small coordinates: finds the cell that the
+// camera looks at (at), returns that cell's middle in out and makes at and eye count from there. Also notes the cell
+// and the direction the camera looks in (0 along y, growing towards x), for RR_worldUpdate. Called for each view, each
+// frame. See ORIGINAL BUG below.
 void RR_worldSetOrigin(Vec3f *eye, Vec3f *at, Vec3f *out) {
     f32 *out_x = &out->x;
     f32 *out_y = &out->y;
 
-    // ROM quirk: the results aren't used, so nothing is clamped.
+    // ORIGINAL BUG: the results aren't used, so nothing is clamped. With a camera within four cells of the grid's edge
+    // RR_worldUpdate can list cells outside the grid. Probably meant: limit at itself, in ground units (31000 is four
+    // cells from the edge in those).
     RR_clampF(at->x, -WORLD_EDGE, WORLD_EDGE);
     RR_clampF(at->y, -WORLD_EDGE, WORLD_EDGE);
     s_view_cell_x = (at->x * 4.0f + ((g_grid_width * g_cell_size) >> 1)) / g_cell_size;
@@ -517,7 +543,8 @@ void RR_worldSetOrigin(Vec3f *eye, Vec3f *at, Vec3f *out) {
     s_world_view_angle = RR_angleWrap(RR_atan2Fast(at->x - eye->x, at->y - eye->y));
 }
 
-// Loads the textures of a cell.
+// Loads the shared textures of a cell and waits for them: goes through the cell's bits, one for each texture it uses,
+// and loads those that aren't in memory.
 void RR_cellTexturesLoad(GridCellData *data) {
     SharedTexture *tex = g_shared_textures;
     u32 *bits;
@@ -540,7 +567,8 @@ void RR_cellTexturesLoad(GridCellData *data) {
     }
 }
 
-// Loads the models of a cell's scenery; index: in g_scenery_cells.
+// Loads the models of a cell's scenery and waits for them: for each thing in the cell, the model of its kind if it
+// isn't in memory, and makes the node list to draw it with. index: in g_scenery_cells, whose scenery must be loaded.
 void RR_cellModelsLoad(s32 index) {
     SceneryBlock *block = g_scenery_cells[index].data;
     s32 count;
@@ -564,8 +592,13 @@ void RR_cellModelsLoad(s32 index) {
     }
 }
 
-// Lists the cells that a view needs, forgets those of its oldest list that no view wanted since, and
-// loads one of the others without waiting for it.
+// Keeps the cells that a view needs in memory, called once a frame for each view. A view has three lists, used in turn:
+// this frame's and those of the two frames before.
+// It lists the cells round the camera's cell: most in the direction the camera looks in (one to four cells, by how far
+// the view goes), few behind and beside. Then it goes through the oldest list and frees each cell, with its display
+// list and scenery, that no view has listed for more than a frame; for one that is still being loaded it waits first.
+// At last it goes through the new list: a cell whose load is done gets its scenery, models, textures and display list,
+// and one of those still missing is loaded in the background, one at a time. See the ORIGINAL BUG marks below.
 void RR_worldUpdate(s32 view) {
     CellList *cur;
     CellList *old;
@@ -700,7 +733,9 @@ void RR_worldUpdate(s32 view) {
             } else if (old->cells[i]->time == frame - 1) {
                 osRecvMesg(&g_load_async_done_queue, NULL, OS_MESG_BLOCK);
                 s_cell_loading = 0;
-                // ROM quirk: the numbers come from the new list, the cells from the old one.
+                // ORIGINAL BUG: index is the new list's, but the cell is the old one's. The scenery and models of
+                // another cell are loaded, and this cell has none if it is listed again before it is freed. Probably
+                // meant: old->index[i].
                 RR_cellSceneryLoad(index[i]);
                 RR_cellModelsLoad(index[i]);
                 RR_cellTexturesLoad(old->cells[i]->data);
@@ -727,6 +762,9 @@ void RR_worldUpdate(s32 view) {
         }
     }
     // The new list: finishes the cell that has arrived and picks the one that has waited longest.
+    // ORIGINAL BUG: it doesn't. All cells of the new list have just got this frame as their time, so none is older than
+    // another, and the last missing one in the list is picked, wherever it is. The nearest cells can come late.
+    // Probably meant: leave the time of cells that are already waiting alone.
     for (i = 0; i < count; i++) {
         if (cur->cells[i]->type == LOAD_STATE_FREE) {
             cur->cells[i]->time = frame;
@@ -752,6 +790,9 @@ void RR_worldUpdate(s32 view) {
         }
     }
     // Starts loading it, one at a time.
+    // ORIGINAL BUG (likely): waited is 0 if the cell being loaded is another view's, so with a split screen this view
+    // starts a second load beside it. The messages that tell of the end don't say which load is done, so a view can
+    // take the other's and use its cell before all of it is there. Probably meant: only clear it when the load is over.
     s_cell_loading &= waited;
     if (!s_cell_loading && pick != -1) {
         s_cell_loading = 1;
@@ -762,7 +803,12 @@ void RR_worldUpdate(s32 view) {
     }
 }
 
-// Loads the cells around x, y at once, for a view; with textures and with their scenery if those are set.
+// Loads the 3 x 3 cells around x, y at once, for a view, and waits for them: for a player who is put down somewhere
+// else, or to look for the ground at a place while the race is prepared. First it frees all cells of the view's oldest
+// list, wanted or not, with their display lists and scenery, and the textures that nothing uses any more.
+// Then it loads those of the new cells that are free; with scenery set also what stands there, with textures set also
+// the textures and the display list (a cell can't be drawn without them). A cell that already waits to be loaded is
+// left to RR_worldUpdate. See ORIGINAL BUG below.
 void RR_worldLoadAround(s32 view, f32 x, f32 y, u16 textures, u16 scenery) {
     CellList *cur;
     CellList *old;
@@ -783,7 +829,8 @@ void RR_worldLoadAround(s32 view, f32 x, f32 y, u16 textures, u16 scenery) {
     half = (g_grid_width * g_cell_size) >> 1;
     cx = (x * 4.0f + half) / g_cell_size;
     cy = (y * 4.0f + half) / g_cell_size;
-    // ROM quirk: the results aren't used, so nothing is clamped.
+    // ORIGINAL BUG: the results aren't used, so nothing is clamped. For a place in the grid's outermost cells it takes
+    // cells outside the grid. Probably meant: cx = RR_clampI(cx, 3, 66), and cy the same way.
     RR_clampI(cx, 3, 66);
     RR_clampI(cy, 3, 66);
     s_view_cells_now = cur;
@@ -848,7 +895,10 @@ void RR_worldLoadAround(s32 view, f32 x, f32 y, u16 textures, u16 scenery) {
     }
 }
 
-// Draws the current view's cells that are in sight, then their scenery.
+// Draws the track in the current view: the cells that RR_worldUpdate listed, then what stands in them. First pass:
+// works out where each loaded cell is in the scene, tests its box against the view, and for one in sight calls its
+// display list and writes its matrix and the list's end command. Second pass: the scenery of the cells in sight.
+// UNUSED: view (never read; the current view is s_view_cells_now's).
 void RR_worldDraw(s32 view) {
     CellList *list = s_view_cells_now;
     s32 count = list->count;
@@ -899,7 +949,9 @@ void RR_worldDraw(s32 view) {
     }
 }
 
-// Draws the current view's cells without their display lists; nothing calls it.
+// Draws the current view's cells without their display lists: places each loaded cell in the scene and draws its
+// triangles one by one, without testing whether it is in sight.
+// UNUSED: nothing calls it.
 void RR_worldDrawDirect(void) {
     CellList *list = s_view_cells_now;
     s32 count = list->count;
@@ -922,7 +974,9 @@ void RR_worldDrawDirect(void) {
     RR_envColorWhite();
 }
 
-// Draws a cell without its display list.
+// Draws a cell without its display list: makes a matrix from its place and turn, with heights halved (a vertex's z
+// counts half), then draws each part that has triangles, or the collision triangles if s_draw_collision is set.
+// UNUSED: only RR_worldDrawDirect calls it, and nothing calls that.
 void RR_cellDrawDirect(GridCellData *arg) {
     GridCellData *data = arg;
     f32 matrix[4][4];
@@ -960,7 +1014,9 @@ void RR_cellDrawDirect(GridCellData *arg) {
     }
 }
 
-// Draws a part of a cell with its texture.
+// Draws a part of a cell, the triangles that share a texture: sets the texture up, then loads each mesh's vertices and
+// adds its triangles, the odd one alone and the others in pairs, straight to the frame's display list.
+// UNUSED: only RR_cellDrawDirect calls it, which is never reached.
 void RR_cellPartDraw(GridPart *part, u32 flags) {
     Gfx *gfx;
     Mesh *mesh;
@@ -997,7 +1053,10 @@ void RR_cellPartDraw(GridPart *part, u32 flags) {
     g_gfx_head = gfx;
 }
 
-// Draws the triangles that a cell has for collisions.
+// Draws the triangles that a cell has for collisions, in one plain colour: goes through the items of the cell and their
+// groups, loads each group's vertices and adds its triangles, the odd one alone and the others in pairs. Made to look
+// at while the game was developed (inferred).
+// UNUSED: only RR_cellDrawDirect calls it, which is never reached.
 void RR_cellDrawCollision(GridBlock *block, GridCellData *data) {
     Gfx *gfx = g_gfx_head;
     GridItem *item;
@@ -1053,7 +1112,11 @@ void RR_cellDrawCollision(GridBlock *block, GridCellData *data) {
     g_gfx_head = gfx;
 }
 
-// Draws the scenery of the cell at x, y, and loads the models it still needs.
+// Draws the things that stand in the cell at x, y (ground units): goes through the cell's 8 x 8 squares and the items
+// of each that are to be drawn. Each item's model is marked as used in this frame, placed in the scene, trees turned to
+// face the camera, and drawn if it is near enough and in view. One whose model isn't loaded has it loaded now, and is
+// drawn from the next frame on.
+// UNUSED: scene_x, scene_y (the scene's middle, never read).
 void RR_cellSceneryDraw(f32 x, f32 y, f32 scene_x, f32 scene_y) {
     s32 half = (g_grid_width * g_cell_size) >> 1;
     s32 cx = (x + half) / g_cell_size;
@@ -1107,7 +1170,9 @@ void RR_cellSceneryDraw(f32 x, f32 y, f32 scene_x, f32 scene_y) {
     }
 }
 
-// Adds a part of a cell to the list that RR_cellListMeasure measures.
+// Adds a part of a cell to the list that RR_cellListMeasure measures: the commands for its texture, then for each mesh
+// its vertices and its triangles, the odd one alone and the others in pairs. Moves *gfx on and counts the textures in
+// *count. Must write just as many commands as RR_cellPartBuild.
 void RR_cellPartMeasure(GridPart *part, u32 flags, Gfx **gfx, s16 *count) {
     Mesh *mesh;
     s32 i;
@@ -1140,7 +1205,9 @@ void RR_cellPartMeasure(GridPart *part, u32 flags, Gfx **gfx, s16 *count) {
     }
 }
 
-// Builds the cell's list in the scratch buffer: counts its matrices and textures, returns its size in bytes.
+// Measures how large a cell's display list will be: builds it in the scratch buffer (a matrix, all parts with
+// triangles, the end) and returns its size in bytes. Also counts its matrices and textures for the caller, and turns
+// the parts' offsets into addresses.
 s32 RR_cellListMeasure(GridCellData *data, s32 *mtx_count, s16 *tex_count) {
     Gfx *buf = g_scratch_gfx;
     Gfx *gfx = buf;
@@ -1172,8 +1239,9 @@ s32 RR_cellListMeasure(GridCellData *data, s32 *mtx_count, s16 *tex_count) {
     return (u8 *)gfx - (u8 *)buf;
 }
 
-// Sets up the object's texture (or none) in the list. As RR_textureSetBuild, but the texture is loaded from
-// its own address.
+// Sets up the object's texture (or none) in a cell's display list, and moves *gfx on. As RR_textureSetBuild, but the
+// texture is loaded from its own address. Finds the texture (loading it if needed) and sets how it is mixed; the
+// commands that load it are left out if it is the one loaded last, unless it is animated.
 void RR_cellTextureSet(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx) {
     Texture *found = NULL;
     s8 masks;
@@ -1198,7 +1266,9 @@ void RR_cellTextureSet(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx) {
     }
 }
 
-// Adds a part of a cell to its list.
+// Adds a part of a cell to its display list: the commands for its texture, then for each mesh its vertices and its
+// triangles, the odd one alone and the others in pairs. Moves *gfx on. The same as RR_cellPartMeasure, but it doesn't
+// count.
 void RR_cellPartBuild(GridPart *part, u32 flags, Gfx **gfx) {
     Mesh *mesh;
     s32 i;
@@ -1231,7 +1301,9 @@ void RR_cellPartBuild(GridPart *part, u32 flags, Gfx **gfx) {
     }
 }
 
-// Builds the cell's list in gfx, with matrix list of segment 5.
+// Builds a cell's display list in gfx, which has room for what RR_cellListMeasure measured: loads its matrix, adds all
+// parts that have triangles, ends the list. The matrix is number list of segment 5, so that the same display list works
+// for each view: RR_worldDraw points the segment at the view's matrices.
 void RR_cellListBuild(GridCellData *data, Gfx *gfx, s32 list) {
     s16 slot = list;
     s32 count;
@@ -1259,10 +1331,12 @@ void RR_cellListBuild(GridCellData *data, Gfx *gfx, s32 list) {
     gSPEndDisplayList(gfx++);
 }
 
-// Makes a cell's display list, in the first free place.
+// Makes a cell's display list, once its data and textures are loaded: takes the first free place in s_cell_lists,
+// measures the list, allocates it, notes where its end command is and builds it. It doesn't check whether there is a
+// free place; with 96 there always should be one.
 void RR_cellListMake(GridCell *cell) {
-    s32 mtx_count;
-    s16 tex_count;
+    s32 mtx_count;          // UNUSED: RR_cellListMeasure fills in both counts, never read
+    s16 tex_count;          // UNUSED: the same
     s32 slot = -1;
     s32 size;
     s32 i;
@@ -1280,7 +1354,8 @@ void RR_cellListMake(GridCell *cell) {
     RR_cellListBuild(cell->data, s_cell_lists[slot], slot);
 }
 
-// Writes the cell's matrix for the view being drawn.
+// Writes the cell's matrix for the view being drawn, where its display list looks for it: made from the cell's place
+// and turn, with heights halved (a vertex's z counts half).
 void RR_cellMatrixSet(GridCell *cell) {
     f32 matrix[4][4];
     GridCellData *data = cell->data;

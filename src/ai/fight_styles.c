@@ -71,7 +71,7 @@ FightStyle g_fight_styles[21] = {
         0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
         0.85f, 0.1f, 0.1f, 15.0f, 0.1f, 2.0f,
     },
-    // nobody
+    // UNUSED: style 31 (no profile has this id)
     {
         31, 1.0f, 10.0f, 15.0f, 0.8f, 1.5f,
         1.0f, 20.0f, 0.9f, 1.0f, 15.0f, 0.7f,
@@ -111,7 +111,7 @@ FightStyle g_fight_styles[21] = {
         0.5f, 0.5f, 1.0f, 0.0f, 0.0f, 0.0f,
         0.9f, 0.05f, 0.1f, 15.0f, 0.1f, 2.0f,
     },
-    // nobody
+    // UNUSED: style 42 (no profile has this id)
     {
         42, 0.75f, 10.0f, 15.0f, 0.3f, 0.5f,
         1.0f, 10.0f, 0.9f, 1.0f, 15.0f, 3.0f,
@@ -151,7 +151,7 @@ FightStyle g_fight_styles[21] = {
         0.5f, 0.5f, 1.0f, 0.0f, 0.0f, 0.0f,
         0.85f, 0.09f, 0.1f, 15.0f, 0.1f, 2.0f,
     },
-    // nobody
+    // UNUSED: style 53 (no profile has this id)
     {
         53, 0.5f, 5.0f, 10.0f, 0.1f, 0.3f,
         1.0f, 10.0f, 0.9f, 1.0f, 15.0f, 3.0f,
@@ -191,7 +191,7 @@ FightStyle g_fight_styles[21] = {
         0.0f, 0.0f, 0.0f, 0.2f, 0.7f, 1.0f,
         0.9f, 0.09f, 0.1f, 15.0f, 0.1f, 2.0f,
     },
-    // nobody
+    // UNUSED: style 64 (no profile has this id)
     {
         64, 0.5f, 10.0f, 15.0f, 0.0f, 0.0f,
         1.0f, 30.0f, 0.8f, 1.0f, 25.0f, 0.7f,
@@ -211,6 +211,7 @@ FightStyle g_fight_styles[21] = {
         0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
         1.0f, 0.0f, 0.1f, 15.0f, 0.1f, 2.0f,
     },
-    // unused, and probably meant one member further on (target_time left out)
+    // UNUSED: style 65 (no profile has this id); its numbers were probably meant one member further on (target_time
+    // left out)
     {65, 10.0f, 15.0f, 0.0f, 1.0f},
 };

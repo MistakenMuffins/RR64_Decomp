@@ -21,7 +21,7 @@
 
 static f32 s_speed_shown[MAX_PLAYERS]; // the speed shown, by view
 
-// Lets the speeds shown start from 0 again.
+// Lets the speeds shown start from 0 again, in all four views.
 void RR_hudReset(void) {
     s_speed_shown[0] = s_speed_shown[1] = s_speed_shown[2] = s_speed_shown[3] = 0.0f;
 }
@@ -34,8 +34,10 @@ void RR_hudReset(void) {
 #define VIEW_BIT(i) (1 << (i))
 #define VIEWED(i) racers[views[i]]  // the racer view i shows
 
+// The speed shown follows the real one: a tenth of the way each frame, so the digits don't flicker.
 #define SMOOTH_SPEED(i) s_speed_shown[i] = s_speed_shown[i] * 0.9f + VIEWED(i).bike->speedometer * 0.1f
 
+// The speed in mph as three digits, for the split screen (one view has the speedometer).
 #define DRAW_SPEED(i, x, y, scale)                                                                   \
     if (in_race[i]) {                                                                                \
         SMOOTH_SPEED(i);                                                                             \
@@ -43,6 +45,7 @@ void RR_hudReset(void) {
         RR_textDrawEx(buf, sx * x, sy * y, 0, 255, 50, 255, 0, 0, 0, 128, FONT_MEDIUM, 1, 0, scale); \
     }
 
+// The racer's place out of all who aren't cops, such as 3/12.
 #define DRAW_PLACE(i)                                                                \
     sprintf(buf, "%ld/%ld", VIEWED(i).info->place + 1, g_racer_count - g_race.cops); \
     RR_textDrawEx(buf, x, y, 200, 150, 40, 200, 0, 0, 0, 0, FONT_LARGE, 0, 1, 1.0f)
@@ -68,6 +71,9 @@ void RR_hudReset(void) {
 
 // One condition bar of a racer: fill is how full it is, from red (0) to green (1). top and bottom are added to y; the
 // rectangle is in quarters of a pixel.
+// ORIGINAL BUG: the result of RR_clampF is thrown away, so fill isn't kept in 0 to 1. With health below 0 (a wrecked
+// bike) the bar's right edge comes out left of its left edge and the colours leave their range. Meant: fill =
+// RR_clampF(...).
 #define DRAW_BAR(brightness, top, bottom)          \
     RR_clampF(fill, 0.0f, 1.0f);                   \
     x0 = (x - sx * 16.0f) * 4.0f;                  \
@@ -79,13 +85,14 @@ void RR_hudReset(void) {
     gDPSetPrimColor(gfx++, r, g, 0, 255);          \
     gSPScisRect(gfx++, x0, y0, x1, y1)
 
-// The rider's bar above y, the bike's below it.
+// The rider's bar above y, the bike's below it. n is a racer, not a view (see ORIGINAL BUG in RR_raceHudRender).
 #define DRAW_BARS(n, rider_top, rider_bottom, bike_top, bike_bottom) \
     fill = racers[n].rider->health / racers[n].rider->max_health;    \
     DRAW_BAR(200.0f, - sy * rider_top, - sy * rider_bottom);         \
     fill = racers[n].bike->health / racers[n].bike->max_health;      \
     DRAW_BAR(255.0f, + sy * bike_top, + sy * bike_bottom)
 
+// Sets the display list up for the bars: rectangles in one plain colour, at a fixed depth near the front.
 #define BARS_BEGIN()                                              \
     gDPPipeSync(gfx++);                                           \
     gDPSetCycleType(gfx++, G_CYC_1CYCLE);                         \
@@ -95,15 +102,20 @@ void RR_hudReset(void) {
     gDPSetDepthSource(gfx++, G_ZS_PRIM);                          \
     gDPSetPrimDepth(gfx++, 0x100, 0)
 
-// ROM quirk: the last argument is the part of the screen, but it gets a flag; no part has that number.
+// The picture of the weapon in hand.
+// ORIGINAL BUG: the last argument is the part of the screen to clip to, but it gets a flag (0x400), and no part has
+// that number. No effect: RR_spriteRender then keeps the clipping of the sprite before, here the whole screen, and the
+// loader never reads the priority that the flag stands for. Meant: the flag one argument earlier, then SCREEN_PART_ALL.
 #define DRAW_WEAPON(w)                                                                    \
     RR_spriteDraw(g_ui_sprites, w + UI_SPRITE_WEAPON_BASE, x + sx * 32.0f, y, 0.0f, 0, 0, \
                   sx, sy, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0, SPRITE_FLAG_LOAD_PRIORITY)
+// How many of the weapon the racer has, if more than one.
 #define DRAW_WEAPON_COUNT(i, w)                                                                         \
     if (VIEWED(i).rider->bike->weapon_count[w] >= 2) {                                                  \
         sprintf(buf, "%d", VIEWED(i).rider->bike->weapon_count[w]);                                     \
         RR_textDrawEx(buf, x + sx * 32.0f, y, 255, 255, 255, 255, 0, 0, 0, 0, FONT_MEDIUM, 0, 0, 0.5f); \
     }
+// The frame around the two bars.
 #define DRAW_BAR_FRAME()                                                                                         \
     RR_spriteDraw(g_ui_sprites, UI_SPRITE_HUD_BAR_FRAME, x, y, 0.0f, 0, 0, sx, sy, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, \
                   1.0f, 1.0f, 0, SCREEN_PART_ALL)
@@ -157,7 +169,13 @@ void RR_hudReset(void) {
         }                                                                                                      \
     }
 
-// Draws the race HUD; parts picks what (HUD_PART_ bits).
+// Draws all that lies over the race: speed, place, score or lap, the gap to the nearest racer, messages, the condition
+// bars with weapon and power-up, warnings, the arrow that shows the way and the distance to the finish. parts picks
+// what (HUD_PART_ bits); the warnings come always. Nothing is drawn while paused.
+// First notes per view whether its racer is still in the race (in_race), as most parts are for those only. Then part
+// by part: each has its places on the screen for one, two or four views and draws with the macros above. With four
+// views only speed, place, score or lap, warnings and "You're it!" are shown. The bars are drawn straight into the
+// display list, sprites and texts are queued.
 void RR_raceHudRender(s32 parts) {
     char buf[32];
     u16 in_race[MAX_PLAYERS];   // per view: neither finished nor wrecked
@@ -336,7 +354,9 @@ void RR_raceHudRender(s32 parts) {
             }
         }
     }
-    // From here on some lines take racer 0 or 1 where they mean the one the view shows; so does the ROM.
+    // ORIGINAL BUG: from here on some lines of the gaps, messages and bars take racer 0 or 1 where they mean the one
+    // that the view shows. No effect: with one or two views, view 0 always shows racer 0 and view 1 racer 1. Meant:
+    // VIEWED(0) and VIEWED(1), as in the lines beside them.
     if ((parts & HUD_PART_GAP) && g_race.shows_place) {
         if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
             if (VIEWED(0).info->nearest && in_race[0]) {

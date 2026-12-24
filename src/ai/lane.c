@@ -27,9 +27,13 @@ enum {
 f32 RR_cpuMainTargetOffset(Racer *racer, f32 dist);
 f32 RR_cpuNearTargetOffset(Racer *racer, f32 dist);
 
-// Picks the gap to ride in and returns the offset to steer for: offset is where the rider is, wanted where it would
-// like to be. A gap runs from x (left) to y (right). clear_gaps have more room to the things in the way; gaps are
-// taken when the nearest of them is a good deal closer.
+// Picks the gap between the things in the way to ride in and returns the offset to steer for; sets
+// CpuState.steer_stiffness to match.
+// offset is where the rider is, wanted where it would like to be. A gap runs from x (left) to y (right). clear_gaps
+// leave more room to the things in the way. In one of those already: straight on. Else the nearest of clear_gaps, or
+// the nearest of gaps if that is more than 1.8 closer; wanted is moved into it, 1.8 away from the edges of a narrow
+// one or to its middle when it is less than 3.6 wide. It steers harder with a gap_stiffness when inside a gap, with
+// dodge_stiffness when it has to get into one. See the ORIGINAL BUG marks below.
 f32 RR_cpuPickGap(Racer *racer, f32 offset, f32 wanted, f32 gap_count, Vec2f *gaps, f32 clear_count,
                   Vec2f *clear_gaps) {
     DriveStyle *drive = racer->drive_style;
@@ -43,8 +47,10 @@ f32 RR_cpuPickGap(Racer *racer, f32 offset, f32 wanted, f32 gap_count, Vec2f *ga
     f32 hi;
     f32 dist;
 
-    // the nearest of clear_gaps. ROM quirk: neg_half_width is about the road's left edge; the loop for gaps has 0,
-    // the path, in its place.
+    // the nearest of clear_gaps, each taken 0.95 further out on the rider's side
+    // ORIGINAL BUG: neg_half_width is about the road's left edge; the loop for gaps has 0, the path, in its place.
+    // Nearly everybody on the road counts as on the right side here, so riders on the left have the clear gaps shifted
+    // to the right as well and may take the wrong one. 0 was probably meant.
     for (i = 0; i < clear_count; i++) {
         lo = clear_gaps[i].x;
         hi = clear_gaps[i].y;
@@ -91,6 +97,8 @@ f32 RR_cpuPickGap(Racer *racer, f32 offset, f32 wanted, f32 gap_count, Vec2f *ga
             }
         }
     }
+    // ORIGINAL BUG (likely): when the whole road is blocked both lists are empty, best_clear is still -1 and the entry
+    // before clear_gaps is read below: the rider steers for a rubbish offset.
     if (gap_dist < clear_dist - 1.8f) {
         wanted = RR_clampF(wanted, gaps[best_gap].x, gaps[best_gap].y);
         if (gaps[best_gap].y - gaps[best_gap].x < 3.6f) {
@@ -109,8 +117,11 @@ f32 RR_cpuPickGap(Racer *racer, f32 offset, f32 wanted, f32 gap_count, Vec2f *ga
     return wanted;
 }
 
-// Cuts range out of gap number *gap of the list. 0 if the gap is gone (*gap steps back), else 1; a cut
-// in the middle splits the gap and steps *gap to the second half.
+// Cuts range (from x to y) out of gap number *gap of the list of *count gaps; for one thing in the way, called for
+// each gap in turn.
+// Overlap at one end shortens the gap; a cut in the middle splits it, moves the gaps after it up and steps *gap to the
+// second half; a range over the whole gap removes it and moves the others down (*gap steps back).
+// Returns 0 if the gap is gone, else 1. Doesn't check whether there is room for one more; see ORIGINAL BUG below.
 s32 RR_gapListCut(Vec2f *range, s32 *count, s32 *gap, Vec2f *gaps) {
     s32 i;
 
@@ -130,6 +141,9 @@ s32 RR_gapListCut(Vec2f *range, s32 *count, s32 *gap, Vec2f *gaps) {
         }
     } else if (range->x < gaps[*gap].y) {
         if (range->y < gaps[*gap].y) {
+            // ORIGINAL BUG (likely): the lists have room for GAPS_MAX (11), but 2 shoulders, 4 vehicles and 6 more
+            // things can split the road into 13 gaps, and the list then runs over what lies behind it. It takes a road
+            // full of separate narrow things, so it hardly ever happens.
             for (i = *count - 1; *gap < i; i--) {
                 gaps[i + 1].x = gaps[i].x;
                 gaps[i + 1].y = gaps[i].y;
@@ -146,8 +160,13 @@ s32 RR_gapListCut(Vec2f *range, s32 *count, s32 *gap, Vec2f *gaps) {
     return 1;
 }
 
-// The offset to steer for: wanted if the road is clear, else a gap past the vehicles and obstacles
-// that will be reached in the next couple of seconds. offset is the current one.
+// The offset to steer for: wanted if the road is clear, else a gap past the vehicles and obstacles that will be
+// reached in the next couple of seconds. offset is the current one.
+// Starts with one gap from edge to edge of the road as it will be in a second, then cuts out what stands along the
+// shoulders, up to 4 vehicles reached within 2.25 s and obstacles reached within 1.5 s (10 things in all). Each takes
+// its size plus 0.8, less the later it is reached; the second list (clear_gaps) leaves more room. RR_cpuPickGap then
+// chooses. One vehicle in DriveStyle.ignored_traffic isn't avoided: just before it hits one the rider presses the
+// wheelie button. See ORIGINAL BUG below.
 f32 RR_cpuAvoidTraffic(Racer *racer, f32 offset, f32 wanted) {
     Vec2f path_pos;
     Vec2f dir;
@@ -279,6 +298,9 @@ f32 RR_cpuAvoidTraffic(Racer *racer, f32 offset, f32 wanted) {
             dist = 0.0f;
         }
         width_scale = 1.0f - RR_clampF((time - 1.0f) / 1.25f, 0.0f, 1.0f);
+        // ORIGINAL BUG (likely): width is a vehicle's whole width, but it is taken to each side (elsewhere it is width
+        // * 0.5). The strip is too wide by one vehicle, so riders pass further away than needed or see no gap where
+        // there is one.
         range.x = dist + traffic->offset - width_scale * (traffic->width + 0.8f);
         range.y = dist + traffic->offset + width_scale * (traffic->width + 0.8f);
         if (traffic->number % drive->ignored_traffic == racer->id + 8) {
@@ -359,8 +381,12 @@ f32 RR_cpuAvoidTraffic(Racer *racer, f32 offset, f32 wanted) {
     return RR_cpuPickGap(racer, offset, wanted, gap_count, gaps, clear_count, clear_gaps);
 }
 
-// Sets CpuState.wanted_offset: near the racer it wants to hit, else the cruise offset, then past what is in the way.
-// The road's edges are only refreshed every 16 frames.
+// Sets CpuState.wanted_offset, where a computer rider wants to ride across the road; each frame.
+// Usually the cruise offset, on the first 100 of the race the one from the grid. If it wants to hit one of its two
+// targets, near enough by the fighting style, it goes towards the offset beside that one, the more the closer it is; a
+// player comes before a computer rider, else the nearer one. Then the road's edges and what is in the way
+// (RR_cpuAvoidTraffic).
+// The road's edges in CpuState are only refreshed every 16 frames. See ORIGINAL BUG below.
 void RR_cpuPickOffset(Racer *racer) {
     DriveStyle *drive = racer->drive_style;
     FightStyle *fight = racer->fight_style;
@@ -415,6 +441,9 @@ void RR_cpuPickOffset(Racer *racer) {
                     target = TARGET_NEAR;
                 } else {
                     target = TARGET_NEAR;
+                    // ORIGINAL BUG: no range is tested here. When the target taken is out of range, cruise_share below
+                    // gets larger than 1 and the rider moves away from the target's side, up to the road's edge,
+                    // instead of keeping its cruise offset.
                     if (main_dist < near_dist) {
                         target = TARGET_MAIN;
                     }
@@ -442,8 +471,10 @@ void RR_cpuPickOffset(Racer *racer) {
     }
 }
 
-// Offset to pass the main target on: which side depends on the bend ahead (a segment's radius), or on
-// which side of it the racer already is.
+// Offset to pass the main target on, dist along the track away: main_side beside it.
+// The side is the inside of the bend ahead (RR_bendSide of the next curve or the one after), on a straight the side
+// the racer is already on; closer in by close_in when nearer than close_range. The cruise offset if it doesn't want to
+// hit it, 0 without a target.
 f32 RR_cpuMainTargetOffset(Racer *racer, f32 dist) {
     CpuState *cpu = racer->cpu;
     PathPos *path = racer->path;
@@ -478,7 +509,8 @@ f32 RR_cpuMainTargetOffset(Racer *racer, f32 dist) {
     return cpu->main_target->path->offset + side;
 }
 
-// The same for the nearest racer.
+// The same as RR_cpuMainTargetOffset for the nearest racer (near_target), near_side beside it: the inside of the next
+// bend, on a straight the side it is already on, closer in by close_in within close_range.
 f32 RR_cpuNearTargetOffset(Racer *racer, f32 dist) {
     CpuState *cpu = racer->cpu;
     Racer *target = cpu->near_target;
@@ -512,7 +544,7 @@ f32 RR_cpuNearTargetOffset(Racer *racer, f32 dist) {
     return target->path->offset + side;
 }
 
-// A random offset between the road's edges, drive_style->edge_margin away from them.
+// A random offset to cruise at: anywhere between the road's edges here, drive_style->edge_margin away from them.
 f32 RR_cpuRandOffset(Racer *racer) {
     DriveStyle *drive = racer->drive_style;
     f32 left = -PATH_WIDTH(g_path_nodes[racer->status->node].left_width);

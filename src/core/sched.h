@@ -22,7 +22,7 @@
 #define OS_SC_PRE_NMI_MSG 4                 // the reset button was pressed
 
 typedef struct SchedTask {
-    s32 unused;             // always 0, never read
+    s32 unused;             // UNUSED: always 0, never read
     u16 flags;              // SCHED_TASK_ bits
     void *fb;               // the frame buffer it draws to
     OSTask *task;
@@ -42,8 +42,8 @@ typedef struct SchedMsg {
 } SchedMsg;
 
 typedef struct Sched {
-    SchedMsg retraceMsg;        // 0x00, OS_SC_RETRACE_MSG
-    SchedMsg prenmiMsg;         // 0x08, OS_SC_PRE_NMI_MSG
+    SchedMsg retraceMsg;        // 0x00, OS_SC_RETRACE_MSG; clients get its address
+    SchedMsg prenmiMsg;         // 0x08, UNUSED: OS_SC_PRE_NMI_MSG, never sent
     SchedTask *curGfx;          // 0x10
     SchedTask *curAudio;        // 0x14
     SchedTask *gfxWaiting;      // 0x18: gfx task waiting for the audio task to finish

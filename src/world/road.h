@@ -25,7 +25,7 @@ typedef struct DfPart {
 typedef struct DfEnt {
     u8 num_subs;
     u8 num_parts;
-    u8 unused_flag;         // 1 for two of the 295 kinds, never read
+    u8 unused_flag;         // UNUSED: 1 for two of the 295 kinds, never read
     u8 model;               // in its group
     u8 model_group;         // in g_model_group_sizes
     u8 pad5[3];
@@ -34,7 +34,7 @@ typedef struct DfEnt {
 
 // The file they come from.
 typedef struct DfFile {
-    u32 size;
+    u32 size;               // UNUSED: never read
     s32 count;
     DfEnt first;
 } DfFile;
@@ -78,9 +78,9 @@ typedef struct Traffic {
 typedef struct Obstacle {
     Vec3f pos;
     f32 radius;
-    f32 height;
-    u16 kind;               // index into g_road_object_defs
-    u16 unused_tag;         // from the SceneryItem, never read
+    f32 height;             // UNUSED: from the SceneryItem, never read
+    u16 kind;               // UNUSED: index into g_road_object_defs, from the SceneryItem, never read
+    u16 unused_tag;         // UNUSED: from the SceneryItem, never read
     struct Obstacle *next;
     f32 dist;               // -1: free
 } Obstacle;
@@ -96,7 +96,7 @@ enum {
 
 // An upright thing with a body that racers can hit (0x348 bytes, from a pool: pool.c).
 typedef struct Prop {
-    s32 kind;               // always 0 (inferred)
+    s32 kind;               // UNUSED: always 0, never read
     s32 number;             // counts up with each one spawned
     u16 can_be_hit;
     u8 padA[2];
@@ -114,7 +114,7 @@ typedef struct Prop {
     f32 anim_time;
     f32 state_time;         // when to stop walking or standing
     u16 off_world;          // no ground found
-    f32 max_health;         // never read
+    f32 max_health;         // UNUSED: always 100, never read
     f32 health;             // 0 once knocked over
     f32 height;
     CollideNode link[2];    // in the moving grid, in the static grid

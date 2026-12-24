@@ -6,9 +6,9 @@
 //           by t < 0), ANIM_FLAG_T_IS_PART: t is the place in the animation (0 to 1), else each cursor runs by
 //           1/600 a call, ANIM_FLAG_WRAP: t wraps instead of stopping at 1
 //   t       see the flags
-//   unused  every caller passes something, nothing reads it
+//   unused  every caller passes 0, nothing reads it
 // For each bone they look for the two keys around the time, first of the rotation, then of the position, and take
-// what is between them. ROM quirk: how far between them a position is goes by the time from key to key of the rotation.
+// what is between them. Every caller sets ANIM_FLAG_T_IS_PART, so the cursors' own times are never used.
 #include "common.h"
 #include "core/quat.h"
 #include "core/vec.h"
@@ -17,8 +17,8 @@
 
 #define ANIM_CURSOR_STEP 0.0016666667f  // 1/600: what a cursor moves on by in a call
 
-static f32 s_anim_frame_ms = 0.0f;       // the last frame's time, never used
-static f32 s_anim_frame_ms_avg = 0.0f;   // its average
+static f32 s_anim_frame_ms = 0.0f;       // UNUSED: only set: the last frame's time
+static f32 s_anim_frame_ms_avg = 0.0f;   // UNUSED: only read to work itself out: its average
 s32 g_anim_last = -1;                   // index of the last animation of the current set, -1: none
 s32 g_weapon_anim_last = -1;            // the same for the weapons'
 static s32 s_mirror_bones[RIDER_BONE_COUNT] = {0, 3, 4, 1, 2, 5, 6, 9, 10, 7, 8};     // each bone's mirror image
@@ -27,13 +27,17 @@ s32 g_anim_set = 0;                     // the current set
 AnimTrack g_anims[1][85][RIDER_BONE_COUNT];           // by set, animation and bone
 AnimTrack g_weapon_anims[64][WEAPON_BONE_COUNT];        // by animation and bone
 
-// Chooses the set of animations; there is only one.
+// Chooses the set of animations that the pose functions read: sets g_anim_set. There is only set 0.
+// UNUSED: nothing calls it.
 void RR_animSetSelect(s32 set) {
     g_anim_set = set;
 }
 
-// Rewinds the animations of the current set.
-// ROM quirk: not the last one: g_anim_last is its index, not the number of them.
+// Rewinds the animations of the current set when the pools of a race are emptied: sets the key and the time of every
+// bone's cursor to 0, for the rotation and the position.
+// ORIGINAL BUG: leaves out the last animation, as g_anim_last is its index and not the number of them. No effect: every
+// caller of the pose functions gives the time itself, so a cursor is only where the search for the key starts. A loop
+// up to and with g_anim_last was meant.
 void RR_animCursorsReset(void) {
     s32 i;
     s32 j;
@@ -48,7 +52,9 @@ void RR_animCursorsReset(void) {
     }
 }
 
-// Notes how long the last frame took, in milliseconds; nothing calls it.
+// Notes how long the last frame took, in milliseconds, and mixes a tenth of it into the average. Ignores frames of
+// 166.7 ms and more.
+// UNUSED: nothing calls it.
 void RR_animFrameMsSet(f32 ms) {
     if (ms < 166.66666667) {
         s_anim_frame_ms = ms;
@@ -56,7 +62,14 @@ void RR_animFrameMsSet(f32 ms) {
     }
 }
 
-// Poses the model.
+// Poses a model: gives every bone the rotation and position that the animation has at time t. The main pose function,
+// for riders on and off the bike.
+// Walks from group to group. An entity node starts the bones at 0 again and brings t into 0 - 1 (below 0: mirrored).
+// For each bone it finds the two keys around the time and mixes them by how far the time is between them: the rotation
+// with a slerp, the position on a straight line. A bone without keys gets no turn or no move. Mirrored, a bone takes
+// the track of the one on the other side, and x and z of the rotation and y of the position change sign.
+// See ORIGINAL BUG twice below, the same in all five pose functions. The other parameters: at the top of the file.
+// UNUSED: unused (never read; the callers pass 0).
 void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
     AnimTrack *track;
     RotKey *rot = NULL;
@@ -145,6 +158,10 @@ void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
                     time = *cur_time;
                 }
                 *cur_key = 0;
+                // ORIGINAL BUG: no break where the key starts over at 0 or at the last pair, as the loop for the
+                // rotation has. A time past the last key (or before the first) stays so, and the loop never ends. No
+                // effect: every caller sets ANIM_FLAG_T_IS_PART, which keeps time between the first key (0 in every
+                // file) and the last. The two breaks were left out.
                 while (time < pos[*cur_key].time || time > pos[*cur_key + 1].time) {
                     if (time > pos[*cur_key + 1].time) {
                         (*cur_key)++;
@@ -160,7 +177,12 @@ void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
                     }
                 }
                 key = *cur_key;
-                key_span = rot[key + 1].time - rot[key].time;      // ROM quirk: the rotation's keys
+                // ORIGINAL BUG: the span is taken from the rotation's keys (rot), not the position's (pos). A bone
+                // whose two sets of keys have different times moves by the wrong amount between keys; with more
+                // position keys than rotation keys this reads past the rotation's, and with no rotation keys it uses
+                // those of the bone before. In the game's files that is 9 of about 900 bones; the others have the same
+                // times in both. pos[key + 1].time - pos[key].time was meant.
+                key_span = rot[key + 1].time - rot[key].time;
                 if (key_span != 0.0f) {
                     time = (time - pos[key].time) / key_span;
                     RR_vec3sLerp(&pos[key].pos, &pos[key + 1].pos, &node->xform->pos, time);
@@ -181,7 +203,10 @@ void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
     }
 }
 
-// RR_animPose, with the positions scaled.
+// RR_animPose for figures of another size (pedestrians): the same steps, then each bone's position is multiplied by
+// scale. The rotations stay as they are.
+// See ORIGINAL BUG in RR_animPose.
+// UNUSED: unused (never read; the callers pass 0).
 void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 scale) {
     AnimTrack *track;
     RotKey *rot = NULL;
@@ -270,6 +295,8 @@ void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 s
                     time = *cur_time;
                 }
                 *cur_key = 0;
+                // ORIGINAL BUG: the two breaks of the rotation's loop are missing, as in RR_animPose: endless when time
+                // is past the last key. No effect: with ANIM_FLAG_T_IS_PART, which every caller sets, it never is.
                 while (time < pos[*cur_key].time || time > pos[*cur_key + 1].time) {
                     if (time > pos[*cur_key + 1].time) {
                         (*cur_key)++;
@@ -285,7 +312,9 @@ void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 s
                     }
                 }
                 key = *cur_key;
-                key_span = rot[key + 1].time - rot[key].time;      // ROM quirk: the rotation's keys
+                // ORIGINAL BUG: the rotation's keys instead of the position's, as in RR_animPose. Bones whose rotation
+                // and position keys have different times (few) move by the wrong amount. pos was meant.
+                key_span = rot[key + 1].time - rot[key].time;
                 if (key_span != 0.0f) {
                     time = (time - pos[key].time) / key_span;
                     RR_vec3sLerp(&pos[key].pos, &pos[key + 1].pos, &node->xform->pos, time);
@@ -307,7 +336,13 @@ void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 s
     }
 }
 
-// Moves the current pose towards the animation by weight (0 to 1).
+// Moves the pose a model already has towards the animation by weight (0: leaves it, 1: the animation alone), to mix
+// leaning, braking and the like into the rider's pose.
+// Works out each bone's rotation and position as RR_animPose does, but searches from the key found last time, not from
+// the first. Then a slerp for the rotation and a straight line for the position, from the bone's own to these. The
+// flags can leave out bones 0 to 6 or the ones from 7 on.
+// See ORIGINAL BUG in RR_animPose.
+// UNUSED: unused (never read; the callers pass 0).
 void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 weight) {
     AnimTrack *track;
     RotKey *rot = NULL;
@@ -395,6 +430,8 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
                 } else {
                     time = *cur_time;
                 }
+                // ORIGINAL BUG: the two breaks of the rotation's loop are missing, as in RR_animPose: endless when time
+                // is past the last key. No effect: with ANIM_FLAG_T_IS_PART, which every caller sets, it never is.
                 while (time < pos[*cur_key].time || time > pos[*cur_key + 1].time) {
                     if (time > pos[*cur_key + 1].time) {
                         (*cur_key)++;
@@ -410,7 +447,9 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
                     }
                 }
                 key = *cur_key;
-                key_span = rot[key + 1].time - rot[key].time;      // ROM quirk: the rotation's keys
+                // ORIGINAL BUG: the rotation's keys instead of the position's, as in RR_animPose. Bones whose rotation
+                // and position keys have different times (few) move by the wrong amount. pos was meant.
+                key_span = rot[key + 1].time - rot[key].time;
                 if (key_span != 0.0f) {
                     time = (time - pos[key].time) / key_span;
                     RR_vec3sLerp(&pos[key].pos, &pos[key + 1].pos, &anim_pos, time);
@@ -448,7 +487,11 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
     }
 }
 
-// Adds the animation on top of the current pose.
+// Adds the animation on top of the pose a model already has: used for the rider's braking.
+// Works out each bone's rotation and position as RR_animPoseBlend does, then multiplies the bone's rotation by the one
+// and adds the other to its position. The flags can leave out bones 0 to 6 or the ones from 7 on.
+// See ORIGINAL BUG in RR_animPose.
+// UNUSED: unused (never read; the callers pass 0).
 void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
     AnimTrack *track;
     RotKey *rot = NULL;
@@ -536,6 +579,8 @@ void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
                 } else {
                     time = *cur_time;
                 }
+                // ORIGINAL BUG: the two breaks of the rotation's loop are missing, as in RR_animPose: endless when time
+                // is past the last key. No effect: with ANIM_FLAG_T_IS_PART, which every caller sets, it never is.
                 while (time < pos[*cur_key].time || time > pos[*cur_key + 1].time) {
                     if (time > pos[*cur_key + 1].time) {
                         (*cur_key)++;
@@ -551,7 +596,9 @@ void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
                     }
                 }
                 key = *cur_key;
-                key_span = rot[key + 1].time - rot[key].time;      // ROM quirk: the rotation's keys
+                // ORIGINAL BUG: the rotation's keys instead of the position's, as in RR_animPose. Bones whose rotation
+                // and position keys have different times (few) move by the wrong amount. pos was meant.
+                key_span = rot[key + 1].time - rot[key].time;
                 if (key_span != 0.0f) {
                     time = (time - pos[key].time) / key_span;
                     RR_vec3sLerp(&pos[key].pos, &pos[key + 1].pos, &anim_pos, time);
@@ -583,7 +630,10 @@ void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
     }
 }
 
-// RR_animPose for the animations of up to 4 bones in g_weapon_anims.
+// Poses the weapon in a rider's hand while he strikes. RR_animPose with the tracks in g_weapon_anims, which have up to
+// 4 bones. Mirrored only changes the signs: there is no bone for the other side.
+// See ORIGINAL BUG in RR_animPose.
+// UNUSED: unused (never read; the callers pass 0).
 void RR_weaponAnimPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
     AnimTrack *track;
     RotKey *rot = NULL;
@@ -673,6 +723,8 @@ void RR_weaponAnimPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
                     time = *cur_time;
                 }
                 *cur_key = 0;
+                // ORIGINAL BUG: the two breaks of the rotation's loop are missing, as in RR_animPose: endless when time
+                // is past the last key. No effect: with ANIM_FLAG_T_IS_PART, which every caller sets, it never is.
                 while (time < pos[*cur_key].time || time > pos[*cur_key + 1].time) {
                     if (time > pos[*cur_key + 1].time) {
                         (*cur_key)++;
@@ -688,7 +740,9 @@ void RR_weaponAnimPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
                     }
                 }
                 key = *cur_key;
-                key_span = rot[key + 1].time - rot[key].time;      // ROM quirk: the rotation's keys
+                // ORIGINAL BUG: the rotation's keys instead of the position's, as in RR_animPose. Bones whose rotation
+                // and position keys have different times (few) move by the wrong amount. pos was meant.
+                key_span = rot[key + 1].time - rot[key].time;
                 if (key_span != 0.0f) {
                     time = (time - pos[key].time) / key_span;
                     RR_vec3sLerp(&pos[key].pos, &pos[key + 1].pos, &node->xform->pos, time);

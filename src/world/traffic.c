@@ -17,12 +17,16 @@
 #include "world/obj.h"
 #include "world/road.h"
 
-// By Prop.walk_kind.
+// By Prop.walk_kind: speed in m/s, and how fast the animation runs. Nothing uses the last two of each.
 static f32 s_walk_speeds[5] = {0.0f, 5.0f, 2.5f, 1.0f, 0.5f};
 static f32 s_walk_anim_speeds[5] = {1.0f, 1.5f, 1.0f, 1.0f, 1.0f};
 
-// The ground's forces on a prop that has been knocked over: what holds the deeper end up and the friction there, then
-// for each end a spring and its friction.
+// The ground's forces on a prop (a pedestrian) that has been knocked over, added to its body's force and torque. First
+// the end that is deeper in the ground: how hard the ground must push along its normal to keep that end from being
+// pressed any deeper, worked out from the weight, the torque and the friction that the push itself causes; never less
+// than 0. Friction then works against the end's slide over the ground.
+// After that a spring for each end, feet and head, that is less than 0.3 m above the ground: it pushes the end to the
+// ground's height (at most as if it were 0.15 m deep), and if it pushes up it causes friction too.
 void RR_propContactForces(Prop *prop) {
     Body *body = &prop->body;
     Vec3f normal;
@@ -72,7 +76,7 @@ void RR_propContactForces(Prop *prop) {
     slide_vel.x -= normal_speed * normal.x;
     slide_vel.y -= normal_speed * normal.y;
     slide_vel.z -= normal_speed * normal.z;
-    RR_vec3Cross(&arm, &slide_vel, &arm_x_vel); // not used, in the ROM too
+    RR_vec3Cross(&arm, &slide_vel, &arm_x_vel); // UNUSED: nothing reads arm_x_vel
     // The push that keeps this end from getting any deeper, together with the friction it causes.
     mass_over_inertia = body->params.mass * body->params.inv_inertia.y;
     arm_sq_ratio = mass_over_inertia * RR_vec3Dot(&arm, &arm);
@@ -157,7 +161,7 @@ void RR_propContactForces(Prop *prop) {
         RR_vec3Add(&body->force, &push, &body->force);
         RR_vec3Add(&body->torque, &push_torque, &body->torque);
         if (push_size > 0.0f) {
-            RR_vec3Copy(&arm, &arm);    // does nothing, in the ROM too
+            RR_vec3Copy(&arm, &arm);    // UNUSED: copies arm to itself, which does nothing
             RR_vec3Copy(&body->vel_next, &slide_vel);
             RR_vec3Copy(&prop->obj[1].normal, &normal);
             RR_vec3Cross(&body->ang_vel_next, &arm, &spin_vel);
@@ -179,7 +183,9 @@ void RR_propContactForces(Prop *prop) {
     }
 }
 
-// Gravity and, for a prop that has been knocked over, drag and the ground's forces.
+// Adds up the forces on a prop for this step: gravity, which has a value of its own in the air, and for one that lies
+// on the ground also air drag (it grows with the speed and its square, for the movement and for the spin) and the
+// ground's forces. Those standing, walking or in the air get gravity alone.
 void RR_propForces(Prop *prop) {
     Body *body = &prop->body;
     Vec3f dir;
@@ -212,13 +218,19 @@ void RR_propForces(Prop *prop) {
     body->torque.x -= drag * dir.x;
     body->torque.y -= drag * dir.y;
     body->torque.z -= drag * dir.z;
-    if (prop->state != PROP_STATE_AIR) {
+    if (prop->state != PROP_STATE_AIR) {        // always true here
         RR_propContactForces(prop);
     }
 }
 
-// Lifts a prop out of the ground and bounces it off when it is more than 0.15 deep; also finds out
-// whether it left the ground or came back to it.
+// Keeps a prop out of the ground after it has moved. Its feet and head are 0.6 m below and above its middle, each a
+// ball of 0.3 m; the ground under them gives their depth. Without ground there it counts as height 0 and off_world is
+// set.
+// Standing or walking, only the feet matter: it is moved to the ground's height. Knocked over, an end that is more than
+// 0.15 m deep gets an impulse that throws it back a little, and the body is moved up until it is 0.15 m deep, or half
+// of the way if it is less.
+// More than 0.3 m above the ground it is in the air from now on; one in the air that touches the ground is down. Both
+// take all of its health.
 void RR_propKeepOnGround(Prop *prop) {
     Body *body = &prop->body;
     Vec3f feet;
@@ -326,7 +338,9 @@ void RR_propKeepOnGround(Prop *prop) {
     }
 }
 
-// Finds the ground under both ends of a prop (a standing one: only the lower end).
+// Finds the ground under both ends of a prop at its next place and notes in depth how deep they are in it (0: a
+// standing or walking one's head, which isn't looked at). A depth of more than 4 m can't be right: it is set to 0 and
+// the remembered triangle is forgotten.
 void RR_propFindGround(Prop *prop) {
     Body *body = &prop->body;
     Vec3f feet;
@@ -365,7 +379,10 @@ void RR_propFindGround(Prop *prop) {
     }
 }
 
-// A standing or walking prop only gets a small part of a knock.
+// Makes a standing or walking prop tip over a little when it is knocked, as if its feet stuck to the ground: takes the
+// part of the impulse along the ground, turns the impulse slightly against that (its size stays the same, see
+// RR_vec3AddMaxLength) and adds the twist that such a force at the feet gives. How much depends on mass, height and
+// inertia.
 void RR_propStandUpright(Prop *prop) {
     Body *body = &prop->body;
     Vec3f along_normal;
@@ -388,7 +405,12 @@ void RR_propStandUpright(Prop *prop) {
     }
 }
 
-// One step of a prop: standing or walking about until it is knocked over, then as a rigid body.
+// One step of a prop (a pedestrian), called each step of the race. Adds up its forces, then by its state: walking, it
+// goes straight on at the speed of its walk_kind until its time is up, then stands; standing, it waits, then walks
+// again, mostly at walking speed, now and then (3 in 50) running. Once it is knocked over it moves as a rigid body.
+// Then the body takes the step, slowing down a little, is kept out of the ground, changes to its new state, and works
+// out where it will be next. One that is down gets a twist that lays it flat on its back or its face. One that has left
+// the world can't be hit any more, which lets the race take it away.
 void RR_propUpdate(Prop *prop) {
     Body *body = &prop->body;
     Vec3f twist;
@@ -513,7 +535,8 @@ void RR_propUpdate(Prop *prop) {
     }
 }
 
-// Sets up a prop's rigid body, at rest at the origin.
+// Sets up the rigid body of a prop, a person of 50 kg: three balls of 0.3 m in a row (middle, feet, head) to collide
+// with, and inertia to match. It is at rest at the origin, upright, not turned, without any forces.
 void RR_propBodyInit(Body *body) {
     body->params.mass = 50.0f;
     body->params.radius = 0.3f;
@@ -586,7 +609,8 @@ void RR_propBodyInit(Body *body) {
     body->spheres_ready = 0;
 }
 
-// Sets up a prop, standing at the origin.
+// Sets up a new prop: standing at the origin with full health, 1.8 m tall, ground not looked for yet, and its links for
+// the collision grids. RR_propPlace then puts it beside the road.
 void RR_propInit(Prop *prop, s32 number, s32 kind) {
     prop->kind = kind;
     prop->number = number;
@@ -617,7 +641,12 @@ void RR_propInit(Prop *prop, s32 number, s32 kind) {
     prop->link[1].next = NULL;
 }
 
-// Puts a vehicle on the ground under its front and back and turns it to match.
+// Puts a vehicle on the ground at its next place and tilts it to match. Finds the ground under two points half a
+// wheelbase before and behind its middle; the back starts from the triangle of the front. If either has none, both
+// count as height 0 and off_world is set.
+// The heights of front and back give the pitch, and the mean of the two normals gives the roll. It is lifted until the
+// deeper end is 0.15 m in the ground, or moved half of the way if it is less. The body turns only a fifth of the way to
+// the new angles in each step, which makes it smooth.
 void RR_trafficFollowGround(Traffic *car) {
     Body *body = &car->body;
     Vec4f rot;
@@ -701,8 +730,14 @@ void RR_trafficFollowGround(Traffic *car) {
     RR_quatToAxes(&body->quat_next, &body->axis_x_next, &body->axis_y_next, &body->axis_z_next);
 }
 
-// One step of a vehicle: keeps its distance to those ahead of it, drives along the path in its lane
-// and turns its body to the road. The police car speeds up to the leader while it is chasing.
+// One step of a vehicle, called each step of the race; one that isn't driving does nothing. In order: take over the
+// last step's result; the speed it would like, by its drive_mode (lane 30 m/s, overtaking 50, at the edge 15); the
+// vehicles ahead of it, nearest first: it stops for one in its way and shares speeds with one that it would run into;
+// the police car's chase; stops at junctions and the ends of the path.
+// Then it speeds up or brakes, moves on along the path's curves, picks its place across the road by drive_mode and goes
+// there bit by bit, turns to the road and is put on the ground. offset counts to the right of the middle of the road.
+// At last the engine's sound. A vehicle that has left the world stops driving, which lets the race take it away. See
+// ORIGINAL BUG below.
 void RR_trafficUpdate(Traffic *car) {
     Body *body = &car->body;
     RacerInfo info;
@@ -840,7 +875,7 @@ void RR_trafficUpdate(Traffic *car) {
                 }
                 if (car->drive_mode == DRIVE_MODE_OVERTAKE &&
                     (other->kind != TRAFFIC_KIND_POLICE_CAR || !(other->dir > 0.0f))) {
-                    other->new_drive_mode = DRIVE_MODE_EDGE;
+                    other->new_drive_mode = DRIVE_MODE_EDGE;    // for good: nothing sends it back to its lane
                 }
                 if (other->offset < car->offset) {
                     left_limit = RR_maxF(left_limit, other->offset + 1.0f + (car->width + other->width) * 0.5f);
@@ -851,6 +886,8 @@ void RR_trafficUpdate(Traffic *car) {
             }
         }
         // The police car chases the first racer until it is 30 ahead of him or its time is up.
+        // ORIGINAL BUG (likely): when its time is up nothing sets DRIVE_MODE_LANE, so it goes on overtaking, with its
+        // siren, at 50 m/s instead of the leader's speed. Probably meant: back to DRIVE_MODE_LANE when chase_time is 0.
         if (car->kind == TRAFFIC_KIND_POLICE_CAR && car->chase_time > 0.0f) {
             if (car->dist - 10.0f < g_race_order[g_race.front].dist) {
                 if (car->new_drive_mode != DRIVE_MODE_OVERTAKE) {
@@ -913,7 +950,7 @@ void RR_trafficUpdate(Traffic *car) {
             }
         }
     }
-    // Slows down at the path's crossings and stops at both of its ends.
+    // Stops at junctions and where a road ends (one that overtakes only slows down), and at both ends of the path.
     if (car->dir > 0.0f) {
         if (g_path_nodes[info.node].type != PATH_NODE_POINT) {
             if (car->drive_mode == DRIVE_MODE_OVERTAKE) {
@@ -1086,7 +1123,8 @@ void RR_trafficUpdate(Traffic *car) {
     }
 }
 
-// Sets up a vehicle's rigid body, at rest at the origin.
+// Sets up the rigid body of a vehicle: 2000 kg, no balls to collide with (it collides as a box of its own size). It is
+// at rest at the origin, not turned, without any forces.
 void RR_trafficBodyInit(Body *body) {
     body->params.mass = 2000.0f;
     body->params.radius = 1.0f;
@@ -1147,7 +1185,11 @@ void RR_trafficBodyInit(Body *body) {
     body->spheres_ready = 0;
 }
 
-// Sets up a vehicle of a kind.
+// Sets up a new vehicle of a kind: at the start of the path, in its lane, standing still, with a size that
+// RR_instAddTraffic replaces by the real one, ground not looked for yet and links for the collision grid. Only the
+// police car gets time to chase, 60 seconds.
+// 3 in 10 vehicles get a random distance (up to 100 m) within which they make a sound when they pass the first player;
+// for the others it can't be reached.
 void RR_trafficInit(Traffic *car, s32 number, s32 kind) {
     f32 dist;
 
@@ -1201,7 +1243,9 @@ void RR_trafficInit(Traffic *car, s32 number, s32 kind) {
     }
 }
 
-// Puts a vehicle on the road at pos, driving along dir.
+// Puts a vehicle on the road at pos, driving along dir (length 1) at 30 m/s in its lane, 2.75 m from the middle of the
+// road. Now and next place, speed and axes are all set to match; its height is 0 until RR_trafficFollowGround finds the
+// ground. car->dir must be set: 1 rides with the race, -1 comes the other way.
 void RR_trafficPlaceAt(Traffic *car, Vec2f *pos, Vec2f *dir) {
     Body *body = &car->body;
 

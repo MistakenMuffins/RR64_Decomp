@@ -47,7 +47,8 @@ static f32 s_pickup_time[PICKUP_CHAIN + 1] = {
 
 void RR_bikeRiderGetOff(Bike *bike, Rider *rider);
 
-// The body of a rider off the bike: mass, inertia and two spheres, placed for the way he sits (RIDER_KIND_).
+// Fills in the body of a rider off the bike: 40 of mass, inertia, friction and drag, and two spheres (hips and upper
+// body), placed for the way he sits on his kind of bike (RIDER_KIND_).
 void RR_riderBodyParams(Body *body, s32 kind) {
     body->params.mass = 40.0f;
     body->params.radius = 0.3f;
@@ -83,7 +84,8 @@ void RR_riderBodyParams(Body *body, s32 kind) {
     }
 }
 
-// Such a body at the origin, upright and without motion.
+// Makes such a body (RR_riderBodyParams) that stands upright at the origin without any motion: places, speeds, forces
+// and impulses are 0, the axes are the world's, and that for now and for the next step alike.
 void RR_riderBodyReset(Body *body, s32 kind) {
     RR_riderBodyParams(body, kind);
     body->flags = 0;
@@ -133,7 +135,10 @@ void RR_riderBodyReset(Body *body, s32 kind) {
     body->spheres_ready = 0;
 }
 
-// Back to full health, doing nothing and off the bike; who he is and his power-up stay.
+// Makes a rider ready for a race or after a crash: full health, doing nothing and off the bike. Who he is and his
+// power-up stay.
+// His body, ground, attack, nearest racers, daze and pose go back to their start, his two collision nodes point to him,
+// and a weapon's effect still on show is hidden. RR_bikeRiderGetOn comes after it.
 void RR_riderReset(Rider *rider) {
     rider->state = RIDER_STATE_AIR;
     rider->new_state = RIDER_STATE_AIR;
@@ -188,7 +193,8 @@ void RR_riderReset(Rider *rider) {
     rider->weapon_effect = NULL;
 }
 
-// Sets a rider up for place racer in g_racers.
+// Sets a rider up for place racer in g_racers at the start of a race: who he is, no power-up, 1100 of health; the rest
+// is RR_riderReset.
 void RR_riderInit(Rider *rider, s32 racer, s32 character) {
     rider->character = character;
     rider->racer = &g_racers[racer];
@@ -200,7 +206,8 @@ void RR_riderInit(Rider *rider, s32 racer, s32 character) {
     RR_riderReset(rider);
 }
 
-// Wider spheres for a rider who lies on the ground.
+// Wider spheres for a rider who lies on the ground: two of 0.35, a little in front of his middle. Their heights along
+// his body stay.
 void RR_riderSpheresLying(Body *body) {
     body->params.spheres.count = 2;
     body->params.spheres.r[0] = 0.35f;
@@ -211,6 +218,11 @@ void RR_riderSpheresLying(Body *body) {
 
 // A rider off the bike meets the ground: pushes him off it where his feet or head are too deep in, lifts him out, and
 // sets new_state.
+// The ground is looked up under both ends, 0.6 from his middle. An end more than 0.15 deep gets an impulse that stops
+// it (RR_bodyContactImpulse), with a quarter of its turn, and spray near a camera; when it is the head he lies from now
+// on. Then he is moved by the deeper end: up by all but 0.15 of it, or by half if it is less (down if he is just above
+// the ground). Higher than GROUND_DEPTH_AIR he is in the air; he is on the ground again when an end is in it.
+// off_world: neither end found ground, then 0 is the ground's height.
 void RR_riderGroundContacts(Rider *rider) {
     Body *body;
     Vec3f feet;
@@ -320,8 +332,10 @@ void RR_riderGroundContacts(Rider *rider) {
     }
 }
 
-// How deep his feet and head will be in the ground after this step (Rider.depth, < 0: above it). If one end finds
-// ground far above it and the other does not, the first is taken for both and both look afresh next time.
+// Works out how deep his feet and head will be in the ground after this step (Rider.depth, < 0: above it), for the
+// ground forces of the next one.
+// The ground is looked up under both ends at pos_next. If one end finds ground far above it and the other does not, the
+// first is taken for both and both look afresh next time.
 void RR_riderGroundHeights(Rider *rider) {
     Body *body;
     Vec3f feet;
@@ -362,9 +376,11 @@ void RR_riderGroundHeights(Rider *rider) {
     }
 }
 
-// Ground forces on a rider who is off the bike: ground reaction and friction at his deeper end
-// (cancelling the downward force), then a spring force and its friction for each end (feet, head)
-// within 0.3 of the ground.
+// Ground forces on a rider who is off the bike and has at most one end near the ground: called by RR_riderGroundForces.
+// At his deeper end a force along the ground's normal is worked out that, together with its friction and the turning it
+// causes, just cancels the downward force there; it never pulls. Then each end within 0.3 of the ground gets a spring
+// force (RR_groundSpringForce) and its friction against the way it slides. All are added to force and torque. See
+// ORIGINAL BUG below.
 void RR_riderGroundForcesOneEnd(Rider *rider) {
     Body *body;
     Vec3f normal;
@@ -427,6 +443,9 @@ void RR_riderGroundForcesOneEnd(Rider *rider) {
     push.x = load * normal.x;
     push.y = load * normal.y;
     push.z = load * normal.z;
+    // ORIGINAL BUG (likely): the load was worked out for friction_factor, but the surface's part of it is left out
+    // here. He is slowed down as on the road: too much on dirt and grass, too little in water. Probably meant:
+    // friction_factor * load, as the spring force's friction below.
     friction = g_physics.slide_friction[body->params.friction_kind] * load;
     RR_vec3Add(&body->force, &push, &body->force);
     RR_vec3Cross(&arm, &push, &push_torque);
@@ -473,6 +492,7 @@ void RR_riderGroundForcesOneEnd(Rider *rider) {
         RR_vec3Add(&body->force, &push, &body->force);
         RR_vec3Add(&body->torque, &push_torque, &body->torque);
         if (load > 0.0f) {
+            // No effect: copies arm onto itself.
             RR_vec3Copy(&arm, &arm);
             RR_vec3Copy(&body->vel_next, &slide_dir);
             RR_vec3Copy(&rider->obj[HEAD].normal, &normal);
@@ -490,10 +510,12 @@ void RR_riderGroundForcesOneEnd(Rider *rider) {
     }
 }
 
-// The same with feet and head both near the ground: shares the downward force between the two ends, then adds friction,
-// a spring force for each end within 0.3 of the ground and that force's friction.
-// ROM quirk: the shares are meant to cancel the pitching torque too, but pitch_torque has the wrong sign for that and
-// they double it. The head's unit_torque also uses the ground's normal at the feet.
+// Ground forces on a rider who is off the bike. With one end more than 0.15 above the ground,
+// RR_riderGroundForcesOneEnd does it.
+// With feet and head both near the ground the downward force is shared between the two ends (two equations: the sum of
+// the loads, and their pitching torque), neither below 0. Each load gives a push along the normal and friction against
+// the way that end slides, then each end within 0.3 of the ground gets a spring force and that one's friction. All are
+// added to force and torque. See ORIGINAL BUG below.
 void RR_riderGroundForces(Rider *rider) {
     Body *body;
     Vec3f normal[2];
@@ -508,10 +530,10 @@ void RR_riderGroundForces(Rider *rider) {
     Vec3f drag_torque[2];
     Vec3f side;
     Vec3f up;
-    f32 speed[2];       // never read, nor is arm_sq
+    f32 speed[2];       // UNUSED: set, never read
     f32 load[2];
     f32 friction[2];
-    f32 arm_sq[2];
+    f32 arm_sq[2];      // UNUSED: set, never read
     f32 mass_over_inertia;
     f32 total_load;
     f32 pitch_arm_feet;
@@ -542,6 +564,8 @@ void RR_riderGroundForces(Rider *rider) {
     arm[HEAD].y = rider->obj[HEAD].y * 0.25f - rider->body.pos_next.y;
     arm[HEAD].z = rider->obj[HEAD].z * 0.25f - rider->body.pos_next.z;
     RR_vec3Copy(&rider->body.vel_next, &slide_dir[HEAD]);
+    // ORIGINAL BUG: the ground's normal at the feet. Where the slope changes between feet and head, the head's share is
+    // a little wrong. Meant: normal[HEAD].
     RR_vec3Cross(&rider->body.axis_z_next, &normal[FEET], &unit_torque[HEAD]);
     RR_vec3Scale(&unit_torque[HEAD], &unit_torque[HEAD], -RIDER_END_OFFSET);
     RR_vec3Add(&normal[FEET], &normal[HEAD], &up);
@@ -552,6 +576,7 @@ void RR_riderGroundForces(Rider *rider) {
     RR_vec3Cross(&rider->body.ang_vel_next, &arm[HEAD], &spin_vel[HEAD]);
     RR_vec3Add(&slide_dir[FEET], &spin_vel[FEET], &slide_dir[FEET]);
     RR_vec3Add(&slide_dir[HEAD], &spin_vel[HEAD], &slide_dir[HEAD]);
+    // UNUSED: torque_x_arm is worked out for both ends, never read.
     RR_vec3Cross(&rider->body.torque, &arm[FEET], &torque_x_arm[FEET]);
     RR_vec3Cross(&rider->body.torque, &arm[HEAD], &torque_x_arm[HEAD]);
     RR_vec3Reject(&slide_dir[FEET], &normal[FEET], &slide_dir[FEET]);
@@ -565,6 +590,9 @@ void RR_riderGroundForces(Rider *rider) {
     total_load = -RR_vec3Dot(&rider->body.force, &up);
     pitch_arm_feet = RR_vec3Dot(&unit_torque[FEET], &side);
     pitch_arm_head = RR_vec3Dot(&unit_torque[HEAD], &side);
+    // ORIGINAL BUG: the feet are at -axis_z, so both unit_torques are the opposite of what a load really does, and with
+    // this sign the loads double the pitching torque instead of cancelling it. He pitches harder on the ground than
+    // meant. Meant: no minus here, or the opposite unit_torques.
     pitch_torque = -RR_vec3Dot(&rider->body.torque, &side);
     denom = pitch_arm_head - pitch_arm_feet;
     if (denom != 0.0f) {
@@ -579,6 +607,7 @@ void RR_riderGroundForces(Rider *rider) {
         if (load[i] < 0.0f) {
             load[i] = 0.0f;
         }
+        // ORIGINAL BUG (likely): without the surface's friction, as in RR_riderGroundForcesOneEnd.
         friction[i] = g_physics.slide_friction[body->params.friction_kind] * load[i];
         push[i].x = load[i] * normal[i].x;
         push[i].y = load[i] * normal[i].y;
@@ -618,7 +647,9 @@ void RR_riderGroundForces(Rider *rider) {
     }
 }
 
-// Gravity, drag and ground forces of a rider off the bike. On it, the bike's are used (RR_bikeForces).
+// Adds up the forces of a rider off the bike. On it, the bike's are used (RR_bikeForces) and this does nothing.
+// In the air there is only air_gravity. On the ground: gravity, drag against his speed and his spin (drag * speed +
+// drag_sq * speed^2, times drag_scale), and the ground forces.
 void RR_riderGravityDrag(Rider *rider) {
     Body *body;
     Vec3f dir;
@@ -653,6 +684,8 @@ void RR_riderGravityDrag(Rider *rider) {
 }
 
 // The pushes a rider got on his bike also move the bike, unless it is hopping over something.
+// His impulse and angular impulse are joined with the bike's (RR_vec3AddMaxLength), and so is the turn that his impulse
+// gives the bike because he sits off its middle.
 void RR_riderImpulsesToBike(Rider *rider, Bike *bike) {
     Vec3f offset;
     Vec3f turn;
@@ -666,10 +699,13 @@ void RR_riderImpulsesToBike(Rider *rider, Bike *bike) {
     }
 }
 
-// Rider update for one step. On the bike: throws him off if his speed and the bike's differ too much
-// or health ran out, otherwise he copies the bike's body. Off it: integrates his own body, ground
-// contacts and prediction. Then the heights of his feet and head, a torque that turns him flat on
-// his back or front, and how he falls or lies (fall_pose).
+// Moves a rider by one step, on the bike or off it.
+// On the bike: throws him off if his speed and the bike's differ too much or health ran out, otherwise he copies the
+// bike's body and his place follows from where he sits. Off it: moves his own body (with extra slowing down), meets the
+// ground and predicts the next step.
+// In between health comes back on the bike (25 a second), and stuns, power-ups and blame run out. Then the weapon's
+// body, the heights of his feet and head, a torque that turns him flat on his back or front, and how he falls or lies
+// (fall_pose).
 void RR_riderUpdate(Rider *rider) {
     Body *body;
     Bike *bike;
@@ -863,8 +899,9 @@ void RR_riderUpdate(Rider *rider) {
     }
 }
 
-// Undoes RR_bikeRiderMergeMass: rider and bike get their own masses back, and their forces are scaled to them. The
-// rider also gets a third sphere: they now cover his whole length.
+// Undoes RR_bikeRiderMergeMass when the rider comes off: rider and bike get their own masses back.
+// The forces and impulses both collected in this step are scaled by new mass / old mass, so that they still give the
+// same acceleration. The rider also gets a third sphere: they now cover his whole length.
 void RR_bikeRiderSplitMass(Bike *bike, Rider *rider) {
     f32 scale;
 
@@ -898,7 +935,10 @@ void RR_bikeRiderSplitMass(Bike *bike, Rider *rider) {
     RR_vec3Scale(&bike->body.ang_impulse, &bike->body.ang_impulse, scale);
 }
 
-// The rider comes off: each gets its own mass back, and the rider gets the bike's spin.
+// The rider comes off: each gets its own mass back, and the rider flies on by himself.
+// He takes the bike's speed, that of its spin at his seat, the impulses he got and the bike's spin. The bike loses 19
+// of health and tumbles, his attack ends, his health is 0 and he is in the air. A player's camera picks one of three
+// ways to show the fall. See ORIGINAL BUG below.
 void RR_bikeRiderGetOff(Bike *bike, Rider *rider) {
     Vec3f offset;
     Vec3f spin_vel;
@@ -924,11 +964,15 @@ void RR_bikeRiderGetOff(Bike *bike, Rider *rider) {
     RR_vec3Copy(&rider->body.vel, &rider->body.vel_next);
     RR_vec3Copy(&bike->body.ang_vel, &rider->body.ang_vel);
     RR_vec3Copy(&rider->body.ang_vel, &rider->body.ang_vel_next);
+    // ORIGINAL BUG (likely): the inertia is along the body's axes, but ang_vel is in the world's. Unless he is upright,
+    // his spin changes when he comes off, because the inertia about his length is a quarter of the others. Probably
+    // meant: in his own axes, as RR_bodyIntegrateAngular does.
     rider->body.ang_mom.x = rider->body.params.inertia.x * rider->body.ang_vel.x;
     rider->body.ang_mom.y = rider->body.params.inertia.y * rider->body.ang_vel.y;
     rider->body.ang_mom.z = rider->body.params.inertia.z * rider->body.ang_vel.z;
     RR_vec3Add(&rider->body.ang_impulse, &rider->body.ang_mom, &rider->body.ang_mom);
-    // ROM quirk: this should start from ang_mom. ang_vel is worked out again from ang_mom in the next step.
+    // ORIGINAL BUG: ang_vel is multiplied by the inverse inertia, but it is not the momentum. No effect, because
+    // RR_bodyIntegrateAngular, next in RR_riderUpdate, works ang_vel out again from ang_mom. Meant: ang_mom times it.
     rider->body.ang_vel.x = rider->body.ang_vel.x * rider->body.params.inv_inertia.x;
     rider->body.ang_vel.y = rider->body.ang_vel.y * rider->body.params.inv_inertia.y;
     rider->body.ang_vel.z = rider->body.ang_vel.z * rider->body.params.inv_inertia.z;
@@ -961,7 +1005,8 @@ void RR_bikeRiderGetOff(Bike *bike, Rider *rider) {
     }
 }
 
-// Bike and rider become one body with the mass of both; the inertia grows by the same ratio.
+// Bike and rider become one body with the mass of both; the inertia grows by the same ratio. The rider's body gets the
+// same values, as he copies the bike's motion while he sits on it.
 void RR_bikeRiderMergeMass(Bike *bike, Rider *rider) {
     f32 ratio;
     f32 total_mass;
@@ -977,7 +1022,8 @@ void RR_bikeRiderMergeMass(Bike *bike, Rider *rider) {
     RR_vec3Copy(&bike->body.params.inv_inertia, &rider->body.params.inv_inertia);
 }
 
-// Puts a rider on a bike.
+// Puts a rider on a bike: links the two, forgets who was to blame, joins their masses, and gives him the bike's speed
+// so that RR_riderUpdate, which places him on the seat, does not throw him off at once.
 void RR_bikeRiderGetOn(Bike *bike, Rider *rider) {
     bike->rider_on = 1;
     bike->rider = rider;
@@ -990,7 +1036,8 @@ void RR_bikeRiderGetOn(Bike *bike, Rider *rider) {
     RR_riderUpdate(rider);
 }
 
-// Gives a rider a weapon and selects it. Returns 0 if he has WEAPON_MAX_CARRIED of the kind already.
+// Gives a rider one more weapon of a kind and selects it. Returns 1, or 0 if he has WEAPON_MAX_CARRIED of the kind
+// already.
 s32 RR_riderAddWeapon(Rider *rider, s32 weapon) {
     Bike *bike = rider->bike;
 
@@ -1003,6 +1050,9 @@ s32 RR_riderAddWeapon(Rider *rider, s32 weapon) {
 }
 
 // A rider picks something up (PICKUP_). Returns whether he could take it.
+// The two damage ones start a power-up for 25 seconds, a repair gives the bike 38 of health up to its most, and the
+// rest are weapons (RR_riderAddWeapon), which he can't take if he carries the most of that kind. With a sound if he
+// took it.
 s32 RR_riderTakePickup(Rider *rider, s32 pickup) {
     s32 weapon = WEAPON_NONE;
     s32 taken;

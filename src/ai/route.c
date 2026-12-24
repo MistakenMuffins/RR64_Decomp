@@ -39,6 +39,7 @@
 
 Obstacle *g_obstacles = NULL;
 static s32 s_obstacle_count = 0;
+// UNUSED: s_obstacles_wanted (counted, never read)
 static s32 s_obstacles_wanted = 0;
 s32 g_pickup_count = 0;
 s32 g_pickup_max = 0;
@@ -57,23 +58,23 @@ char g_place_names[14][5] = {
 };
 s32 g_track_index = 0;
 s32 g_race_track = 0;
-static s32 s_unused_800A64E0 = 0;
-static s32 s_unused_800A64E4 = 0;
+static s32 s_unused_800A64E0 = 0;  // UNUSED
+static s32 s_unused_800A64E4 = 0;  // UNUSED
 char *g_track_name = "foobarfoobarfoobarfoobar";    // the front end writes the name over these letters
-static s32 s_unused_800A64EC = 0;
-static s32 s_unused_800A64F0 = 1;
-static s32 s_unused_800A64F4 = 0;
-// Nothing uses these.
+static s32 s_unused_800A64EC = 0;  // UNUSED
+static s32 s_unused_800A64F0 = 1;  // UNUSED
+static s32 s_unused_800A64F4 = 0;  // UNUSED
+// UNUSED: s_route_file_names (nothing reads it; the routes come in one file, g_route_list)
 static char *s_route_file_names[10] = {
     "race0.nav", "race1.nav", "race2.nav", "race3.nav", "race4.nav",
     "race5.nav", "race6.nav", "race7.nav", "race8.nav", "race9.nav",
 };
-static s32 s_route_count = -1;
+static s32 s_route_count = -1;  // UNUSED: set by RR_routesInit (never read)
 Route *g_routes = NULL;
 s32 g_traffic_count = 0;
 s32 g_police_car_count = 0;
 static f32 s_put_back_speed_step = 3.5f;
-static f32 s_unused_800A6534 = 200.0f;
+static f32 s_unused_800A6534 = 200.0f;  // UNUSED
 static f32 s_put_back_finish_gap = 20.0f;   // stay this far short of the finish
 static f32 s_put_back_racer_gap = 10.0f;    // and this far behind the racer ahead
 s32 g_path_node_count = 0;
@@ -92,8 +93,15 @@ RacerInfo g_racer_info[MAX_RACERS];
 s32 RR_roadNodeNext(s32 road, s32 node, s32 dir, s32 *step, s32 *road_out, s32 *dir_out);
 f32 RR_pathDistance(PathNode *nodes, s32 node, f32 t);
 
-// Builds the path of the race from its route: counts the nodes, copies them in riding order
-// and measures the race (one way, or a circuit with laps).
+// Builds the path of the race (g_path_nodes) from its route through the road network, while the race loads or the menu
+// shows the track's map.
+// Finds the first and the last node nearest to the route's start and finish, follows the route once to count the
+// curves (coming by the first node again: a circuit), then again to copy each curve's point and control point in
+// riding order; on a road ridden against its direction left and right are swapped. One more curve goes straight on
+// from the end.
+// Sets start, end, finish_t, path_length, lap_length, laps and finish_dist in g_race: path_length to the finish, plus
+// the laps after the first in a circuit. g_race.reverse is never set in the game, so its branches never run. See the
+// ORIGINAL BUG marks below.
 void RR_pathNodesBuild(void) {
     Vec2f straight;         // from the last control point to the end: the path goes on that way
     Vec3f place;            // x, y and in z the heading, as in Route
@@ -230,7 +238,9 @@ void RR_pathNodesBuild(void) {
     }
 
     // the last point, and one more curve straight on.
-    // ROM quirk: the shoulders are stored over the widths, and the nodes' own shoulders are never set
+    // ORIGINAL BUG: in all three nodes the shoulders are stored over the widths, and the nodes' own shoulders are
+    // never set (whatever the heap held). The road's edges are wrong there, but these nodes lie beyond the finish, so
+    // hardly anybody sees it. left_shoulder and right_shoulder were meant.
     dst = &g_path_nodes[curve_count * 2];
     dst->type = PATH_NODE_POINT;
     dst->left_width = g_path_nodes[curve_count * 2 - 1].left_width;
@@ -274,6 +284,9 @@ void RR_pathNodesBuild(void) {
                 g_race.finish_t = g_race.start_t;
             }
         } else {
+            // ORIGINAL BUG (likely): start_t is an s32, so t (0 - 1) loses its fraction here. A circuit's lap is as
+            // long as it should be all the same; only a finish_t taken from it puts the finish at the start of the
+            // curve. An f32, like finish_t, was probably meant.
             g_race.start_t = RR_pathNodeT(&g_race.route->start, g_race.start);
             if (last == first) {
                 g_race.finish_t = RR_pathNodeT(&g_race.route->finish, g_race.start);
@@ -309,7 +322,9 @@ void RR_pathNodesBuild(void) {
     }
 }
 
-// How far on a racer is put back: by the speed class and the bike's crash_timer, much less for the first.
+// How far on a racer that crashed is put back on the road, for RR_racerPutBack: 45 % of the class's top speed times
+// the bike's crash_timer (seconds since the crash), 10 % for the first racer or the leading player, 0 after the
+// finish.
 f32 RR_racerPutBackDist(Racer *racer) {
     if (racer->info->finished) {
         return 0.0f;
@@ -320,12 +335,17 @@ f32 RR_racerPutBackDist(Racer *racer) {
     return g_class_top_speed[g_speed_class] * 0.45f * racer->bike->crash_timer;
 }
 
-// Grows with the place in the race (0: first).
+// How fast a racer is going when it is put back: 3.5 m/s per place behind the first (0 for the first; RR_racerPutBack
+// makes it 6.8 at least).
 f32 RR_racerPutBackSpeed(Racer *racer) {
     return s_put_back_speed_step * racer->info->order;
 }
 
-// The network node after this one along the route, over junctions too.
+// The network node one curve after this one along the route, over junctions too: at the end of a road the junction
+// node says which road follows (RR_junctionNext).
+// road, node, dir: where it is and whether it goes along the road (1) or against it (-1); *step counts the junctions
+// passed. Returns the node; *road_out and *dir_out get its road and direction. If a junction leads nowhere, node
+// itself.
 s32 RR_roadNodeNext(s32 road, s32 node, s32 dir, s32 *step, s32 *road_out, s32 *dir_out) {
     s32 next_road = road;
     s32 next_node = node + dir * 2;
@@ -368,7 +388,8 @@ s32 RR_roadNodeNext(s32 road, s32 node, s32 dir, s32 *step, s32 *road_out, s32 *
     return next_node;
 }
 
-// The path node after this one.
+// The path node one curve after this one: node + 2. In a circuit the start node is followed by node 2 (node 0 is the
+// same place); at the last curve it stays.
 s32 RR_pathNodeNext(s32 node) {
     if (node == g_race.start) {
         node = 2;
@@ -378,7 +399,8 @@ s32 RR_pathNodeNext(s32 node) {
     return node;
 }
 
-// The path node before this one.
+// The path node one curve before this one: node - 2. Before node 0 comes the last curve of a circuit; without laps
+// that gives -2, so callers stop at 0.
 s32 RR_pathNodePrev(s32 node) {
     s32 prev = node;
 
@@ -390,7 +412,11 @@ s32 RR_pathNodePrev(s32 node) {
     return prev;
 }
 
-// Moves pos along the route to a place in the network; returns the distance.
+// Moves pos along the route through the road network to (to_road, to_node, t) and returns the distance, for
+// RR_routeLength.
+// Adds up the rough length of each curve on the way; at the end of a road it goes over the junction to the next one,
+// or back the way it came if there is none. All of pos is brought up to date. Loops until it gets there. From the same
+// node on it only counts the difference in t.
 f32 RR_roadPosMove(Route *route, RoadPos *pos, s32 to_road, s32 to_node, f32 t) {
     s32 nodes_passed = 0;
     f32 dist = 0.0f;
@@ -466,7 +492,10 @@ f32 RR_roadPosMove(Route *route, RoadPos *pos, s32 to_road, s32 to_node, f32 t) 
     return dist;
 }
 
-// The place on the path dist away from a racer.
+// The place on the path dist away from the start of the racer's node (not from the racer himself), into *node and *t.
+// Goes on or back curve by curve, adding up rough lengths, until dist is reached; it stops at the path's last curve or
+// at node 0, where t can then be above 1 or below 0. For a racer that has finished it is his own place, whatever dist
+// is.
 void RR_racerInfoPlaceAt(f32 dist, PathNode *nodes, RacerInfo *info, s32 *node, f32 *t) {
     f32 sum = 0.0f;
     s32 i = info->node;
@@ -504,7 +533,8 @@ void RR_racerInfoPlaceAt(f32 dist, PathNode *nodes, RacerInfo *info, s32 *node, 
     }
 }
 
-// The place on the path dist away from a node.
+// The place on the path dist away from node start, into *node and *t. The same way as RR_racerInfoPlaceAt: curve by
+// curve by rough lengths, on or back, no further than the path's ends.
 void RR_pathPlaceAt(f32 dist, PathNode *nodes, s32 start, s32 *node, f32 *t) {
     s32 i = start;
     f32 node_length = RR_bezier2LengthRough(NODE_CURVE(nodes, i));
@@ -537,7 +567,9 @@ void RR_pathPlaceAt(f32 dist, PathNode *nodes, s32 start, s32 *node, f32 *t) {
     }
 }
 
-// Moves a racer's standing to a place on the path, either way; returns the distance.
+// Moves a racer's (or vehicle's) standing to a place on the path, forwards or backwards; returns the distance moved.
+// Goes curve by curve from info's node to node and adds up their rough lengths; sets node, t, node_length and
+// node_dist (the distance of the node's start). Moves over 2 curves or more also count in long_moves.
 f32 RR_racerInfoMove(PathNode *nodes, RacerInfo *info, s32 node, f32 t) {
     s32 nodes_passed = 0;
     f32 dist = 0.0f;
@@ -571,7 +603,9 @@ f32 RR_racerInfoMove(PathNode *nodes, RacerInfo *info, s32 node, f32 t) {
     return dist;
 }
 
-// The same, only forwards: on a path without laps it doesn't go back.
+// The same as RR_racerInfoMove, only forwards: each step for a racer in the race.
+// On a path without laps a place further back changes nothing but t, which becomes 0, and returns 0. In a circuit it
+// goes on, over the start, until it gets to the node.
 f32 RR_racerInfoAdvance(PathNode *nodes, RacerInfo *info, s32 node, f32 t) {
     s32 nodes_passed = 0;
     f32 dist = 0.0f;
@@ -606,9 +640,10 @@ f32 RR_racerInfoAdvance(PathNode *nodes, RacerInfo *info, s32 node, f32 t) {
     return dist;
 }
 
-// Puts a side road marker on either side of a road, facing heading. An Obj's coordinates are four times the world's;
-// it is dropped from high up (or below) to find the ground.
-// ROM quirk: the result of RR_maxF isn't used.
+// Puts a side road marker on either side of a road that the race doesn't take, two thirds along its first curve and
+// 2.35 from its middle, facing heading (radians); while the race loads.
+// An Obj's coordinates are four times the world's; it is dropped from high up (or below) to find the ground, for which
+// the world around it is loaded and dropped again. See ORIGINAL BUG below.
 void RR_sideRoadMarkersAdd(s32 node, s32 dir, f32 heading) {
     Obj obj;
     Vec2f road_pos;
@@ -618,6 +653,8 @@ void RR_sideRoadMarkersAdd(s32 node, s32 dir, f32 heading) {
     Link *link;
 
     RR_objInit(&obj);
+    // ORIGINAL BUG (likely): the result isn't used. No effect: the markers stand at a fixed t. Perhaps the distance of
+    // the markers from the junction was once worked out from it.
     RR_maxF(RR_bezier2LengthRough(ROAD_CURVE(node, dir)) * 0.5f, 25.0f);
     RR_bezier2Point(ROAD_CURVE(node, dir), &road_pos, 0.667f);
     RR_bezier2Normal(ROAD_CURVE(node, dir), &normal, 0.667f);
@@ -655,8 +692,10 @@ void RR_sideRoadMarkersAdd(s32 node, s32 dir, f32 heading) {
     RR_eulerToQuat(&rot, &link->rot);
 }
 
-// Puts a finish marker on either edge of the road at t.
-// ROM quirk: normal is only two floats, and RR_vec3Scale reads three.
+// Puts a finish marker on either edge of the road at t of the curve from node on in direction dir; while the race
+// loads.
+// The place is the curve's point plus or minus its normal times the road's width there (that of the nearer end of the
+// curve); each marker is set on the ground and turned along the road. See ORIGINAL BUG below.
 void RR_finishMarkersAdd(s32 node, s32 dir, f32 t) {
     Obj obj;
     Vec2f normal;
@@ -672,6 +711,8 @@ void RR_finishMarkersAdd(s32 node, s32 dir, f32 t) {
     rot.x = rot.y = 0.0f;
     rot.z = RR_angleWrap(RR_angleWrap(RR_atan2Fast(normal.y, normal.x)) + PI / 2.0f);
     if (t > 0.5f) {
+        // ORIGINAL BUG: normal is only two floats, and RR_vec3Scale reads three, here and in the three other calls. No
+        // effect: offset.z is rubbish, but the marker's height is set from the ground afterwards. A Vec3f was meant.
         RR_vec3Scale((Vec3f *)&normal, &offset, g_road_nodes[node + dir * 2].left_width * (f32)dir * 0.15f);
     } else {
         RR_vec3Scale((Vec3f *)&normal, &offset, PATH_WIDTH(g_road_nodes[node].left_width) * (f32)dir);
@@ -707,7 +748,8 @@ void RR_finishMarkersAdd(s32 node, s32 dir, f32 t) {
     RR_eulerToQuat(&rot, &link->rot);
 }
 
-// The same with start markers.
+// Puts a start marker on either edge of the road at t of the curve from node on in direction dir, the same way as
+// RR_finishMarkersAdd. See ORIGINAL BUG below.
 void RR_startMarkersAdd(s32 node, s32 dir, f32 t) {
     Obj obj;
     Vec2f normal;
@@ -723,6 +765,8 @@ void RR_startMarkersAdd(s32 node, s32 dir, f32 t) {
     rot.x = rot.y = 0.0f;
     rot.z = RR_angleWrap(RR_angleWrap(RR_atan2Fast(normal.y, normal.x)) + PI / 2.0f);
     if (t > 0.5f) {
+        // ORIGINAL BUG: the same as in RR_finishMarkersAdd: RR_vec3Scale reads a third float after normal, here and in
+        // the three other calls. No effect: the marker's height is set from the ground afterwards.
         RR_vec3Scale((Vec3f *)&normal, &offset, g_road_nodes[node + dir * 2].left_width * 0.15f * (f32)dir);
     } else {
         RR_vec3Scale((Vec3f *)&normal, &offset, PATH_WIDTH(g_road_nodes[node].left_width) * (f32)dir);
@@ -758,7 +802,8 @@ void RR_startMarkersAdd(s32 node, s32 dir, f32 t) {
     RR_eulerToQuat(&rot, &link->rot);
 }
 
-// The kind of turn (TURN_KIND_...) for an angle.
+// The kind of turn (TURN_KIND_...) for an angle in radians (< 0: right): straight up to 15 degrees, then a turn up to
+// 55, a sharp one up to 110, and back beyond that. It is also the arrow's sprite.
 s32 RR_turnKind(f32 angle) {
     if (fabsf(angle) < TURN_ANGLE_STRAIGHT) {
         return TURN_KIND_STRAIGHT;
@@ -781,9 +826,10 @@ s32 RR_turnKind(f32 angle) {
     return TURN_KIND_BACK;
 }
 
-// Notes a junction of the route: where it is and which way to turn, given the headings of
-// the side_count roads not taken. With one of them, "back" becomes a sharp turn away from it, and "straight" a
-// slight one if it is on the other side; between two of them it is always "straight".
+// Notes a junction of the route in s_turn_dist, s_turn_angle and s_turn_kind: dist along the route, and which way to
+// turn from heading from to heading to, given the headings of the side_count roads not taken.
+// The kind goes by the angle (RR_turnKind), then by the other roads. With one of them, "back" becomes a sharp turn
+// away from it, and "straight" a slight one if it is on the other side; between two of them it is always "straight".
 void RR_turnAdd(f32 dist, f32 from, f32 to, s32 side_count, f32 *side_headings) {
     f32 side_min;           // how far the roads not taken turn: the one furthest right and the one furthest left
     f32 side_max;
@@ -833,9 +879,12 @@ void RR_turnAdd(f32 dist, f32 from, f32 to, s32 side_count, f32 *side_headings) 
     s_turn_count++;
 }
 
-// Goes through the road network from pos to (to_road, to_node), notes the turn at every junction
-// (RR_turnAdd) and places the signs at the start, the finish and the side roads (RR_sideRoadMarkersAdd).
-// A way over a crossing is a road of its own with a junction at either end; the second one is skipped (inferred).
+// Goes through the road network from pos to (to_road, to_node, t), notes the turn at every junction (RR_turnAdd) and
+// puts up the signs at the start, the finish and the side roads.
+// Follows the route curve by curve like RR_roadPosMove. At a junction it takes the headings at both ends of the first
+// curve after it and the headings of the other roads there. A way over a crossing is a road of its own with a junction
+// at either end; the second one is skipped (inferred). pos is brought up to date. When start and finish are on the
+// same node, as in the circuits, it stops at once: they get no turn signs.
 void RR_routeFindTurns(Route *route, RoadPos *pos, s32 to_road, s32 to_node, f32 t) {
     Vec2f tangent;
     s32 nodes_passed = 0;
@@ -1001,7 +1050,9 @@ void RR_routeFindTurns(Route *route, RoadPos *pos, s32 to_road, s32 to_node, f32
     RR_finishMarkersAdd(node, dir, t);
 }
 
-// Goes along the whole route to note its junctions. race is only filled in to hold the finish.
+// Goes along the whole route to note its junctions and put up the signs, while the race loads.
+// Finds the route's start and finish in the network, sets a RoadPos to the start and calls RR_routeFindTurns. race is
+// only filled in to hold the finish.
 void RR_routeTurnsBuild(Route *route) {
     RaceState race;
     RoadPos pos;
@@ -1049,7 +1100,8 @@ void RR_routeTurnsBuild(Route *route) {
     RR_routeFindTurns(race.route, &pos, RR_roadOfNode(race.end), race.end, race.finish_t);
 }
 
-// Resets a racer's standing to the start of the path.
+// Resets a racer's or vehicle's standing to the start of the path: node 0, t 0, lap 0, not finished, wrecked or
+// busted, nothing skipped, and nobody near (gaps FLT_MAX).
 void RR_racerInfoReset(RacerInfo *info) {
     info->cop_finished = 0;
     info->finished = 0;
@@ -1074,16 +1126,20 @@ void RR_racerInfoReset(RacerInfo *info) {
     info->pose_time = 0.0f;
 }
 
-// How far a racer has got in the race, laps included; steps the lap up past the finish.
-// ROM quirk: the reset goes to a local that isn't used.
+// How far a racer has got in the race, laps included: the distance of its node plus its part of that curve plus lap *
+// lap_length; 0 when busted or wrecked.
+// Past the finish of the path it steps the lap up and takes the lap's length off node_dist. In a deathmatch that is a
+// point instead of a lap, and without a finish laps aren't counted. See ORIGINAL BUG below.
 f32 RR_racerInfoDist(RacerInfo *info) {
-    RacerInfo unused_info;
+    RacerInfo unused_info;  // UNUSED: reset below, never read
     f32 dist = info->node_dist + RR_clampF(info->t, 0.0f, 1.0f) * info->node_length;
 
     if (info->busted || info->wrecked) {
         return 0.0f;
     }
     if (dist > g_race.path_length) {
+        // ORIGINAL BUG (likely): this resets a local that nothing reads. No effect, because the lines below do all
+        // that a new lap needs. Probably left over from an earlier way to start a lap.
         RR_racerInfoReset(&unused_info);
         info->node_dist -= g_race.lap_length;
         info->lap++;
@@ -1098,9 +1154,14 @@ f32 RR_racerInfoDist(RacerInfo *info) {
     return dist + info->lap * g_race.lap_length;
 }
 
-// Puts a racer back on the road, dist (+ range) further along the route. Not past the
-// finish or a racer ahead (unless keep), nor, except when it has waited too long, close
-// to traffic or on nodes that forbid it. One racer a frame; returns whether it was done.
+// Puts a racer back on the road, dist (+ range) further along the route than it is now: after a crash, or when it has
+// fallen far behind.
+// Not past the finish, nor past a racer ahead (unless keep; a computer rider may pass others after 6 s), nor close to
+// traffic or at a junction, except when it has waited more than 6.5 s; never on nodes that forbid it, unless it is at
+// the finish or in a circuit. It then loads the world there if needed and resets rider, bike, path and, for a player,
+// the camera. The speed is by its place, at least 6.8 m/s, else no more than sqrt(gravity * radius) for the bend there
+// or than the racer ahead.
+// One racer a frame (g_can_put_back). Returns 1 if it was done, else 0. See the ORIGINAL BUG marks below.
 s32 RR_racerPutBack(Racer *racer, f32 dist, f32 range, u16 keep) {
     Vec3f look_angles;
     Vec3f eye_angles;
@@ -1191,7 +1252,9 @@ s32 RR_racerPutBack(Racer *racer, f32 dist, f32 range, u16 keep) {
         dist = min_dist;
     }
 
-    // is there room? ROM quirk: order is never that high, so the racer behind isn't looked at
+    // is there room?
+    // ORIGINAL BUG: order is never that high, so the racer behind isn't looked at, and one can be put down right in
+    // front of him. info->order < g_racer_count - 1 was meant.
     if (check && !force) {
         if (info->order > (s32)g_racer_count - 1) {
             if (node_start + dist < g_race_order[info->order + 1].dist +
@@ -1241,6 +1304,8 @@ s32 RR_racerPutBack(Racer *racer, f32 dist, f32 range, u16 keep) {
 
     // back on the bike, no faster than the bend there allows or the racer ahead goes
     g_can_put_back = 0;
+    // ORIGINAL BUG: RR_bezier2Radius gives 0 for a straight, so on one the limit is 0 instead of none: the racer is
+    // put back at only 6.8 m/s, whatever its place. Few curves are that straight.
     speed = RR_minF(sqrtf(g_physics.gravity *
                           fabsf(RR_bezier2Radius(&from_node->pos, &to_node->pos, &mid_node->pos,
                                                  RR_bezier2ExtremeT(&from_node->pos, &to_node->pos, &mid_node->pos)))),
@@ -1285,8 +1350,10 @@ s32 RR_racerPutBack(Racer *racer, f32 dist, f32 range, u16 keep) {
     return 1;
 }
 
-// The length of a route.
-// ROM quirk: reverse and loaded stay 0, so the road network loaded here is never freed.
+// The length of a route along the roads, for the menus and before a race is loaded; also makes it g_race.route.
+// Loads the road network if needed, finds start and finish in it and adds up the way between them (RR_roadPosMove).
+// For a circuit, whose start and finish are on the same node, only the bit up to the finish counts. See ORIGINAL BUG
+// below.
 f32 RR_routeLength(Route *route) {
     RaceState race;
     RoadPos pos;
@@ -1339,14 +1406,16 @@ f32 RR_routeLength(Route *route) {
     pos.behind_gap = FLT_MAX;
     pos.node_length = RR_bezier2LengthRough(ROAD_CURVE(pos.node, pos.dir));
     race.path_length = RR_roadPosMove(race.route, &pos, RR_roadOfNode(race.end), race.end, race.finish_t);
+    // ORIGINAL BUG: loaded is never set, so the road network loaded above is never freed here. It stays in the texture
+    // heap (0x10400 bytes) until a race has been loaded. loaded = 1 after RR_trackRoadsLoad was meant.
     if (loaded) {
         RR_trackRoadsFree();
     }
     return race.path_length;
 }
 
-// The distance along the path from its start to a node and t.
-// Inferred: race, from the frame and a store to its path_length that is never read (as in RR_routeLength).
+// The distance along the path from its start to a node and t: a fresh RacerInfo is moved there from node 0.
+// Inferred: race, from the frame size and a store to its path_length (as in RR_routeLength).
 f32 RR_pathDistance(PathNode *nodes, s32 node, f32 t) {
     RaceState race;
     RacerInfo info;
@@ -1360,7 +1429,8 @@ f32 RR_pathDistance(PathNode *nodes, s32 node, f32 t) {
     return race.path_length;
 }
 
-// Takes the routes from the loaded file.
+// Takes the routes from the loaded file, once at start-up: g_routes points at the first, s_route_count gets their
+// number.
 void RR_routesInit(RouteList *list) {
     s32 *count = &list->count;
 
@@ -1368,8 +1438,12 @@ void RR_routesInit(RouteList *list) {
     g_routes = list->routes;
 }
 
-// Takes a random obstacle (never the first) out of a list of n; returns whether it did.
+// Takes a random obstacle (never the first) out of a list of n, to make room for a new one: the one after a random
+// entry is unlinked and freed. Returns 1 if it did, 0 if not. See ORIGINAL BUG below.
 s32 RR_obstacleRemoveRandom(Obstacle *list, s32 n) {
+    // ORIGINAL BUG (likely): this can pick the last entry, which has none after it, and then nothing is removed. The
+    // second time that happens the pool is empty and RR_obstaclesBuild gives up: the rest of the way has no obstacles
+    // for the computer riders to avoid. RR_randI(n - 1) was probably meant.
     s32 skip = RR_randI(n);
     Obstacle *prev = list;
     Obstacle *removed;
@@ -1392,8 +1466,10 @@ s32 RR_obstacleRemoveRandom(Obstacle *list, s32 n) {
     return 0;
 }
 
-// Files a roadside object into the list of obstacles, sorted by distance, unless it is there
-// already. Returns 0 when there is no room.
+// Files a roadside object into the list of obstacles that computer riders avoid, sorted by distance (dist), unless it
+// is there already at the same place.
+// When the pool is nearly full a random one makes room. Copies place, radius, height and kind. Returns 0 when there is
+// no room, else 1.
 s32 RR_obstacleAdd(SceneryItem *item, f32 dist) {
     Obstacle *obstacle;
     Obstacle *prev;
@@ -1464,8 +1540,12 @@ s32 RR_obstacleAdd(SceneryItem *item, f32 dist) {
     return 1;
 }
 
-// Lists the roadside objects that stand on the road or its edges, in the cells the path goes through.
-// The longer the race, the less of the shoulders is looked at. ROM quirk: their outer band counts 0.
+// Lists the roadside objects that stand on the road or its edges, in the cells the path goes through, while the race
+// loads (g_obstacles, for RR_cpuAvoidTraffic).
+// For each new cell along the path it loads the world there and goes through its 8 x 8 lists of objects, but for the
+// trucks; one whose edge reaches the road or the inner band of its shoulder is filed by its distance along the path.
+// For paths over 10000 the shoulders count half or less, the longer the less. Their outer band is multiplied by 0:
+// probably switched off on purpose. Stops when the pool is full.
 void RR_obstaclesBuild(void) {
     Vec2f dir;
     Vec2f out;
@@ -1552,8 +1632,9 @@ void RR_obstaclesBuild(void) {
     }
 }
 
-// Puts out the things to pick up that lie near the path, except what the level or a cheat
-// leaves out, and counts them.
+// Puts out the things to pick up that lie near the path (within 400), while the race loads, and counts them in
+// g_pickup_count and g_pickup_max.
+// Leaves out bananas in the Big Game before level 5, and the double and quad damage that a cheat already gives.
 void RR_pickupsPlace(void) {
     Vec3f pos;
     Vec2f out;
@@ -1606,8 +1687,9 @@ void RR_pickupsPlace(void) {
     g_pickup_max = g_pickup_count;
 }
 
-// Works out which way a racer off the track has to go to get back to it, further along the
-// longer it has been off.
+// Works out which way a player off the track has to go to get back to it, for the arrow (s_way_angle of his view,
+// radians from the rider's heading).
+// Aims at the path 70 % of what he has ridden since he left it further on, in a circuit at most a fifth of the lap.
 void RR_racerWayBack(Racer *racer) {
     Vec2f pos;
     s32 node;
@@ -1627,7 +1709,8 @@ void RR_racerWayBack(Racer *racer) {
         racer->rider->body.euler.z);
 }
 
-// The same for a point 50 further along the path.
+// The same as RR_racerWayBack for a point 50 further along the path: which way the course goes from the rider's
+// heading, into s_way_angle.
 void RR_racerWayAhead(Racer *racer) {
     Vec2f pos;
     s32 node;
@@ -1640,8 +1723,9 @@ void RR_racerWayAhead(Racer *racer) {
         racer->rider->body.euler.z);
 }
 
-// The arrow to show a racer (TURN_KIND_...) and its colour: the way back to the track, or the way to turn at
-// the next junction (blinking).
+// The arrow that the HUD shows a player (TURN_KIND_..., 0: none) and its colour in *r, *g, *b.
+// Off the path or the track: the way back (s_way_angle), reddish. On it: the way to turn at the next junction, white
+// and blinking twice a second, from 240 before it to 10 past it. None while the bike tumbles.
 s32 RR_racerArrow(s32 racer_id, f32 *r, f32 *g, f32 *b) {
     Racer *racer = &g_racers[racer_id];
     RacerInfo *info = racer->info;

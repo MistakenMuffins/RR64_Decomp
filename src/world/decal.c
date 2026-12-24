@@ -9,14 +9,16 @@
 Decal *g_decals = NULL;
 Decal *g_decal_drawn = NULL;
 static Decal *s_decal_pool = NULL;      // all of them
-static s32 s_decal_used = 0;            // in use
+static s32 s_decal_used = 0;            // UNUSED: the number in use, only counted, never read
 static Decal *s_decal_free;
 Decal *g_decal_oldest;
 
 Node *g_bike_shadows[MAX_RACERS];
 Node *g_rider_shadows[MAX_RACERS];
 
-// Allocates the pool and puts all of it on the free list.
+// Allocates the pool of decals (g_decal_pool_size of them, for skid marks) and puts all of it on the free list. Called
+// once at start-up; an older pool would be freed first.
+// Every entry is cleared (type 0: free) and linked to the one after it; the last one ends the list.
 void RR_decalPoolInit(void) {
     s16 i;
 
@@ -49,7 +51,8 @@ void RR_decalPoolInit(void) {
     s_decal_pool[g_decal_pool_size - 1].next = NULL;
 }
 
-// Clears a decal with its model and puts it back on the free list.
+// Clears a decal, takes its model's nodes away and puts it at the head of the free list. One that is NULL or free
+// already (type 0) is left alone. It doesn't unlink the decal from the list it is in: RR_decalRemove does that.
 void RR_decalFree(Decal *decal) {
     s_decal_used--;
     if (decal != NULL && decal->type != 0) {
@@ -67,7 +70,8 @@ void RR_decalFree(Decal *decal) {
     }
 }
 
-// Takes a decal off the free list (NULL: none left).
+// Takes the first decal off the free list and returns it (NULL: none left). What it holds is for the caller to fill in,
+// the type too: with type 0 it could not be freed again.
 Decal *RR_decalAlloc(void) {
     Decal *decal;
 
@@ -80,7 +84,9 @@ Decal *RR_decalAlloc(void) {
     return decal;
 }
 
-// Takes a decal out of its list and frees it. If decal_ptr is the list's head, that then points to the next one.
+// Takes the decal at *decal_ptr out of its list and frees it. One with another before it is unlinked from both
+// neighbours; the list's head is replaced in *decal_ptr by the next one. If it was the oldest, g_decal_oldest moves on
+// to the one before it.
 void RR_decalRemove(Decal **decal_ptr) {
     Decal *decal = *decal_ptr;
     s32 was_oldest = decal == g_decal_oldest;
@@ -108,7 +114,8 @@ void RR_decalRemove(Decal **decal_ptr) {
     }
 }
 
-// Frees a whole list; nothing calls it.
+// Frees a whole list: removes the second one until only the head is left, then the head.
+// UNUSED: nothing calls it.
 void RR_decalListFree(Decal *list) {
     while (list->next != NULL) {
         RR_decalRemove(&list->next);
@@ -116,7 +123,8 @@ void RR_decalListFree(Decal *list) {
     RR_decalRemove(&list);
 }
 
-// Puts a decal at the head of a list.
+// Puts a decal at the head of a list, in front of the old head. The first one in an empty list is also the oldest,
+// which is the one to go when the pool runs out (RR_skidMarksAdd).
 void RR_decalPush(Decal **list, Decal *decal) {
     Decal *old = *list;
 

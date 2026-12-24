@@ -42,7 +42,11 @@ static u8 s_cheat_buttons[CHEAT_CODE_LENGTH] = {
 };
 static s32 s_cheat_button_count = 0;    // number of buttons so far
 
-// Takes the button just pressed (one of them, if several) and looks for a finished code.
+// Follows the first controller's buttons for the cheat codes and switches on a cheat whose code is complete.
+// Takes one new button a frame (if several: the C buttons first, then R, L, Z) into a ring of the last 8, then
+// compares the ring, from each of its 8 places on, with the code of every cheat that is still off. A hit sets
+// the cheat's g_cheats entry to 1, empties the ring and plays a sound. A cheat can't be switched off again here.
+// Called from the main menu and the race setup. See ORIGINAL BUG below.
 void RR_cheatInput(void) {
     s32 cheat, start, press, slot;
     s32 same;
@@ -76,6 +80,8 @@ void RR_cheatInput(void) {
     for (cheat = 0; cheat < CHEAT_COUNT; cheat++) {
         if (g_cheats[cheat] == 0) {
             for (start = 0; start < CHEAT_CODE_LENGTH; start++) {
+                // ORIGINAL BUG (likely): this should start at the ring's oldest button only, not at every place.
+                // In the game a code also works from its middle on (its last buttons, then its first ones).
                 // the code may start anywhere in the ring
                 same = 1;
                 for (press = 0; press < CHEAT_CODE_LENGTH; press++) {
@@ -102,7 +108,9 @@ void RR_cheatInput(void) {
     }
 }
 
-// Turns a code into the letters RR_buttonGlyphsDraw takes.
+// Turns a code (CHEAT_CODE_LENGTH buttons) into the text RR_buttonGlyphsDraw takes, one character a button: Z, L, R,
+// ^ < > v for the C buttons. CHEAT_BUTTON_END ends the text early; a 0 is always put at its end, so text needs
+// CHEAT_CODE_LENGTH + 1 bytes. An unknown button leaves its place in text as it was.
 void RR_cheatCodeToText(u8 *code, u8 *text) {
     s32 i;
 

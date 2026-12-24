@@ -53,15 +53,15 @@ static s32 s_tire_kind[8] =         {      2,      3,      4,      5,      6,   
 
 u16 g_damage_x2_all = 0;
 u16 g_damage_x4_all = 0;
-static u16 s_no_air_reset = 0;
-static f32 s_unused_8009F5C8 = 5.0f;
+static u16 s_no_air_reset = 0; // 1: no put back after a long time in the air. Nothing sets it.
+static f32 s_unused_8009F5C8 = 5.0f; // UNUSED: never read
 static Vec3f s_vec3_up = {0.0f, 0.0f, 1.0f}; // straight up
 
 s32 g_racer_bikes[BIKE_KIND_COUNT] = {
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
     16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
 };
-static s32 s_unused_8009F658[2] = {0, 0};
+static s32 s_unused_8009F658[2] = {0, 0}; // UNUSED: never read
 s32 g_picked_bikes[MAX_PLAYERS] = {0, 0, 0, 0};
 u32 g_picked_skins[MAX_PLAYERS] = {0, 0, 0, 0};
 
@@ -659,8 +659,9 @@ static f32 s_rpm_smoothing = 0.35f;
 static f32 s_rpm_max_step = 2000.0f;
 static f32 s_shift_rpm_kick = 1000.0f;
 
-// How strongly the brake holds the front wheel: grows while the button is held. Without it a jammed wheel is held, 12
-// times as hard.
+// The torque with which the brake holds the front wheel.
+// Grows evenly while the button is held (brake_timer, which it also limits to max_braking_time), up to
+// max_braking_torque. Without the button a jammed wheel is held, 12 times as hard; any other gets 0.
 f32 RR_bikeBrakeTorque(Bike *bike) {
     f32 torque = 0.0f;
     f32 held_time = bike->brake_timer;
@@ -679,9 +680,11 @@ f32 RR_bikeBrakeTorque(Bike *bike) {
     return torque;
 }
 
-// Engine torque: a line from idle_torque up to max_torque at peak_rpm, then one to redline_torque at max_rpm. How much
-// of it comes out depends on the throttle (desired_rpm). Negative when the engine turns faster than that: it slows the
-// bike.
+// The torque the engine gives now, before the gears.
+// Full throttle: a line from idle_torque at 1000 rpm up to max_torque at peak_rpm, then one to redline_torque at
+// max_rpm. The part of it that comes out is desired_rpm (the throttle) / max_rpm; when the engine turns faster than
+// desired_rpm it is negative and slows the bike. 15% more in a wheelie, and in proportion to gravity_scale (the rubber
+// band). 0 when the engine is off.
 f32 RR_bikeEngineTorque(Bike *bike) {
     f32 fract;
     f32 rpm;
@@ -718,16 +721,21 @@ f32 RR_bikeEngineTorque(Bike *bike) {
     return torque * fract;
 }
 
+// Works out a wheel's sideways axis on the ground it stands on: normal_axis x forward_axis, made 1 long.
 void RR_bikeWheelUpdateSideAxis(Bike *bike, BikeWheel *wheel) {
     RR_vec3Cross(&wheel->normal_axis, &bike->forward_axis, &wheel->side_axis);
     RR_vec3Normalize(&wheel->side_axis);
 }
 
-// Works out where everything on the bike is, from its body: the bike's axes on the ground (forward_axis, normal_axis,
-// side_axis, level_side), the place, arm and speed of both wheels and both ends, and how far it slides sideways
-// (sin_slip_angle, cos_slip_angle).
+// Works out where everything on the bike is, from its body, once it has moved.
+// The bike's axes on the ground (forward_axis, normal_axis, side_axis, level_side) come from its yaw, terrain_pitch
+// and the sideways tilt of the ground under the wheels (bank_angle). Then the place, arm and speed of both wheels and
+// both ends, for now and for the next step (_next); in a wheelie the point where the rear wheel touches the ground
+// moves back by rear_dx. Last, how far the bike slides sideways: the angle between its way over the ground and
+// forward_axis (sin_slip_angle, cos_slip_angle), 0 below speed 2.
 void RR_bikeUpdateAxes(Bike *bike) {
     Body *body = &bike->body;
+    // UNUSED: cos_roll, sin_roll, cos_body_pitch and sin_body_pitch are worked out, never read
     f32 cos_pitch, sin_pitch, cos_roll, sin_roll, cos_body_pitch, sin_body_pitch;
     f32 cos_yaw, sin_yaw;
     f32 front_wheel_x, front_wheel_z, nose_x, nose_z, tail_x, tail_z, draw_rear_x, draw_rear_z, rear_wheel_x,
@@ -739,7 +747,7 @@ void RR_bikeUpdateAxes(Bike *bike) {
     Vec3f up;
     Vec3f contact_vel;
 
-    // The roll and the body's own pitch are not used, in the ROM too.
+    // The axes on the ground.
     cos_pitch = __cosf(bike->terrain_pitch);
     sin_pitch = __sinf(bike->terrain_pitch);
     cos_roll = __cosf(body->euler_next.x);
@@ -865,7 +873,9 @@ void RR_bikeUpdateAxes(Bike *bike) {
 }
 
 // Two pulls on *pos in one step: one to lo, by at most lo_step, and one to hi, by at most hi_step (for a wheel's spin:
-// the engine and the ground). Outside of lo - hi both pull the same way. Between them only the difference counts.
+// the engine and the ground).
+// Swaps the two if hi < lo. Outside of lo - hi both pull the same way, each doing half of the distance if it can. What
+// is left of them then pulls against each other: only the difference counts, and it stops at lo or hi.
 void RR_moveIntoRange(f32 *pos, f32 lo, f32 lo_step, f32 hi, f32 hi_step) {
     f32 half_diff;
     f32 left;
@@ -956,8 +966,11 @@ void RR_moveIntoRange(f32 *pos, f32 lo, f32 lo_step, f32 hi, f32 hi_step) {
     }
 }
 
-// Turns the bike by one step, from its torque and ang_impulse. The bike's version of RR_bodyIntegrateAngular (no
-// "moving again" test, and some states never rest).
+// Turns the bike by one step, from its torque and ang_impulse: when it slides, flies, stands, lies or was hit hard.
+// Adds them to the angular momentum, divides by the inertia about each of the body's axes for ang_vel, turns the
+// quaternion by it, and gets the axes and euler angles from that. Above 12 radians per second it loses a tenth of the
+// spin each step. A bike slow enough in both speed and spin is stopped dead (BODY_FLAG_AT_REST). It is
+// RR_bodyIntegrateAngular for a bike, without the "moving again" test; in some states it never rests.
 void RR_bikeIntegrateAngular(Bike *bike) {
     Body *body = &bike->body;
     Vec3f prev_ang_vel;
@@ -977,7 +990,7 @@ void RR_bikeIntegrateAngular(Bike *bike) {
         delta_mom.z = g_frame_dt * (body->torque.z + body->ang_impulse.z * g_frame_rate);
     }
     RR_vec3Add(&body->ang_mom, &delta_mom, &body->ang_mom);
-    // Not used, in the ROM too.
+    // UNUSED: prev_ang_vel is never read
     RR_vec3Copy(&body->ang_vel, &prev_ang_vel);
     local_mom.x = RR_vec3Dot(&body->ang_mom, &body->axis_x);
     local_mom.y = RR_vec3Dot(&body->ang_mom, &body->axis_y);
@@ -1014,9 +1027,11 @@ void RR_bikeIntegrateAngular(Bike *bike) {
     RR_axesToEuler(&body->axis_x, &body->axis_y, &body->axis_z, &body->euler);
 }
 
-// RR_bikeIntegrateAngular for a bike that rides slowly. The turn about the up axis comes from the wheels' sideways
-// force instead of the torque: the yaw rate that keeps the bike on its curve (acceleration / speed), at most that of a
-// turn with a radius of 8.
+// Turns a bike that rides slowly (speed 2 or less) by one step.
+// As RR_bikeIntegrateAngular, but the turn about the up axis comes from the wheels' sideways force instead of the
+// torque: its yaw rate is replaced by the one that keeps the bike on its curve (acceleration / speed), at most that of
+// a turn with a radius of 8. The angular momentum is worked out again from that. Below speed 1 it doesn't turn, and a
+// bike that rolls backwards starts to slide.
 void RR_bikeIntegrateAngularSlow(Bike *bike) {
     Body *body = &bike->body;
     Vec4f spin;
@@ -1104,7 +1119,10 @@ void RR_bikeIntegrateAngularSlow(Bike *bike) {
     RR_axesToEuler(&body->axis_x, &body->axis_y, &body->axis_z, &body->euler);
 }
 
-// The same for a bike whose tires are at their limit: the yaw rate is set first, and the torque is added after it.
+// Turns a bike by one step when its tires are at their limit (sliding_fract over 0).
+// Like RR_bikeIntegrateAngularSlow, but in the other order: first the yaw rate is set to that of its curve
+// (acceleration / speed, at most a turn with a radius of 8), then the torque and ang_impulse are added. So they can
+// turn the bike off its curve.
 void RR_bikeIntegrateAngularSkid(Bike *bike) {
     Body *body = &bike->body;
     Vec4f spin;
@@ -1193,7 +1211,10 @@ void RR_bikeIntegrateAngularSkid(Bike *bike) {
     RR_axesToEuler(&body->axis_x, &body->axis_y, &body->axis_z, &body->euler);
 }
 
-// The same as RR_bikeIntegrateAngularSlow for a bike that rides faster, or on its rear wheel.
+// Turns a bike that rides faster than 2 with full grip, or on its rear wheel, by one step.
+// The same as RR_bikeIntegrateAngularSlow: torque and ang_impulse, then the yaw rate is replaced by the one of its
+// curve (acceleration / speed, at most a turn with a radius of 8). It has one more limit that does nothing, see
+// ORIGINAL BUG below.
 void RR_bikeIntegrateAngularGrip(Bike *bike) {
     Body *body = &bike->body;
     Vec3f prev_ang_vel;
@@ -1214,7 +1235,7 @@ void RR_bikeIntegrateAngularGrip(Bike *bike) {
     body->ang_mom.x += dt * body->torque.x + body->ang_impulse.x;
     body->ang_mom.y += dt * body->torque.y + body->ang_impulse.y;
     body->ang_mom.z += dt * body->torque.z + body->ang_impulse.z;
-    // Not used, in the ROM too.
+    // UNUSED: prev_ang_vel is never read
     RR_vec3Copy(&body->ang_vel, &prev_ang_vel);
     local_mom.x = RR_vec3Dot(&body->ang_mom, &body->axis_x);
     local_mom.y = RR_vec3Dot(&body->ang_mom, &body->axis_y);
@@ -1253,7 +1274,8 @@ void RR_bikeIntegrateAngularGrip(Bike *bike) {
             bike->wheel[WHEEL_REAR].new_state = WHEEL_STATE_SLIDING;
         }
     }
-    // ROM quirk: the clamped value is thrown away.
+    // ORIGINAL BUG: the clamped value is thrown away, so this does nothing. Lucky: with 0 as the lower limit the bike
+    // could only turn one way. Probably meant was to limit yaw_rate to 10 turns a second, either way.
     RR_clampF(yaw_rate, 0.0f, 62.831856f);
     body->ang_vel.x += yaw_rate * up.x;
     body->ang_vel.y += yaw_rate * up.y;
@@ -1287,7 +1309,9 @@ void RR_bikeIntegrateAngularGrip(Bike *bike) {
     RR_axesToEuler(&body->axis_x, &body->axis_y, &body->axis_z, &body->euler);
 }
 
-// Adds a wheel's force (force, in its own axes) to wheel_force and to the body's force.
+// Adds a wheel's force to the body's force and to wheel_force (the sum that the yaw rate is worked out from).
+// Turns it from the wheel's axes into the world's: force.x along forward_axis, force.y along side_axis, force.z along
+// normal_axis.
 void RR_bikeWheelAddForce(Bike *bike, BikeWheel *wheel) {
     Body *body = &bike->body;
 
@@ -1305,7 +1329,7 @@ void RR_bikeWheelAddForce(Bike *bike, BikeWheel *wheel) {
         wheel->normal_axis.z * wheel->force.z;
 }
 
-// Adds the torque of a wheel's force to the body.
+// Adds the torque of a wheel's force to the body: arm_next x force, for each of the force's three parts.
 void RR_bikeWheelAddTorque(Bike *bike, BikeWheel *wheel) {
     Body *body = &bike->body;
     Vec3f arm_x_axis;
@@ -1324,7 +1348,9 @@ void RR_bikeWheelAddTorque(Bike *bike, BikeWheel *wheel) {
     body->torque.z += wheel->force.x * arm_x_axis.z;
 }
 
-// A wheel in the air: the brake stops the front one, the engine turns the rear one.
+// How fast a wheel in the air turns.
+// The brake pulls the front one to 0, the engine the rear one to the speed that goes with desired_rpm in this gear, by
+// at most torque * dt / moment in a step. On a crashed bike the rear wheel just keeps turning.
 void RR_bikeWheelSpinAir(Bike *bike, BikeWheel *wheel) {
     f32 desired_omega;
     f32 wheel_torque;
@@ -1347,19 +1373,21 @@ void RR_bikeWheelSpinAir(Bike *bike, BikeWheel *wheel) {
     wheel->torque = 0.0f;
 }
 
-// A wheel that rolls turns as fast as the ground passes by.
+// A wheel that rolls turns as fast as the ground passes by: omega = forward speed / (radius * speed_scale).
 void RR_bikeWheelSpinRolling(Bike *bike, BikeWheel *wheel) {
     wheel->omega = RR_vec3Dot(&bike->body.vel_next, &bike->forward_axis) / (wheel->radius * bike->speed_scale);
     wheel->torque = 0.0f;
 }
 
-// The same for a wheel that stands.
+// A wheel that stands: the same formula as RR_bikeWheelSpinRolling, which gives 0 when the bike stands.
 void RR_bikeWheelSpinStopped(Bike *bike, BikeWheel *wheel) {
     wheel->omega = RR_vec3Dot(&bike->body.vel_next, &bike->forward_axis) / (wheel->radius * bike->speed_scale);
     wheel->torque = 0.0f;
 }
 
-// A wheel that slides: the brake or engine and the ground both pull at its speed.
+// How fast a wheel that slides turns.
+// Two torques pull at omega, through RR_moveIntoRange: the brake (to 0) or the engine (to the speed that goes with
+// desired_rpm), and the ground's friction, force.x * radius * 1.1 (to the speed of a wheel that rolls).
 void RR_bikeWheelSpinSliding(Bike *bike, BikeWheel *wheel) {
     f32 desired_omega;
     f32 wheel_torque;
@@ -1386,7 +1414,7 @@ void RR_bikeWheelSpinSliding(Bike *bike, BikeWheel *wheel) {
     wheel->torque = 0.0f;
 }
 
-// Works out how fast a wheel turns (omega) for its state.
+// Works out how fast a wheel turns (omega) after this step's forces, with the function for its state. Never backwards.
 void RR_bikeWheelSpinUpdate(Bike *bike, BikeWheel *wheel) {
     switch (wheel->state) {
         case WHEEL_STATE_STOPPED:
@@ -1407,14 +1435,20 @@ void RR_bikeWheelSpinUpdate(Bike *bike, BikeWheel *wheel) {
     }
 }
 
-// A wheel's next state becomes its state. Rolling and sliding wheels that are slow enough may stop first.
+// A wheel's next state (new_state) becomes its state, once per step and when the bike crashes.
+// First new_state may still change: a rolling wheel slower than 1 stops with the brake on (unless the bike was hit), a
+// standing one that turns rolls, a slow sliding one stops or rolls. A jam ends here once the wheel stands and
+// jam_timer is over 3. sliding_fract is 1 for a sliding wheel and 0 for one that stands or is in the air.
 void RR_bikeWheelUpdateState(Bike *bike, BikeWheel *wheel) {
     f32 speed_per_omega;
 
     if (wheel->jammed) {
+        // ORIGINAL BUG (likely): RR_bikeWheelUpdateGrip adds the step's time to jam_timer too, so it runs twice as
+        // fast: a jammed wheel is free after 3.5 seconds, not 7, or after 1.5, not 3, once it stands. Probably only
+        // one of the two was meant.
         wheel->jam_timer += g_frame_dt;
     }
-    // Not used, in the ROM too.
+    // UNUSED: the result is thrown away
     RR_vec3Dot(&bike->body.vel_next, &bike->forward_axis);
     speed_per_omega = wheel->radius * bike->speed_scale;
     switch (wheel->new_state) {
@@ -1454,12 +1488,17 @@ void RR_bikeWheelUpdateState(Bike *bike, BikeWheel *wheel) {
     }
 }
 
+// Makes a wheel slide, fully (sliding_fract 1), from the next step on.
 void RR_bikeWheelStartSlide(BikeWheel *wheel) {
     wheel->new_state = WHEEL_STATE_SLIDING;
     wheel->sliding_fract = 1.0f;
 }
 
-// Engine speed, starting the engine, and the bike's state from those of its two wheels.
+// Works out the engine speed and the bike's state (BIKE_STATE_) after it has moved, and when it crashes.
+// The wheels' states first (RR_bikeWheelUpdateState). The engine turns with the rear wheel through the gears; one that
+// is off slows down, or takes a second to start (start_timer). avg_rpm follows the rpm smoothly. The pair of wheel
+// states (stopped, rolling, sliding, in the air) gives the bike's state; a crashed bike on its side keeps the one from
+// RR_bikeGroundContacts. Two stopped wheels stop the bike, and a riding one that is slower than 1 is pushed by 1.
 void RR_bikeUpdateState(Bike *bike) {
     Body *body = &bike->body;
     Vec3f push;
@@ -1617,14 +1656,15 @@ void RR_bikeUpdateState(Bike *bike) {
     }
 }
 
-// Turns the body's pitch halfway to the ground's.
+// Turns the body's pitch halfway to the ground's: the mean of euler.y and terrain_pitch.
 void RR_bikePitchToGround(Bike *bike) {
     Body *body = &bike->body;
 
     body->euler.y = bike->terrain_pitch * 0.5f + body->euler.y * 0.5f;
 }
 
-// RR_bikePitchToGround, and turns the bike a fifth of the way to where it is going.
+// Turns the body's pitch halfway to the ground's, and the bike a fifth of the way to where it is going (the direction
+// of vel).
 void RR_bikeAlignToTravel(Bike *bike) {
     Body *body = &bike->body;
 
@@ -1633,7 +1673,10 @@ void RR_bikeAlignToTravel(Bike *bike) {
         body->euler.z + RR_angleDiff(RR_angleWrap(RR_atan2Fast(body->vel.y, body->vel.x)), body->euler.z) * 0.2f);
 }
 
-// RR_bikeAlignToTravel for a wheelie: pitches up to wheelie_angle, and further and further after 1.25 seconds.
+// Lifts the front of a bike in a wheelie and turns it to where it is going.
+// Pitches halfway to wheelie_angle above half the ground's pitch. After 1.25 seconds (wheelie_timer) the angle it aims
+// for goes up further, by up to 0.05 radians a step, so a wheelie held too long tips over. Yaw: a fifth of the way to
+// the direction of vel.
 void RR_bikeWheelieAlign(Bike *bike) {
     Body *body = &bike->body;
     f32 terrain_pitch = bike->terrain_pitch;
@@ -1652,7 +1695,7 @@ void RR_bikeWheelieAlign(Bike *bike) {
         body->euler.z + RR_angleDiff(RR_angleWrap(RR_atan2Fast(body->vel.y, body->vel.x)), body->euler.z) * 0.2f);
 }
 
-// Turns the bike a part of the way (strength / 4) to where it is going.
+// Turns the bike a part of the way to where it is going (the direction of vel): strength / 4 of the angle.
 void RR_bikeYawToVelocity(Bike *bike, f32 strength) {
     Body *body = &bike->body;
 
@@ -1661,9 +1704,11 @@ void RR_bikeYawToVelocity(Bike *bike, f32 strength) {
                                      RR_angleDiff(RR_angleWrap(RR_atan2Fast(body->vel.y, body->vel.x)), body->euler.z));
 }
 
-// Moves the bike out of the ground by the depths of its wheels, or of its body if that is deepest, and works out its
-// pitch and yaw from the wheels' new places. Up to GROUND_DEPTH_MAX half of the depth is taken back, beyond that all
-// but 0.075.
+// Moves the bike out of the ground by the depths of its wheels, or of its body if that is deepest, along normal_axis.
+// Up to GROUND_DEPTH_MAX half of a depth is taken back, beyond that all but 0.075. When a wheel is moved, the body
+// goes to the middle above both. The rest is for the wheels' new places: the suspension's travel, a wheelie's angle
+// (RR_bikeWheelieAlign), and with both wheels down the pitch and yaw of the line between them. A riding bike with good
+// grip also turns to where it is going, and its roll is limited.
 void RR_bikeLiftOutOfGround(Bike *bike, f32 front_depth, f32 rear_depth, f32 body_depth) {
     Body *body = &bike->body;
     Vec3f dv_front;
@@ -1746,7 +1791,8 @@ void RR_bikeLiftOutOfGround(Bike *bike, f32 front_depth, f32 rear_depth, f32 bod
     }
 }
 
-// Keeps the next roll within MAX_ROLL.
+// Keeps the roll of a riding bike within MAX_ROLL (84 degrees) in the predicted step.
+// If euler_next.x is beyond it, sets it to the limit and works out quat_next and the _next axes again.
 void RR_bikeClampRoll(Bike *bike) {
     Body *body = &bike->body;
 
@@ -1761,8 +1807,9 @@ void RR_bikeClampRoll(Bike *bike) {
     RR_quatToAxes(&body->quat_next, &body->axis_x_next, &body->axis_y_next, &body->axis_z_next);
 }
 
-// Makes an impulse smaller if the spin it causes would have more energy than the body's motion has now. arm_x_dir is
-// the arm crossed with the impulse's direction. use_next: see RR_bodyInertiaAbout.
+// Makes an impulse smaller if the spin it causes would have more energy than the body's motion has now.
+// Spin energy: (impulse * arm)^2 / (2 * inertia), against mass * speed^2 / 2; the impulse is scaled by the square root
+// of their ratio. arm_x_dir is the arm crossed with the impulse's direction. use_next: see RR_bodyInertiaAbout.
 void RR_bodyLimitImpulse(Body *body, Vec3f *impulse, Vec3f *arm_x_dir, u16 use_next) {
     f32 impulse_len = RR_vec3Length(impulse);
     f32 arm_len = RR_vec3Length(arm_x_dir);
@@ -1775,8 +1822,17 @@ void RR_bodyLimitImpulse(Body *body, Vec3f *impulse, Vec3f *arm_x_dir, u16 use_n
     }
 }
 
-// The bike's ground contacts: finds the ground (or the vehicle) under the two wheels, the body and the two ends of the
-// frame, bounces whatever is too deep, picks the wheels' next states, then moves the bike out of the ground.
+// The bike's contacts with the ground, once per step after it has moved: hits, landings, crashes, sparks and dust.
+// 1. Finds the ground under the two wheels, the body and the two ends of the frame, or the top of the vehicle, wall or
+// prop there, and how deep each is in it (depth, in metres). Gets terrain_pitch from the wheels' ground.
+// 2. Off the edge of the world or back from there: only moves the bike to the ground's height, and returns.
+// 3. The body and the ends, if deeper than GROUND_DEPTH_MAX, get an impulse that throws them back, friction and sparks
+// or debris.
+// 4. The deepest point decides: all above the ground: airborne. A wheel: each wheel rolls, slides or is in the air.
+// The body or an end: the bike lies on it (on_side), which is a crash if it hasn't crashed yet. Only when it is the
+// body and a wheel still rolls, or is on a vehicle, wall or prop, the bike is straightened up instead.
+// 5. The wheels hit the ground like the other points; a hard landing in water is a crash. Then RR_bikeLiftOutOfGround,
+// and what the wheels throw up.
 void RR_bikeGroundContacts(Bike *bike) {
     Body *body = &bike->body;
     SurfaceInfo *surfaces = g_surface_props;
@@ -1908,7 +1964,9 @@ void RR_bikeGroundContacts(Bike *bike) {
             RR_objReset(&bike->obj[BIKE_POINT_BODY]);
         }
         if (bike->vehicle_under[BIKE_POINT_FRONT_END] != NULL) {
-            // ROM quirk: without the vehicle's height, which every other point adds.
+            // ORIGINAL BUG: without the vehicle's height, which every other point (and RR_bikeFindGround) adds. The
+            // front end of a bike that lies on a vehicle counts as far above it, so it doesn't bounce off it or rest
+            // on it here. Meant was body.pos.z + height.
             depth[BIKE_POINT_FRONT_END] = bike->vehicle_under[BIKE_POINT_FRONT_END]->body.pos.z;
             depth[BIKE_POINT_FRONT_END] -= front_pos.z - bike->params.nose_radius;
         } else if (bike->on_top[BIKE_POINT_FRONT_END]) {
@@ -2096,6 +2154,10 @@ void RR_bikeGroundContacts(Bike *bike) {
         RR_vec3Reject(&vel, &normal, &vel);
         RR_vec3Normalize(&vel);
         spike_prob = 0.8f;
+        // ORIGINAL BUG (likely): this friction isn't multiplied by hit, the impulse of the contact, as friction is by
+        // the load everywhere else. It stays below 20 kg m/s even with the spike, next to nothing for a bike of 100 kg
+        // and more: a hit hardly slows it down. Probably meant was friction * hit. The same for the other four points
+        // below.
         RR_vec3Scale(&vel, &impulse,
                      -g_physics.slide_friction[body->params.friction_kind] *
                          surfaces[bike->obj[BIKE_POINT_BODY].surface].friction[FRICTION_SLIDE]);
@@ -2283,7 +2345,9 @@ void RR_bikeGroundContacts(Bike *bike) {
                 RR_vec3Copy(&bike->obj[BIKE_POINT_BODY].normal, &normal);
                 RR_vec3Scale(&normal, &arm, -bike->body.params.radius);
                 if (RR_instNearView(bike->inst) && (g_frame_count + bike->racer->id) % (g_split_screen + 1) == 0) {
-                    // ROM quirk: works out pos, then passes arm, the offset from the body.
+                    // ORIGINAL BUG: works out pos, then passes arm, the offset from the body. The sparks and the
+                    // debris of a bike that slides on its body fly up near the world's origin, not at the bike. Meant
+                    // was pos, as for the two ends.
                     RR_vec3Add(&body->pos, &arm, &pos);
                     if (1.0f <= surfaces[bike->obj[BIKE_POINT_BODY].surface].bounce) {
                         RR_scrapeSparksAdd(&arm, &body->vel, &normal, bike->racer->is_cpu);
@@ -2298,7 +2362,7 @@ void RR_bikeGroundContacts(Bike *bike) {
                 }
                 depth[BIKE_POINT_BODY] = depth[BIKE_POINT_REAR_END];
                 RR_vec3Copy(&bike->obj[BIKE_POINT_REAR_END].normal, &normal);
-                RR_vec3Copy(&rear_arm, &arm);
+                RR_vec3Copy(&rear_arm, &arm); // UNUSED: arm is set again before it is read
                 if (RR_instNearView(bike->inst) && (g_frame_count + bike->racer->id) % (g_split_screen + 1) == 0) {
                     RR_vec3Add(&rear_arm, &body->pos, &pos);
                     if (1.0f <= surfaces[bike->obj[BIKE_POINT_REAR_END].surface].bounce) {
@@ -2314,7 +2378,7 @@ void RR_bikeGroundContacts(Bike *bike) {
                 }
                 depth[BIKE_POINT_BODY] = depth[BIKE_POINT_FRONT_END];
                 RR_vec3Copy(&bike->obj[BIKE_POINT_FRONT_END].normal, &normal);
-                RR_vec3Copy(&front_arm, &arm);
+                RR_vec3Copy(&front_arm, &arm); // UNUSED: the same
                 if (RR_instNearView(bike->inst) && (g_frame_count + bike->racer->id) % (g_split_screen + 1) == 0) {
                     RR_vec3Add(&front_arm, &body->pos, &pos);
                     if (1.0f <= surfaces[bike->obj[BIKE_POINT_FRONT_END].surface].bounce) {
@@ -2514,15 +2578,19 @@ void RR_bikeGroundContacts(Bike *bike) {
     }
 }
 
-// The ground can't pull a wheel down. Never called.
+// The ground can't pull a wheel down: a wheel on the ground whose normal force is negative gets no force at all.
+// UNUSED: nothing calls it
 void RR_bikeWheelNoPull(BikeWheel *wheel) {
     if (wheel->state != WHEEL_STATE_AIR && wheel->force.z < 0.0f) {
         wheel->force.x = wheel->force.y = wheel->force.z = 0.0f;
     }
 }
 
-// Checks a wheel's force against its grip. *force gets its length along the ground, *limit the most the tire holds.
-// Over the limit the tire slides in part (sliding_fract), more the further it is over. Returns the friction to use.
+// Checks a wheel's force against its grip, when riding or in a wheelie.
+// *force gets the force's length along the ground, *limit the most the tire holds: grip_friction * force.z, at least
+// the bike's mass. Over the limit the tire slides in part: sliding_fract grows from 0 to 0.9 (front) or 0.99 (rear) at
+// 1.5 times the limit, and slide_timer runs up, to at most max_slide_time; otherwise it runs down. Returns the
+// friction to use, between the gripping and the sliding one by sliding_fract. The force itself isn't changed.
 f32 RR_bikeWheelGrip(Bike *bike, BikeWheel *wheel, f32 *force, f32 *limit) {
     SurfaceInfo *surfaces = g_surface_props;
     f32 slide_friction;
@@ -2534,7 +2602,7 @@ f32 RR_bikeWheelGrip(Bike *bike, BikeWheel *wheel, f32 *force, f32 *limit) {
     f32 forward_force;
     f32 slide_limit;
     f32 friction;
-    s32 starts_slide;
+    s32 starts_slide; // UNUSED: set below, never read
 
     slide_friction = wheel->is_front
         ? wheel->slide_friction * surfaces[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE]
@@ -2553,7 +2621,8 @@ f32 RR_bikeWheelGrip(Bike *bike, BikeWheel *wheel, f32 *force, f32 *limit) {
         side_force = fabsf(wheel->force.y);
         forward_force = fabsf(wheel->force.x);
         slide_limit = max_grip * 1.55f;
-        // The same test as RR_bikeWheelRollForces, but its result is never used.
+        // The same test as in RR_bikeWheelRollForces, never true either (see ORIGINAL BUG there), and its result isn't
+        // read.
         if (wheel->slide_timer > bike->params.max_slide_time &&
             (slide_limit < side_force || slide_limit < forward_force ||
              slide_limit * 1.5f - side_force < forward_force)) {
@@ -2587,8 +2656,11 @@ f32 RR_bikeWheelGrip(Bike *bike, BikeWheel *wheel, f32 *force, f32 *limit) {
     return friction;
 }
 
-// A wheel that is rolling or standing (not WHEEL_STATE_SLIDING): rolling resistance, drag against sideways motion, and
-// (except when riding or in a wheelie, where RR_bikeWheelGrip did it) the grip limit.
+// What the ground does to a wheel that is rolling or standing (not WHEEL_STATE_SLIDING), besides carrying the bike.
+// With the front wheel straight and above speed 1: drag against sideways motion and rolling resistance go to the
+// body's force; a wheel that slips too far sideways (max_sin_slip_angle, 45 degrees and a bit) starts to slide. Then
+// the grip limit, except when riding or in a wheelie, where RR_bikeWheelGrip checked it: over the limit the tire
+// slides in part (sliding_fract, slide_timer), and the wheel's force is cut to what the tire still holds.
 void RR_bikeWheelRollForces(Bike *bike, BikeWheel *wheel) {
     SurfaceInfo *surfaces = g_surface_props;
     Body *body = &bike->body;
@@ -2651,6 +2723,8 @@ void RR_bikeWheelRollForces(Bike *bike, BikeWheel *wheel) {
         side_force = fabsf(wheel->force.y);
         forward_force = fabsf(wheel->force.x);
         slide_limit = max_grip * 1.55f;
+        // ORIGINAL BUG: never true, slide_timer is limited to max_slide_time wherever it grows. A tire that is
+        // overloaded for long never starts to slide fully this way, only by its slip angle. Probably meant was >=.
         if (wheel->slide_timer > bike->params.max_slide_time &&
             (slide_limit < side_force || slide_limit < forward_force ||
              slide_limit * 1.5f - side_force < forward_force)) {
@@ -2676,11 +2750,16 @@ void RR_bikeWheelRollForces(Bike *bike, BikeWheel *wheel) {
         scale = force_left / total_force;
         max_scale = max_grip / total_force;
         if (scale < max_scale) {
+            // ORIGINAL BUG (likely): the difference of two ratios is added as a force, less than 1 N: no effect to
+            // speak of. Probably meant to be times the wheel's sideways force, so that the yaw rate (from wheel_force)
+            // stays that of the full grip.
             RR_vec3Scale(&bike->side_axis, &side_extra, RR_signI(wheel->force.y) * (max_scale - scale));
             RR_vec3Add(&bike->wheel_force, &side_extra, &bike->wheel_force);
         }
         wheel->force.y *= scale;
         wheel->force.x *= scale;
+        // ORIGINAL BUG (likely): the normal force is cut as well, so the ground carries less of the bike while a tire
+        // is over its limit. Probably only the two forces along the ground were meant.
         wheel->force.z *= scale;
         return;
     }
@@ -2691,8 +2770,11 @@ void RR_bikeWheelRollForces(Bike *bike, BikeWheel *wheel) {
     wheel->sliding_fract = 0.0f;
 }
 
-// A wheel that is sliding: back to rolling or stopped when it turns as fast as the ground passes and the bike is
-// steady.
+// Decides if a sliding wheel grips again.
+// It must turn nearly as fast as the ground passes (within 1 m/s), and the lean must be in the safe range. Then, above
+// speed 1, it rolls again if the bike slips sideways little enough, turns about as fast as the lean asks for, and the
+// wheel isn't jammed. Slower, it stops if the brake is on, and a jam ends once jam_timer is over 3. Otherwise it goes
+// on sliding. Nothing happens while the bike moves backwards.
 void RR_bikeWheelSlideEnd(Bike *bike, BikeWheel *wheel) {
     Body *body = &bike->body;
     f32 forward_vel;
@@ -2709,6 +2791,9 @@ void RR_bikeWheelSlideEnd(Bike *bike, BikeWheel *wheel) {
     }
     if (fabsf(wheel->omega - ground_omega) * speed_per_omega < 1.0f) {
         lean = body->euler.x;
+        // ORIGINAL BUG (likely): the range is around safe_center, but this compares the lean's size with its upper
+        // end. On ground that tilts sideways the limit is too wide for one side and too narrow for the other. Probably
+        // meant was fabsf(lean - safe_center) < safe_angle.
         if (fabsf(lean) < bike->safe_center + bike->safe_angle) {
             if (1.0f < fabsf(ground_omega) * speed_per_omega) {
                 // The yaw rate that goes with this lean.
@@ -2737,19 +2822,22 @@ void RR_bikeWheelSlideEnd(Bike *bike, BikeWheel *wheel) {
     wheel->sliding_fract = 1.0f;
 }
 
-// The engine's force at the rear wheel.
+// The engine's force at the rear wheel's rim: engine torque * reduction * gear ratio / radius. Negative: it brakes.
 f32 RR_bikeDriveForce(Bike *bike) {
     return bike->params.reduction * bike->params.gear_ratio[bike->gear] * RR_bikeEngineTorque(bike) /
         bike->wheel[WHEEL_REAR].radius;
 }
 
+// Sets the body's force and torque and both wheels' forces to 0, for the next step's sums.
 void RR_bikeClearForces(Bike *bike) {
     RR_bodyClearForces(&bike->body);
     RR_vec3Zero(&bike->wheel[WHEEL_FRONT].force);
     RR_vec3Zero(&bike->wheel[WHEEL_REAR].force);
 }
 
-// A body's moment of inertia about an axis, roughly. use_next: with the axes of the next step.
+// A body's moment of inertia about an axis, roughly.
+// The three moments of inertia, each times the size of the axis' part along that body axis, added up (exact only along
+// one of them). Without an axis (length 0) it is inertia.z. use_next: with the axes of the next step.
 f32 RR_bodyInertiaAbout(Body *body, Vec3f *axis, u16 use_next) {
     Vec3f dir;
 
@@ -2768,8 +2856,9 @@ f32 RR_bodyInertiaAbout(Body *body, Vec3f *axis, u16 use_next) {
     }
 }
 
-// The impulse along normal, at arm from the body's middle, that stops the point there (never negative). bounce: 1 just
-// stops it, more throws it back. use_next: with the speeds and axes of the next step.
+// The impulse along normal, at arm from the body's middle, that stops the point there. Never negative.
+// The point's speed into the ground (that of the body and of its spin) / (1 / mass + arm_x_normal^2 / inertia), times
+// bounce: 1 just stops it, more throws it back. use_next: with the speeds and axes of the next step.
 f32 RR_bodyContactImpulse(Body *body, Vec3f *normal, Vec3f *arm, f32 bounce, u16 use_next) {
     Vec3f arm_x_normal;
     Vec3f *ang_vel;
@@ -2796,9 +2885,12 @@ f32 RR_bodyContactImpulse(Body *body, Vec3f *normal, Vec3f *arm, f32 bounce, u16
     return impulse;
 }
 
-// Finds the ground under the bike's next place, for its wheels, body and ends (obj[]), and how far each is into it
-// (depth). A vehicle's top (vehicle_under) or the top of a wall or prop (on_top, front_wheel_top - rear_top) replaces
-// the ground. water_depth lowers it.
+// Finds the ground under the bike's predicted place, for the forces of the next step.
+// For the wheels, the body and the two ends: looks up the ground triangle (obj[]) from the point before it, and how
+// far each point is into it (depth[], < 0: above it). An end that points up is skipped (GROUND_DEPTH_NONE). A
+// vehicle's top (vehicle_under) or the top of a wall or prop (on_top, front_wheel_top - rear_top) replaces the ground;
+// water_depth lowers it. Without any ground the height 0 is used. Sets the wheels' normal_axis and the bike's too.
+// More than 10 deep counts as an error: depth 0, and the search starts anew.
 void RR_bikeFindGround(Bike *bike) {
     Body *body = &bike->body;
     u16 reset = 0;
@@ -2926,7 +3018,9 @@ void RR_bikeFindGround(Bike *bike) {
     bike->obj[BIKE_POINT_REAR_END].x = bike->rear_pos.x * POS_TO_OBJ;
     bike->obj[BIKE_POINT_REAR_END].y = bike->rear_pos.y * POS_TO_OBJ;
     bike->obj[BIKE_POINT_REAR_END].z = (body->pos_next.z + body->params.max_radius) * POS_TO_OBJ;
-    // ROM quirk: the front end's test again, not the rear one's.
+    // ORIGINAL BUG: the front end's test again, not the rear one's. When the front end points up and the rear one
+    // down, the rear end isn't looked for (GROUND_DEPTH_NONE), so the ground doesn't push it out. Meant was rear_arm
+    // and rear_reach, as in RR_bikeGroundContacts.
     if (RR_vec3Dot(&bike->wheel[WHEEL_FRONT].normal_axis, &bike->front_arm) < bike->front_reach * 0.25f) {
         if (found && RR_objUpdateGroundReset(&bike->obj[BIKE_POINT_REAR_END], reset)) {
             bike->depth[BIKE_POINT_REAR_END] = bike->obj[BIKE_POINT_REAR_END].z * OBJ_TO_POS -
@@ -3005,7 +3099,8 @@ void RR_bikeFindGround(Bike *bike) {
     }
 }
 
-// Sets up a wheel. The tires get better with the level.
+// Sets up a wheel: rolling, not turning, with the size of a front or rear one. All bikes have the same wheels.
+// The tires get better with the level (g_speed_class): friction, and how far they may slip sideways before they slide.
 void RR_bikeWheelReset(BikeWheel *wheel, u16 is_front) {
     wheel->state = WHEEL_STATE_ROLLING;
     wheel->new_state = WHEEL_STATE_ROLLING;
@@ -3045,7 +3140,8 @@ void RR_bikeWheelReset(BikeWheel *wheel, u16 is_front) {
     wheel->jammed = 0;
 }
 
-// Loads the body of a bike of this kind (BIKE_KIND_).
+// Loads the mass, inertia, spheres and so on of a bike's body from its table.
+// The inertia is made 40% bigger (26% about the up axis), and inv_inertia is worked out from it. kind: BIKE_KIND_.
 void RR_bodyLoadParams(Body *body, s32 kind) {
     body->params = s_body_params[kind];
     body->params.inertia.x *= 1.4f;
@@ -3056,7 +3152,8 @@ void RR_bodyLoadParams(Body *body, s32 kind) {
     body->params.inv_inertia.z = 1.0f / body->params.inertia.z;
 }
 
-// Loads the body of a bike of this kind and stops it.
+// Loads the body of a bike of this kind (BIKE_KIND_) and stops it: no spin, forces, impulses or flags, all angles 0.
+// Its place and speed stay; RR_bikePlace sets them.
 void RR_bodyReset(Body *body, s32 kind) {
     RR_bodyLoadParams(body, kind);
     RR_vec3Zero(&body->accel);
@@ -3071,8 +3168,14 @@ void RR_bodyReset(Body *body, s32 kind) {
     body->flags = 0;
 }
 
-// Resets a bike: its kind's parameters, the axes, the body, the wheels and the state.
+// Makes a bike as good as new for the start or when it is put back on the road. RR_bikePlace must follow.
+// Loads its kind's parameters (torques, brake, wheelie and stoppie springs times 1.8), then resets the axes, the body,
+// the wheels, the engine, all timers and states. Kept: health (full again only in ped hunt, deathmatch and tag),
+// weapons, odometer.
 void RR_bikeReset(Bike *bike) {
+    // ORIGINAL BUG: this undoes the s_slide_time_scale that RR_bikeInit puts into max_slide_time. Once a bike was put
+    // back on the road, its tires can slide twice as long before they lose their hold on its yaw
+    // (RR_bikeLiftOutOfGround). Probably the scale was meant to be applied here.
     bike->params = s_bike_params[bike->kind];
     bike->params.max_torque *= 1.8f;
     bike->params.idle_torque *= 1.8f;
@@ -3194,7 +3297,10 @@ void RR_bikeReset(Bike *bike) {
     RR_hitInfoClear(&bike->blame);
 }
 
-// Sets up a bike for a racer (kind: bit 0 adds 20 to max_health, bits 0-1 pick air_gravity_scale).
+// Sets up a bike for a racer before a race.
+// RR_bikeReset, then what lasts for the whole race: max_health and health by the level (1 for a cop's bike when the
+// player is the cop), automatic gears, no weapons, the collision links. Its kind also counts as bits: bit 0 adds 20 to
+// max_health, bits 0-1 pick air_gravity_scale (how hard it falls).
 void RR_bikeInit(Bike *bike, s32 racer_id, s32 kind) {
     s32 i;
 
@@ -3232,7 +3338,7 @@ void RR_bikeInit(Bike *bike, s32 racer_id, s32 kind) {
     }
 }
 
-// The bike goes down, and the rider comes off.
+// The bike goes down: sets tumbling, works out its state again, and makes the rider come off (launch_me) if he is on.
 void RR_bikeCrash(Bike *bike) {
     bike->tumbling = 1;
     RR_bikeUpdateState(bike);
@@ -3241,14 +3347,18 @@ void RR_bikeCrash(Bike *bike) {
     }
 }
 
-// The quarter of the circle an angle (-PI .. PI) is in, 0 - 3.
+// The quarter of the circle an angle (-PI .. PI) is in, 0 - 3 (4 for PI itself): (angle + PI) / (PI / 2) without the
+// fraction.
+// UNUSED: nothing calls it
 s16 RR_angleQuadrant(f32 angle) {
     return (angle + 3.1415927f) / 1.5707964f;
 }
 
-// The bike's lean limits: the middle (safe_center) and half width (safe_angle) of the range the friction (grip) allows
-// around the ground's tilt. The half width is also limited to what a turn with a radius of 8 needs at this speed. What
-// is left of 30 degrees may be used to turn the front wheel (max_turn_angle).
+// Works out how far the bike may lean, for the controls.
+// The friction (grip) and the ground's tilt give the steepest lean to each side; safe_center is the middle of this
+// range and safe_angle half its width. The half width is also limited to what a turn with a radius of 8 needs at this
+// speed, and kept between 26 and 85.5 degrees. What is left of 30 degrees may be used to turn the front wheel
+// (max_turn_angle).
 void RR_bikeUpdateLeanLimits(Bike *bike) {
     Body *body = &bike->body;
     f32 max_angle;
@@ -3262,6 +3372,9 @@ void RR_bikeUpdateLeanLimits(Bike *bike) {
         max_angle = (bike->grip * bike->cos_bank_angle + bike->sin_bank_angle) /
             (bike->cos_bank_angle - bike->grip * bike->sin_bank_angle);
         if (bike->cos_bank_angle * max_angle - bike->sin_bank_angle < 0.0f) {
+            // ORIGINAL BUG (likely): max_angle and min_angle are still tangents here, MAX_ROLL is an angle, so atanf
+            // makes 56 degrees of it, not 84. Only on ground that tilts so much sideways that the grip has no limit.
+            // Probably meant was the tangent of MAX_ROLL.
             max_angle = RR_signI(bike->sin_bank_angle) * MAX_ROLL;
         }
         min_angle = bike->sin_bank_angle - bike->grip * bike->cos_bank_angle;
@@ -3290,7 +3403,10 @@ void RR_bikeUpdateLeanLimits(Bike *bike) {
     }
 }
 
-// Takes back half of the sideways speed that blows gave a riding bike in this step.
+// Takes back half of the sideways push that hits gave a riding bike in this step, so that it isn't knocked over so
+// easily.
+// The counter impulse acts at the wheels, cg_height below the middle; its size allows for the turning this causes. It
+// goes to impulse and ang_impulse.
 void RR_bikeDampSideImpulse(Bike *bike) {
     Body *body = &bike->body;
     Vec3f impulse;
@@ -3318,9 +3434,12 @@ void RR_bikeDampSideImpulse(Bike *bike) {
     RR_vec3Zero(&bike->hit_impulse);
 }
 
-// Moves the bike one physics step: impulses into the body, the angular step for its state, RR_bikeGroundContacts,
-// damping and the predicted step, then the timers. spin_angles adds up the turn about each axis while slide_timer runs.
-// When that ends, a big turn counts as an event (degrees).
+// Moves the bike one physics step, after RR_bikeForces and the controls.
+// The impulses and forces move the body, and the angular step for the bike's state turns it
+// (RR_bikeIntegrateAngular...). RR_bikeGroundContacts puts it on the ground, then come the new state and damping. The
+// step after this one is predicted (_next), with the axes, lean limits and ground for its forces. Then the timers.
+// spin_angles adds up the turn about each axis while slide_timer runs; when that ends with a wheel gripping, a big
+// turn counts as a stunt (its size in degrees). Last, speedometer and odometer.
 void RR_bikeUpdate(Bike *bike) {
     Body *body = &bike->body;
 
@@ -3329,6 +3448,8 @@ void RR_bikeUpdate(Bike *bike) {
         if (RR_vec3Length(&bike->body.impulse) < bike->body.params.mass * 0.75f) {
             RR_vec3Zero(&bike->body.impulse);
         }
+        // ORIGINAL BUG (likely): no fabsf. A push that spins a standing bike one way has to be strong enough, one the
+        // other way is always thrown away, however strong. Probably meant was the size of the spin.
         if (RR_vec3Dot(&bike->normal_axis, &bike->body.ang_impulse) < body->params.inertia.z * 1.5f) {
             RR_vec3Reject(&bike->body.ang_impulse, &bike->normal_axis, &bike->body.ang_impulse);
         }
@@ -3511,8 +3632,9 @@ void RR_bikeUpdate(Bike *bike) {
     }
 }
 
-// A racer more than 500 behind the leader is put back on the road 200 behind him, which costs some of the bike's
-// health. Not on a circuit.
+// Brings back a player who has fallen too far behind, in races with several players (not on a circuit).
+// More than 500 behind the leader, the racer is put back on the road 200 behind him, which costs 19 of the bike's
+// health (at least 1 is left).
 void RR_racerCatchUp(Racer *racer) {
     f32 lead;
     RacerInfo *info;
@@ -3530,9 +3652,12 @@ void RR_racerCatchUp(Racer *racer) {
     }
 }
 
-// A racer's bike: time spent in water (SURFACE_WATER: both wheels on it, one wheel on it with the
-// other in the air, or lying in it), and whether to put the racer back on the road or, with no
-// health left, take it out of the race.
+// Checks, once per step, whether a racer has to be put back on the road or is out of the race.
+// First the water: water_depth grows by 0.4 a second while the bike stands or lies in it (SURFACE_WATER), otherwise it
+// is 0; over 1 it crashes the bike. Put back: 5 seconds after a crash (later while the taunt button is held), after 10
+// seconds in the air, off the world, 4 seconds off the path, or deep in water. Then a busted player's race is over; a
+// bike with health below 0 is wrecked and out of the race, which ends when no player is left; everyone else is put
+// back.
 void RR_racerCheckRespawn(Racer *racer) {
     Bike *bike = racer->bike;
     s32 put_back = 0;
@@ -3568,7 +3693,9 @@ void RR_racerCheckRespawn(Racer *racer) {
         put_back = 1;
     } else if (bike->airborne_timer > 10.0f && !s_no_air_reset) {
         put_back = 1;
-    } else if (bike->airborne_timer > 10.0f && !s_no_air_reset) { // ROM quirk: the same test again
+        // ORIGINAL BUG: the same test again, so it is never true here. No effect: the one above did it.
+        // Probably another timer was meant.
+    } else if (bike->airborne_timer > 10.0f && !s_no_air_reset) {
         put_back = 1;
     } else if (!bike->racer->is_cpu && (bike->off_world || bike->rider->off_world)) {
         put_back = 1;
@@ -3620,8 +3747,10 @@ void RR_racerCheckRespawn(Racer *racer) {
     }
 }
 
-// Automatic gear changes: up when the engine would have as much torque in the next gear (or at max_rpm), down when the
-// engine would not turn faster than peak_rpm in the lower one.
+// Automatic gears, once per step; not in the air or with a sliding rear wheel.
+// Up when the engine would have as much torque in the next gear (from the two lines of RR_bikeEngineTorque) or is at
+// max_rpm, down when it would not turn faster than peak_rpm in the lower one. A standing bike only shifts down. rpm
+// changes with the gear's ratio, and avg_rpm gets a kick that can be heard.
 void RR_bikeAutoShift(Bike *bike) {
     f32 rpm;
     f32 falling_slope;
@@ -3665,7 +3794,9 @@ void RR_bikeAutoShift(Bike *bike) {
     }
 }
 
-// Controls of a racer that does nothing.
+// Controls (Racer.filter_controls) of a racer that does nothing: only the brake (R) is held; stick and throttle are 0.
+// For the player's cop at the end of the race.
+// UNUSED: racer (never read).
 void RR_racerNoControls(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer) {
     *changed = 0;
     *held = CONTROLLER_BUTTON_R;
@@ -3674,7 +3805,8 @@ void RR_racerNoControls(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f3
     RR_vec3Zero(steer);
 }
 
-// The controls are let go: no buttons, and the rider's blow ends. The throttle stays.
+// The controls are let go, while a rider is dazed for example: no buttons and no steering, and his blow ends.
+// UNUSED: throttle (never read). It stays as it is.
 void RR_racerControlsRelease(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer) {
     Rider *rider = racer->rider;
 
@@ -3688,7 +3820,9 @@ void RR_racerControlsRelease(Racer *racer, u16 *changed, u16 *held, f32 *throttl
     RR_vec3Zero(steer);
 }
 
-// Before the start: only weapons and blows, with the brake held.
+// Controls (Racer.filter_controls) before the start: only weapons and blows work.
+// Keeps the next-weapon and C buttons, holds the brake (R) and drops the steering.
+// UNUSED: racer and throttle (never read). The engine can be revved.
 void RR_racerControlsAtStart(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer) {
     *changed &= g_buttons_next_weapon | CONTROLLER_BUTTONS_C;
     *held = (*held & (g_buttons_next_weapon | CONTROLLER_BUTTONS_C)) | CONTROLLER_BUTTON_R;
@@ -3696,7 +3830,10 @@ void RR_racerControlsAtStart(Racer *racer, u16 *changed, u16 *held, f32 *throttl
     RR_vec3Zero(steer);
 }
 
-// After the finish, or a shortcut that ends the race: weapons, blows and taunts only. The bike brakes and hardly leans.
+// Controls (Racer.filter_controls) after the finish, or a shortcut that ends the race: the bike rolls to a stop.
+// Keeps the next-weapon, C and taunt buttons, holds the brake (R), sets the throttle to idle and limits the lean to 5
+// degrees.
+// UNUSED: racer (never read).
 void RR_racerControlsRollOut(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer) {
     *changed &= g_buttons_next_weapon | (CONTROLLER_BUTTONS_C | RACE_BUTTON_TAUNT);
     *held = (*held & (g_buttons_next_weapon | (CONTROLLER_BUTTONS_C | RACE_BUTTON_TAUNT))) | CONTROLLER_BUTTON_R;
@@ -3707,7 +3844,10 @@ void RR_racerControlsRollOut(Racer *racer, u16 *changed, u16 *held, f32 *throttl
     steer->z = 0.0f;
 }
 
-// A cop who waits by the road with his engine off: starts when the first racer has passed him.
+// Controls (Racer.filter_controls) of a cop who waits by the road with his engine off.
+// Only the C buttons work and the brake (R) is held. When the first racer has passed him (by distance along the track)
+// it turns the engine on and takes itself out.
+// UNUSED: throttle (never read).
 void RR_racerControlsWaitForLeader(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer) {
     if (g_race_order[0].dist > g_race_order[racer->info->order].dist) {
         racer->filter_controls = 0;
@@ -3719,7 +3859,10 @@ void RR_racerControlsWaitForLeader(Racer *racer, u16 *changed, u16 *held, f32 *t
     RR_vec3Zero(steer);
 }
 
-// A player's controls: buttons, the stick (with a dead zone of 5, at most 50 counts) and the angles to steer to.
+// Reads a player's controller: *changed and *held get the buttons, *throttle an engine speed, *turn and *steer angles.
+// The stick has a dead zone of 5 and counts up to 50 beyond it. steer->x is the lean, within the bike's safe range
+// (less than half of it when not simply riding); *turn turns the front wheel, up to max_turn_angle; steer->y and z are
+// pitch and yaw in the air, up to 38 degrees. On a crashed bike only the buttons are read.
 void RR_racerPlayerControls(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer) {
     Bike *bike = racer->bike;
     f32 x;
@@ -3773,9 +3916,12 @@ void RR_racerPlayerControls(Racer *racer, u16 *changed, u16 *held, f32 *throttle
     steer->z = -x * 0.02f * 0.6632251f;
 }
 
-// Applies a racer's controls to its bike: throttle and gears, held-button timers, the lean and pitch targets, then the
-// torques that turn the body to them, as critically damped springs (in the air about all three axes). While the bike is
-// down the next-weapon button (g_buttons_next_weapon) picks the next weapon the rider has.
+// Applies a racer's controls to its bike (Racer.apply_controls), between RR_bikeForces and RR_bikeUpdate.
+// throttle moves desired_rpm, the gears shift, and the held buttons run brake_timer, wheelie_timer (a wheelie starts
+// above speed 6) and extend_crash. Critically damped springs then turn the body, through its torque: in the air to
+// steer's pitch and yaw and to roll 0, otherwise to the lean steer->x; how strong that spring is depends on the state,
+// the level and whether the rider is dazed. Last the rider's blows (RR_riderAttackControls), or on a crashed bike the
+// next-weapon button (g_buttons_next_weapon), which picks the next weapon he has.
 void RR_bikeApplyControls(Racer *racer, u16 changed, u16 held, f32 throttle, f32 turn, Vec3f *steer) {
     Bike *bike = racer->bike;
     Body *body = &bike->body;
@@ -3923,7 +4069,10 @@ void RR_bikeApplyControls(Racer *racer, u16 changed, u16 held, f32 throttle, f32
     }
 }
 
-// Ends a jam after 7 seconds, then the wheel's rolling or sliding.
+// Works out what a wheel's tire holds in this step, after the contact forces.
+// A sliding wheel may grip again (RR_bikeWheelSlideEnd), a rolling or standing one gets RR_bikeWheelRollForces; in the
+// air slide_timer runs down. Ends a jam when jam_timer is over 7, which is after 3.5 seconds (see ORIGINAL BUG in
+// RR_bikeWheelUpdateState).
 void RR_bikeWheelUpdateGrip(Bike *bike, BikeWheel *wheel) {
     if (wheel->jammed) {
         wheel->jam_timer += g_frame_dt;
@@ -3947,8 +4096,10 @@ void RR_bikeWheelUpdateGrip(Bike *bike, BikeWheel *wheel) {
     }
 }
 
-// Puts a bike on the ground at pos, facing yaw, moving at the given speed: finds the ground under both wheels, rebuilds
-// the body's orientation from it, then the speeds, states and gear.
+// Puts a bike on the ground at pos, facing yaw (radians), moving at the given speed.
+// Finds the ground under both wheels (height 0 if there is none) and gets the body's height and pitch from it. Then
+// sets the speed of body and wheels, rolling or stopped, copies all that to the _next values, and shifts up until the
+// engine isn't over max_rpm. Used after RR_bikeReset or RR_bikeInit.
 void RR_bikePlace(Bike *bike, Vec2f *pos, f32 yaw, f32 speed) {
     Body *body = &bike->body;
     f32 cos_yaw;
@@ -4037,6 +4188,8 @@ void RR_bikePlace(Bike *bike, Vec2f *pos, f32 yaw, f32 speed) {
     body->vel.z = speed * body->axis_x.z;
     RR_vec3Copy(&body->vel, &bike->wheel[WHEEL_FRONT].vel);
     RR_vec3Copy(&body->vel, &bike->wheel[WHEEL_REAR].vel);
+    // ORIGINAL BUG: vel_next is only set further down, so the wheels get an old value here. No effect:
+    // RR_bikeUpdateAxes works out the wheels' vel_next again below. Meant was vel.
     RR_vec3Copy(&body->vel_next, &bike->wheel[WHEEL_FRONT].vel_next);
     RR_vec3Copy(&body->vel_next, &bike->wheel[WHEEL_REAR].vel_next);
     bike->wheel[WHEEL_FRONT].speed_next = speed;

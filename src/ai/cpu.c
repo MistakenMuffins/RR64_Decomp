@@ -34,7 +34,11 @@ Obstacle *g_next_obstacle[MAX_RACERS];
 void RR_racerFindStyles(Racer *racer);
 f32 RR_cpuEasyRadius(Racer *racer);
 
-// Puts a racer at the start of the path with a clean slate. start is ignored.
+// Gets a racer's place on the path and its record of fights ready; for every racer when the grid is set up.
+// Path position to segment 0, offset 0, t 0, with the bike's own sideways axis as the road's normal; all bumped /
+// attacked / hit / knocked out bits and counts to 0. Then RR_pathCross looks for the real segment and stores the
+// sideways distance to the path as cpu->start_offset (path->offset itself stays 0 until the first update).
+// UNUSED: start (never read; the bike's position is taken).
 void RR_racerPathInit(Racer *racer, Vec3f *start) {
     Vec2f out;
     f32 t;
@@ -76,7 +80,9 @@ void RR_racerPathInit(Racer *racer, Vec3f *start) {
     RR_bikeSoundsReset(racer->bike);
 }
 
-// Forgets where a racer was on the path, for one put back on the road; what it did over the whole race stays.
+// Forgets where a racer was on the path, for one put back on the road and for a cop put in its place.
+// Clears the off-path timer, offset and t, takes the bike's sideways axis as the road's normal again, and clears what
+// was done to it lately. The segment, the "ever" bits and the knockout counts of the whole race stay.
 void RR_racerPathReset(Racer *racer) {
     PathPos *path = racer->path;
     Bike *bike = racer->bike;
@@ -98,7 +104,11 @@ void RR_racerPathReset(Racer *racer) {
     status->gang_knocked_out = 0;
 }
 
-// Makes a computer rider ready for a race. start (where it starts) is only passed on, to be ignored there.
+// Makes a computer rider ready for a race, when the grid is set up.
+// Path and fight record (RR_racerPathInit), targets and tyres (RR_cpuReset), a random offset to cruise at that is
+// renewed after 15 to 25 s, stiffness and top speed from its style and the speed class, the radius it needn't slow
+// down for (with 10 % to spare), and the first racer as lead player if that is a person. start is only passed on, to
+// be ignored there.
 void RR_cpuInit(Racer *racer, Vec3f *start) {
     DriveStyle *drive = racer->drive_style;
     CpuState *cpu = racer->cpu;
@@ -127,7 +137,11 @@ void RR_cpuInit(Racer *racer, Vec3f *start) {
 }
 
 // Forgets a computer rider's targets and plans, and gives its tyres their grip: at the start and when it is put back
-// on the road. The odd order of the lines around taunt_time is the one that matches.
+// on the road.
+// No targets, no attack planned, all decisions about others due at once; the next taunt comes after 0.3 to 1.3 times
+// the style's taunt_delay (seconds). Tyre friction = the tyre kind's value * (1 + the style's bonus); bike->grip, the
+// grip it counts on in bends, is the weaker tyre's times the style's corner_grip.
+// The odd order of the lines around taunt_time is the one that matches.
 void RR_cpuReset(Racer *racer) {
     CpuState *cpu = racer->cpu;
     Bike *bike = racer->bike;
@@ -178,8 +192,11 @@ void RR_cpuReset(Racer *racer) {
         * RR_minF(bike->wheel[WHEEL_FRONT].grip_friction, bike->wheel[WHEEL_REAR].grip_friction);
 }
 
-// Control hook of a computer rider on the grid: holds the brake button; one of level 1 revs with the player.
-// ROM quirk: it compares Bike.rpm but takes desired_rpm.
+// Control hook of a computer rider waiting on the grid: it stands on the brake and, in level 1, revs along with the
+// player.
+// Leaves only the C buttons in changed and held and adds the brake (R); no turning and no leaning. Level 1 riders set
+// their throttle (an rpm) to a player's, between 1000 and the bike's maximum; the others keep the throttle they had.
+// See ORIGINAL BUG below.
 void RR_cpuWaitControls(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer) {
     u32 i;
     f32 player_rpm;
@@ -189,6 +206,8 @@ void RR_cpuWaitControls(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f3
     if (racer->profile->type == PROFILE_TYPE_LEVEL_1) {
         player_rpm = -1000.0f;
         for (i = 0; i < g_racer_count; i++) {
+            // ORIGINAL BUG: compares rpm but takes desired_rpm. With one player no harm; with several the one who revs
+            // highest isn't always the one that is copied. The same value was probably meant in both places.
             if (g_racers[i].is_cpu == 0 && player_rpm < g_racers[i].bike->rpm) {
                 player_rpm = g_racers[i].bike->desired_rpm;
             }
@@ -201,12 +220,14 @@ void RR_cpuWaitControls(Racer *racer, u16 *changed, u16 *held, f32 *throttle, f3
     RR_vec3Zero(steer);
 }
 
-// Casts the computer riders: gives every racer slot not held by a player a g_racer_profiles entry of
-// type setup->type. setup->count says how many racers each group (gang) gets; each player takes one place in his
-// own group (or, when that's full, in one of two others), and the cops are picked at random. In the
-// other groups a skill from 0.01 to 0.99 picks the entry, a higher one nearer the start of the
-// group's list: first_skill for the first first_count riders, then falling from skill_max towards skill_min.
-// Each choice is moved by one now and then, and an entry used again takes its other name.
+// Casts the computer riders: gives every racer slot not held by a player a g_racer_profiles entry of type setup->type,
+// when the grid is set up.
+// setup->count says how many racers each group (gang) gets, in the order of g_gang_order for the first player's gang.
+// Each player takes one place in his own group (or, when that's full, in one of two others). The groups then take
+// turns to give a rider. Cops are picked at random; elsewhere a skill from 0.01 to 0.99 picks the entry, a higher one
+// nearer the start of the group's list: first_skill for the first first_count riders, then falling from skill_max
+// towards skill_min. Each choice is moved by one now and then, and an entry used again takes its other name.
+// Sets profile, styles, bike, skin, gang and name of each racer. See ORIGINAL BUG below.
 void RR_cpuPickRiders(RaceSetup *setup, f32 skill_min, f32 skill_max, f32 first_skill, s32 first_count) {
     f32 skill[MAX_RACERS];
     s32 count[GANG_COUNT];                              // how many candidates there are
@@ -319,6 +340,9 @@ void RR_cpuPickRiders(RaceSetup *setup, f32 skill_min, f32 skill_max, f32 first_
         while (g_racers[j].active != 0 && g_racers[j].is_cpu == 0) {
             j++;
         }
+        // ORIGINAL BUG (likely): after a rider of the last group (GANG_NONE) group is GANG_COUNT here, and left[] is
+        // read one past its end before group is set back. No effect: no race gives that group riders. The wrap was
+        // probably meant to come first.
         while (left[group] <= 0) {
             group++;
             group = (group >= 0 && group < GANG_COUNT) ? group : GANG_THRASHERS;
@@ -360,7 +384,9 @@ void RR_cpuPickRiders(RaceSetup *setup, f32 skill_min, f32 skill_max, f32 first_
     }
 }
 
-// Looks up the racer's three tables by the ids in its g_racer_profiles entry, and its s_cpu_states slot.
+// Looks up the racer's driving, fighting and pace style by the ids in its g_racer_profiles entry, and its s_cpu_states
+// slot by its own id. Searches each table from the start and doesn't stop until the id is found: a wrong id would run
+// on past the end.
 void RR_racerFindStyles(Racer *racer) {
     s32 i;
 
@@ -385,8 +411,9 @@ void RR_racerFindStyles(Racer *racer) {
     racer->cpu = &s_cpu_states[racer->id];
 }
 
-// Picks the racer's g_racer_profiles entry, the racer->id'th one of this type (the table wraps at
-// its end), then the same lookups as RR_racerFindStyles.
+// Gives a player the profile and styles that go with his slot, for the values that the game reads for every racer.
+// Takes the racer->id'th g_racer_profiles entry of this type (the table starts again at its end), then does the same
+// lookups as RR_racerFindStyles. Never returns if there is no entry of the type.
 void RR_racerPickProfile(Racer *racer, s32 type) {
     s32 i;
     s32 n;
@@ -430,11 +457,13 @@ void RR_racerPickProfile(Racer *racer, s32 type) {
     racer->cpu = &s_cpu_states[racer->id];
 }
 
-// Keeps the racer's place along the track (RacerStatus, info) up to date. For a racer far off the road,
-// or finding the path again, track distance gained beyond what it rode counts as skipped. Passing
-// 1%, 2.5% and 5% of the race distance reports a shortcut; in a race of the Big Game the last one
-// also takes the controls over (RR_racerControlsRollOut) and leaves for the state's alt 6 seconds later.
-// Returns 0 if the racer can't be placed on the track.
+// Keeps the racer's place along the track (RacerStatus, info) up to date; every step while it is on the path.
+// Finds where it crosses the nodes' curve, moves its RacerInfo there and updates its distance in g_race_order. More
+// than 8 past the outer edge of the shoulder (and 16 from the middle) it is off the track. When it comes back from
+// there, or finds the path again, distance gained along the track beyond what it rode counts as skipped. Skipped
+// distance passing 1 %, 2.5 % and 5 % of the race reports a shortcut; in a race of the Big Game the last one also
+// takes the controls over (RR_racerControlsRollOut) and leaves for the state's alt 6 seconds later.
+// Returns 0 if the racer can't be placed on the track, else 1; does nothing for one that isn't racing.
 s32 RR_racerTrackUpdate(Racer *racer) {
     Vec2f out;
     Vec2f dir;
@@ -526,8 +555,10 @@ s32 RR_racerTrackUpdate(Racer *racer) {
     return 1;
 }
 
-// Racer.update of a player in the race. Follows the track path: every 28 frames a racer off the path
-// (path->off_since >= 0) tries to get back on; one on it tracks its segment, or drops off when that fails.
+// Racer.update of a player in the race: engine sounds, smoothed speed, and his place on the path.
+// On the path it looks for the crossing near the current segment and updates the track position; when either fails he
+// has left the path (RR_racerLeavePath). Off the path (path->off_since >= 0) it searches all nodes again, but only
+// once every 28 frames, in a frame of its own for each racer.
 void RR_racerFollowPath(Racer *racer) {
     Bike *bike = racer->bike;
     Rider *rider = racer->rider;
@@ -564,12 +595,13 @@ void RR_racerFollowPath(Racer *racer) {
     }
 }
 
-// Racer.update of a player after the finish.
+// Racer.update of a player after the finish: only his bike's sounds go on.
 void RR_racerSoundsOnly(Racer *racer) {
     RR_bikeSoundsUpdate(racer->bike);
 }
 
-// The radius of the tightest bend it can take at top speed.
+// The radius of the tightest bend a bike can take at the class's top speed without sliding: v^2 / (grip * gravity),
+// with the weaker tyre's grip. The rubber band's gravity_scale counts for 95 %.
 f32 RR_cpuEasyRadius(Racer *racer) {
     Bike *bike = racer->bike;
     f32 gravity_scale = bike->gravity_scale * 0.95f + 0.05f;

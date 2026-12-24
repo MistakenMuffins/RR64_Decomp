@@ -13,7 +13,7 @@ typedef struct PathSeg {
     Vec2f a;
     Vec2f c;
     Vec2f b;
-    s32 node;               // track node the segment starts at
+    s32 node;               // UNUSED: track node the segment starts at (never read)
     f32 t_min;
     f32 t_max;
     f32 bend_t;             // t of the turning point
@@ -22,8 +22,8 @@ typedef struct PathSeg {
     Vec3f normal;           // ground normal there
     f32 slope_cos;          // slope along the path: cosine
     f32 bank_sin;           // slope across it: sine
-    f32 bank_cos;           // and cosine
-    s32 flags;              // PATH_SEG_FLAG_...
+    f32 bank_cos;           // UNUSED: and cosine (never read)
+    s32 flags;              // UNUSED: PATH_SEG_FLAG_... (set, but never tested)
 } PathSeg;
 
 // A track node (0x10 bytes). The road's widths left and right of the path are in units of 0.15; each shoulder is
@@ -41,7 +41,7 @@ typedef struct PathNode {
 
 // A PATH_NODE_JUNCTION node: the roads that meet at the end of the road next to it.
 typedef struct Junction {
-    u8 type;
+    u8 type;  // the same byte as PathNode.type, and read as that
     u8 pad1;                // rubbish in the ROM
     s16 road[JUNCTION_ROAD_COUNT]; // indices in g_road_ends (-1: none)
     u8 padA[6];

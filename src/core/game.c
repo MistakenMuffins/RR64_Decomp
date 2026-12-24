@@ -1,8 +1,7 @@
 // The game frame (0x8004E830 - 0x8004EAC8): RR_gameFrame runs one frame. It times the
-// CPU work between laps of RR_profileLap (game logic, the wait for the graphics task, the
-// render hooks), ticks the state machine, hands the frame to the graphics thread through
-// g_render_go_queue / g_render_done_queue, runs the current state's render, update and post hooks, and keeps
-// a running frames-per-second figure in g_average_fps.
+// frame in laps of RR_profileLap, ticks the state machine, lets the render thread draw through
+// g_render_go_queue / g_render_done_queue, runs the current state's tick, update and post hooks, and keeps
+// the clocks and the average frames per second (g_average_fps).
 #include "common.h"
 #include "ultra.h"
 #include "audio/sound.h"
@@ -15,17 +14,22 @@
 // From CPU ticks (46.875 MHz) to units of 0.1 ms.
 #define TICKS_TO_TENTH_MS 0.0002133f
 
-static u16 s_variable_frame_rate = 1;   // 0: always 1/30 s a frame
+static u16 s_variable_frame_rate = 1;   // 0: always 1/30 s a frame; nothing changes it
 u16 g_paused = 0;
 s32 g_controller_mask = 0xF;
 
-// The last frame's time, in units of 0.1 ms: game logic, the wait for the graphics task, the state's hooks.
-static f32 s_loop_ticks = 0.0f;
-static f32 s_sync_ticks = 0.0f;
-static f32 s_hooks_ticks = 0.0f;
+// The last frame's time, in units of 0.1 ms.
+static f32 s_loop_ticks = 0.0f;         // from the end of the hooks to the start of the next frame: next to nothing
+static f32 s_sync_ticks = 0.0f;         // the state machine, and waiting until the render thread has drawn
+static f32 s_hooks_ticks = 0.0f;        // controllers, the state's hooks, sound
 f32 g_frame_time = 0.0f;                // their sum
 
 // One frame of the game, called for ever by the game thread.
+// 1. The time of the last frame, smoothed, becomes g_frame_dt: how far everything moves in this one.
+// 2. RR_gameStateTick: clocks and changes of state. Then the render thread draws the current state while this one
+//    waits.
+// 3. Reads the controllers and runs the state's tick, update and post hooks, then sounds that are due and the music.
+// 4. Changes to the other display list and frame buffer, and counts the frame.
 void RR_gameFrame(void) {
     f32 total_ticks;
 

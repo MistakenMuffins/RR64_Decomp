@@ -13,7 +13,10 @@ static Vec3f s_cull_eye;                // its corner at the eye
 static Vec3f s_cull_far_right;
 static Vec3f s_cull_far_left;
 
-// Works out the triangle (and the box around it) for basis i of the current view.
+// Works out what the current view can see, before anything is culled: a triangle on the ground and the box around it.
+// basis: the VIEW_BASIS_ number whose scale the tests use. The triangle goes from the eye along the direction looked
+// in, flat, to the far distance; there it is as wide to both sides as the tangent of 0.7 times the field of view times
+// the aspect ratio (0.5 would be exact, so there is some margin).
 void RR_cullSetup(s32 basis) {
     Vec3f far_pos;
     Vec3f dir;
@@ -57,7 +60,8 @@ void RR_cullSetup(s32 basis) {
     s_cull_box.max_x = max_x;
 }
 
-// 1 if any corner of the box is on the inner side of the line a-b.
+// One edge of the triangle test: 1 if any corner of the box is on the inner side of the line a-b. Takes the line's
+// normal, which points out of the triangle, and looks at the sign of its product with a - corner for the four corners.
 s32 RR_cullBoxEdge(CullBox *box, Vec3f *a, Vec3f *b) {
     Vec3f dir;
     Vec3f normal;
@@ -85,7 +89,9 @@ s32 RR_cullBoxEdge(CullBox *box, Vec3f *a, Vec3f *b) {
     return 0;
 }
 
-// 1 if the box may be in view.
+// 1 if a box on the ground (a track cell) may be in view. First compares it with the box around the triangle, then each
+// edge of the triangle must have a corner of the box on its inner side. A box near a corner of the triangle can pass
+// without being in view, which only costs time.
 s32 RR_cullBoxVisible(CullBox *box) {
     if (box->max_x < s_cull_box.min_x) {
         return 0;
@@ -107,7 +113,8 @@ s32 RR_cullBoxVisible(CullBox *box) {
     return 0;
 }
 
-// 1 if the world position is in view.
+// 1 if a position on the track is in view: takes it from the scene's origin, times 4 as in VIEW_BASIS_TRACK, and tests
+// whether it is in the triangle. RR_cullSetup must have been called with that basis.
 s32 RR_cullPointVisible(Vec3f *pos) {
     Vec3f pt;
 
@@ -117,7 +124,9 @@ s32 RR_cullPointVisible(Vec3f *pos) {
                                (Vec2f *)&pt);
 }
 
-// Hides the shown models of every bike, rider, prop, vehicle and link that is out of view.
+// Hides what is out of view, once the camera is set: goes through the bikes, riders, props, vehicles and placed objects
+// and sets NODE_FLAG_HIDDEN of the model shown where RR_cullPointVisible says no to its position. It never shows one
+// that is hidden already: that is done before, by the ...ToScene functions of camera.c and SHOW_RACER in race_frame.c.
 void RR_cullInsts(void) {
     Inst *inst;
 

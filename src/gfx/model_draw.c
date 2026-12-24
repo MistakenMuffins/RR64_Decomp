@@ -29,9 +29,9 @@ typedef struct ModelLink {
 } ModelLink;
 
 u16 g_untextured_hidden = 0;            // set: parts without a texture get alpha 0; always 0 (inferred)
-static u16 s_unused_8009DB22 = 1;
-static s32 s_unused_8009DB24 = 128;
-static s32 s_unused_8009DB28 = 128;
+static u16 s_unused_8009DB22 = 1;      // UNUSED: never read
+static s32 s_unused_8009DB24 = 128;    // UNUSED: never read
+static s32 s_unused_8009DB28 = 128;    // UNUSED: never read
 u8 *g_texture_loaded = NULL;            // texels loaded last
 static f32 s_ortho_near = 200.0f;
 static f32 s_ortho_far = -200.0f;
@@ -41,27 +41,28 @@ static f32 s_item_glow_blue = 0.0f;
 
 Mtx g_ortho_look_mtx;                   // identity
 Mtx g_ortho_proj_mtx;
-s32 g_tris_drawn;
+s32 g_tris_drawn;                       // UNUSED: only counted: triangles in the lists of the frame
 s32 g_combine_mode;                     // set last (COMBINE_MODE_ number)
-static s32 s_unused_800B1A14;
-static s32 s_unused_800B1A24;
-static s16 s_unused_800B1A2C;
+static s32 s_unused_800B1A14;           // UNUSED: never read
+static s32 s_unused_800B1A24;           // UNUSED: never read
+static s16 s_unused_800B1A2C;           // UNUSED: never read
 
-// 1 while that is being done; never read.
-static u16 s_in_skin_mtx;
-static u16 s_in_model_mtx;
-static u16 s_in_bike_shadow_far;
-static u16 s_in_rider_shadow_far;
-static u16 s_in_bike_shadow;
-static u16 s_in_rider_shadow;
+// 1 while that is being done.
+static u16 s_in_skin_mtx;               // UNUSED: only written
+static u16 s_in_model_mtx;              // UNUSED: only written
+static u16 s_in_bike_shadow_far;        // UNUSED: only written
+static u16 s_in_rider_shadow_far;       // UNUSED: only written
+static u16 s_in_bike_shadow;            // UNUSED: only written
+static u16 s_in_rider_shadow;           // UNUSED: only written
 
-// Turns a matrix of floats into the form the RSP wants.
+// Turns a matrix of floats into the fixed-point form the RSP wants, with libultra's guMtxF2L.
 void RR_mtxF2L(f32 mf[4][4], Mtx *m) {
     guMtxF2L(mf, m);
 }
 
-// Finds the object's texture: from its own file, a shared one or tex, as flags say (TEXTURE_FROM_...).
-// Returns 0 if it has none.
+// Finds a piece's texture and puts it in *out: from its own file, a shared one or tex, as flags say (TEXTURE_FROM_...).
+// A shared one is loaded from the ROM if it isn't there, and its time is set so that it isn't dropped. Returns 0 if the
+// piece has none; for 1 *out can still be NULL, when a shared one could not be had.
 s32 RR_textureFind(N64Polyset *obj, u32 flags, Texture *tex, Texture **out) {
     u16 id;
     u16 slot;
@@ -95,7 +96,8 @@ s32 RR_textureFind(N64Polyset *obj, u32 flags, Texture *tex, Texture **out) {
     return 0;
 }
 
-// The power of two that the texture's width and height are (for wrapping).
+// Gives the powers of two that a texture's width (*masks) and height (*maskt) are, which the RDP needs to repeat it.
+// Looks the size up from 2 to 128; anything else counts as 256 (8).
 void RR_textureMasks(Texture *tex, s8 *masks, s8 *maskt) {
     switch (tex->width) {
         case 2:
@@ -151,7 +153,9 @@ void RR_textureMasks(Texture *tex, s8 *masks, s8 *maskt) {
     }
 }
 
-// Sets the combiner and render mode for a texture.
+// Sets the combiner and render mode that fit a texture, unless they are set already (g_combine_mode). A shadow is black
+// with the texture's alpha. Otherwise it depends on the texture: with holes, see-through or opaque. Shared textures
+// (the track) are multiplied by the colours of the vertices, others by the env colour.
 void RR_textureSetCombine(Texture *tex, Gfx **gfx, u32 flags) {
     if (flags & TEXTURE_AS_SHADOW) {
         SET_COMBINE((*gfx)++, COMBINE_MODE_SHADOW, CC_SHADOW, G_RM_ZB_XLU_SURF2);
@@ -174,7 +178,8 @@ void RR_textureSetCombine(Texture *tex, Gfx **gfx, u32 flags) {
     }
 }
 
-// Loads the texture, whose texels are at texels.
+// Adds the commands that load a texture whose texels are at texels. By bits per texel: 16 are colours; 8 and 4 are
+// palette numbers, with the palette loaded too, or intensities. masks, maskt: from RR_textureMasks.
 void RR_textureLoad(Texture *tex, u8 *texels, Gfx **gfx, s8 masks, s8 maskt) {
     u8 *palette;
 
@@ -207,7 +212,10 @@ void RR_textureLoad(Texture *tex, u8 *texels, Gfx **gfx, s8 masks, s8 maskt) {
     }
 }
 
-// Sets up the object's texture (or none) in the display list; an animated one moves on.
+// Sets up a piece's texture in the display list, for what is drawn without a ready-made list: finds it, sets its
+// combiner and loads it unless it is the one loaded last. Without one it turns texturing off. An animated texture moves
+// on by a 60th of a second each time and shows its next picture when frame_time (milliseconds) is over. See ORIGINAL
+// BUG below.
 void RR_textureSet(N64Polyset *obj, u32 flags, Texture *tex) {
     s8 masks;
     s8 maskt;
@@ -218,6 +226,8 @@ void RR_textureSet(N64Polyset *obj, u32 flags, Texture *tex) {
     if (RR_textureFind(obj, flags, tex, &found) && found != NULL) {
         texels = found->texels;
         if (found->flags & TEXTURE_FLAG_ANIMATED) {
+            // ORIGINAL BUG (likely): a fixed step each time the texture is set, not once a frame. With two things that
+            // use it in sight, or two views, it runs twice as fast. The frame's time was probably meant.
             found->time += 16.666666f;     // ms
             if (found->time >= found->frame_time) {
                 found->frame++;
@@ -243,7 +253,8 @@ void RR_textureSet(N64Polyset *obj, u32 flags, Texture *tex) {
     g_gfx_head = gfx;
 }
 
-// Adds the commands for the object's vertices and triangles: two triangles a command, an odd one first.
+// Adds the commands for a piece's vertices and triangles. Mesh by mesh: the vertices are loaded, then follow the
+// triangles, packed in 16 bits each; an odd one first with a command of its own, then two to a command.
 void RR_polysetAddTris(N64Polyset *obj, Gfx **gfx) {
     Mesh *mesh = obj->meshes;
     s32 i;
@@ -273,7 +284,8 @@ void RR_polysetAddTris(N64Polyset *obj, Gfx **gfx) {
     }
 }
 
-// Draws a piece of a model with its own texture.
+// Draws a piece of a model with the texture from its own file: sets the texture, then adds the triangles to the frame's
+// display list.
 void RR_polysetDrawTextured(N64Polyset *obj, u32 flags) {
     Gfx *gfx;
 
@@ -283,7 +295,8 @@ void RR_polysetDrawTextured(N64Polyset *obj, u32 flags) {
     g_gfx_head = gfx;
 }
 
-// The same with the texture that is already set. flags is not used.
+// Draws a piece of a model with the texture that is already set: adds its triangles to the frame's display list.
+// UNUSED: flags (never read).
 void RR_polysetDraw(N64Polyset *obj, u32 flags) {
     Gfx *gfx = g_gfx_head;
 
@@ -291,8 +304,10 @@ void RR_polysetDraw(N64Polyset *obj, u32 flags) {
     g_gfx_head = gfx;
 }
 
-// Draws a model, each part with the texture from its file. Every group of nodes has its own matrix, which is taken away
-// after the last node of the group. flags: TEXTURE_ bits.
+// Draws a model straight from its nodes, each piece with the texture from its file. The entity node loads the matrices
+// of its view basis and its own (on the track's basis z is halved); if it is hidden nothing is drawn. Each group
+// multiplies by its own matrix, which is taken away again after the last node of the group; each piece is drawn. flags:
+// TEXTURE_ bits.
 void RR_modelDraw(Node *node, u32 flags) {
     f32 mf[4][4];
     Mtx mtx;
@@ -340,13 +355,15 @@ void RR_modelDraw(Node *node, u32 flags) {
     }
 }
 
-// Sets up the matrices of the two functions below: a screen of 640 x 480, times scale.
+// Sets up the matrices for models drawn flat on the screen, used by the two functions below: a screen of 640 x 480
+// units times scale, y down, and no turn.
 void RR_orthoInit(f32 scale) {
     guOrtho(&g_ortho_proj_mtx, 0.0f, scale * 640.0f, scale * 480.0f, 0.0f, s_ortho_near, s_ortho_far, 1.0f);
     guMtxIdent(&g_ortho_look_mtx);
 }
 
-// As RR_modelDraw, flat on the screen.
+// Draws a model flat on the screen, for the speedometer. As RR_modelDraw, but with the two matrices from RR_orthoInit
+// instead of the view's.
 void RR_modelDrawOrtho(Node *node, u32 flags) {
     f32 mf[4][4];
     Mtx mtx;
@@ -387,7 +404,9 @@ void RR_modelDrawOrtho(Node *node, u32 flags) {
     }
 }
 
-// As RR_modelDrawSkin, flat on the screen.
+// Draws a model flat on the screen with the textures its nodes were given: RR_modelDrawOrtho with the pieces done as in
+// RR_modelDrawSkin.
+// UNUSED: nothing calls it.
 void RR_modelDrawOrthoSkin(Node *node, u32 flags) {
     f32 mf[4][4];
     Mtx mtx;
@@ -431,7 +450,8 @@ void RR_modelDrawOrthoSkin(Node *node, u32 flags) {
     }
 }
 
-// Draws a model with the textures its nodes were given.
+// Draws a model with the textures its nodes were given, for riders and pedestrians, whose skins are not in the model's
+// file. As RR_modelDraw but for that; flags only goes on to RR_polysetDraw, which ignores it.
 void RR_modelDrawSkin(Node *node, u32 flags) {
     f32 mf[4][4];
     Mtx mtx;
@@ -482,7 +502,10 @@ void RR_modelDrawSkin(Node *node, u32 flags) {
     }
 }
 
-// Draws the shown instances of the list. A pickup is a sprite whose colour changes all the time.
+// Draws the shown instances of a list without ready-made lists: signs and pickups in a race, everything if
+// g_use_inst_lists is off. Each type gets the light of the ground it is on, then its model is drawn, a rider's weapon
+// too. A pickup is a sprite whose second colour runs through red, green and blue at different speeds. Riders are left
+// out while the lists are in use.
 void RR_instListDraw(Inst *inst) {
     Vec3f pos;
 
@@ -543,7 +566,8 @@ void RR_instListDraw(Inst *inst) {
     }
 }
 
-// Draws every model of a list; nothing calls it.
+// Draws every model of a list, in full light: walks the list and calls RR_modelDraw.
+// UNUSED: nothing calls it.
 void RR_modelListDraw(ModelLink *link) {
     RR_envColorWhite();
     for (; link != NULL; link = link->next) {
@@ -551,9 +575,9 @@ void RR_modelListDraw(ModelLink *link) {
     }
 }
 
-// Draws the shadows of each bike that is near and of its rider, but not on water.
-// ROM quirk: the second branch, for bikes with airborne_timer set, can never run: past base.z (400) the distance is
-// never below rider.x (25). Perhaps base.w (1600) was meant.
+// Draws the shadows of each shown bike that is within 20 m of the camera (lod_dist is squared) and of its rider, but
+// not on water. A rider who has fallen off only has one while he is in the air (BODY_FLAG_NO_REST). The models were
+// placed by RR_bikesToScene and RR_ridersToScene. See ORIGINAL BUG below.
 void RR_shadowsDraw(void) {
     Inst *inst = g_bike_insts;
     s32 i;
@@ -580,6 +604,9 @@ void RR_shadowsDraw(void) {
                 RR_modelDraw(g_rider_shadows[i], TEXTURE_AS_SHADOW);
             }
             s_in_rider_shadow = 0;
+        // ORIGINAL BUG: this branch, for bikes in the air farther away, can never run: here the distance is not below
+        // base.z (400), so never below rider.x (25). A bike in the air loses its shadow at 20 m like any other. Perhaps
+        // base.w (1600) was meant.
         } else if (inst->lod_dist[g_view_camera] < g_lod_dists.rider.x && inst->owner.bike->airborne_timer > 0.0f) {
             i = inst->index;
             s_in_bike_shadow_far = 1;

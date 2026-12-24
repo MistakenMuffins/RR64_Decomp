@@ -21,7 +21,7 @@ typedef struct Particle {   // 0x2C bytes
 } Particle;
 
 typedef struct Emitter {    // 0x80 bytes
-    s32 unused_kind;        // set to -1 while free, never read
+    s32 unused_kind;        // UNUSED: set to -1 while free, never read
     s32 count;
     Particle *particles;    // the first one
     u16 is_new;             // its first step is skipped
@@ -31,7 +31,7 @@ typedef struct Emitter {    // 0x80 bytes
 
 // How a kind of particle moves (s_particle_kinds[]).
 typedef struct ParticleKind {
-    s32 kind;
+    s32 kind;                   // UNUSED: the entry's own index, never read
     s32 bounced;                // the kind it turns into on the ground (PARTICLE_HIDDEN: it's gone)
     f32 gravity;
     f32 drag;                   // what is left of the speed after a frame

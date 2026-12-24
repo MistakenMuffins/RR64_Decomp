@@ -18,7 +18,7 @@ typedef struct RacerInfo {
     s32 lap;
     f32 t;                  // from that node
     f32 node_length;        // length of the node's curve
-    f32 long_moves;         // sum of the moves that passed two or more nodes, never read
+    f32 long_moves;         // UNUSED: never read; sum of the moves that passed two or more nodes
     f32 off_track_gain;     // distance covered along the track while off it
     f32 skipped;            // distance skipped by leaving the track (shortcuts)
     f32 off_track_ridden;   // Bike.odometer when it left the track (-1: on it)
@@ -76,7 +76,7 @@ typedef struct RaceState {
     s32 busted;
     s32 wrecked;
     s32 finished;
-    s32 cops_finished;      // never read
+    s32 cops_finished;      // UNUSED: only counted, never read
     s32 front;              // first racer still in the race, computer riders too (index in g_race_order): police cars
                             // chase it
     s32 leader;             // first player still in the race (index in g_race_order)
@@ -89,8 +89,8 @@ typedef struct RaceState {
     u16 shows_place;        // all but tag mode
     u16 has_finish;         // 0: round and round until somebody has the score (deathmatch, tag)
     u16 reverse;            // the route is ridden backwards
-    s32 unused_1;           // always 0, never read
-    s32 unused_2;           // the same
+    s32 unused_1;           // UNUSED: always 0, never read
+    s32 unused_2;           // UNUSED: always 0, never read
     u8 pad6C[4];
 } RaceState;
 
@@ -105,14 +105,15 @@ typedef struct RoadPos {
     s32 step;               // how far along the route (Route.road)
     f32 t;                  // from that node
     f32 node_length;        // length of the node's curve
-    f32 long_moves;         // as in RacerInfo, never read
-    f32 node_dist;          // distance from the start to the node
-    Racer *nearest;         // 20 - 34: as in RacerInfo, never read (inferred)
-    Racer *ahead;
-    Racer *behind;
-    f32 nearest_gap;
-    f32 ahead_gap;
-    f32 behind_gap;
+    f32 long_moves;         // UNUSED: never read; as in RacerInfo
+    f32 node_dist;          // UNUSED: never read; distance from the start to the node
+    // 20 - 34: as in RacerInfo (inferred)
+    Racer *nearest;         // UNUSED: never read
+    Racer *ahead;           // UNUSED: never read
+    Racer *behind;          // UNUSED: never read
+    f32 nearest_gap;        // UNUSED: never read
+    f32 ahead_gap;          // UNUSED: never read
+    f32 behind_gap;         // UNUSED: never read
     u8 pad38[0x18];
 } RoadPos;
 
@@ -157,16 +158,16 @@ typedef struct PlayerInfo {
     u32 gang;               // GANG_ number (the two SOLO ones by the bike's range)
     s32 first_gang;         // the first gang joined (0: none yet); picks the cheat code RR_codeRewardRender shows
     s32 weapon;             // the one in hand, index in weapons
-    s32 races_finished;
-    s32 times_busted;       // each one costs a fine
-    s32 times_wrecked;      // each one costs a repair bill
-    s32 race_time;          // all races together, in 1/100 s
+    s32 races_finished;     // UNUSED: counted and saved, never read
+    s32 times_busted;       // UNUSED: counted and saved, never read; each one costs a fine
+    s32 times_wrecked;      // UNUSED: counted and saved, never read; each one costs a repair bill
+    s32 race_time;          // UNUSED: added up and saved, never read; all races, in 1/100 s
     s32 money;
     s32 level;
     s32 wins[5];            // per level: see WINS_BITS
     s16 weapon_count[WEAPON_COUNT]; // by weapon, a new level adds up to 4
-    u16 consolation_prizes[CONSOLATION_PRIZE_COUNT]; // how often each was won
-    u16 events[RACER_EVENT_COUNT]; // event counts (RacerEvents.count)
+    u16 consolation_prizes[CONSOLATION_PRIZE_COUNT];    // UNUSED: counted and saved, never read; how often each was won
+    u16 events[RACER_EVENT_COUNT];  // UNUSED: set to 0 and saved, never read; event counts (RacerEvents.count)
     u8 padF6[2];
 } PlayerInfo;
 

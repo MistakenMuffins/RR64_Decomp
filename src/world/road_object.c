@@ -20,7 +20,9 @@ s32 g_model_group_sizes[6] = {
 DfEnt *g_road_object_defs[300];
 static DfFile *s_road_object_file;
 
-// Loads the file and fills g_road_object_defs: each record follows the one before it, their sizes differ.
+// Loads the file that says how each kind of roadside object and vehicle collides, and which model it has, and fills
+// g_road_object_defs, so that a kind's number finds its record. The records differ in size (each has its own number of
+// DfSubs and DfParts), so it steps from one to the next. Called once at start-up; the file stays in memory.
 void RR_roadObjectDefsLoad(void) {
     s32 i;
     DfEnt *ent;

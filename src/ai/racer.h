@@ -9,7 +9,7 @@
 typedef struct RacerStatus {
     s32 node;               // path node
     f32 offset;             // how far to the right of the middle of the road
-    f32 side_speed;         // change of PathPos.offset per second
+    f32 side_speed;         // UNUSED: change of PathPos.offset per second (never read)
     s32 bumped;             // a bit per racer: ran into him since it was last put on the road
     s32 attacked;           // took a swing at him
     s32 hit;                // hit him
@@ -131,7 +131,7 @@ typedef struct CpuState {
     f32 top_speed;          // of the speed class
     f32 easy_radius;        // bends wider than this can be taken at top speed
     Racer *lead_player;     // the first player still in the race
-    f32 unused_time;        // 5 s after the start, a bit later for each racer; never read
+    f32 unused_time;        // UNUSED: 5 s after the start, a bit later for each racer (never read)
     Racer *main_target;
     Racer *near_target;
     AttackPick *next_attack; // NULL: pick one
@@ -139,8 +139,8 @@ typedef struct CpuState {
     u8 wants_hit[MAX_RACERS]; // per racer
     u8 pad6E[2];
     f32 target_time;        // when to look for targets again
-    f32 unused_time_2;      // set with target_time, never read
-    f32 unused_time_3;      // the same
+    f32 unused_time_2;      // UNUSED: set with target_time (never read)
+    f32 unused_time_3;      // UNUSED: the same (never read)
     u8 pad7C[8];
     f32 win_taunt_time;     // when to taunt (< 0: not)
     f32 taunt_time;
@@ -153,10 +153,10 @@ typedef struct CpuState {
     u16 flip_buttons;       // to flip once
     f32 left_edge;          // offsets from the path: the road's left edge, then two bands further out
     f32 left_shoulder;
-    f32 left_verge;
+    f32 left_verge;  // UNUSED: worked out, but never read
     f32 right_edge;         // the same on the right
     f32 right_shoulder;
-    f32 right_verge;
+    f32 right_verge;  // UNUSED: worked out, but never read
 } CpuState;
 
 typedef char DriveStyle_size_check[(sizeof(DriveStyle) == 0x34) ? 1 : -1];

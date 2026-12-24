@@ -28,7 +28,7 @@ typedef struct SpriteSlot {
 
 typedef struct SpriteBank {
     s32 entries;            // offset of the SpriteEntry table, from the bank
-    s32 entries_end;        // offset of their end, never read
+    s32 entries_end;        // UNUSED: never read: offset of their end
     s32 palettes;           // offset of the palette offset table, from the bank
     u8 *data;               // whole banks: pixels and palettes
     u32 rom;                // ROM address of the pixels and palettes

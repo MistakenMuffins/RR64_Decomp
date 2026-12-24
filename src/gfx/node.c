@@ -22,14 +22,15 @@ void RR_xformBufFill(ModelObj *obj, s32 depth, Xform *buf);
 void RR_nodeAssignXforms(Node *node, Xform *buf);
 
 static Node *s_node_pool = NULL;
-static s32 s_node_used = 0;             // nodes handed out
+static s32 s_node_used = 0;             // UNUSED: only counted: nodes handed out
 static s32 s_xform_fill_count = 0;      // transforms copied by RR_xformBufFill
 
 static Node *s_node_free;
 static Node *s_node_list_last;          // of the list being built
 static Node *s_node_list_first;
 
-// The link that leads from one node to another: how far it is, in 8-byte units; 0 if to is NULL.
+// The link that leads from one node to another: how far it is, in 8-byte units; 0 if to is NULL. It fits in 16 bits as
+// all nodes are in one pool.
 s16 RR_nodeLink(Node *from, Node *to) {
     if (to != NULL) {
         return ((u32)to >> 3) - ((u32)from >> 3);
@@ -37,7 +38,7 @@ s16 RR_nodeLink(Node *from, Node *to) {
     return 0;
 }
 
-// The node a link leads to; NULL for 0.
+// The node a link leads to: link * 8 bytes on, or back if it is negative; NULL for 0. The opposite of RR_nodeLink.
 Node *RR_nodeFollow(Node *node, s16 link) {
     if (link > 0) {
         return (Node *)((u8 *)node + link * 8);
@@ -48,14 +49,15 @@ Node *RR_nodeFollow(Node *node, s16 link) {
     return NULL;
 }
 
-// No move and no turn.
+// Sets a transform to no move and no turn: position 0, rotation 0, 0, 0, 1.
 void RR_xformReset(Xform *xform) {
     xform->pos.x = xform->pos.y = xform->pos.z = 0.0f;
     xform->rot.x = xform->rot.y = xform->rot.z = 0.0f;
     xform->rot.w = 1.0f;
 }
 
-// Makes the pool, with every node on the free list.
+// Makes the pool of nodes at the start of the game: frees an old one, allocates g_node_pool_size of them, clears each
+// and links it to the next as the free list. The last one is done after the loop, as it has no next.
 void RR_nodePoolInit(void) {
     s16 i;
 
@@ -85,7 +87,9 @@ void RR_nodePoolInit(void) {
     s_node_pool[g_node_pool_size - 1].xform = NULL;
 }
 
-// Gives a node back. A model's first node also frees the transforms of the whole model.
+// Gives a node back: clears it and puts it at the head of the free list. Ignores NULL and one that is free already. A
+// model's first node (NODE_TYPE_ENTITY) also frees the buffer with the transforms of the whole model, so it has to go
+// last.
 void RR_nodeFree(Node *node) {
     Node *head;
 
@@ -109,7 +113,7 @@ void RR_nodeFree(Node *node) {
     s_node_free = node;
 }
 
-// Takes a node from the free list; NULL if there is none left.
+// Takes a node from the head of the free list; NULL if there is none left.
 Node *RR_nodeAlloc(void) {
     Node *node;
 
@@ -122,7 +126,7 @@ Node *RR_nodeAlloc(void) {
     return node;
 }
 
-// Takes a node out of its list and frees it.
+// Takes a node out of its list and frees it: finds both neighbours, frees the node, then links them to each other.
 void RR_nodeRemove(Node *node) {
     Node *next = RR_nodeFollow(node, node->next);
     Node *prev = RR_nodeFollow(node, node->prev);
@@ -136,7 +140,7 @@ void RR_nodeRemove(Node *node) {
     }
 }
 
-// Frees node and all that come after it.
+// Frees a model's nodes: all that come after node, one by one, then node itself, whose transforms the others use.
 void RR_nodeRemoveList(Node *node) {
     while (node->next != 0) {
         RR_nodeRemove(RR_nodeFollow(node, node->next));
@@ -144,8 +148,10 @@ void RR_nodeRemoveList(Node *node) {
     RR_nodeRemove(node);
 }
 
-// Makes the node list of a model from its tree and returns the first node: the nodes in the order they are drawn, each
-// with links to the next one of the same depth and to the next group, and the transforms in one buffer.
+// Makes the node list of a model from the tree in its file and returns the first node; every instance gets its own.
+// RR_nodeAddObj puts the nodes in the order they are drawn, with their depth in next_same_depth, which is then turned
+// into a link to the next node of the same depth. next_group is made a link to the next group (bone). Last, all
+// transforms are copied to one buffer from the heap and shared out to the nodes.
 Node *RR_nodeListBuild(ModelObj *obj) {
     Node *node;
     Node *later;
@@ -191,7 +197,8 @@ Node *RR_nodeListBuild(ModelObj *obj) {
     return s_node_list_first;
 }
 
-// The same, but next_group leads to the next wheel only.
+// Makes the node list of a bike's model. As RR_nodeListBuild, but next_group leads only to the next group that is a
+// wheel, so that the wheels can be found and turned.
 Node *RR_nodeListBuildB(ModelObj *obj) {
     Node *node;
     Node *later;
@@ -237,7 +244,8 @@ Node *RR_nodeListBuildB(ModelObj *obj) {
     return s_node_list_first;
 }
 
-// Makes node stand for obj.
+// Makes a node stand for obj: takes over its type and address and sets the flag of an entity or group. Leaves the node
+// alone for any other type.
 void RR_nodeSetObj(ModelObj *obj, Node *node) {
     u32 type = obj->type;
 
@@ -263,7 +271,10 @@ void RR_nodeSetObj(ModelObj *obj, Node *node) {
     }
 }
 
-// Adds obj and all below it to the list being built. next_same_depth holds the depth for now.
+// Adds obj and all below it to the end of the list being built, calling itself for the children, whose offsets it turns
+// into pointers. An entity starts the list; a shape gets no node, only its children do. After a group's children the
+// last node is marked as its end, so that its matrix is taken away there. next_same_depth holds the depth for now. See
+// ORIGINAL BUG below.
 void RR_nodeAddObj(ModelObj *obj, s32 depth) {
     Node *node;
     ObjRef *ref;
@@ -298,6 +309,10 @@ void RR_nodeAddObj(ModelObj *obj, s32 depth) {
                 ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
                 RR_nodeAddObj(ref[i].ptr, depth + 1);
             }
+            // ORIGINAL BUG: a single flag, so when a group ends together with the group it is in, only one of the two
+            // matrices is taken off the stack. Only one model has that, a far one of the first special bike: each time
+            // it is drawn one matrix stays behind, and the stack has room for 16. The number of groups that end there
+            // was needed.
             s_node_list_last->flags |= NODE_FLAG_LAST_IN_GROUP;
             break;
         case NODE_TYPE_SHAPE:
@@ -319,7 +334,7 @@ void RR_nodeAddObj(ModelObj *obj, s32 depth) {
     }
 }
 
-// How many nodes of the list have a transform.
+// Counts the nodes of a list that have a transform: the entity and the groups.
 s32 RR_nodeCountXforms(Node *node) {
     s32 count = 0;
 
@@ -331,7 +346,7 @@ s32 RR_nodeCountXforms(Node *node) {
     return count;
 }
 
-// Resets the count transforms of buf.
+// Resets the transforms of a new buffer: each gets no move and no turn, and count, how many there are.
 void RR_xformBufInit(Xform *buf, s32 count) {
     s32 i;
 
@@ -341,7 +356,8 @@ void RR_xformBufInit(Xform *buf, s32 count) {
     }
 }
 
-// Copies the tree's transforms into buf in walk order (s_xform_fill_count counts them).
+// Copies the transforms of obj and all below it from the file to buf, calling itself for the children in the same order
+// as RR_nodeAddObj. An entity starts at 0; s_xform_fill_count is the next free place. depth is only passed on.
 void RR_xformBufFill(ModelObj *obj, s32 depth, Xform *buf) {
     ObjRef *ref = (ObjRef *)obj;
     s32 i;
@@ -385,7 +401,7 @@ void RR_xformBufFill(ModelObj *obj, s32 depth, Xform *buf) {
     }
 }
 
-// Gives the nodes their transforms in buf, in the order RR_xformBufFill put them there.
+// Gives each entity and group of the list the next transform of buf; the order is the one RR_xformBufFill put them in.
 void RR_nodeAssignXforms(Node *node, Xform *buf) {
     Xform *xform;
 

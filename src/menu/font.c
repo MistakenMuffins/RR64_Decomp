@@ -10,7 +10,7 @@ typedef struct FontGlyph {
     u16 used;               // 0: nothing to draw, only move on
     s16 col;                // cell in the sheet
     s16 row;
-    s16 x;                  // 0 in all, never read (inferred from y)
+    s16 x;                  // UNUSED: never read, 0 in all; an offset to the right (inferred from y)
     s16 y;                  // offset down
     s8 width;
     s8 sheet;               // large font: which image
@@ -253,7 +253,8 @@ static s16 s_text_box_color_a = 255;
 static f32 s_text_scale_tall_screen = 1.4f;
 static f32 s_text_scale_short_screen = 1.2f;
 
-// Starts the text: render state and the small font.
+// Starts a frame's text: queues the render state (one cycle, no perspective, colour from the primitive colour)
+// and loads the small font's image into texture memory, whatever was there before.
 void RR_fontLoadSmall(void) {
     Gfx *gfx;
     Texture *tex;
@@ -268,7 +269,9 @@ void RR_fontLoadSmall(void) {
     g_gfx_head = gfx;
 }
 
-// Returns the font's glyphs and cell size, loads its image if another one is in texture memory.
+// Gives a font's glyph table and cell size in pixels (small 12x12, medium 16x16, large 16x20) and makes sure its
+// image is in texture memory. It is loaded only if another font was there; the large font has three images, and
+// changing to another one (sheet) counts as another font. sheet does nothing for the other fonts.
 void RR_fontSelect(s8 font, s8 sheet, FontGlyph **glyphs, s16 *cell_w, s16 *cell_h) {
     Texture *tex = &g_font_image_small->tex;
     u8 *pixels = g_font_image_small->tex.texels;
@@ -316,7 +319,7 @@ void RR_fontSelect(s8 font, s8 sheet, FontGlyph **glyphs, s16 *cell_w, s16 *cell
     }
 }
 
-// Of the letters, and the shadow's alpha.
+// Sets the colour (0-255) of the letters RR_textDrawString draws next; a is the shadow's alpha too.
 void RR_textSetColor(s16 r, s16 g, s16 b, s16 a) {
     s_text_color = r;
     s_text_color_g = g;
@@ -324,6 +327,7 @@ void RR_textSetColor(s16 r, s16 g, s16 b, s16 a) {
     s_text_color_a = a;
 }
 
+// Sets the colour (0-255) of the box RR_textDrawString draws behind the string.
 void RR_textSetBoxColor(s16 r, s16 g, s16 b, s16 a) {
     s_text_box_color = r;
     s_text_box_color_g = g;
@@ -331,7 +335,9 @@ void RR_textSetBoxColor(s16 r, s16 g, s16 b, s16 a) {
     s_text_box_color_a = a;
 }
 
-// Draws one character as a texture rectangle, centred in its cell. x and y in pixels.
+// Draws one character as a texture rectangle, in the primitive colour. x and y are the pen's place in pixels.
+// The whole cell is drawn, moved left by what the glyph is narrower than it, so that its right edge is where
+// the next letter starts. The font's image has to be loaded already.
 void RR_fontDrawGlyph(s32 glyph, f32 x, f32 y, f32 scale, FontGlyph *glyphs, s16 cell_w, s16 cell_h) {
     u32 step = 1024.0f / scale;     // texels per pixel, 1024 is one
     u32 h = 256;
@@ -350,7 +356,10 @@ void RR_fontDrawGlyph(s32 glyph, f32 x, f32 y, f32 scale, FontGlyph *glyphs, s16
     gSPScisTextureRectangle(g_gfx_head++, x0, y0, x1, y1, s, t, step, step);
 }
 
-// Draws a string. It is changed: its characters become glyph numbers.
+// Draws a string at (x, y) in pixels with the colours set before: a box behind it (if box), a black shadow one
+// pixel down and to the right (if shadow), then the letters. str is changed: its characters become glyph
+// numbers, small letters those of the capitals. A tab moves the pen to a column as wide as the digits and minus
+// signs before the last tab, 10 pixels each. scale is made larger on a screen above 300 or below 200 lines.
 void RR_textDrawString(u8 *str, s16 font, f32 x, f32 y, f32 scale, u16 box, u16 shadow) {
     FontGlyph *glyphs = s_font_glyphs_small;
     s16 cell_w = 12;

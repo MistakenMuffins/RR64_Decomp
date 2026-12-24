@@ -96,7 +96,7 @@ char *g_mode_names[9] = {
     "Tag",
     "Cop Mode",
 };
-static s32 s_unused_800A7480 = 1;
+static s32 s_unused_800A7480 = 1;   // UNUSED: never read
 
 // Which file it is from is not proven; see docs/data.md for the files that would match.
 Racer g_racers[MAX_RACERS];

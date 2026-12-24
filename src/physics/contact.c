@@ -15,6 +15,7 @@
 //  slip          the way the tire moves over the ground.
 //  spike_prob    how likely a sliding wheel or part catches on the ground for a step, which also makes its friction
 //                spike_prob * 10 times as strong.
+// BikeWheel.torque is set by most of them, but RR_bikeWheelSpinUpdate sets it anew before it reads it.
 #include "common.h"
 #include "ultra.h"
 #include "core/util.h"
@@ -28,9 +29,13 @@
 
 #define MAX_WHEEL_FORCE 100000.0f   // more is taken for a system that has no good solution
 
-// Contact forces for a bike that lies on one point (BIKE_STATE_DOWN_...). Works out the normal force that stops this
-// point and its friction (stronger by chance when the surface has just changed), then pushes each of the three points
-// that is in the ground back out.
+// Contact forces for a crashed bike that lies on one point (BIKE_STATE_DOWN_...: its front end, its rear end or its
+// body).
+// First the point it lies on: the normal force that stops this point from moving into the ground, with the turning of
+// the body included (never a pull), and friction against the way the point slides, at most what stops the bike in this
+// step. When the surface has just changed, the friction is up to 8 times as strong by chance. Then each of the three
+// points that is less than 0.3 above the ground gets the spring force of RR_groundSpringForce, and friction for it if
+// it pushes up. All of it is added to the body's force and torque.
 void RR_bikeForcesDown(Bike *bike) {
     SurfaceInfo *surfaces = g_surface_props;
     Body *body = &bike->body;
@@ -79,7 +84,7 @@ void RR_bikeForcesDown(Bike *bike) {
     vel.x -= normal_speed * normal.x;
     vel.y -= normal_speed * normal.y;
     vel.z -= normal_speed * normal.z;
-    RR_vec3Cross(&arm, &vel, &arm_x_vel); // not used, in the ROM too
+    RR_vec3Cross(&arm, &vel, &arm_x_vel); // UNUSED: arm_x_vel is never read
     RR_vec3Cross(&arm, &normal, &arm_x_normal);
     // The normal force that keeps the point from moving into the ground, never a pull.
     mass_per_inertia = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_normal, 1);
@@ -206,10 +211,13 @@ void RR_bikeForcesDown(Bike *bike) {
     }
 }
 
-// Contact forces with both wheels gripping. Solves for the normal (force.z) and sideways (force.y) forces of both
-// wheels, then checks grip: if a wheel slides, the normal forces are solved again with its friction in proportion to
-// them. Above speed 10 a part of the brake's force acts on the body instead of the front wheel. Forces above
-// MAX_WHEEL_FORCE are thrown away and the bike crashes.
+// Contact forces with both wheels gripping, the normal way to ride.
+// Takes the brake's and the engine's force as known (above speed 10 up to 80% of the brake's acts on the body instead
+// of the front wheel), then solves five equations for the normal (force.z) and sideways (force.y) forces of both
+// wheels that keep the bike in balance; see ORIGINAL BUG below. RR_bikeWheelGrip says if the tires hold that: if one
+// doesn't, the two normal forces are solved again with this wheel's friction in proportion to its load. Forces above
+// MAX_WHEEL_FORCE are thrown away and the bike crashes. Last, the turned front wheel (turn_angle) pushes the bike
+// sideways.
 void RR_bikeForcesRiding(Bike *bike) {
     Body *body = &bike->body;
     Vec3f front_arm_x_normal, front_arm_x_side, front_arm_x_forward, rear_arm_x_normal, rear_arm_x_side,
@@ -279,7 +287,7 @@ void RR_bikeForcesRiding(Bike *bike) {
                  bike->wheel[WHEEL_REAR].force.x * RR_vec3Dot(&rear_arm_x_forward, &bike->side_axis)) * 0.5f -
         RR_vec3Dot(&body->torque, &bike->side_axis) + RR_vec3Dot(&front_spring_torque, &bike->side_axis) +
         RR_vec3Dot(&rear_spring_torque, &bike->side_axis);
-    RR_bodyInertiaAbout(body, &bike->side_axis, 1); // not used, in the ROM too
+    RR_bodyInertiaAbout(body, &bike->side_axis, 1); // UNUSED: the result is thrown away
     roll_by_front_normal = RR_vec3Dot(&front_arm_x_normal, &bike->forward_axis);
     roll_by_rear_normal = RR_vec3Dot(&rear_arm_x_normal, &bike->forward_axis);
     roll_by_front_side = RR_vec3Dot(&front_arm_x_side, &bike->forward_axis);
@@ -298,7 +306,9 @@ void RR_bikeForcesRiding(Bike *bike) {
     det = normal_by_turn * normal_det * yaw_diff + side_by_turn * side_det * pitch_diff;
     if (det != 0.0f) {
         inv_det = 1.0f / det;
-        // ROM quirk: solved by hand, the side_rhs * pitch_by_rear_normal * side_det term is negative.
+        // ORIGINAL BUG: the sign of the side_rhs * pitch_by_rear_normal * side_det term is wrong. The front wheel gets
+        // a wrong normal force on ground that tilts sideways (on level ground normal_by_turn is 0 and the term is
+        // gone). Meant was -side_rhs, as solving the five equations gives; the other three forces are right.
         bike->wheel[WHEEL_FRONT].force.z =
             (side_by_turn * (normal_rhs * pitch_by_rear_normal - pitch_rhs) * side_det +
              normal_by_turn * (side_rhs * pitch_by_rear_normal * side_det +
@@ -435,8 +445,10 @@ void RR_bikeForcesRiding(Bike *bike) {
     bike->wheel_force.z += steer_force * bike->level_side.z;
 }
 
-// Contact forces with only the rear wheel on the ground. Solves for its normal (force.z) and sideways (force.y) forces:
-// the bike must not roll, and the wheel must not move into the ground.
+// Contact forces with only the rear wheel on the ground, gripping.
+// The engine's force is known. Two equations give the wheel's normal (force.z) and sideways (force.y) forces: the bike
+// must not roll, and the wheel must not move into the ground, the turning of the body included. RR_bikeWheelGrip then
+// only sets how far the tires slide (sliding_fract, slide_timer): its limit isn't applied to the forces here.
 void RR_bikeForcesWheelie(Bike *bike) {
     Body *body = &bike->body;
     Vec3f arm_x_normal, arm_x_side, arm_x_forward, torque_x_arm, spring_torque, spring_torque_x_arm, mass_per_inertia;
@@ -447,6 +459,7 @@ void RR_bikeForcesWheelie(Bike *bike) {
     RR_vec3Cross(&body->torque, &bike->wheel[WHEEL_REAR].arm_next, &torque_x_arm);
     RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis, &arm_x_normal);
     RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->side_axis, &arm_x_side);
+    // UNUSED: arm_x_forward is never read
     RR_vec3Cross(&bike->wheel[WHEEL_REAR].arm_next, &bike->forward_axis, &arm_x_forward);
     if (GROUND_DEPTH_AIR < bike->depth[BIKE_POINT_REAR_WHEEL]) {
         spring_force = bike->gravity_scale *
@@ -459,7 +472,7 @@ void RR_bikeForcesWheelie(Bike *bike) {
     RR_vec3Cross(&spring_torque, &bike->wheel[WHEEL_REAR].arm_next, &spring_torque_x_arm);
     arm_normal = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis);
     arm_side = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->side_axis);
-    RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->forward_axis); // not used, in the ROM too
+    RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->forward_axis); // UNUSED: thrown away
     arm_sq = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->wheel[WHEEL_REAR].arm_next);
     mass_per_inertia.z = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_normal, 1);
     mass_per_inertia.y = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_side, 1);
@@ -481,14 +494,17 @@ void RR_bikeForcesWheelie(Bike *bike) {
         bike->wheel[WHEEL_REAR].force.z = (normal_by_side * roll_rhs - roll_by_side * normal_rhs) * inv_det;
         bike->wheel[WHEEL_REAR].force.y = (roll_by_normal * normal_rhs - normal_by_normal * roll_rhs) * inv_det;
     } else {
-        // ROM quirk: a torque. RR_bikeForcesStoppie has normal_rhs here.
+        // ORIGINAL BUG: a torque is used as the normal force. Hardly any effect: det is almost never exactly 0. Meant
+        // was normal_rhs, which RR_bikeForcesStoppie has here.
         bike->wheel[WHEEL_REAR].force.z = roll_rhs;
     }
     RR_bikeWheelGrip(bike, &bike->wheel[WHEEL_FRONT], &force, &limit);
     RR_bikeWheelGrip(bike, &bike->wheel[WHEEL_REAR], &force, &limit);
 }
 
-// RR_bikeForcesWheelie without the grip check. Never called.
+// RR_bikeForcesWheelie without the grip check: the engine's force is known, two equations (no roll, the wheel doesn't
+// move into the ground) give the rear wheel's normal and sideways forces.
+// UNUSED: nothing calls it
 void RR_bikeForcesWheelie2(Bike *bike) {
     Body *body = &bike->body;
     Vec3f arm_x_normal, arm_x_side, torque_x_arm, spring_torque, spring_torque_x_arm, mass_per_inertia;
@@ -509,7 +525,7 @@ void RR_bikeForcesWheelie2(Bike *bike) {
     RR_vec3Cross(&spring_torque, &bike->wheel[WHEEL_REAR].arm_next, &spring_torque_x_arm);
     arm_normal = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->normal_axis);
     arm_side = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->side_axis);
-    RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->forward_axis); // not used, in the ROM too
+    RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->forward_axis); // UNUSED: thrown away
     arm_sq = RR_vec3Dot(&bike->wheel[WHEEL_REAR].arm_next, &bike->wheel[WHEEL_REAR].arm_next);
     mass_per_inertia.z = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_normal, 1);
     mass_per_inertia.y = body->params.mass / RR_bodyInertiaAbout(body, &arm_x_side, 1);
@@ -531,12 +547,16 @@ void RR_bikeForcesWheelie2(Bike *bike) {
         bike->wheel[WHEEL_REAR].force.z = (normal_by_side * roll_rhs - roll_by_side * normal_rhs) * inv_det;
         bike->wheel[WHEEL_REAR].force.y = (roll_by_normal * normal_rhs - normal_by_normal * roll_rhs) * inv_det;
     } else {
+        // ORIGINAL BUG: a torque is used as the normal force, as in RR_bikeForcesWheelie. No effect: never called.
+        // Meant was normal_rhs.
         bike->wheel[WHEEL_REAR].force.z = roll_rhs;
     }
 }
 
-// Contact forces with only the front wheel on the ground. Solves for its normal (force.z), sideways (force.y) and
-// forward (force.x) forces, then limits the forward force to what the brake gives.
+// Contact forces with only the front wheel on the ground, gripping.
+// Three equations give its normal (force.z), sideways (force.y) and forward (force.x) forces: the bike must not roll,
+// and the wheel's contact point must move neither into the ground nor forward, the turning of the body included. The
+// forward force is then limited to what the brake gives, in both directions.
 void RR_bikeForcesStoppie(Bike *bike) {
     Body *body = &bike->body;
     Vec3f arm_x_normal, arm_x_side, arm_x_forward, torque_x_arm, spring_torque, spring_torque_x_arm, mass_per_inertia;
@@ -615,12 +635,16 @@ void RR_bikeForcesStoppie(Bike *bike) {
     bike->wheel[WHEEL_FRONT].torque = bike->wheel[WHEEL_FRONT].force.x * bike->wheel[WHEEL_FRONT].radius;
 }
 
-// No ground, no contact forces.
+// Contact forces in the air: there are none, so it does nothing. RR_bikeForces has a case for every state.
+// UNUSED: bike (never read).
 void RR_bikeForcesAir(Bike *bike) {
 }
 
-// Contact forces with both wheels sliding. Friction works against the slip in proportion to the normal force, so only
-// the two normal forces have to be solved for.
+// Contact forces with both wheels sliding.
+// Works out which way each tire slips over the ground: the wheel's velocity less that of the turning tire. Friction
+// works against the slip in proportion to the normal force, so only the two normal forces are unknown, and two
+// equations (normal and pitch) give them. Then the friction is added to force.x and force.y. On a wheel whose surface
+// has just changed it may catch for this step (spike_prob), more likely the more it moves sideways.
 void RR_bikeForcesSliding(Bike *bike) {
     Body *body = &bike->body;
     Vec3f front_arm_x_normal, rear_arm_x_normal, front_arm_x_slip, rear_arm_x_slip, front_slip, rear_slip,
@@ -682,6 +706,8 @@ void RR_bikeForcesSliding(Bike *bike) {
         inv_det = 1.0f / det;
         bike->wheel[WHEEL_FRONT].force.z = (pitch_by_rear_normal * normal_rhs - friction_force) * inv_det;
         bike->wheel[WHEEL_REAR].force.z = (friction_force - pitch_by_front_normal * normal_rhs) * inv_det;
+        // ORIGINAL BUG (likely): the sign is lost, a pull (< -MAX_WHEEL_FORCE) becomes the strongest push. The bike
+        // could be thrown up instead of held, but forces this large are rare. Probably meant to keep the sign.
         if (MAX_WHEEL_FORCE < fabsf(bike->wheel[WHEEL_FRONT].force.z)) {
             bike->wheel[WHEEL_FRONT].force.z = MAX_WHEEL_FORCE;
         }
@@ -730,8 +756,10 @@ void RR_bikeForcesSliding(Bike *bike) {
     }
 }
 
-// Contact forces with the rear wheel sliding and the front one gripping: solves for both normal forces and the front
-// wheel's sideways force. The rear wheel's friction works against its slip.
+// Contact forces with the rear wheel sliding and the front one gripping.
+// The brake's force on the front wheel is known, and the rear wheel's friction works against its slip in proportion to
+// its normal force. Three equations (normal, pitch and roll) give both normal forces and the front wheel's sideways
+// force. Then the rear wheel's friction is added to its force.x and force.y; it may catch on the ground for this step.
 void RR_bikeForcesRearSlide(Bike *bike) {
     Body *body = &bike->body;
     Vec3f front_arm_x_normal, front_arm_x_side, front_arm_x_forward, rear_arm_x_normal, rear_arm_x_slip, rear_slip,
@@ -807,6 +835,9 @@ void RR_bikeForcesRearSlide(Bike *bike) {
         // Friction against the slip. front_spring is the spike_prob from here on, as in the ROM.
         friction_force = g_surface_props[bike->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE] *
             bike->wheel[WHEEL_REAR].slide_friction * bike->wheel[WHEEL_REAR].force.z;
+        // ORIGINAL BUG (likely): no test whether the surface has just changed, which RR_bikeForcesSliding and
+        // RR_bikeGroundContacts have. The sliding wheel can catch in any step, on an even road too. Probably meant to
+        // have the test.
         front_spring = fabsf(RR_vec3Dot(&bike->wheel[WHEEL_REAR].vel_next, &bike->side_axis));
         if (0.0f < front_spring) {
             front_spring /= bike->wheel[WHEEL_REAR].speed_next;
@@ -827,7 +858,12 @@ void RR_bikeForcesRearSlide(Bike *bike) {
     }
 }
 
-// The same with the front wheel sliding and the rear one gripping.
+// Contact forces with the front wheel sliding and the rear one gripping: RR_bikeForcesRearSlide with the wheels
+// swapped.
+// The engine's force on the rear wheel is known, and the front wheel's friction works against its slip. Three
+// equations (normal, pitch and roll) give both normal forces and the rear wheel's sideways force. Then the front
+// wheel's friction is added; it may catch on the ground for this step. While wheelie_timer runs, the ground doesn't
+// pull the front wheel down.
 void RR_bikeForcesFrontSlide(Bike *bike) {
     Body *body = &bike->body;
     Vec3f rear_arm_x_normal, rear_arm_x_side, rear_arm_x_forward, front_arm_x_normal, front_arm_x_slip, front_slip,
@@ -906,6 +942,9 @@ void RR_bikeForcesFrontSlide(Bike *bike) {
         // Friction against the slip. rear_spring is the spike_prob from here on, as in the ROM.
         friction_force = g_surface_props[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
             bike->wheel[WHEEL_FRONT].slide_friction * bike->wheel[WHEEL_FRONT].force.z;
+        // ORIGINAL BUG (likely): no test whether the surface has just changed, which RR_bikeForcesSliding and
+        // RR_bikeGroundContacts have. The sliding wheel can catch in any step, on an even road too. Probably meant to
+        // have the test.
         rear_spring = fabsf(RR_vec3Dot(&bike->wheel[WHEEL_FRONT].vel_next, &bike->side_axis));
         if (0.0f < rear_spring) {
             rear_spring /= bike->wheel[WHEEL_FRONT].speed_next;
@@ -926,7 +965,9 @@ void RR_bikeForcesFrontSlide(Bike *bike) {
     }
 }
 
-// Contact forces with only the front wheel on the ground, sliding: its normal force, and friction against the slip.
+// Contact forces with only the front wheel on the ground, sliding.
+// One equation gives its normal force: the wheel must not move into the ground, the turning of the body included.
+// Friction in proportion to it works against the direction in which the wheel moves.
 void RR_bikeForcesStoppieSlide(Bike *bike) {
     Body *body = &bike->body;
     Vec3f arm_x_normal, torque_x_arm, spin_vel, slip, mass_per_inertia, spring_torque, spring_torque_x_arm;
@@ -972,7 +1013,10 @@ void RR_bikeForcesStoppieSlide(Bike *bike) {
     bike->wheel[WHEEL_FRONT].torque = bike->wheel[WHEEL_FRONT].force.x * bike->wheel[WHEEL_FRONT].radius;
 }
 
-// The same for the rear wheel.
+// Contact forces with only the rear wheel on the ground, sliding: RR_bikeForcesStoppieSlide for the other wheel.
+// One equation gives its normal force: the wheel must not move into the ground, the turning of the body included.
+// Friction in proportion to it works against the direction in which the wheel moves; how fast the wheel turns doesn't
+// matter.
 void RR_bikeForcesWheelieSlide(Bike *bike) {
     Body *body = &bike->body;
     Vec3f arm_x_normal, torque_x_arm, spin_vel, slip, mass_per_inertia, spring_torque, spring_torque_x_arm;
@@ -1015,12 +1059,16 @@ void RR_bikeForcesWheelieSlide(Bike *bike) {
     friction_force = -friction_force;
     bike->wheel[WHEEL_REAR].force.x += friction_force * RR_vec3Dot(&slip, &bike->forward_axis);
     bike->wheel[WHEEL_REAR].force.y += friction_force * RR_vec3Dot(&slip, &bike->side_axis);
-    // ROM quirk: the front wheel's radius.
+    // ORIGINAL BUG: the front wheel's radius for the rear wheel's torque. No effect: RR_bikeWheelSpinUpdate sets the
+    // torque anew before it reads it. Meant was the rear wheel's radius.
     bike->wheel[WHEEL_REAR].torque = bike->wheel[WHEEL_REAR].force.x * bike->wheel[WHEEL_FRONT].radius;
 }
 
-// A bike that stands still: starts it at speed 1 when the engine is stronger than the brake and the ground, otherwise
-// it stays and all forces are dropped.
+// Contact forces of a bike that stands still (BIKE_STATE_STOPPED): does it start to move, or does it stay?
+// Two equations (normal and pitch) give the load on each wheel, and from that the most its tire holds. The engine's
+// and the brake's force are limited to it. If the engine's is the stronger one, both wheels roll, and the bike and its
+// wheels get a speed of 1 at once, with the difference as force along the bike. Otherwise it stays, and all forces and
+// torques are dropped.
 void RR_bikeForcesStopped(Bike *bike) {
     Body *body = &bike->body;
     Vec3f front_arm_x_normal, rear_arm_x_normal, pitch_push;
@@ -1046,8 +1094,14 @@ void RR_bikeForcesStopped(Bike *bike) {
     if (g_surface_props[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_GRIP] *
         bike->wheel[WHEEL_FRONT].grip_friction * bike->wheel[WHEEL_FRONT].force.z < brake_force ||
         bike->wheel[WHEEL_FRONT].jammed) {
+        // ORIGINAL BUG (likely): the ground's sliding friction with the tire's gripping one. A held front wheel that
+        // slides brakes up to half too hard. Probably meant was slide_friction, which goes with FRICTION_SLIDE
+        // everywhere else.
         brake_force = g_surface_props[bike->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE] *
             bike->wheel[WHEEL_FRONT].grip_friction * bike->wheel[WHEEL_FRONT].force.z;
+        // ORIGINAL BUG: thrown away, here and for the rear wheel below: both ways out of this function set new_state
+        // again. A bike that stands never goes straight into a burnout from here. Probably the last part was meant to
+        // leave a sliding wheel alone.
         bike->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_SLIDING;
     }
     drive_force = RR_bikeDriveForce(bike);
@@ -1089,9 +1143,12 @@ void RR_bikeForcesStopped(Bike *bike) {
     }
 }
 
-// Contact forces with both wheels on the ground, the front one held by the brake and the rear one spinning. Solves for
-// the two normal forces and the front wheel's forward and sideways forces, then adds friction. If brake_timer is 0 the
-// front wheel gets no forward force and rolls.
+// Contact forces for a burnout: both wheels on the ground, the front one held by the brake and the rear one spinning.
+// A sideways force that grows with the lean is added first. The rear wheel's friction works against its slip, in
+// proportion to its load. Four equations (normal, pitch, forward and side) give both normal forces and the forward and
+// sideways forces that hold the front wheel in place while the bike turns about it; see the ORIGINAL BUGs below. Then
+// the friction of both wheels is added. If the brake is off (brake_timer 0), the front wheel gets no forward force and
+// rolls again.
 void RR_bikeForcesBurnout(Bike *bike) {
     Body *body = &bike->body;
     Vec3f torque_x_front_arm, front_arm_x_normal, front_arm_x_forward, rear_arm_x_normal, rear_friction_torque,
@@ -1160,6 +1217,9 @@ void RR_bikeForcesBurnout(Bike *bike) {
         // Squared, for the force that turns the bike about its front wheel.
         yaw_rate *= yaw_rate;
         forward_by_rear_normal = RR_vec3Dot(&rear_friction, &bike->forward_axis);
+        // ORIGINAL BUG (likely): the last two terms are torques (of the springs, about forward_axis) in a sum of
+        // forces. A leaning bike in a burnout gets a wrong forward force. Probably meant was what they do at the front
+        // wheel, as with spring_torque_x_arm in RR_bikeForcesStoppie.
         forward_rhs = -RR_vec3Dot(&body->force, &bike->forward_axis) +
             body->params.mass * 0.5f * bike->params.wheelbase * yaw_rate +
             RR_vec3Dot(&rear_spring_torque, &bike->forward_axis) +
@@ -1174,6 +1234,9 @@ void RR_bikeForcesBurnout(Bike *bike) {
         side_by_front_side = mass_per_inertia *
             (RR_vec3Dot(&bike->wheel[WHEEL_FRONT].arm_next, &bike->wheel[WHEEL_FRONT].arm_next) -
              front_arm_side * front_arm_side) + 1.0f;
+        // ORIGINAL BUG (likely): the sign. Terms of this kind (normal_by_side, forward_by_side) are negative in
+        // RR_bikeForcesWheelie and RR_bikeForcesStoppie. The sideways force is wrong when the bike leans; upright,
+        // front_arm_side is 0. Probably meant was -mass_per_inertia.
         side_by_front_forward = mass_per_inertia * front_arm_side * front_arm_forward;
         side_rhs = -RR_vec3Dot(&body->force, &bike->side_axis) -
             mass_per_inertia * RR_vec3Dot(&torque_x_front_arm, &bike->side_axis);
@@ -1185,8 +1248,10 @@ void RR_bikeForcesBurnout(Bike *bike) {
                  pitch_rhs - normal_rhs * pitch_by_rear_normal) * inv_det;
             bike->wheel[WHEEL_REAR].force.z =
                 (pitch_by_front_normal * normal_rhs - pitch_rhs + pitch_by_front_forward * forward_rhs) * inv_det;
-            // ROM quirk: the two pitch_by_front_forward * forward_rhs * side_by_rear_normal terms cancel. Solved by
-            // hand, the positive one is forward_rhs * pitch_by_rear_normal * side_by_front_forward.
+            // ORIGINAL BUG: the two pitch_by_front_forward * forward_rhs * side_by_rear_normal terms cancel. The front
+            // wheel's sideways force is wrong when the bike leans (side_by_front_forward is 0 when it is upright).
+            // Meant was forward_rhs * pitch_by_rear_normal * side_by_front_forward for the first one, as solving the
+            // four equations gives.
             bike->wheel[WHEEL_FRONT].force.y =
                 (pitch_by_front_normal * normal_rhs * forward_by_rear_normal * side_by_front_forward -
                  pitch_by_front_normal * normal_rhs * side_by_rear_normal -
@@ -1210,6 +1275,9 @@ void RR_bikeForcesBurnout(Bike *bike) {
                 bike->wheel[WHEEL_FRONT].force.x = 0.0f;
                 bike->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_ROLLING;
             }
+            // ORIGINAL BUG (likely): the sign is lost, a pull (< -MAX_WHEEL_FORCE) becomes the strongest push. The
+            // bike could be thrown up instead of held, but forces this large are rare. Probably meant to keep the
+            // sign.
             if (MAX_WHEEL_FORCE < fabsf(bike->wheel[WHEEL_FRONT].force.z)) {
                 bike->wheel[WHEEL_FRONT].force.z = MAX_WHEEL_FORCE;
             }
@@ -1227,7 +1295,9 @@ void RR_bikeForcesBurnout(Bike *bike) {
 }
 
 // The force along the ground's normal that moves a mass back to the ground's height: up when it is in the ground
-// (depth > 0), down when it is above it.
+// (depth > 0), down when it is above it. Bikes, riders and props use it.
+// In proportion to the depth (limited to -0.6 .. GROUND_DEPTH_MAX) divided by normal->z, which turns the height into
+// more on a slope, and to the mass, gravity and the frame rate.
 f32 RR_groundSpringForce(f32 depth, Vec3f *normal, f32 mass) {
     f32 stiffness = g_physics.gravity * 0.06667f;
 
@@ -1240,8 +1310,12 @@ f32 RR_groundSpringForce(f32 depth, Vec3f *normal, f32 mass) {
     return -(stiffness * mass * g_frame_rate) * (-depth / normal->z);
 }
 
-// All forces on a bike for this step: gravity, drag, the springs that hold a wheelie or end a stoppie, and the wheels'
-// contact forces for its state. Also updates how fast the wheels turn.
+// All forces on a bike for this step, called once per physics step before the controls and RR_bikeUpdate.
+// Adds gravity (in the air it changes to the weaker air_gravity within a second) and, on the ground, drag against
+// speed and turning. Critically damped springs lift the front to wheelie_angle while wheelie_timer runs, bring it down
+// again afterwards, and end a stoppie. Then the function for Bike.state works out the wheels' contact forces, and
+// RR_bikeWheelUpdateGrip what the tires hold of them. They go to the body's force and torque; when riding, the roll
+// torque is kept as it was, so that the wheels don't tip the bike over. Last, how fast the wheels turn (omega).
 void RR_bikeForces(Bike *bike) {
     Body *body = &bike->body;
     Vec3f dir;

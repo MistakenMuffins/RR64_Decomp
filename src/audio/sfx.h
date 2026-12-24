@@ -29,7 +29,7 @@ typedef struct EngineSfx {
     s32 idle;
     s32 accel;
     s32 coast;
-    s32 coast_2;            // always the same as coast, never read
+    s32 coast_2;            // UNUSED: always the same as coast (never read)
     s32 scrape;             // the body scraping along the ground
     s32 slide;              // a fallen bike sliding on the road
     s32 slide_offroad;      // the same off the road

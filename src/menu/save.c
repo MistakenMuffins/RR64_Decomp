@@ -18,11 +18,11 @@ static char s_str_pak_insert[] = "Please insert Controller Pak";
 static char s_str_pak_a_retry[] = "A-Button to Retry";
 static char s_str_pak_b_continue[] = "B-Button to continue";
 static char s_str_pak_new_found[] = "New Controller Pak Found";
-static char s_str_pak_a_refresh[] = "A-Button to Refresh";           // not used
-static char s_str_pak_erase_error[] = "Error Erasing Game Note";     // not used
+static char s_str_pak_a_refresh[] = "A-Button to Refresh";           // UNUSED: never shown
+static char s_str_pak_erase_error[] = "Error Erasing Game Note";     // UNUSED: never shown
 static char s_str_pak_is_corrupted[] = "Controller Pak is Corrupted";
 static char s_str_pak_a_repair[] = "A-Button to Repair";
-static char s_str_pak_a_continue[] = "A-Button to continue";         // not used
+static char s_str_pak_a_continue[] = "A-Button to continue";         // UNUSED: never shown
 
 #define SAVE_FILE_SIZE 0x100        // PlayerInfo filled up to a whole page
 #define PAK_MAX_FILES 16
@@ -48,13 +48,13 @@ static u8 s_pak_buffer[SAVE_FILE_SIZE];
 static s32 s_pak_errs[PAK_MAX_FILES];   // per place for a file (a note): PAK_OK, or an error when it is empty
 static s32 s_pak_file_count;        // files on the pak
 static s32 s_pak_free;              // free bytes; after RR_pakScan: pages left over by the slots
-static s32 s_pak_our_files;
+static s32 s_pak_our_files;         // UNUSED: only written; how many files on the pak are ours
 static PfsState s_pak_states[PAK_MAX_FILES];
 static u16 s_pak_scanned;           // 1 once the pak's files have been read
 static s32 s_pak_missing_timer;     // frames left to show "No Controller Pak Found" after a retry
 static PlayerInfo s_save_slots[SAVE_SLOT_COUNT];
 
-// The sum of the words. The checksum in the data has to be 0 for this.
+// Returns the checksum of a saved game: the sum of its words. The checksum in the data has to be 0 for this.
 s32 RR_saveChecksum(PlayerInfo *data) {
     s32 *word = (s32 *)data;
     s32 sum = 0;
@@ -65,12 +65,15 @@ s32 RR_saveChecksum(PlayerInfo *data) {
     return sum;
 }
 
-// Looks at the pak again (which sets g_pak_error itself), but keeps err as the error.
+// Notes an error: looks at the pak again (which sets g_pak_error[0] itself and resets the scan and the menu), then
+// puts err in g_pak_error[0].
 void RR_pakSetError(s32 err) {
     RR_pakDetect();
     g_pak_error[0] = err;
 }
 
+// Forgets what is known of the pak's files and puts the pak menu back to its start; the next RR_pakScan or pak menu
+// reads the pak again. The save slots and the error stay as they are.
 void RR_pakStateReset(void) {
     s_pak_scanned = 0;
     s_pak_menu_cursor = 0;
@@ -171,6 +174,8 @@ void RR_pakMenuRender(void) {
                 if (g_pak_error[0] != PAK_OK) {
                     RR_textDraw("Repair Failed", 50.0f, 170.0f, color, FONT_LARGE, 1.0f);
                 } else {
+                    // ORIGINAL BUG: with the error gone the next frame doesn't get here, so this shows for one frame
+                    // only. The 90 frames of s_pak_repair_timer were meant, as for "Repair Failed".
                     RR_textDraw("Repair Successful", 50.0f, 170.0f, color, FONT_LARGE, 1.0f);
                 }
             }
@@ -246,6 +251,8 @@ void RR_pakMenuRender(void) {
                 if (file_count >= s_pak_menu_top && file_count - s_pak_menu_top < PAK_LINES_SHOWN) {
                     sprintf(buf, "%ld", i + 1);
                     RR_textDraw(buf, 46.0f, PAK_LINE_Y(file_count), color, FONT_LARGE, 0.6f);
+                    // ORIGINAL BUG: buf[16] isn't set to 0, and the 16 characters never hold one (0 becomes
+                    // a space). What was in buf before can show behind the name. buf[16] = '\0' was meant.
                     RR_pakNameToAscii(s_pak_states[i].game_name, (u8 *)buf, 16);
                     RR_textDraw(buf, 60.0f, PAK_LINE_Y(file_count), color, FONT_LARGE, 0.6f);
                     RR_pakNameToAscii(s_pak_states[i].ext_name, (u8 *)buf, 1);
@@ -318,7 +325,8 @@ void RR_pakMenuRender(void) {
     }
 }
 
-// Forgets the last scan, the menu state and the pak error. Nothing calls it.
+// Forgets the last scan, the menu's cursor and the pak error.
+// UNUSED: nothing calls it.
 void RR_pakStateClear(void) {
     s_pak_scanned = 0;
     s_pak_menu_cursor = 0;
@@ -327,6 +335,8 @@ void RR_pakStateClear(void) {
     g_pak_error[0] = PAK_OK;
 }
 
+// Tells what a save slot holds, for the lists of saved games. Returns its SAVE_SLOT_ state from the last RR_pakScan;
+// only for SAVE_SLOT_USED are name, level and money set.
 s32 RR_saveSlotInfo(s32 slot, char *name, s32 *level, s32 *money) {
     if (s_save_state[slot] == SAVE_SLOT_USED) {
         sprintf(name, s_save_slots[slot].name);
@@ -336,6 +346,12 @@ s32 RR_saveSlotInfo(s32 slot, char *name, s32 *level, s32 *money) {
     return s_save_state[slot];
 }
 
+// Reads the Controller Pak: our saved games go into s_save_slots, and s_save_state says for each slot whether it is
+// used, free or has no room. Looks for a pak first if none is known, and does nothing if there is an error already
+// or the pak has been read since the last change. A saved game of another version or with a wrong checksum is
+// deleted from the pak. A slot without a file is free as long as the pak has a note and a page for it, counted from
+// slot A on. Returns PAK_OK or a PAK_ERROR_; most errors while reading are only left in g_pak_error[0], with PAK_OK
+// returned. See ORIGINAL BUG below.
 s32 RR_pakScan(void) {
     u8 letter[0x20];
     s32 free_notes = 0;
@@ -392,8 +408,10 @@ s32 RR_pakScan(void) {
                     if (err != PAK_OK) {
                         RR_pakSetError(err);
                     } else {
-                        // ROM quirk: this checks what the slot held before, not the file just read (it is copied
-                        // in below): a damaged file is only noticed, and deleted, by the next scan.
+                        // ORIGINAL BUG: this checks what the slot held before, not the file just read (it is copied
+                        // in below). A damaged file can be loaded, and only the next scan notices and deletes it. Even
+                        // a good game saved over it is deleted by the scan after that, for the damaged one's sake.
+                        // The copy was meant to come first.
                         s32 checksum = s_save_slots[slot].checksum;
                         s32 right_checksum;
 
@@ -440,6 +458,10 @@ s32 RR_pakScan(void) {
     return PAK_OK;
 }
 
+// Saves a game (data) into a slot of the Controller Pak. Looks at the pak again and scans it, deletes the slot's
+// old file, puts the version and the checksum into data, and writes it as one page under the name "ROAD RASH 64"
+// with the slot's letter as extension. The next RR_pakScan reads the pak anew.
+// Returns 1 when saved, -1 if the slot has no room, or a PAK_ERROR_ (also in g_pak_error[0]).
 s32 RR_saveWrite(s32 slot, PlayerInfo *data) {
     u8 game_name[0x20];         // this and ext in the pak's own characters
     u8 ext[8];
@@ -469,6 +491,8 @@ s32 RR_saveWrite(s32 slot, PlayerInfo *data) {
             s_pak_scanned = 1;
             s_pak_our_files = 0;
             RR_pakNameFromAscii((u8 *)"ROAD RASH 64", game_name, 0xD);
+            // ORIGINAL BUG: only the first of the four characters of the extension is set; the others are whatever
+            // was on the stack and are written to the pak. No effect here, as only the first is ever looked at.
             ext[0] = slot + 0x1A;           // 'A' + slot, in the pak's own characters
             // The slot's old file goes first.
             for (i = 0; i < s_pak_max_files; i++) {
@@ -503,6 +527,8 @@ fail:
     return err;
 }
 
+// Loads the saved game of a slot into data, from memory: the pak itself is only read if RR_pakScan still has to.
+// Returns 1, -1 if the slot has no room, or a PAK_ERROR_. It doesn't check that the slot is in use.
 s32 RR_saveRead(s32 slot, PlayerInfo *data) {
     s32 err;
     s32 ret;
@@ -523,6 +549,8 @@ s32 RR_saveRead(s32 slot, PlayerInfo *data) {
     return 1;
 }
 
+// Repairs a corrupted pak (the player said yes in the menu). If that works the pak counts as present, without an
+// error, and is read again by the next scan; if not, the pak is looked at again, which sets the error anew.
 void RR_pakReinit(void) {
     s32 err = RR_pakRepairId(0);
 

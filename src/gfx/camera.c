@@ -186,7 +186,7 @@ static CameraMode s_camera_modes[10] = {
 static f32 s_sky_y_per_pitch = 200.0f;
 static f32 s_sky_y = 20.0f;
 static f32 s_sky_z = 2799.0f;
-static s32 s_unused_800A52A4 = 0;
+static s32 s_unused_800A52A4 = 0;       // UNUSED: never read
 
 // Keeping the eye above the ground, by view.
 f32 g_camera_raise[MAX_PLAYERS] = {0.0f, 0.0f, 0.0f, 0.0f};             // raised to clear it
@@ -197,7 +197,7 @@ static f32 s_camera_let_out_step = 0.01f;
 
 // By racer: from the point looked at, scaled.
 static Vec3f s_bike_scene_pos[MAX_RACERS];
-static s32 s_unused_800D6928[6];
+static s32 s_unused_800D6928[6];        // UNUSED: never read
 static Vec3f s_rider_scene_pos[MAX_RACERS];
 
 static Vec3f s_camera_dir;              // at - eye
@@ -206,18 +206,24 @@ static Vec3f s_camera_up_leaning;       // up, leaning a little with the bike
 static Vec3f s_camera_up;
 static Vec3f s_camera_eye;
 
-// Puts back what the C buttons changed in this racer's view.
+// Puts back what the C buttons changed in a racer's view, when Z is pressed in the pause menu's camera page: no zoom,
+// and the normal pitch of the eye above the bike. See ORIGINAL BUG below.
 void RR_cameraResetZoom(s32 racer) {
     s32 view = g_racers[racer].view;
     f32 *zoom = &s_camera_zooms[view];
     f32 *pitch = &g_camera_pitches[view];
 
     *zoom = 1.0f;
+    // ORIGINAL BUG: s_camera_pitch_changes is not put back. The eye goes back to its height, but the direction looked
+    // in stays tilted until C up or down is pressed again, in later races too. s_camera_pitch_changes[view] = 0 is
+    // missing.
     *pitch = s_camera_pitches_normal[view];
 }
 
-// In the pause menu, for each player: C up and down tilt his camera, C left and right move it away and closer.
-// Not while player 1 holds R.
+// Lets the players set their cameras in the pause menu. For each: C up and down tilt his camera by 0.04 radians a time
+// (0.04 to 0.64), C left and right move it away and closer by a tenth (half to one and a half times the distance). A
+// tilt is noted twice, as the pitch and as its difference from the normal one, and marks the camera so that it moves
+// although the game is paused. Not while player 1 holds R.
 void RR_cameraButtons(void) {
     s32 i;
 
@@ -260,7 +266,9 @@ void RR_cameraButtons(void) {
     }
 }
 
-// Camera set-ups (g_state_camera_setups). This one: one view.
+// Camera set-up for one view, for most states of a race. All set-ups are in g_state_camera_setups and run when a state
+// starts: they set the split of the screen, the field of view, the near and far distances and how far behind the bike
+// the eye is and how far ahead it looks.
 void RR_cameraSetupSingle(void) {
     RR_vec3Zero(&g_camera_turn);
     g_split_screen = SPLIT_SCREEN_1_VIEW;
@@ -273,7 +281,8 @@ void RR_cameraSetupSingle(void) {
     g_camera_back[0] = 6.2f;
 }
 
-// A view for each player; with several they are closer to the bikes.
+// Camera set-up for the races of several players: a view for each, two or four on the screen, with the cameras closer
+// to the bikes as the views are small. With one player the same as RR_cameraSetupSingle.
 void RR_cameraSetupPlayers(void) {
     RR_vec3Zero(&g_camera_turn);
     s_camera_fov = 40.0f;
@@ -306,7 +315,7 @@ void RR_cameraSetupPlayers(void) {
     }
 }
 
-// One view, close up: the menus.
+// Camera set-up for the menus and for loading: one view, close up (4.4 m behind and ahead).
 void RR_cameraSetupClose(void) {
     RR_vec3Zero(&g_camera_turn);
     g_split_screen = SPLIT_SCREEN_1_VIEW;
@@ -319,8 +328,11 @@ void RR_cameraSetupClose(void) {
     g_camera_back[0] = 4.4f;
 }
 
-// Camera modes (s_camera_modes). In most of them the eye is behind the bike in the direction looked in. This one looks
-// towards the nearest other racer.
+// Camera modes (s_camera_modes): each works out two directions as angles, the one looked in and the one from the bike
+// to the eye; RR_cameraUpdateDirs turns the camera towards them. The eye is always on the opposite side of the bike. In
+// most modes both pitches follow the slope of the ground a little (g_camera_pitch_per_slope) and what the C buttons
+// set.
+// This one looks from the bike towards the nearest other racer.
 void RR_cameraModeNearest(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_angles) {
     f32 dx = bike->racer->info->nearest->rider->body.pos.x - bike->wheel[WHEEL_REAR].pos.x;
     f32 dy = bike->racer->info->nearest->rider->body.pos.y - bike->wheel[WHEEL_REAR].pos.y;
@@ -331,7 +343,8 @@ void RR_cameraModeNearest(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_a
     eye_angles->z = RR_angleWrap(look_angles->z + PI);
 }
 
-// Looks towards the middle of the racers.
+// Camera mode: looks from the bike towards the middle of the racers (g_pack_center). Pitches as in
+// RR_cameraModeNearest.
 void RR_cameraModePoint(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_angles) {
     f32 dx = g_pack_center.x - bike->wheel[WHEEL_REAR].pos.x;
     f32 dy = g_pack_center.y - bike->wheel[WHEEL_REAR].pos.y;
@@ -342,7 +355,9 @@ void RR_cameraModePoint(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_ang
     eye_angles->z = RR_angleWrap(look_angles->z + PI);
 }
 
-// Goes round the bike, now closer and now farther away.
+// Camera mode after the finish: goes round the bike at 0.3 radians a second, now closer and now farther away. The
+// distances behind and ahead swing by half with a cosine and a sine of the state's time, plus 4 m. Pitches as in
+// RR_cameraModeNearest.
 void RR_cameraModeOrbit(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_angles) {
     {
         f32 *now = g_camera_ahead;
@@ -366,7 +381,9 @@ void RR_cameraModeOrbit(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_ang
     eye_angles->z = RR_angleWrap(look_angles->z + PI);
 }
 
-// The same, a little slower and always level.
+// Camera mode, one of those for a fall: goes round the bike at 0.25 radians a second, a little slower than
+// RR_cameraModeOrbit, and always looks level. The distances swing in the same way, a little less but from farther away.
+// UNUSED: bike (never read).
 void RR_cameraModeOrbitSlow(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_angles) {
     {
         f32 *now = g_camera_ahead;
@@ -390,7 +407,9 @@ void RR_cameraModeOrbitSlow(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye
     eye_angles->z = RR_angleWrap(look_angles->z + PI);
 }
 
-// The same, about twice as fast.
+// Camera mode for a racer who is out of the race: RR_cameraModeOrbitSlow at 0.55 radians a second. RR_cameraUpdate puts
+// it round the first racer who is still racing or has finished.
+// UNUSED: bike (never read).
 void RR_cameraModeOrbitFast(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_angles) {
     {
         f32 *now = g_camera_ahead;
@@ -414,7 +433,8 @@ void RR_cameraModeOrbitFast(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye
     eye_angles->z = RR_angleWrap(look_angles->z + PI);
 }
 
-// The normal one: looks where the bike is going, or where it points when it is slow.
+// Camera mode, the normal one: looks where the bike is going, or below 5 m/s where it points, turned a little with its
+// lean (g_camera_yaw_per_lean). Pitches as in RR_cameraModeNearest.
 void RR_cameraModeFollow(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_angles) {
     eye_angles->y = -RR_angleWrap(bike->terrain_pitch * g_camera_pitch_per_slope + g_camera_pitches[view]);
     look_angles->y = RR_angleWrap(bike->terrain_pitch * g_camera_pitch_per_slope + s_camera_pitch_changes[view]);
@@ -427,7 +447,7 @@ void RR_cameraModeFollow(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_an
     eye_angles->z = RR_angleWrap(look_angles->z + PI);
 }
 
-// From the bike to the rider who fell off.
+// Camera mode for a fall: looks from the bike to the rider who fell off. Pitches as in RR_cameraModeNearest.
 void RR_cameraModeBikeToRider(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_angles) {
     look_angles->z = RR_angleWrap(RR_atan2Fast(bike->rider->body.pos.y - bike->wheel[WHEEL_REAR].pos.y,
                                                bike->rider->body.pos.x - bike->wheel[WHEEL_REAR].pos.x));
@@ -436,7 +456,8 @@ void RR_cameraModeBikeToRider(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *e
     eye_angles->y = -RR_angleWrap(bike->terrain_pitch * g_camera_pitch_per_slope + g_camera_pitches[view]);
 }
 
-// From the rider who fell off to his bike.
+// Camera mode for a fall: looks from the rider who fell off to his bike. RR_cameraUpdate then looks at the rider
+// instead of the bike. Pitches as in RR_cameraModeNearest.
 void RR_cameraModeRiderToBike(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_angles) {
     look_angles->z = RR_angleWrap(RR_atan2Fast(bike->wheel[WHEEL_REAR].pos.y - bike->rider->body.pos.y,
                                                bike->wheel[WHEEL_REAR].pos.x - bike->rider->body.pos.x));
@@ -445,7 +466,8 @@ void RR_cameraModeRiderToBike(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *e
     eye_angles->y = -RR_angleWrap(bike->terrain_pitch * g_camera_pitch_per_slope + g_camera_pitches[view]);
 }
 
-// Looks towards the nearest racer when he is close, else ahead.
+// Camera mode for the attract mode: looks towards the nearest racer while he is less than 60 m ahead or behind, else
+// ahead as RR_cameraModeFollow. Follows only a quarter as fast as the others, so that it swings over gently.
 void RR_cameraModeAuto(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_angles) {
     g_camera_follow_rates[view] = 0.025f;
     if (fabsf(bike->racer->info->nearest_gap) < 60.0f) {
@@ -455,8 +477,10 @@ void RR_cameraModeAuto(s32 view, Bike *bike, Vec3f *look_angles, Vec3f *eye_angl
     }
 }
 
-// Turns the directions of a view's camera a little towards those of its mode. Not in the pause menu, unless it is being
-// tilted there.
+// Turns the directions of a view's camera a little towards those of its mode, first thing in a frame. Takes the
+// distances of view 0 for all views, asks the mode for its angles, turns them into rotations and goes a part of the way
+// (g_camera_follow_rates, a tenth) from the old ones with a slerp; g_camera_eye_dirs and g_camera_look_dirs are the
+// results. Not in the pause menu, unless the camera is being tilted there.
 void RR_cameraUpdateDirs(s32 view) {
     Vec3f eye_angles;
     Vec3f look_angles;
@@ -496,7 +520,8 @@ void RR_cameraUpdateDirs(s32 view) {
     }
 }
 
-// Returns which of the sky strips is in a direction (heading in radians); *frac: how far into it, 0 to SKY_STRIP_WIDTH.
+// Returns which of the 16 sky strips is in a direction (heading in radians); *frac is how far into it that is, 0 to
+// SKY_STRIP_WIDTH.
 s32 RR_skyStep(f32 heading, s32 *frac) {
     s32 strip;
 
@@ -517,7 +542,9 @@ s32 RR_skyStep(f32 heading, s32 *frac) {
     RR_spriteDraw(g_ui_sprites, (i) + UI_SPRITE_SKY_FIRST, ((px) - frac) * sx, py, pz, 0, 0, sx * 2.0f,       \
                   h, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, SPRITE_FLAG_FARTHEST | SPRITE_FLAG_DEPTH, arg)
 
-// Draws the sky of a view: five strips side by side. Not without the expansion pak.
+// Draws the sky of a view behind everything: five strips of the panorama side by side, as sprites, from the one left of
+// the direction looked in on. They move sideways with the heading and up and down with the sine of the camera's pitch.
+// With several views they are half as high. Not without the expansion pak. See ORIGINAL BUG twice below.
 void RR_skyDraw(s32 view) {
     Vec3f dir;
     s32 frac;
@@ -538,6 +565,9 @@ void RR_skyDraw(s32 view) {
         sx = g_screen_width / 320.0f;
         sy = g_screen_height / 240.0f;
         RR_vec3Sub(&s_camera_eye, &g_camera_at, &dir);
+        // ORIGINAL BUG (likely): the length of the whole direction, not of its part along the ground, so the pitch
+        // comes out too small when the camera looks steeply up or down and the sky moves a little too little. The
+        // distance in x and y was probably meant.
         len = RR_vec3Normalize(&dir);
         yaw = RR_angleWrap(RR_atan2Fast(g_camera_at.y - s_camera_eye.y, g_camera_at.x - s_camera_eye.x));
         pitch = RR_angleWrap(RR_atan2Fast(s_camera_eye.z - g_camera_at.z, len));
@@ -562,6 +592,9 @@ void RR_skyDraw(s32 view) {
                 DRAW_SKY(right1, 200.0f, y * sy, s_sky_z * 0.666f, sy, SCREEN_PART_TOP);
                 DRAW_SKY(right2, 280.0f, y * sy, s_sky_z * 0.666f, sy, SCREEN_PART_TOP);
             } else {
+                // ORIGINAL BUG: with four views, 1 to 3 all come here. The top right one gets no sky of its own but the
+                // right half of view 0's, and the bottom half gets three skies over each other, as wide as the screen.
+                // Each view's quarter of the screen (SCREEN_PART_TOP_LEFT and so on) was needed.
                 DRAW_SKY(strip, 120.0f, (y + 120.0f) * sy, s_sky_z * 0.666f, sy, SCREEN_PART_BOTTOM);
                 DRAW_SKY(left, 40.0f, (y + 120.0f) * sy, s_sky_z * 0.666f, sy, SCREEN_PART_BOTTOM);
                 DRAW_SKY(right3, 360.0f, (y + 120.0f) * sy, s_sky_z * 0.666f, sy, SCREEN_PART_BOTTOM);
@@ -584,8 +617,13 @@ void RR_skyDraw(s32 view) {
         g_camera_back_scales[view] = s_camera_back_scale_min;   \
     }
 
-// Works out where the camera of a view is, sets the view up for it and draws the sky; also places the bikes and riders
-// relative to it.
+// Works out where the camera of a view is, sets the view up for it and draws the sky; also gives the bikes and riders
+// their distances and places relative to it. Called for each view, after RR_cameraUpdateDirs.
+// In order: the bike to show; the far distance, 5 m less each frame that took over 35 ms, else 5 m more; field of view
+// and aspect ratio; the eye behind the bike along the eye's direction; keeping the eye above the ground, by raising it
+// smoothly or pulling it in; the point looked at, ahead of the bike; the up vector, which leans a tenth as much as the
+// bike; the bikes and riders. RR_worldSetOrigin then makes all of it count from the middle of the camera's track cell.
+// See ORIGINAL BUG twice below.
 void RR_cameraUpdate(s32 view) {
     Vec4f turn_rot;
     Obj probe;
@@ -653,6 +691,8 @@ void RR_cameraUpdate(s32 view) {
     RR_quatRotate(&turn_rot, &g_camera_look_dirs[view], &look_dir);
     RR_vec3Sub(&look_dir, &eye_dir, &s_camera_dir);
     RR_vec3Cross(&s_world_up, &s_camera_dir, &axis);
+    // ORIGINAL BUG: axis should be a unit vector and isn't, so the result would not be a pure rotation. No effect:
+    // g_camera_turn is always 0, as only RR_cameraSwingUnused changes it. RR_vec3Normalize(&axis) is missing.
     RR_quatFromAxisAngle(&axis, g_camera_turn.y, &turn_rot);
     RR_quatRotate(&turn_rot, &eye_dir, &eye_dir);
     RR_quatRotate(&turn_rot, &look_dir, &look_dir);
@@ -720,6 +760,9 @@ void RR_cameraUpdate(s32 view) {
             if (s_camera_eye.z + 8.0f < ground) {
                 g_camera_back_scales[view] -= s_camera_let_out_step;
                 PLACE_EYE();
+                // ORIGINAL BUG (likely): the same is added again below, where all cases meet. The eye is twice as far
+                // up as it should be for a frame, whenever there is no room to let it out again. This line was probably
+                // not meant to be here.
                 s_camera_eye.z += g_camera_raise[view];
             } else if (s_camera_eye.z < ground) {
                 g_camera_raise[view] = (ground + 0.25f - s_camera_eye.z) * 0.25f + g_camera_raise[view] * 0.75;
@@ -790,7 +833,9 @@ void RR_cameraUpdate(s32 view) {
     RR_skyDraw(view);
 }
 
-// Puts the camera of the current view at eye, looking at at; nothing calls it.
+// Puts the camera of the current view at eye, looking at at: notes the three vectors, makes them count from the middle
+// of the camera's track cell and passes them to the view.
+// UNUSED: nothing calls it.
 void RR_cameraSet(Vec3f *eye, Vec3f *at, Vec3f *up) {
     RR_vec3Copy(eye, &s_camera_eye);
     RR_vec3Copy(at, &g_camera_at);
@@ -800,7 +845,8 @@ void RR_cameraSet(Vec3f *eye, Vec3f *at, Vec3f *up) {
     RR_viewCameraSet(&s_camera_eye, &g_camera_at, &s_camera_up, g_view_current);
 }
 
-// Where a bike's shadow is: on the ground under the rear wheel.
+// Where a bike's shadow is: pos is on the ground under the rear wheel, from the scene's origin; rot is the bike's
+// heading with the slope and bank of the ground.
 void RR_bikeScenePlace(Bike *bike, Vec4f *rot, Vec3f *pos) {
     Vec3f euler;
 
@@ -813,7 +859,11 @@ void RR_bikeScenePlace(Bike *bike, Vec4f *rot, Vec3f *pos) {
     RR_eulerToQuat(&euler, rot);
 }
 
-// Where a rider's shadow is: on the ground under him. rot is not set.
+// Where a rider's shadow is: pos is under him, from the scene's origin, at the height of the ground under the bike's
+// rear wheel, or under himself when he has fallen off (the track's units are 4 to a metre).
+// ORIGINAL BUG (likely): rot is never set, unlike in RR_bikeScenePlace. The rider's shadow always lies the way its
+// model does, however he is turned and on slopes too. A rotation like the bike's was probably meant.
+// UNUSED: rot (never read or set).
 void RR_riderScenePlace(Rider *rider, Vec4f *rot, Vec3f *pos) {
     Bike *bike = rider->bike;
 
@@ -826,7 +876,9 @@ void RR_riderScenePlace(Rider *rider, Vec4f *rot, Vec3f *pos) {
     }
 }
 
-// Places the bikes shown and their shadows in the scene; hides those that are too far away.
+// Places the bikes shown and their shadows in the scene. RR_cameraUpdate has worked out the places; this copies them
+// and the rotations to the models. A shadow goes on the ground, a little above it. Bikes of racers who are not in the
+// race, and those too far away in the scale of their model, are hidden.
 void RR_bikesToScene(void) {
     Inst *inst;
     Bike *bike;
@@ -863,7 +915,8 @@ void RR_bikesToScene(void) {
     }
 }
 
-// The same for the riders, with the weapons in their hands.
+// Places the riders shown and their shadows in the scene, as RR_bikesToScene does the bikes; a weapon goes to the same
+// place as its rider, and weapon_posed says so.
 void RR_ridersToScene(void) {
     Inst *inst;
     Rider *rider;
@@ -886,7 +939,8 @@ void RR_ridersToScene(void) {
                 RR_vec3Copy(&s_rider_scene_pos[id], &inst->model->xform->pos);
                 shadow = g_rider_shadows[id];
                 RR_riderScenePlace(rider, &shadow->xform->rot, &shadow->xform->pos);
-                RR_vec4Copy(&shadow->xform->rot, &shadow->xform->rot);  // to itself, as in the ROM
+                // ORIGINAL BUG (likely): copies the rotation to itself. No effect. See RR_riderScenePlace.
+                RR_vec4Copy(&shadow->xform->rot, &shadow->xform->rot);
                 RR_vec3Sub(&shadow->xform->pos, &g_camera_at, &shadow->xform->pos);
                 RR_vec3Scale(&shadow->xform->pos, &shadow->xform->pos, g_view_far_scales[VIEW_BASIS_NEAR]);
                 shadow->xform->pos.z += 10.0f;
@@ -906,7 +960,9 @@ void RR_ridersToScene(void) {
     }
 }
 
-// The same for the props that can be hit: the better model up to a distance, then the simple one, then none.
+// Places the pedestrians and other props that can still be hit: the better model in the near scale up to 30 m from the
+// point looked at, the simple one in the far scale up to 750 m. All others are hidden. Sets lod_dist to fixed values
+// that only say which of the three it is.
 void RR_propsToScene(void) {
     Inst *inst;
     Prop *prop;
@@ -944,7 +1000,8 @@ void RR_propsToScene(void) {
     }
 }
 
-// The same for the vehicles that are driving.
+// Places the vehicles that are driving: copies the rotation and puts the model at its place from the point looked at,
+// times 10 (the far scale). Hides those that are too far away for the matrices (about 1600 m) or not driving.
 void RR_trafficToScene(void) {
     Inst *inst;
     Traffic *traffic;
@@ -968,7 +1025,8 @@ void RR_trafficToScene(void) {
     }
 }
 
-// The same for the placed objects, whose owners are Links.
+// Places the objects of the race that stand still, like signs and pickups, whose owners are Links, as RR_trafficToScene
+// does the vehicles. Hides those that are too far away.
 void RR_linksToScene(void) {
     Inst *inst;
     Link *link;
@@ -987,7 +1045,8 @@ void RR_linksToScene(void) {
     }
 }
 
-// Places a node at pos, turned by rot; hides it when it is too far away.
+// Places a model at pos, turned by rot, for scenery without an instance of its own: from the point looked at, in the
+// scale of basis. Hides it when it is too far away.
 void RR_nodeToScene(Node *node, Vec3f *pos, Vec4f *rot, s32 basis) {
     RR_vec4Copy(rot, &node->xform->rot);
     RR_vec3Sub(pos, &g_camera_at, &node->xform->pos);
@@ -1000,7 +1059,9 @@ void RR_nodeToScene(Node *node, Vec3f *pos, Vec4f *rot, s32 basis) {
     }
 }
 
-// The same, turned towards the eye.
+// Places a model at pos, turned towards the camera, for flat scenery like trees. As RR_nodeToScene, but its rotation
+// comes from the direction to the eye, seen from above.
+// UNUSED: rot (never read).
 void RR_nodeToSceneFacing(Node *node, Vec3f *pos, Vec4f *rot, s32 basis) {
     RR_vec3Sub(pos, &g_scene_origin, &node->xform->pos);
     RR_quatFromDir2(s_camera_eye.x - node->xform->pos.x, s_camera_eye.y - node->xform->pos.y, &node->xform->rot);
@@ -1013,7 +1074,8 @@ void RR_nodeToSceneFacing(Node *node, Vec3f *pos, Vec4f *rot, s32 basis) {
     }
 }
 
-// Track position to scene position; returns 0 when it is too far away to draw.
+// Track position to scene position, for sprites: out is pos from the point looked at, in the far scale (times 10).
+// Returns 0 when it is too far away to draw.
 s32 RR_posToScene(Vec3f *pos, Vec3f *out) {
     RR_vec3Sub(pos, &g_camera_at, out);
     RR_vec3Sub(out, &g_scene_origin, out);
@@ -1021,7 +1083,8 @@ s32 RR_posToScene(Vec3f *pos, Vec3f *out) {
     return RR_vec3LengthSq(out) < SCENE_MAX_DIST_SQ;
 }
 
-// Places everything for the current view, once its camera is set.
+// Places everything for the current view, once its camera is set: builds the view's bases, then the bikes, riders,
+// props, vehicles and placed objects.
 void RR_instancesToScene(void) {
     RR_viewBasisFromCamera(g_view_current);
     RR_bikesToScene();
@@ -1031,7 +1094,7 @@ void RR_instancesToScene(void) {
     RR_linksToScene();
 }
 
-// Back to the normal camera in every view.
+// Goes back to the normal camera in the view of every racer who has one, and ends the attract mode's cameras.
 void RR_cameraResetModes(void) {
     s32 i;
 

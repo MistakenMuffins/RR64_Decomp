@@ -3,7 +3,7 @@
 //
 // Contents, each part under a heading like this one: ---- title
 //   bikes, words and colours        tables: bike qualities, names, default skins; the menus' colours
-//   input                           RR_menuInputUpdate: buttons and stick to g_menu_input, repeating while held
+//   input                           RR_menuInputUpdate: buttons and stick to g_menu_input; only a pushed stick repeats
 //   title and backdrops             RR_introRender, RR_levelWelcomeRender, the backdrops
 //   code reward and credits         RR_codeRewardRender
 //   main menu and options           RR_mainMenuRender
@@ -76,7 +76,7 @@ typedef struct {
 } BoxCmd;
 
 #define WELCOME_COPIES 24           // of the words that circle around the middle
-#define MENU_REPEAT_TIME 0.3f       // seconds between two menu events of a held button
+#define MENU_REPEAT_TIME 0.3f       // seconds from one menu event of a player to the next
 #define STICK_REPEAT_TIME 0.05f
 #define MUSIC_VOLUME_MAX 10
 #define BRIGHTNESS_MIN 1
@@ -284,10 +284,10 @@ static f32 s_hint_plus_color[4] = {0.6f, 0.0f, 0.0f, 1.0f};
 static f32 s_hint_b_color[4] = {0.1f, 0.8f, 0.1f, 1.0f};
 static f32 s_hint_a_color[4] = {0.3f, 0.3f, 1.0f, 1.0f};
 static f32 s_bike_stat_color[4] = {0.8f, 0.7f, 0.2f, 1.0f};
-static f32 s_unused_dark_grey[4] = {0.6f, 0.6f, 0.6f, 1.0f};
+static f32 s_unused_dark_grey[4] = {0.6f, 0.6f, 0.6f, 1.0f};   // UNUSED: nothing uses it
 f32 g_panel_color[4] = {0.0f, 0.0f, 0.0f, 0.3f};
 static f32 s_name_cursor_color[4] = {0.0f, 0.0f, 0.0f, 0.4f};
-static f32 s_unused_grey[4] = {0.7f, 0.7f, 0.7f, 1.0f};
+static f32 s_unused_grey[4] = {0.7f, 0.7f, 0.7f, 1.0f};        // UNUSED: nothing uses it
 static f32 s_pulse_color_f[4] = {1.0f, 1.0f, 1.0f, 1.0f};
 u8 g_money_color[4] = {0, 255, 0, 255};
 static u8 s_alert_color[4] = {255, 38, 38, 255};
@@ -306,7 +306,7 @@ static f32 s_menu_slide_min_step = 0.005f;
 static f32 s_menu_slide_max_step = 10.0f;
 static u16 s_preview_track_map = 1;         // the preview is the track's map, else an arena's picture
 
-static s32 s_unused_8009E228[4] = {0, 0, 0, 0};
+static s32 s_unused_8009E228[4] = {0, 0, 0, 0};     // UNUSED: nothing uses it
 s32 g_menu_input[4] = {0, 0, 0, 0};
 static f32 s_stick_repeat_time[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 static f32 s_menu_repeat_time[4] = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -319,7 +319,7 @@ void RR_menuSlideStart(void);
 
 // ---------------------------------------------------------------- input
 
-// r, g, b, a.
+// Copies a colour of four bytes (r, g, b, a) from src to dst.
 void RR_colorCopy(u8 *dst, u8 *src) {
     dst[0] = src[0];
     dst[1] = src[1];
@@ -327,8 +327,9 @@ void RR_colorCopy(u8 *dst, u8 *src) {
     dst[3] = src[3];
 }
 
-// Blends color_1 and color_2 (f32 rgba) by a cosine of the clock, into s_pulse_color_f and
-// g_pulse_color (u8 rgba).
+// Works out this frame's pulsing colour for the line under a menu's cursor: a blend of color_1 and color_2 (r, g, b, a
+// from 0 to 1) by a cosine of g_clock, 10 radians a second. It goes into s_pulse_color_f, and as bytes into
+// g_pulse_color, which the menu lines point to.
 void RR_colorPulse(f32 *color_1, f32 *color_2) {
     f32 weight_1 = __cosf(g_clock * 10.0f) * 0.5f + 0.5f;
     f32 weight_2 = 1.0f - weight_1;
@@ -343,8 +344,9 @@ void RR_colorPulse(f32 *color_1, f32 *color_2) {
     g_pulse_color[3] = s_pulse_color_f[3] * 255.0f;
 }
 
-// Sets the d-pad bits for a pushed stick, at most every STICK_REPEAT_TIME. The + 10000 here and below: the clock was
-// set back.
+// Lets the stick work as the d-pad in the menus: sets the d-pad bits in g_menu_buttons for a stick pushed by more than
+// 60 sideways or 40 up or down, at most every STICK_REPEAT_TIME for each player. The + 10000 here and below is for a
+// clock that was set back: the time stored is then far ahead.
 void RR_menuStickToDpad(void) {
     s32 i;
 
@@ -370,8 +372,10 @@ void RR_menuStickToDpad(void) {
     }
 }
 
-// Turns the buttons into menu events, at most one per MENU_REPEAT_TIME; C-left and C-right count as left and right.
-// None in a state's first 20 frames.
+// Turns each player's buttons into one menu event a frame, g_menu_input (MENU_INPUT_ bits, 0 if none).
+// Only new presses count, so a held button gives one event and a pushed stick one every MENU_REPEAT_TIME. A press
+// that comes sooner after the last event is lost. If several are down the first in the list below wins; C-left and
+// C-right count as left and right. No events in a state's first 20 frames.
 void RR_menuInputUpdate(void) {
     s32 i;
     f32 now;
@@ -431,7 +435,8 @@ void RR_menuInputUpdate(void) {
     }
 }
 
-// RR_menuInputUpdate for Start only.
+// The same as RR_menuInputUpdate, but for Start only: used during a race, to see who pauses it.
+// The stick and the other buttons give nothing. No events in a state's first 20 frames.
 void RR_menuInputStartOnly(void) {
     s32 i;
     f32 now;
@@ -478,14 +483,17 @@ static char *s_legal_text[] = {
 
 static char *s_pak_none_text = "NO CONTROLLER PAK DETECTED";
 static char *s_pak_cannot_save_text = "GAME CANNOT BE SAVED";
-static char *s_unused_pak_invalid_text = "Controller PAK File Invalid";
+static char *s_unused_pak_invalid_text = "Controller PAK File Invalid";     // UNUSED: never shown
 static char *s_pak_corrupted_text = "Corrupted Controller Pak Found";
 static char *s_pak_new_text = "New Controller PAK Inserted";
 
 s32 g_title_frames = 0;
 static s32 s_options_page = OPTIONS_PAGE_MAIN;
 
-// GAME_STATE_TITLE: three logos, the legal text, the Expansion Pak note, then the title page.
+// GAME_STATE_TITLE: draws the page of the boot intro that g_frame_count has reached: the Nintendo, THQ and PCP&L logos
+// (from frame 20, 200 and 300 on), the legal text (400), the Expansion Pak note (500), then the title page (600).
+// After 300 frames of the title page the next state follows. Holding Start in the first 20 frames opens the
+// Controller Pak menu instead (g_intro_skip).
 void RR_introRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -530,7 +538,7 @@ void RR_introRender(void) {
     }
 }
 
-// The menu background and logo.
+// Draws the Big Game's menu background and its heading, scaled to the screen; for states without a screen of their own.
 void RR_menuBackdropDraw(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -541,8 +549,9 @@ void RR_menuBackdropDraw(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, SPRITE_FLAG_LOAD_PRIORITY, SCREEN_PART_ALL);
 }
 
-// GAME_STATE_LEVEL_WELCOME, "Welcome to Level n": 24 coloured copies of the text circle around it and fade with
-// distance; A or Start goes on to the race selection.
+// GAME_STATE_LEVEL_WELCOME, "Welcome to Level n": 24 coloured copies of the text circle around it and fade with their
+// distance, at speeds drawn by lot in the first frames. Below it the cheat code that unlocks the level. A or Start goes
+// on to the race selection.
 void RR_levelWelcomeRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -590,7 +599,8 @@ void RR_levelWelcomeRender(void) {
     }
 }
 
-// The menu background without the logo. Nothing calls it.
+// Draws the Big Game's menu background without a heading.
+// UNUSED: nothing calls it.
 void RR_menuBackgroundDraw(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -599,7 +609,7 @@ void RR_menuBackgroundDraw(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, SPRITE_FLAG_LOAD_PRIORITY, SCREEN_PART_ALL);
 }
 
-// State screen backdrop with the "Thrash" heading.
+// Draws the background with the "Thrash" heading while a single race or the demo loads.
 void RR_raceLoadBackdropDraw(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -610,7 +620,7 @@ void RR_raceLoadBackdropDraw(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, SPRITE_FLAG_LOAD_PRIORITY, SCREEN_PART_ALL);
 }
 
-// State screen backdrop of the races with several players.
+// Draws the background while a race of several players loads; it has no heading.
 void RR_multiLoadBackdropDraw(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -619,7 +629,7 @@ void RR_multiLoadBackdropDraw(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, SPRITE_FLAG_LOAD_PRIORITY, SCREEN_PART_ALL);
 }
 
-// The same as RR_menuBackdropDraw.
+// Draws the background while a race of the Big Game loads: the same pictures as RR_menuBackdropDraw.
 void RR_levelRaceBackdropDraw(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -630,7 +640,7 @@ void RR_levelRaceBackdropDraw(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, SPRITE_FLAG_LOAD_PRIORITY, SCREEN_PART_ALL);
 }
 
-// State screen backdrop with the rap sheet heading.
+// Draws the background of the statistics after a race, with the rap sheet heading.
 void RR_statsBackdropDraw(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -641,7 +651,7 @@ void RR_statsBackdropDraw(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, SPRITE_FLAG_LOAD_PRIORITY, SCREEN_PART_ALL);
 }
 
-// Menu background with the winner heading.
+// Draws the Big Game's background with the winner heading, for GAME_STATE_QUALIFIED; race_end.c draws the text.
 void RR_qualifiedBackdropDraw(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -652,7 +662,7 @@ void RR_qualifiedBackdropDraw(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, SPRITE_FLAG_LOAD_PRIORITY, SCREEN_PART_ALL);
 }
 
-// Menu background with the loser heading.
+// Draws the Big Game's background with the loser heading, for GAME_STATE_NOT_QUALIFIED; race_end.c draws the text.
 void RR_raceEndBackdropDraw(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -812,8 +822,10 @@ static CreditLine s_credits[] = {
 static s32 s_reward_page = REWARD_PAGE_WORDS;
 static f32 s_credits_y = 240.0f;
 
-// GAME_STATE_CODE_REWARD, the reward for finishing the Big Game: "Congratulations!" circling over the turning
-// trophy, then a cheat code to try (which one depends on g_player_info.first_gang), then the scrolling credits.
+// GAME_STATE_CODE_REWARD, the reward for finishing the Big Game, by s_reward_page: "Congratulations!" circling over
+// the turning trophy, then a cheat code to try, then the scrolling credits, and back to the title. The code goes by
+// g_player_info.first_gang: Thrashers insanity, Rumblers scooters, no gang the cop mode; its level is unlocked here
+// already.
 void RR_codeRewardRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -1041,8 +1053,8 @@ static s32 s_multi_peds = SETUP_AMOUNT_FEW;
 s32 g_game_mode = GAME_MODE_THRASH;
 u16 g_skin_picked[4] = {0, 0, 0, 0};
 
-static s32 s_unused_8009EAF0[3] = {0, 0, 0};
-static f32 s_unused_8009EAFC[10] = {                    // places on the screen, by their values
+static s32 s_unused_8009EAF0[3] = {0, 0, 0};            // UNUSED: nothing uses it
+static f32 s_unused_8009EAFC[10] = {                    // UNUSED: nothing uses it; by their values places on the screen
     90.0f, 97.0f, 98.0f, 77.0f, 50.0f, 150.0f, 85.0f, 235.0f, 95.0f, 205.0f,
 };
 static f32 s_preview_rider_z = 20.0f;                   // added to the rider's height
@@ -1059,7 +1071,9 @@ static s32 s_arena_sprites[] = {
 };
 
 // GAME_STATE_MAIN_MENU, by s_options_page: the main menu, the options (resolution, music volume), the credits and the
-// list of controls.
+// list of controls. The main menu is one picture; the line under the cursor is drawn over it, pulsing. A or Start opens
+// a line, B goes back a page. The option lines come from s_options_lines, where a place above 0 is fixed and one
+// below 0 counts on from the line before. Cheat codes can be entered on every page.
 void RR_mainMenuRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -1356,11 +1370,13 @@ void RR_mainMenuRender(void) {
 
 // ---------------------------------------------------------------- 3D previews
 
-// The track preview: with s_preview_track_map == 0 the arena's picture (sprite s_preview_sprite) with a shadow
-// on two sides; otherwise the 3D track map on the menu background, turning towards
-// g_track_map_angle_goal. Loads the model first if g_object_insts is still empty.
+// Draws the preview of the track. With s_preview_track_map at 0: the arena's picture (sprite s_preview_sprite) with
+// a shadow on two sides. Otherwise the 3D track map, which turns by a twentieth of the way to
+// g_track_map_angle_goal each frame. The model is loaded first if g_object_insts is still empty, and the
+// map is built again when s_track_map_stale is set.
 void RR_trackPreviewDraw(void) {
-    // The other way round than in the other functions; the same at 320 x 240.
+    // ORIGINAL BUG: these two are upside down (the other functions have width / 320). No effect, because the menus
+    // always run at 320 x 240.
     f32 sx = 320.0f / g_screen_width;
     f32 sy = 240.0f / g_screen_height;
     f32 w;
@@ -1448,8 +1464,9 @@ void RR_trackPreviewDraw(void) {
     RR_trackMapDraw(&pos[0], &map->model->xform->rot);
 }
 
-// The four models of the g_object_insts list, loaded first if it is still empty: the first in the
-// middle, the other three on a circle around it, all turning with g_state_time.
+// Draws the 3D scene behind "Congratulations!": the trophy in the middle and three piles of money on a circle around
+// it, a third of a circle apart, all turning with g_state_time. The four models are the g_object_insts list, which
+// is filled here first if it is empty; nothing is drawn if that fails.
 void RR_rewardSceneDraw(void) {
     Inst *trophy;
     Inst *money_1;
@@ -1538,9 +1555,10 @@ void RR_rewardSceneDraw(void) {
     }
 }
 
-// Split-screen line-up of count bikes, each with its rider (-1: one bike in the upper of two views).
-// The bikes come from g_bike_insts and the riders from g_rider_insts; each pair turns with
-// g_frame_count, the rider kept in place by the bike's seat.
+// Draws count bikes, each with its rider and in a view of its own (-1: one bike in the upper of two views).
+// The bikes come from g_bike_insts and the riders from g_rider_insts, in the same order. Each pair turns with
+// g_frame_count; the rider is put on the bike's seat by g_bike_param_table, a sport rider a bit lower.
+// UNUSED: unused (never read), dist (only in a test without effect).
 void RR_bikeLineupDraw(s32 count, Vec3f *unused, f32 dist) {
     Vec3f offsets[4];
     Vec3f rot;
@@ -1580,7 +1598,7 @@ void RR_bikeLineupDraw(s32 count, Vec3f *unused, f32 dist) {
         offsets[0].x = 0.0f;
         offsets[0].y = 50.0f;
         offsets[0].z = -100.0f;
-        // Dead: dist isn't read again, and the test leaves no code. Inferred from the ROM keeping
+        // Without effect: dist isn't read again, and the test leaves no code. Inferred from the ROM keeping
         // dist in $f20 and loading 1.333f late; the exact condition and body are guesses.
         if (dist == 0.0f) {
             dist = 100.0f;
@@ -1714,7 +1732,8 @@ static u32 s_pak_repair = PAK_REPAIR_NONE;
 static s32 s_pak_error_shown = -1;          // the pak error on screen
 static s32 s_pak_error_delay = 0;           // frames until its message shows
 
-// Name, then Acceleration / Handling / Durability bars of bike g_shop_bike.bike at (x, y).
+// Draws the name of the bike in g_shop_bike with three bars for its acceleration, handling and durability, at (x, y)
+// on a 320x240 screen. A bar is 0.7 long for each percent in s_bike_stats, over a black shadow.
 void RR_bikeStatsDraw(f32 x, f32 y) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -1723,6 +1742,7 @@ void RR_bikeStatsDraw(f32 x, f32 y) {
     RR_textDraw(s_bike_names[g_shop_bike.bike], x - 5.0f, y - 24.0f, g_highlight_color, FONT_LARGE, 0.9f);
 
     RR_textDraw("Acceleration", x, y, g_menu_text_color, FONT_SMALL_2, 1.0f);
+    // ORIGINAL BUG: the bars' width is scaled by sx here and again below. No effect, because sx is 1 in the menus.
     bar_w = s_bike_stats[g_shop_bike.bike][0] * 0.7f * sx;
     RR_boxQueue(x * sx, (y + 16.0f) * sy, bar_w * sx, 6.0f * sy, s_bike_stat_color);
     RR_boxQueue((x + 2.0f) * sx, (y + 18.0f) * sy, bar_w * sx, 6.0f * sy, g_legal_bg_color);
@@ -1738,8 +1758,12 @@ void RR_bikeStatsDraw(f32 x, f32 y) {
     RR_boxQueue((x + 2.0f) * sx, (y + 70.0f) * sy, bar_w * sx, 6.0f * sy, g_legal_bg_color);
 }
 
-// GAME_STATE_RACE_SETUP: the race's setup (level, race, opponents, cops, traffic, pedestrians) beside a
-// preview of the bike, then the bike and skin to race with; " RACE" starts it.
+// GAME_STATE_RACE_SETUP, the setup of a single race, by s_setup_page.
+// SETUP_PAGE_OPTIONS: level, race and the options (skill, opponents, cops, traffic, pedestrians) beside the track's
+// map. A change sets s_setup_changed; the settings are then put in range, turned into numbers for the race
+// (g_noncop_count, g_peds_per_km...; fewer with little memory) and into g_race_setup.
+// SETUP_PAGE_BIKE: the bike and the rider's skin, with the 3D preview; " RACE" goes on to loading.
+// Also unlocks the levels of the cheats that are on, and takes cheat codes. See ORIGINAL BUG below.
 void RR_raceSetupRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -1768,6 +1792,9 @@ void RR_raceSetupRender(void) {
             g_levels_unlocked[i] = 1;
         }
         g_cheats[CHEAT_COP_MODE] = 1;
+    // ORIGINAL BUG (likely): only the first cheat of this chain counts, and none can be switched off. With Cop Mode on
+    // the codes for Insanity and scooters unlock nothing, with Insanity on the one for scooters. Separate ifs were
+    // probably meant.
     } else if (g_cheats[CHEAT_COP_MODE]) {
         RR_levelUnlock(LEVEL_COP_MODE, 0);
         RR_levelUnlock(LEVEL_5, 1);
@@ -2306,8 +2333,11 @@ enum {
     GAME_SELECT_LINE_LAST = GAME_SELECT_LINE_SLOTS + SAVE_SLOT_COUNT - 1
 };
 
-// GAME_STATE_GAME_SELECT: "New Game" and "Load Game" with the six save slots, or what is wrong with the
-// Controller Pak (missing, changed, or corrupted: A repairs it).
+// GAME_STATE_GAME_SELECT, the start of the Big Game: "New Game", and "Load Game" with the six save slots, or what is
+// wrong with the Controller Pak (missing, changed, or corrupted: A repairs it).
+// The pak is scanned each frame, which only does something after a change; an error shows once it has lasted 30 frames.
+// A new game resets the player, gives $2000 and goes to the name entry; a saved one goes to the race selection.
+// Levels found in saved games are unlocked for the other modes too. The cursor passes over slots without a game.
 void RR_gameSelectRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -2607,13 +2637,18 @@ static char *s_help_ped_hunt[] = {
 s32 g_multi_page = MULTI_PAGE_GAME;
 static s32 s_multi_player_state[4] = {MULTI_PLAYER_PICKING, MULTI_PLAYER_OUT, MULTI_PLAYER_OUT, MULTI_PLAYER_OUT};
 static s32 s_multi_bike_cursor[4] = {0, 0, 0, 0};       // bike shown, index in the level's list
-static s32 s_unused_8009EF4C[4] = {-1, -1, -1, -1};
+static s32 s_unused_8009EF4C[4] = {-1, -1, -1, -1};     // UNUSED: nothing uses it
 s32 g_multi_players = 2;
-// Which of s_multi_race_lines can be changed, from SETUP_LINE_OPTIONS on (the last one is not used).
+// Which of s_multi_race_lines can be changed, from SETUP_LINE_OPTIONS on. UNUSED: the last entry (there are six lines).
 static s8 s_multi_line_enabled[7] = {1, 1, 1, 1, 1, 1, 1};
 
-// GAME_STATE_MULTI_SETUP, by g_multi_page: the type of game and the number of players, the race's options, and each
-// player's bike and skin.
+// GAME_STATE_MULTI_SETUP, by g_multi_page.
+// MULTI_PAGE_GAME: the type of game and the number of players (no more than controllers, two for the pedestrian
+// hunt), with a help text. The type sets the options and which of them can be changed (s_multi_line_enabled).
+// MULTI_PAGE_RACE: level, race and options, turned into the race's numbers as in RR_raceSetupRender; there are
+// never any cops, and fewer opponents with more players.
+// MULTI_PAGE_BIKES: each player picks a bike and a skin in a part of the screen; the race loads when all are ready.
+// See ORIGINAL BUG below.
 void RR_multiSetupRender(void) {
     s32 dir = -1;
     s32 all_loaded = 1;
@@ -2639,6 +2674,7 @@ void RR_multiSetupRender(void) {
             g_levels_unlocked[i] = 1;
         }
         g_cheats[CHEAT_COP_MODE] = 1;
+    // ORIGINAL BUG (likely): only the first cheat of this chain counts, as in RR_raceSetupRender.
     } else if (g_cheats[CHEAT_COP_MODE]) {
         RR_levelUnlock(LEVEL_COP_MODE, 0);
         RR_levelUnlock(LEVEL_5, 1);
@@ -3466,9 +3502,12 @@ static s32 s_overwrite_slot = 0;
 static f32 s_save_message_until = 0.0f;     // when the message in s_save_message goes away
 static char s_save_message[40] = "";
 
-// GAME_STATE_RACE_SELECT, the menu between races: Race n (left and right pick it), Go Race!, Bike Shop, Save Game and
-// Quit Game, with the level, money, gang and the race's prize; the Controller Pak's six slots; "Overwrite?" and
-// "Quit Game?".
+// GAME_STATE_RACE_SELECT, the Big Game's menu between races, by s_level_menu_page.
+// LEVEL_MENU_PAGE_MAIN: Race n (left and right pick it), Go Race!, Bike Shop, Save Game and Quit Game, with the
+// level, money, gang, the race's prize and the track's map. "Bike Shop" blinks when all races are qualified.
+// LEVEL_MENU_PAGE_SAVE: the Controller Pak's six slots, or what is wrong with it.
+// LEVEL_MENU_PAGE_OVERWRITE and LEVEL_MENU_PAGE_QUIT: "Overwrite?" and "Quit Game?" with Yes and No.
+// See the ORIGINAL BUG marks below.
 void RR_levelMenuRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -3678,6 +3717,9 @@ void RR_levelMenuRender(void) {
                     pak_full = 0;
                     break;
                 }
+                // ORIGINAL BUG: the cursor is used as a slot number, but below it goes only as far as the number of
+                // slots shown. When the pak is full and a slot without room comes before a used one (say only slot
+                // B is used), that game can't be picked to be saved over. The slots shown should have been counted.
                 if (i == g_menu_cursor) {
                     RR_colorCopy(color, g_pulse_color);
                 } else {
@@ -3785,6 +3827,8 @@ void RR_levelMenuRender(void) {
                 switch (slot_state) {
                 case SAVE_SLOT_FREE:
                     RR_saveWrite(g_menu_cursor, &g_player_info);
+                    // ORIGINAL BUG: "Game Saved!" (and "Save Cancelled") is never seen: s_save_message is only
+                    // drawn for a pak error, which writes its own text into it first.
                     sprintf(s_save_message, "Game Saved!");
                     s_save_message_until = g_clock + 2.0f;
                     break;
@@ -3802,6 +3846,9 @@ void RR_levelMenuRender(void) {
             }
         }
         if (g_menu_input[0] & MENU_INPUT_UP) {
+            // ORIGINAL BUG: with no slots shown (a pak error, or a full pak) this makes the cursor -1. Then no
+            // slot is lit until up or down is pressed again, and A looks at s_save_state[-1], which seems to be
+            // 0 (no room), so nothing is saved (inferred from the order of the variables in save.c).
             g_menu_cursor = RR_wrapI(g_menu_cursor - 1, 0, slots_shown - 1);
         } else if (g_menu_input[0] & MENU_INPUT_DOWN) {
             g_menu_cursor = RR_wrapI(g_menu_cursor + 1, 0, slots_shown - 1);
@@ -4015,8 +4062,10 @@ static Vec2f s_name_text_pos = {40.0f, 70.0f};
 static Vec2f s_name_cursor = {5.0f, 5.0f};              // in pixels from the grid's corner
 static Vec2f s_name_cursor_speed = {0.05f, 0.05f};
 
-// GAME_STATE_NAME_ENTRY: the stick moves a cursor over a grid of letters; A puts one in the name (or ends it on
-// "DONE"), B deletes, Start ends it too.
+// GAME_STATE_NAME_ENTRY: the player's name for a new Big Game, up to NAME_LETTERS letters. The stick moves a cursor
+// freely over s_name_grid; A puts the letter under it into the name and moves on (or ends the name on the row of
+// spaces, shown as "DONE"), B deletes, Start ends the name too. '_' stands for an empty place; at the end the
+// ones from g_name_index on become 0. A and B do nothing in the first half second.
 void RR_nameEntryRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -4085,13 +4134,14 @@ void RR_nameEntryRender(void) {
         RR_colorCopy(color, g_menu_text_color);
     }
     RR_textDraw(buf, x, y, color, FONT_LARGE, 0.82f);
-    // The stick moves the cursor, faster the further it is pushed. Up goes by speed.x, which is the same as speed.y.
+    // The stick moves the cursor, faster the further it is pushed (10 is ignored, 70 is the most).
     if (g_stick_x[0] >= 0) {
         s_name_cursor.x += s_name_cursor_speed.x * RR_clampF(g_stick_x[0] - 10.0f, 0.0f, 60.0f);
     } else {
         s_name_cursor.x += s_name_cursor_speed.x * RR_clampF(g_stick_x[0] + 10.0f, -60.0f, 0.0f);
     }
     if (g_stick_y[0] >= 0) {
+        // ORIGINAL BUG: speed.x instead of speed.y. No effect, because both are 0.05.
         s_name_cursor.y -= s_name_cursor_speed.x * RR_clampF(g_stick_y[0] - 10.0f, 0.0f, 60.0f);
     } else {
         s_name_cursor.y -= s_name_cursor_speed.y * RR_clampF(g_stick_y[0] + 10.0f, -60.0f, 0.0f);
@@ -4154,8 +4204,8 @@ void RR_nameEntryRender(void) {
 
 s32 g_cop_picture = COP_PICTURE_NONE;
 
-// GAME_STATE_BUSTED_FINE: one of two cop pictures, the fine for this level and what's left; A or Start goes
-// on, or to the game over when the money ran out.
+// GAME_STATE_BUSTED_FINE: a cop (one of two pictures, by lot, kept in g_cop_picture) tells the fine for this level and
+// what is left; the money was taken before. A or Start goes on, or to the game over when the money is below 0.
 void RR_bustedFineRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -4204,8 +4254,8 @@ void RR_bustedFineRender(void) {
     }
 }
 
-// GAME_STATE_WRECKED_BILL: the mechanic and the repair bill for this level; A or Start goes
-// on, or to the game over when the money ran out.
+// GAME_STATE_WRECKED_BILL: the mechanic tells the repair cost for this level and what is left; the money was taken
+// before. A or Start goes on, or to the game over when the money is below 0.
 void RR_repairBillRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -4240,7 +4290,8 @@ void RR_repairBillRender(void) {
     }
 }
 
-// GAME_STATE_BUSTED_CARD: "Busted" over the menu frame; A or Start goes on.
+// GAME_STATE_BUSTED_CARD, the end of a single race for a busted player: "Busted" on the Thrash background; A or Start
+// goes on to the next state.
 void RR_bustedCardRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -4256,7 +4307,8 @@ void RR_bustedCardRender(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, SPRITE_FLAG_LOAD_PRIORITY, SCREEN_PART_ALL);
 }
 
-// GAME_STATE_WRECKED_CARD: "Wrecked", the same as RR_bustedCardRender.
+// GAME_STATE_WRECKED_CARD, the end of a single race for a wrecked player: "Wrecked" on the Thrash background; A or
+// Start goes on to the next state.
 void RR_wreckedCardRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -4272,7 +4324,7 @@ void RR_wreckedCardRender(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, SPRITE_FLAG_LOAD_PRIORITY, SCREEN_PART_ALL);
 }
 
-// GAME_STATE_GAME_OVER: "Game Over" on the menu backdrop with " BUMMER" below; A or Start goes on.
+// GAME_STATE_GAME_OVER: "Game Over" on the Big Game's background with " BUMMER" below; A or Start goes on.
 void RR_gameOverRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -4290,12 +4342,13 @@ void RR_gameOverRender(void) {
 
 // ---------------------------------------------------------------- Big Game: bike shops
 
-// The bikes the Thrashers offer to sponsor (see RR_bikeShopRender).
+// Returns 1 for the sport bikes, the Thrashers' range (they ask the buyer of one to join, see RR_bikeShopRender).
 s32 RR_bikeIsThrasher(u32 bike) {
     return bike < BIKE_KIND_SPORT_END;
 }
 
-// The Rumblers' range.
+// Returns 1 for the cruisers, the Rumblers' range: BIKE_KIND_CRUISER_FIRST up to before BIKE_KIND_CRUISER_END. One
+// unsigned test does for both ends.
 s32 RR_bikeIsRumbler(u32 bike) {
     return bike - BIKE_KIND_CRUISER_FIRST < BIKE_KIND_CRUISER_END - BIKE_KIND_CRUISER_FIRST;
 }
@@ -4310,9 +4363,12 @@ static Vec3f s_shop_preview_pos = {180.0f, 270.0f, 0.0f};
 static f32 s_shop_preview_dist = 0.7f;
 static s32 s_shop_page = SHOP_PAGE_BIKES;
 
-// GAME_STATE_BIKE_SHOP: turn through the level's bikes and outfits, buy one with A or Start, B leaves.
-// Then the gang of the new bike's range asks the player to join, rejoin or switch, for dues.
-// The two labels it picks for the choice are never shown: it always draws "Join" / "Go Solo".
+// GAME_STATE_BIKE_SHOP, by s_shop_page.
+// SHOP_PAGE_BIKES: the next level's bikes (left and right) and the outfits (up and down); A or Start buys if the money
+// is there, B leaves.
+// SHOP_PAGE_GANG: the gang of the new bike's range asks the player to join, rejoin or switch, for dues of $100, $80 or
+// $120. If all the level's races are qualified the new bike then brings the next level and its weapon.
+// See the ORIGINAL BUG marks below.
 void RR_bikeShopRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -4324,6 +4380,7 @@ void RR_bikeShopRender(void) {
     char line2[40];
     char line3[40];
     char line4[40];
+    // UNUSED: only written; the words for the two choices.
     char yes[16];
     char no[16];
     s32 all_qualified = 1;
@@ -4464,6 +4521,7 @@ void RR_bikeShopRender(void) {
                 sprite = UI_SPRITE_RUMBLER;
                 gang = GANG_RUMBLERS;
                 sprintf(line1, "\"You're either with us,");
+                // ORIGINAL BUG: the closing quotation mark is missing, on the screen too.
                 sprintf(line2, "or you're against us.");
                 sprintf(line3, "Join the Rumblers?");
             }
@@ -4520,7 +4578,7 @@ void RR_bikeShopRender(void) {
             }
             break;
         }
-        // The gang's face, the words, and the two choices ("Join" is grey without the money).
+        // The gang's face, the words, and the two choices. The cursor can't stay on "Join" without the money.
         RR_boxQueue(s_talk_panel_pos.x, s_talk_panel_pos.y, s_talk_panel_size.x, s_talk_panel_size.y, g_panel_color);
         RR_spriteDraw(g_ui_sprites, sprite, s_talk_picture_pos.x * sx, s_talk_picture_pos.y * sy, 0.0f, 0, 0, sx, sy,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, SPRITE_FLAG_LOAD_PRIORITY, SCREEN_PART_ALL);
@@ -4536,6 +4594,8 @@ void RR_bikeShopRender(void) {
                 RR_colorCopy(join_color, g_pulse_color);
                 RR_colorCopy(solo_color, g_menu_text_color);
             } else {
+                // ORIGINAL BUG (likely): "Join" is only grey in this one frame. The cursor goes to "Go Solo", and
+                // from the next frame on the else below gives it the normal colour, as if it could be picked.
                 RR_colorCopy(join_color, s_disabled_color);
                 RR_colorCopy(solo_color, g_menu_text_color);
                 g_menu_cursor = GANG_LINE_SOLO;
@@ -4545,6 +4605,8 @@ void RR_bikeShopRender(void) {
             RR_colorCopy(solo_color, g_pulse_color);
         }
         RR_colorPulse(g_pulse_yellow, g_pulse_grey);
+        // ORIGINAL BUG: the words picked above ("Rejoin", "Switch") are never shown, always "Join" and "Go Solo".
+        // yes and no were meant here.
         RR_textDraw("Join", 100.0f, 154.0f, join_color, FONT_LARGE, 1.0f);
         RR_textDraw("Go Solo", 100.0f, 178.0f, solo_color, FONT_LARGE, 1.0f);
         RR_buttonHintsDraw(NULL, NULL, " CHOOSE");
@@ -4590,8 +4652,10 @@ void RR_bikeShopRender(void) {
     }
 }
 
-// GAME_STATE_GANG_SHOP, the gang bike shop: the same first page as RR_bikeShopRender; then the gang
-// turns the player down ("Win some races and maybe we'll let you join ...!"), and A or Start goes on.
+// GAME_STATE_GANG_SHOP, a new player's first shop, by s_shop_page.
+// SHOP_PAGE_BIKES: like RR_bikeShopRender's, but with the bikes of the player's own level.
+// SHOP_PAGE_GANG: the gang of the bike's range turns the player down ("Win some races and maybe we'll let you join
+// ...!"); A or Start goes on and gives the level's weapon.
 void RR_gangShopRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -4789,12 +4853,14 @@ u16 g_pause_camera_adjust = 0;
 static s32 s_pause_page = PAUSE_PAGE_MAIN;
 u16 g_intro_skip = 0;
 
-static BoxCmd s_box_queue[15];              // RR_boxQueue doesn't check for its end
+static BoxCmd s_box_queue[15];              // RR_boxQueue doesn't check for its end (see ORIGINAL BUG there)
 static BoxCmd *s_box_queue_top = s_box_queue;
 
+// The pause menu, called each paused frame, by s_pause_page: the main one, "Quit Race?" (Big Game only), the options
+// (music volume, resolution, brightness), and adjusting the camera with the C buttons (Z resets it).
+// Only g_pause_player's input counts. The answer goes to RR_pauseUpdate through g_pause_resume and g_pause_quit. The
+// music is muted each frame here, and has to be faded in on every way out (see ORIGINAL BUG below).
 // (s_lines + i)-> instead of s_lines[i]. is on purpose: the compiler makes other code of it.
-// The pause menu, by s_pause_page: the main one, "Quit Race?", the options (music volume, resolution,
-// brightness), and adjusting the camera with the C buttons (Z resets it).
 void RR_pauseMenuRender(void) {
     f32 x;
     f32 y;
@@ -5033,6 +5099,8 @@ void RR_pauseMenuRender(void) {
             g_menu_cursor = 0;
             g_pause_camera_adjust = 0;
         } else if (g_menu_input[g_pause_player] & MENU_INPUT_START) {
+            // ORIGINAL BUG: RR_musicFadeIn() is missing here, unlike on every other way out of the menu. The music
+            // stays silent after this, until the pause menu is left another way or a later screen fades it in.
             g_pause_resume = 1;
             g_pause_camera_adjust = 0;
             s_pause_page = PAUSE_PAGE_MAIN;
@@ -5047,7 +5115,7 @@ void RR_pauseMenuRender(void) {
 
 // ---------------------------------------------------------------- the screen of each state
 
-// Black screen: "No Controller", "Please Power Off and Attach Controller".
+// Draws the screen for a start without a controller: "No Controller" on black, and what to do.
 void RR_noControllerRender(void) {
     f32 rgba[4];
 
@@ -5058,8 +5126,9 @@ void RR_noControllerRender(void) {
     RR_textDraw("Please Power Off and Attach Controller", 60.0f, 120.0f, g_highlight_color, FONT_LARGE, 0.65f);
 }
 
-// Reads the menu input, then draws the screen of the current state (the menu backdrop for
-// states without one). GAME_STATE_TITLE is the boot intro, or "No Controller".
+// Reads the menu input, then draws the screen of the current state; a state without one gets the menu backdrop.
+// GAME_STATE_TITLE is the boot intro, "No Controller" (looking for a pak each frame), or the Controller Pak menu while
+// g_intro_skip is set. These last two hold g_frame_count at 21, so that the intro then starts from its first logo.
 void RR_frontendRender(void) {
     RR_menuInputUpdate();
     switch (g_state) {
@@ -5152,8 +5221,9 @@ void RR_frontendRender(void) {
 
 // ---------------------------------------------------------------- drawing
 
-// The button hints along the bottom of the menu screens: up to three "<glyph> <text>" pairs
-// ("+", "B" and "A" glyphs in their own colours), centred as a group. NULL skips a pair.
+// Draws the button hints along the bottom right of a menu screen: up to three "<button> <text>" pairs ("+", "B" and "A"
+// in their own colours), centred as a group in a space 88 wide. NULL skips a pair. A pair's width is guessed at 5
+// for each character.
 void RR_buttonHintsDraw(char *plus_hint, char *b_hint, char *a_hint) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -5197,7 +5267,9 @@ void RR_buttonHintsDraw(char *plus_hint, char *b_hint, char *a_hint) {
     }
 }
 
-// Queues a filled box; RR_boxQueueFlush draws the queue.
+// Queues a filled box, in pixels, with a colour of r, g, b, a from 0 to 1; RR_boxQueueFlush draws the queue.
+// ORIGINAL BUG: it doesn't check for the end of the queue's 15 entries; more would write over what comes after it. No
+// effect, because no screen queues that many.
 void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba) {
     BoxCmd *box = s_box_queue_top;
 
@@ -5221,8 +5293,9 @@ void RR_boxQueueFlush(void) {
     s_box_queue_top = s_box_queue;
 }
 
-// Draws a filled rectangle: sets the 2D render state and the primitive colour, then an
-// untextured, scissored texture rectangle (clamped to 0 on the left and top).
+// Draws a filled rectangle now, in pixels, colour from 0 to 1: sets the 2D render state and the primitive colour, then
+// an untextured texture rectangle (clamped to 0 on the left and top). It clears the noted texture and combine
+// mode, so that the next drawing sets its own again.
 void RR_rectFill(f32 x, f32 y, f32 w, f32 h, f32 *rgba) {
     g_combine_mode = COMBINE_MODE_NONE;
     g_texture_loaded = NULL;
@@ -5241,7 +5314,8 @@ void RR_rectFill(f32 x, f32 y, f32 w, f32 h, f32 *rgba) {
     gSPScisRect(g_gfx_head++, x * 4.0f, y * 4.0f, (x + w) * 4.0f, (y + h) * 4.0f);
 }
 
-// Moves s_menu_slide towards 0 by a clamped fraction of itself; snaps to 0 below 0.001.
+// Moves s_menu_slide (1: the menu lines are out on the left, 0: in place) a step towards 0, once a frame: a fifth of
+// what is left, but at least 0.005. Below 0.001 it is set to 0.
 void RR_menuSlideUpdate(void) {
     s_menu_slide -= RR_clampF(s_menu_slide * s_menu_slide_rate, s_menu_slide_min_step, s_menu_slide_max_step);
     if (s_menu_slide < 0.001f) {
@@ -5249,14 +5323,14 @@ void RR_menuSlideUpdate(void) {
     }
 }
 
-// The lines come in from the left again.
+// Puts the menu lines out on the left again, for a new page; RR_menuSlideUpdate brings them in.
 void RR_menuSlideStart(void) {
     s_menu_slide = 1.0f;
 }
 
-// Draws a string of button codes as glyph sprites, 18 apart: A B Z L R S (Start), ^ < > v (C buttons),
-// u l d r (D-pad; d shows right and r down, nothing uses them); '&' and '|' draw the words "and" / "or".
-// Stops at any other character.
+// Draws a string of button codes as pictures, 18 apart: A B Z L R S (Start), ^ < > v (C buttons), u l d r (D-pad);
+// '&' and '|' draw the words "and" and "or". Any other character ends it. x and y are the first one's corner.
+// See ORIGINAL BUG below.
 void RR_buttonGlyphsDraw(u8 *str, f32 x, f32 y) {
     s32 i;
     s32 sprite;
@@ -5301,6 +5375,7 @@ void RR_buttonGlyphsDraw(u8 *str, f32 x, f32 y) {
         case 'l':
             sprite = UI_SPRITE_BUTTON_D_LEFT;
             break;
+        // ORIGINAL BUG: 'd' (down) and 'r' (right) are swapped. No effect, because no string has them.
         case 'd':
             sprite = UI_SPRITE_BUTTON_D_RIGHT;
             break;

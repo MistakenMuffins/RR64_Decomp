@@ -10,7 +10,7 @@
 #include "race/race_frame.h"
 
 s32 g_shop_cursor = 0;
-s32 g_shop_bike_shown = 0;
+s32 g_shop_bike_shown = 0;      // UNUSED: only written
 s32 g_shop_bike_counts[LEVEL_COUNT] = {
     4, 4, 4, 4, 4, 1, 2, 1,     // LEVEL_1 to LEVEL_COP_MODE
     4, 4, 4, 4, 4, 1, 2,        // the arenas
@@ -98,13 +98,17 @@ BikeForSale *g_shop_bikes[LEVEL_COUNT] = {
 };
 BikeForSale g_shop_bike;
 
+// Does nothing; the state table needs a function here for GAME_STATE_GANG_SHOP.
 void RR_gangShopPost(void) {
 }
 
+// Does nothing; the state table needs a function here for GAME_STATE_BIKE_SHOP.
 void RR_bikeShopPost(void) {
 }
 
-// GAME_STATE_BIKE_SHOP: the next level's bikes, with the player's own skin.
+// Enters GAME_STATE_BIKE_SHOP: puts the cursor on the first bike of the next level's list and shows it with the
+// player's own skin. On LEVEL_5 "the next level" is the scooter's, but RR_bikeShopRender sets the right bike
+// before it is seen.
 void RR_bikeShopEnter(void) {
     s32 on;         // the 1 in a variable of its own is on purpose: it is what matches
 
@@ -119,7 +123,8 @@ void RR_bikeShopEnter(void) {
     g_racer_bikes[0] = g_picked_bikes[0] = g_shop_bike.bike;
 }
 
-// GAME_STATE_GANG_SHOP: this level's bikes, for a new player.
+// Enters GAME_STATE_GANG_SHOP, a new player's first shop: the cursor on the first bike of the player's own level.
+// The skin is left as it is.
 void RR_gangShopEnter(void) {
     RR_screenReset();
     g_shop_cursor = 0;

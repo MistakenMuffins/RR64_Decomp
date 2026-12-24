@@ -62,6 +62,8 @@ EngineSfx *g_engine_sfx[BIKE_KIND_COUNT] = {
     &s_engine_sounds[2], &s_engine_sounds[3], &s_engine_sounds[2], &s_engine_sounds[3],
     &s_engine_sounds[2], &s_engine_sounds[3], &s_engine_sounds[2], &s_engine_sounds[3],
     &s_engine_sounds[2], &s_engine_sounds[3],
+    // ORIGINAL BUG: s_engine_sounds has only 6 entries. No effect: no rider has bike 22, so its sounds are never
+    // looked up.
     &s_engine_sounds[8],
     &s_engine_sounds[4],     // the scooter
     // DMG 750, Executioner, Hammerhead
@@ -75,6 +77,7 @@ EngineSfx *g_engine_sfx[BIKE_KIND_COUNT] = {
 static s16 s_cruiser_male_light[12] = {143, 144, 145, 146, 202, 147, 148, 149, 150, 151, 152, 153};
 static s16 s_cruiser_male_hard[6] = {129, 130, 131, 132, 133, 135};
 static s16 s_cruiser_male_ko[4] = {111, 112, 113, 114};
+// UNUSED: the four lists called ..._unused (only VoiceSounds.unused points at them, which is never read)
 static s16 s_cruiser_male_unused[6] = {129, 130, 131, 132, 133, 135};
 
 static s16 s_sport_male_light[5] = {284, 285, 286, 287, 281};
@@ -166,20 +169,21 @@ static s16 s_crash_sounds[7] = {83, 84, 85, 86, 87, SOUND_CRASH_1, SOUND_CRASH_1
 
 SfxSlot g_sfx_slots[MAX_RACERS][SFX_SLOTS];
 
-// Each picks a sound from its list at random.
+// The sound of wheels coming down on the ground: one of s_land_sounds at random.
 s32 RR_sfxPickLand(void) {
     s32 i = RR_randI(ARRAY_COUNT(s_land_sounds));
 
     return s_land_sounds[i];
 }
 
+// The sound of a crash: one of s_crash_sounds at random; SOUND_CRASH_1 is in it twice.
 s32 RR_sfxPickCrash(void) {
     s32 i = RR_randI(ARRAY_COUNT(s_crash_sounds));
 
     return s_crash_sounds[i];
 }
 
-// SOUND_NONE if the voice isn't a cop's.
+// What a cop shouts, for a voice (SKIN_...): one of its shouts at random, or SOUND_NONE if the voice isn't a cop's.
 s32 RR_sfxPickCopShout(s32 voice) {
     VoiceSounds *sounds = s_voice_sounds[voice];
 
@@ -189,6 +193,8 @@ s32 RR_sfxPickCopShout(s32 voice) {
     return SOUND_NONE;
 }
 
+// What a cop says when he has caught a player: one at random from the list for kind (COP_PICTURE_...), from both cops'
+// for COP_PICTURE_NONE.
 s32 RR_sfxPickBusted(s32 kind) {
     s32 i;
     s32 sound;
@@ -206,62 +212,72 @@ s32 RR_sfxPickBusted(s32 kind) {
     return sound;
 }
 
+// The sound for a wrecked bike after the race: one of s_wrecked_sounds at random.
 s32 RR_sfxPickWrecked(void) {
     s32 i = RR_randI(ARRAY_COUNT(s_wrecked_sounds));
 
     return s_wrecked_sounds[i];
 }
 
+// The sound of a blow that lands on a rider: one of s_blow_sounds at random.
 s32 RR_sfxPickBlow(void) {
     s32 i = RR_randI(ARRAY_COUNT(s_blow_sounds));
 
     return s_blow_sounds[i];
 }
 
+// A louder smack, for pedestrians and the statistics: one of s_smack_sounds at random.
 s32 RR_sfxPickSmack(void) {
     s32 i = RR_randI(ARRAY_COUNT(s_smack_sounds));
 
     return s_smack_sounds[i];
 }
 
+// The hiss of the mace spray: one of s_spray_sounds at random.
 s32 RR_sfxPickSpray(void) {
     s32 i = RR_randI(ARRAY_COUNT(s_spray_sounds));
 
     return s_spray_sounds[i];
 }
 
+// The crackle of cattle prod and tazer: one of s_zap_sounds at random.
 s32 RR_sfxPickZap(void) {
     s32 i = RR_randI(ARRAY_COUNT(s_zap_sounds));
 
     return s_zap_sounds[i];
 }
 
+// The whoosh of a swing: one of s_swing_sounds at random.
 s32 RR_sfxPickSwing(void) {
     s32 i = RR_randI(ARRAY_COUNT(s_swing_sounds));
 
     return s_swing_sounds[i];
 }
 
+// A rider's cry after a light blow or a crash: one of the light cries of a voice (SKIN_...) at random.
 s32 RR_sfxPickCryLight(s32 voice) {
     VoiceSounds *sounds = s_voice_sounds[voice];
 
     return sounds->light[RR_randI(sounds->num_light)];
 }
 
+// A rider's cry after a hard blow: one of the hard cries of a voice (SKIN_...) at random.
 s32 RR_sfxPickCryHard(s32 voice) {
     VoiceSounds *sounds = s_voice_sounds[voice];
 
     return sounds->hard[RR_randI(sounds->num_hard)];
 }
 
+// A rider's cry when he is knocked out: one of the last cries of a voice (SKIN_...) at random.
 s32 RR_sfxPickCryKo(s32 voice) {
     VoiceSounds *sounds = s_voice_sounds[voice];
 
     return sounds->ko[RR_randI(sounds->num_ko)];
 }
 
-// Volume, pan and priority for a sound made by one or two of them. With a human player in it, it is always at full
-// volume; others go by the distance to player 1.
+// Volume, pan and priority for a sound made by two riders, into *vol, *pan and *priority.
+// With a human player among them: 140.8 and a player's priority. Else by a's distance d to player 1, (1 - d / 130) *
+// 98.56, and the priority of others. The pan is always the middle.
 void RR_riderRiderSoundVolume(Rider *a, Rider *b, f32 *vol, f32 *pan, s32 *priority) {
     if (a->racer->view >= 0 || b->racer->view >= 0) {
         *vol = VOLUME_NEAR;
@@ -274,6 +290,8 @@ void RR_riderRiderSoundVolume(Rider *a, Rider *b, f32 *vol, f32 *pan, s32 *prior
     }
 }
 
+// The same as RR_riderRiderSoundVolume for a rider and a bike: full volume if either has a view, else by the rider's
+// distance to player 1.
 void RR_riderBikeSoundVolume(Rider *a, Bike *b, f32 *vol, f32 *pan, s32 *priority) {
     if (a->racer->view >= 0 || b->racer->view >= 0) {
         *vol = VOLUME_NEAR;
@@ -286,6 +304,8 @@ void RR_riderBikeSoundVolume(Rider *a, Bike *b, f32 *vol, f32 *pan, s32 *priorit
     }
 }
 
+// The same as RR_riderRiderSoundVolume for two bikes: full volume if either racer has a view, else by a's distance to
+// player 1.
 void RR_bikeBikeSoundVolume(Bike *a, Bike *b, f32 *vol, f32 *pan, s32 *priority) {
     if (a->racer->view >= 0 || b->racer->view >= 0) {
         *vol = VOLUME_NEAR;
@@ -298,6 +318,7 @@ void RR_bikeBikeSoundVolume(Bike *a, Bike *b, f32 *vol, f32 *pan, s32 *priority)
     }
 }
 
+// The same as RR_riderRiderSoundVolume for one rider: full volume for a player's, else by his distance to player 1.
 void RR_riderSoundVolume(Rider *rider, f32 *vol, f32 *pan, s32 *priority) {
     if (rider->racer->view >= 0) {
         *vol = VOLUME_NEAR;
@@ -310,6 +331,7 @@ void RR_riderSoundVolume(Rider *rider, f32 *vol, f32 *pan, s32 *priority) {
     }
 }
 
+// The same as RR_riderRiderSoundVolume for one bike: full volume for a player's, else by its distance to player 1.
 void RR_bikeSoundVolume(Bike *bike, f32 *vol, f32 *pan, s32 *priority) {
     if (bike->racer->view >= 0) {
         *vol = VOLUME_NEAR;
@@ -322,14 +344,16 @@ void RR_bikeSoundVolume(Bike *bike, f32 *vol, f32 *pan, s32 *priority) {
     }
 }
 
-// ROM quirk: a vehicle's sounds have the priority of a player's.
+// Volume, pan and priority for a vehicle's sounds: by its distance d to player 1, (1 - d / 130) * 98.56, in the
+// middle. The priority SOUND_PRIORITY_PLAYER (-1) means the sound's own one from the effect bank.
 void RR_trafficSoundVolume(Traffic *traffic, f32 *vol, f32 *pan, s32 *priority) {
     *vol = VOLUME_BY_DISTANCE(traffic);
     *pan = 128.0f;
     *priority = SOUND_PRIORITY_PLAYER;
 }
 
-// Forgets the last sounds of a bike's racer.
+// Forgets the last sounds of a bike's racer, when it is put on the grid: no handle, no sound, time -1 in all its
+// slots. Doesn't stop what is still playing.
 void RR_bikeSoundsReset(Bike *bike) {
     s32 i;
     SfxSlot *sfx_slot;
@@ -343,7 +367,9 @@ void RR_bikeSoundsReset(Bike *bike) {
     }
 }
 
-// Once a frame: the bike's lasting sounds; then stops the ones nobody kept going.
+// The lasting sounds of a bike, once a frame: tyres, skidding, siren, the cop's shouts and, for a player, the engine.
+// Then stops each of the racer's lasting sounds that nobody has asked for since the frame before last, and empties its
+// slot.
 void RR_bikeSoundsUpdate(Bike *bike) {
     s32 i;
     SfxSlot *sfx_slot;
@@ -369,7 +395,8 @@ void RR_bikeSoundsUpdate(Bike *bike) {
     }
 }
 
-// 1 if the slot's last sound is more than gap seconds old (or g_clock has started again from 0); stamps it then.
+// Keeps a racer's sounds from following each other too fast: 1 if the last one in this slot (SFX_...) is more than gap
+// seconds old, or if g_clock has started again from 0; stamps the slot with the time then. Else 0.
 s32 RR_racerSoundReady(s32 racer_id, s32 slot, f32 gap) {
     SfxSlot *sfx_slot = &g_sfx_slots[racer_id][slot];
     f32 since_last = g_clock - sfx_slot->time;

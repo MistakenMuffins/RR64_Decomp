@@ -127,11 +127,11 @@ static u16 s_skin_menu_models[45] = {
     0, 0, 0, 0, 0,                   // SKIN_COP_FIRST
 };
 
-static s32 s_decal_model_count = 0;
-static s32 s_unused_800A173C = 0;
-static s32 s_weapon_model_count = 0;    // then the speedometer's
-static s32 s_unused_800A1744 = 0;
-static s32 s_unused_800A1748 = 0;
+static s32 s_decal_model_count = 0;     // UNUSED: RR_objectBundleLoad fills it in, never read
+static s32 s_unused_800A173C = 0;       // UNUSED: nothing uses it
+static s32 s_weapon_model_count = 0;    // UNUSED: the same; then the speedometer's, never read
+static s32 s_unused_800A1744 = 0;       // UNUSED: nothing uses it
+static s32 s_unused_800A1748 = 0;       // UNUSED: nothing uses it
 
 // By Bike.kind: which model of its range.
 static s32 s_bike_model_index[BIKE_KIND_COUNT + 1] = {
@@ -180,12 +180,17 @@ static ModelObj *s_speedometer_models[2];   // dial, needle
 Node *g_speedometer_dial;
 Node *g_speedometer_needle;
 
-// Fills the table of angles, once at start-up.
+// Fills the table of angles that RR_atan2Fast looks in. Called once at start-up.
 void RR_mathInit(void) {
     RR_atanTableInit();
 }
 
-// Adds a racer's bike, with its three models. They are loaded when the first bike of that model is added.
+// Adds a racer's bike to the race: the instance that shows it, with three models (near, middle, far). kind (BIKE_KIND_)
+// says which range of bikes and which of its models.
+// The four ranges (sport, cruiser, special, police) do the same with tables of their own: if this is the first bike of
+// that model, load its file from the ROM and find the three models in it; then make an instance with node lists of its
+// own, put it at the end of g_bike_insts and tie it to the bike. RR_instBuildLists makes its display lists, or shares
+// those of another bike of the same model.
 void RR_instAddBike(Bike *bike, s32 racer, u32 kind) {
     Inst *inst = NULL;
     s32 model = s_bike_model_index[kind];
@@ -256,8 +261,9 @@ void RR_instAddBike(Bike *bike, s32 racer, u32 kind) {
     RR_instBuildLists(inst, g_bike_insts);
 }
 
-// The skin for a racer: the wanted one, or for a computer rider whose skin a player has another one of the same range.
-// 1 << i goes past 31 for the last cruiser skins; on the N64 the shift wraps around, which does no harm here.
+// The skin for a racer: the wanted one, or for a computer rider whose skin a player wears too, another one of the same
+// range of ten (sport or cruiser, men or women). The police's skins are never changed. taken has a bit for each skin
+// that is in use; the first one of the range without a bit is returned. See ORIGINAL BUG below.
 u32 RR_skinPickUnused(u32 skin, s32 racer) {
     u32 taken = 0;
     u32 i;
@@ -268,6 +274,9 @@ u32 RR_skinPickUnused(u32 skin, s32 racer) {
     }
     for (i = 0; i < g_noncop_count; i++) {
         if (g_racers[i].is_cpu == 0 && g_racers[i].skin == skin) {
+            // ORIGINAL BUG: only the wanted skin itself is noted, not those of the other players. With two or more
+            // players a computer rider can still get the skin of one of them. Probably meant: compare only the range
+            // of skins and note g_racers[i].skin for each player.
             taken |= 1 << skin;
         }
     }
@@ -286,6 +295,8 @@ u32 RR_skinPickUnused(u32 skin, s32 racer) {
         return skin;
     }
     for (i = range_start; i < range_start + SKINS_PER_RANGE; i++) {
+        // ORIGINAL BUG: skins 32 - 39 don't fit in 32 bits. No effect: the N64 shifts by i & 31, which still gives each
+        // skin of a range a bit of its own; in C it is undefined.
         if (!(taken & (1 << i))) {
             return i;
         }
@@ -293,7 +304,12 @@ u32 RR_skinPickUnused(u32 skin, s32 racer) {
     return skin;
 }
 
-// Adds a rider with three models and their textures. The bike decides if it is a sport or a cruiser rider.
+// Adds a racer's rider to the race: an instance with three models (near, middle, far) and the textures of his skin, at
+// the end of g_rider_insts. The skin may be changed first (RR_skinPickUnused). kind, his bike, decides whether he is a
+// sport or a cruiser rider, which sets rider->kind, and with the skin's sex the body.
+// Then each node of each model gets a texture of the skin, loaded from the ROM when it is first needed: the near model
+// has two (the second for its last part), the others share one. Holding R on the first controller makes it begin with
+// the middle model.
 void RR_instAddRider(Rider *rider, s32 racer, s32 wanted_skin, u32 kind) {
     Inst *inst;
     s32 i;
@@ -366,7 +382,7 @@ void RR_instAddRider(Rider *rider, s32 racer, s32 wanted_skin, u32 kind) {
                 }
             } else if (i < 3) {
                 texture = g_skins[skin].texture_set * SKIN_TEXTURES + 2;
-            } else {
+            } else {                // never: there are only three models
                 texture = g_skins[skin].texture_set * SKIN_TEXTURES + 3;
             }
             if (s_skin_textures[texture].ptr == NULL) {
@@ -387,14 +403,18 @@ void RR_instAddRider(Rider *rider, s32 racer, s32 wanted_skin, u32 kind) {
     RR_instBuildLists(inst, g_rider_insts);
 }
 
-// Adds a bike for a menu. Always returns 1.
+// Adds a bike for a menu, which makes them anew each frame: an instance with one model, the bike's from the vehicle
+// models (each range starts at another number there), at the end of g_bike_insts. The model is loaded if it isn't there
+// and kept for a few frames more. Always returns 1. See ORIGINAL BUG below.
+// UNUSED: unused (callers pass 0 or 3, never read).
 s32 RR_instAddMenuBike(Bike *bike, s32 unused, u32 kind) {
     s32 i;
     s32 model;
     s32 index;
     Inst *inst;
 
-    // ROM quirk: this loop does nothing useful, and its last rounds read past the end of the table.
+    // ORIGINAL BUG: this loop goes to 36, but the table has 33 entries, so it reads three past the end. No effect: what
+    // it works out is thrown away. Probably the rest of loading all the models at once; BIKE_KIND_COUNT was meant.
     for (i = 0; i < 36; i++) {
         model = s_bike_model_index[i];
         if (i < BIKE_KIND_SPORT_END) {
@@ -431,7 +451,12 @@ s32 RR_instAddMenuBike(Bike *bike, s32 unused, u32 kind) {
     return 1;
 }
 
-// Adds a player's rider for a menu: one model, and at most four textures kept loaded per player.
+// Adds a player's rider for a menu, which makes them anew each frame: an instance with one model at the end of
+// g_rider_insts. kind, his bike, decides whether he is a sport or a cruiser rider; with the skin's sex, and for sport
+// riders s_skin_menu_models, that gives the model, one of six.
+// Then the model's parts get the skin's textures. One that isn't in memory is loaded and noted in the player's row of
+// s_menu_textures, four entries used in turn, and the oldest one in that row is freed, so that browsing the skins
+// doesn't fill the memory. See the two ORIGINAL BUG marks below.
 void RR_instAddMenuRider(Rider *rider, s32 racer, s32 skin, u32 kind) {
     Inst *inst;
     Node *node;
@@ -508,6 +533,10 @@ void RR_instAddMenuRider(Rider *rider, s32 racer, s32 skin, u32 kind) {
                              s_skin_textures[index].off * 32 + (u32)&g_skins_rom);
                 s_menu_textures[racer][s_menu_texture_next % 4] = index;
                 // One that another player's rider has too must not be freed with this one's.
+                // ORIGINAL BUG: this never finds one (only -1 equals -1), because a texture is noted only for the
+                // player it was loaded for, not for the next one who wears it. So it can be freed while another rider
+                // has it; he gets it back a frame later, when the riders are made anew. Probably meant: note it for
+                // each player who uses it.
                 for (i = 0; i < MAX_PLAYERS; i++) {
                     if (i != racer) {
                         for (j = 0; j < 4; j++) {
@@ -519,6 +548,9 @@ void RR_instAddMenuRider(Rider *rider, s32 racer, s32 skin, u32 kind) {
                     }
                 }
                 // The oldest of his four goes.
+                // ORIGINAL BUG: all players share this counter, so with two or more the entry written above may still
+                // hold a texture, which then is forgotten but not freed. It stays in memory until RR_instsFreeAll.
+                // Probably meant: a counter for each player.
                 s_menu_texture_next++;
                 if (s_menu_textures[racer][s_menu_texture_next % 4] != -1) {
                     if (s_skin_textures[s_menu_textures[racer][s_menu_texture_next % 4]].ptr != NULL) {
@@ -536,7 +568,10 @@ void RR_instAddMenuRider(Rider *rider, s32 racer, s32 skin, u32 kind) {
     RR_instListAppend(&g_rider_insts, inst);
 }
 
-// Adds a pedestrian with a random skin, a near and a far model.
+// Adds a pedestrian to the race: an instance with a near and a far model at the end of g_prop_insts, wearing a random
+// skin of those from SKIN_PEDESTRIAN_FIRST on. Each model has one texture, loaded from the ROM when it is first needed.
+// RR_instBuildLists makes the display lists or shares those of another pedestrian.
+// UNUSED: unused (the only caller passes 0, never read).
 void RR_instAddProp(Prop *prop, s32 unused) {
     s32 skin;
     Inst *inst;
@@ -571,7 +606,11 @@ void RR_instAddProp(Prop *prop, s32 unused) {
     RR_instBuildLists(inst, g_prop_insts);
 }
 
-// Adds a vehicle, sets its kind and takes its size from the road object: the police car, or one picked at random.
+// Adds a vehicle to the race: the police car if kind says so, else one picked at random from the vehicles among the
+// road objects. The object's number decides car->kind; which road object it is gives its height, width and length (from
+// centimetres to metres; the wheelbase is two thirds of the length) and its model.
+// The model is loaded if it isn't there and marked to stay in memory. The instance goes to the end of g_traffic_insts.
+// See ORIGINAL BUG below.
 void RR_instAddTraffic(Traffic *car, s32 kind) {
     u32 object;
     Inst *inst;
@@ -584,8 +623,9 @@ void RR_instAddTraffic(Traffic *car, s32 kind) {
     if (kind == TRAFFIC_KIND_POLICE_CAR) {
         object = ROAD_OBJECT_POLICE_CAR;
     } else {
-        // ROM quirk: this should keep the police car out, but the number is tested before ROAD_OBJECT_VEHICLE_FIRST is
-        // added, so the test is never true and ordinary traffic can be a police car.
+        // ORIGINAL BUG: this should keep the police car out, but the number (0 - 43) is tested before
+        // ROAD_OBJECT_VEHICLE_FIRST is added, so the test is never true. One in 44 ordinary vehicles is a police car,
+        // which only drives along: its time to chase is 0. Probably meant: test after adding, as 239 - 244 show.
         object = RR_randI(44);
         if (object == ROAD_OBJECT_POLICE_CAR) {
             object = 244 - RR_randI(6);
@@ -645,7 +685,9 @@ void RR_instAddTraffic(Traffic *car, s32 kind) {
     RR_instBuildLists(inst, g_traffic_insts);
 }
 
-// Adds a start, finish or side road sign.
+// Adds a start, finish or side road sign (kind: SIGN_KIND_): an instance with one model, the sign's from the road
+// objects, at the end of g_object_insts. The model is loaded if it isn't there and marked to stay in memory. Its place
+// is in link, which the caller fills in.
 void RR_instAddSign(Link *link, s32 kind) {
     Inst *inst;
     s32 object;
@@ -674,7 +716,8 @@ void RR_instAddSign(Link *link, s32 kind) {
     RR_instListAppend(&g_object_insts, inst);
 }
 
-// Adds a thing to pick up at a spawn point. It gets a node without a model.
+// Adds a thing to pick up, at a spawn point: an instance at the end of g_object_insts, with the point's place copied to
+// its link and the point's kind as its index. It has no model, only an empty node with a place of its own.
 void RR_instAddPickup(Link *link, SpawnPoint *point) {
     Inst *inst;
     Node *node;
@@ -694,7 +737,8 @@ void RR_instAddPickup(Link *link, SpawnPoint *point) {
     RR_instListAppend(&g_object_insts, inst);
 }
 
-// Adds the map to the menu. Called each frame: waits five, then frees all models to make room for it.
+// Adds the track's map to a menu. Called each frame until the map is there: the first five calls only count, the next
+// one frees all models in g_models to make room, loads the map and puts an instance of it in g_object_insts.
 void RR_instAddMenuMap(void) {
     s32 i;
     Inst *inst;
@@ -724,7 +768,8 @@ void RR_instAddMenuMap(void) {
     }
 }
 
-// Adds the trophy to a menu.
+// Adds the trophy to a menu, at the end of g_object_insts: loads its model if it isn't there and marks it to stay in
+// memory. The menu moves it.
 void RR_instAddTrophy(void) {
     Inst *inst;
     s32 index;
@@ -742,7 +787,8 @@ void RR_instAddTrophy(void) {
     RR_instListAppend(&g_object_insts, inst);
 }
 
-// Adds the money to a menu.
+// Adds a bundle of money to a menu, at the end of g_object_insts, the same way as the trophy. The menu calls it three
+// times, after RR_instAddTrophy.
 void RR_instAddMoney(void) {
     Inst *inst;
     s32 index;
@@ -760,7 +806,9 @@ void RR_instAddMoney(void) {
     RR_instListAppend(&g_object_insts, inst);
 }
 
-// Frees the menu's map. Called each frame: waits a few, then returns 1.
+// Frees the menu's map: its model and all of g_object_insts. Called each frame until it returns 1. While the map is in
+// memory it first counts down a few frames (5 the first time, 10 later) and returns 0. 1: the map is gone, or wasn't
+// there.
 s32 RR_menuMapFree(void) {
     s32 index;
     s32 delay;
@@ -785,7 +833,8 @@ s32 RR_menuMapFree(void) {
     return 1;
 }
 
-// Makes each racer's shadows.
+// Makes a node list for each racer's two shadows, the bike's and the rider's, from the shadow models among the decals.
+// Called once at start-up.
 void RR_shadowModelsInit(void) {
     s32 i;
 
@@ -797,7 +846,7 @@ void RR_shadowModelsInit(void) {
     }
 }
 
-// Finds the points where things can be picked up in the loaded file.
+// Notes where the list of places for things to pick up is in the loaded file (g_spawn_list), and how many there are.
 void RR_spawnPointsInit(void) {
     SpawnList *list = g_spawn_list;
     s32 *count = &list->count;
@@ -806,7 +855,9 @@ void RR_spawnPointsInit(void) {
     g_spawn_points = list->points;
 }
 
-// Sets up all models of the race once their files are loaded.
+// Prepares all models that stay in memory, once at start-up, when their files are loaded: the animations of the riders
+// and weapons, the skins and bodies, the shadows and skid marks, the weapons, the speedometer's dial and needle. Marks
+// all bikes' files as not loaded, and lists the kinds of road objects and the spawn points.
 void RR_modelsInit(void) {
     s32 i;
 
@@ -835,7 +886,10 @@ void RR_modelsInit(void) {
     RR_spawnPointsInit();
 }
 
-// Frees all instances, particles, bike models and skin textures.
+// Takes everything off the track or out of a menu, before the next state: frees the instances of riders (with the
+// weapons they hold), bikes, props, vehicles and the rest, and empties the lists. Puts all particles and emitters back,
+// and frees the bikes' model files and all skin textures, to be loaded again when they are needed. The riders' bodies
+// stay.
 void RR_instsFreeAll(void) {
     Inst *inst;
     s32 i;
@@ -902,7 +956,9 @@ void RR_instsFreeAll(void) {
     }
 }
 
-// Loads the start of the skin file again to its full length, notes where each texture is and loads the bodies.
+// Prepares the skin file, once at start-up. Only its first 16 bytes were loaded; they say how many textures and models
+// it has. It loads the whole table, notes for each texture where it is in the file and its size (they are loaded when a
+// rider needs them), loads all the riders' bodies into s_skin_models, and frees the table again.
 void RR_skinFileInit(void) {
     SkinFile *file;
     s32 texture_count;

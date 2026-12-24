@@ -30,14 +30,15 @@
 s32 g_state = 0;
 static s32 s_state_next = GAME_STATE_TITLE;
 f32 g_state_time = 0.0f;
-static f32 s_state_time_2 = 0.0f;       // the same as g_state_time, never read
+static f32 s_state_time_2 = 0.0f;       // UNUSED: the same as g_state_time, never read
 f32 g_clock = 0.0f;
 f32 g_state_run_time = 0.0f;            // seconds since the state changed
-f32 g_average_fps = 20.0f;              // average frames per second since then (20 at the change)
+f32 g_average_fps = 20.0f;              // UNUSED: frames per second since then (20 at the change), never read
 u32 g_state_frames = 0;
 u32 g_frame_count = 0;
 static f32 s_last_input_time = 0.0f;
-static u16 s_attract_when_idle = 0;     // set: back to the title after 45 s without input; nothing sets it
+// Set: back to the title after 45 s without input. UNUSED: nothing sets it, so that never happens.
+static u16 s_attract_when_idle = 0;
 u16 g_state_back_request = 0;
 
 // By state, 1: the screen goes black before it (GAME_STATE_TRANSITION) and what is in the world is thrown away.
@@ -201,7 +202,9 @@ static u16 s_transition_keep = 0;       // from s_state_fade_keep
 
 void RR_poolsInit(void);
 
-// The transition: ten black frames, then empties the world (unless it is to be kept) and goes on to the next state.
+// The transition's post hook, once a frame: keeps the screen black and draws the queued sprites. After a dozen frames
+// it requests the state that the transition is for, throws away all that is in the world (unless it is to be kept) and
+// has the picture come back six frames later.
 void RR_stateTransitionPost(void) {
     osViBlack(1);
     RR_spriteRenderQueue();
@@ -217,7 +220,8 @@ void RR_stateTransitionPost(void) {
     }
 }
 
-// Leaves state old and enters state new, now.
+// Leaves state old and enters state new, now: calls old's exit hook, sets the state's clocks and frame count to 0, sets
+// up the new state's cameras and calls its enter hook.
 void RR_gameStateChange(s32 old, s32 new) {
     g_state_table[old].exit();
     g_state_time = 0.0f;
@@ -230,18 +234,24 @@ void RR_gameStateChange(s32 old, s32 new) {
     g_state_table[g_state].enter();
 }
 
-// Goes to a state at the next tick, with the normal resolution.
+// Asks for a change to another state (GAME_STATE_ number) and goes back to the normal resolution. The change comes at
+// the next RR_gameStateTick.
 void RR_stateRequest(s32 state) {
     s_state_next = state;
     g_screen_mode = RESOLUTION_NORMAL;
 }
 
-// The same, but keeps the resolution.
+// RR_stateRequest that keeps the resolution: called by the timed events that end the countdown and the race.
 void RR_stateSetNext(s32 state) {
     s_state_next = state;
 }
 
-// Once a frame: the clocks, then the change to another state if one was requested.
+// Once a frame, before anything is drawn: the clocks and the changes of state.
+// 1. Adds the frame's time to the clocks (g_state_time stands still in the pause; g_clock starts again after a day).
+// 2. Stops the rumble motors now and then where they shouldn't run, and ends the black screen after a transition.
+// 3. If another state was requested, changes to it, or first to GAME_STATE_TRANSITION if s_state_fade or
+//    s_state_fade_keep say so for it. The same for the way back that the pause menu asks for with g_state_back_request.
+// See ORIGINAL BUG below.
 void RR_gameStateTick(void) {
     s32 next;
 
@@ -250,6 +260,10 @@ void RR_gameStateTick(void) {
         s_state_time_2 += g_frame_dt;
     }
     g_clock += g_frame_dt;
+    // ORIGINAL BUG: of the times that were taken from g_clock only s_last_input_time is put back with it. After 24
+    // hours without a break the player's cop no longer shouts, because his last shout lies ahead (s_player_shout_time),
+    // and computer riders keep their place on the road for the rest of the race (cruise_time). Attacks and menus check
+    // it.
     if (g_clock > 86400.0f) {     // a day
         g_clock = 0.0f;
         s_last_input_time = 0.0f;
@@ -315,20 +329,25 @@ void RR_gameStateTick(void) {
     }
 }
 
-// The three ways out of a state, from g_state_links.
+// Goes on to the state after this one (next in g_state_links), at the next tick.
 void RR_stateAdvance(void) {
     RR_stateRequest(g_state_links[g_state].next);
 }
 
+// Goes to the state's back link in g_state_links, at the next tick.
+// UNUSED: nothing calls it; the pause uses g_state_back_request
 void RR_stateBack(void) {
     RR_stateRequest(g_state_links[g_state].back);
 }
 
+// Goes to the state's third link (alt) in g_state_links, at the next tick.
+// UNUSED: nothing calls it
 void RR_stateAlt(void) {
     RR_stateRequest(g_state_links[g_state].alt);
 }
 
-// Empties the pools of everything that is in a race.
+// Empties the pools of everything that is in a race: bikes, riders, props, traffic and links. Also rewinds the
+// animations.
 void RR_poolsInit(void) {
     RR_bikePoolInit();
     RR_riderPoolInit();

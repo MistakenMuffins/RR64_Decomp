@@ -17,7 +17,8 @@ static f32 s_siren_volume;
 
 void RR_sfxCopShoutStop(Rider *attacker, Rider *rider);
 
-// The next weapon is picked.
+// The sound when a player picks the next weapon (WEAPON_...): one each for bare hands, heavy, electric and chain
+// weapons, and one for all others. Always loud and in the middle.
 void RR_sfxWeaponSelect(s32 weapon) {
     s32 id;
 
@@ -47,7 +48,8 @@ void RR_sfxWeaponSelect(s32 weapon) {
     }
 }
 
-// A player who is a cop shouts, at most every 3 seconds.
+// A player who is a cop shouts, at most every 3 seconds: a random shout of his voice, 1.3 times as loud as his other
+// sounds. Its time also lets his siren be heard for 5 seconds (RR_sfxSiren).
 void RR_sfxPlayerCopShout(Rider *rider) {
     f32 vol;
     f32 pan;
@@ -66,7 +68,7 @@ void RR_sfxPlayerCopShout(Rider *rider) {
     RR_soundPlay(RR_sfxPickCopShout(rider->character), vol, pan, 0, priority);
 }
 
-// A rider gets a weapon: WEAPON_GET_... says how.
+// A rider gets a weapon: a sound by how he got it (WEAPON_GET_...: found, stolen), at his volume.
 void RR_sfxWeaponGet(s32 kind, Rider *rider) {
     f32 vol;
     f32 pan;
@@ -88,12 +90,13 @@ void RR_sfxWeaponGet(s32 kind, Rider *rider) {
     RR_soundPlay(kind, vol, pan, 0, priority);
 }
 
-// A cheat switched on, controller pak trouble.
+// A short notice in the menus: a cheat switched on, controller pak trouble. Loud and in the middle.
 void RR_sfxNotice(void) {
     RR_soundPlay(SOUND_NOTICE, 128.0f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
-// The swing of an attack move.
+// The swing of a rider's attack move, whether it hits or not: by the move, and for a plain weapon by the weapon.
+// Punches, kicks and taunts make none; the light weapons are a little quieter than the banana.
 void RR_sfxAttackSwing(Rider *rider) {
     AttackMove *move = rider->move;
     s32 id;
@@ -154,7 +157,10 @@ void RR_sfxAttackSwing(Rider *rider) {
     }
 }
 
-// rider is hit by attacker: the blow, then a cry; every other racer's is a little lower.
+// rider is hit by attacker: the blow, then a cry a moment later.
+// The cry goes by how bad it is: light for a tapped punch or backhand, hard for all other moves, the last one when he
+// has no health left. Racers with an odd number cry 3 semitones lower. The hard ones also cut a policeman's shout
+// short.
 void RR_sfxRiderStruck(Rider *attacker, Rider *rider) {
     AttackMove *move = attacker->move;
     s32 hard;
@@ -189,7 +195,8 @@ void RR_sfxRiderStruck(Rider *attacker, Rider *rider) {
     }
 }
 
-// A blow lands on a prop (a pedestrian): a smack and a cry.
+// A blow lands on a prop (a pedestrian): a smack, and a light cry 0.4 s later, at the rider's volume.
+// UNUSED: prop (never read).
 void RR_sfxPropStruck(Rider *rider, Prop *prop) {
     f32 vol;
     f32 pan;
@@ -200,7 +207,7 @@ void RR_sfxPropStruck(Rider *rider, Prop *prop) {
     RR_soundPlayLater(0.4f, RR_sfxPickCryLight(SKIN_SPORT_MALE_FIRST), vol, pan, 0, priority);
 }
 
-// A blow lands on a bike. Always 1.
+// A rider's blow lands on a bike: a light crash. Always returns 1.
 s32 RR_sfxBikeStruck(Rider *rider, Bike *bike) {
     f32 vol;
     f32 pan;
@@ -211,7 +218,8 @@ s32 RR_sfxBikeStruck(Rider *rider, Bike *bike) {
     return 1;
 }
 
-// A person hits something, by how hard.
+// A person hits the ground or something else, by how hard (hit): nothing up to 50, then one of three thuds (from 200
+// and 600 on), the middle one with a blow behind it. At most every 0.3 s for each racer. See ORIGINAL BUG below.
 void RR_sfxRiderImpact(Rider *rider, f32 hit) {
     f32 vol;
     f32 pan;
@@ -220,6 +228,8 @@ void RR_sfxRiderImpact(Rider *rider, f32 hit) {
     if (hit > 50.0f && RR_racerSoundReady(rider->racer->id, SFX_RIDER, 0.3f)) {
         RR_riderSoundVolume(rider, &vol, &pan, &priority);
         if (hit < 200.0f) {
+            // ORIGINAL BUG (likely): hit is below 200 here, so hit * 0.001 is always raised to 0.8 and all light thuds
+            // are equally loud. A larger factor (0.005 would reach 1 at 200) was probably meant.
             RR_soundPlay(SOUND_BODY_HIT_LIGHT, vol * RR_clampF(hit * 0.001f, 0.8f, 1.0f), pan, 0, priority);
         } else if (hit < 600.0f) {
             RR_soundPlay(SOUND_BODY_HIT_MEDIUM, vol, pan, 0, priority);
@@ -230,7 +240,9 @@ void RR_sfxRiderImpact(Rider *rider, f32 hit) {
     }
 }
 
-// The wheels come down on the ground, by how hard.
+// The wheels come down on the ground, by how hard (hit): nothing up to 300, then louder from 0.65 to full at 1600. A
+// landing sound at random, on water a splash of its own, a bigger one from 1600 on. At most every 0.2 s for each
+// racer.
 void RR_sfxWheelsLand(Bike *bike, f32 hit) {
     u16 surface = bike->obj[BIKE_POINT_BODY].surface;
     f32 vol;
@@ -255,7 +267,9 @@ void RR_sfxWheelsLand(Bike *bike, f32 hit) {
     }
 }
 
-// The body of the bike hits the ground, by how hard.
+// The body of the bike hits the ground, by how hard (hit): nothing up to 500, a random crash that gets louder up to
+// 1600, then a big one, and a bigger one from 8000 on. On water a splash. At most every 0.2 s for each racer, together
+// with RR_sfxWheelsLand.
 void RR_sfxBikeHitGround(Bike *bike, f32 hit) {
     u16 surface = bike->obj[BIKE_POINT_BODY].surface;
     f32 vol;
@@ -288,11 +302,13 @@ void RR_sfxBikeHitGround(Bike *bike, f32 hit) {
     }
 }
 
-// Two bikes bump into each other.
+// Two bikes bump into each other, by how hard (hit): nothing up to 200, then a light crash, and heavier ones from 600,
+// 2000, 8000 and 15000 on. At most every 0.2 s for a's racer.
 void RR_sfxBikesBump(Bike *a, Bike *b, f32 hit) {
     f32 vol;
     f32 pan;
     s32 priority;
+    // UNUSED: id
     s32 id;
 
     if (hit > 200.0f && RR_racerSoundReady(a->racer->id, SFX_BIKES, 0.2f)) {
@@ -313,7 +329,7 @@ void RR_sfxBikesBump(Bike *a, Bike *b, f32 hit) {
     }
 }
 
-// A bike runs into a cow: one of three sounds.
+// A bike runs into a cow: one of three moos at random, at the bike's volume. Nothing when hit (how hard) is below 300.
 void RR_sfxCowHit(Bike *bike, f32 hit) {
     f32 vol;
     f32 pan;
@@ -335,7 +351,8 @@ void RR_sfxCowHit(Bike *bike, f32 hit) {
     RR_soundPlay(id, vol, pan, 0, priority);
 }
 
-// The same for a horse.
+// A bike runs into a horse: one of three neighs at random, at the bike's volume. Nothing when hit (how hard) is below
+// 300.
 void RR_sfxHorseHit(Bike *bike, f32 hit) {
     f32 vol;
     f32 pan;
@@ -357,7 +374,8 @@ void RR_sfxHorseHit(Bike *bike, f32 hit) {
     RR_soundPlay(id, vol, pan, 0, priority);
 }
 
-// a puts a weapon into b's front wheel, and b cries out. Always 1.
+// a puts a weapon into b's front wheel: one of two sounds, by even and odd frames, and b's cry 0.1 s later. Always
+// returns 1.
 s32 RR_sfxWheelJam(Bike *a, Bike *b) {
     f32 vol;
     f32 pan;
@@ -374,7 +392,9 @@ s32 RR_sfxWheelJam(Bike *a, Bike *b) {
     return 1;
 }
 
-// A bike runs into a prop: a crash and a cry. 1 if there was a sound.
+// A bike runs into a prop (a pedestrian): a crash by how hard (hit), and a light cry 0.12 s later. At most every 0.4 s
+// for each racer. Returns 1 if there was a sound, else 0.
+// UNUSED: prop (never read).
 s32 RR_sfxBikeHitProp(Bike *bike, Prop *prop, f32 hit) {
     f32 vol;
     f32 pan;
@@ -389,7 +409,9 @@ s32 RR_sfxBikeHitProp(Bike *bike, Prop *prop, f32 hit) {
     return 0;
 }
 
-// A bike hits something, by how hard. 1 if there was a sound.
+// A bike hits something, by how hard (hit): nothing up to 300, then one of four crashes (from 1500, 8000 and 15000
+// on), the first two louder the harder it is. At most every 0.4 s for each racer. Returns 1 if there was a sound, else
+// 0.
 s32 RR_sfxCrash(Bike *bike, f32 hit) {
     f32 vol;
     f32 pan;
@@ -415,16 +437,21 @@ s32 RR_sfxCrash(Bike *bike, f32 hit) {
     return 0;
 }
 
-// A wall and roadside things sound like any crash.
+// A bike hits a wall: sounds like any crash (RR_sfxCrash, same result).
 s32 RR_sfxCrashWall(Bike *bike, f32 hit) {
     return RR_sfxCrash(bike, hit);
 }
 
+// A bike hits something at the roadside: sounds like any crash (RR_sfxCrash, same result).
 s32 RR_sfxCrashScenery(Bike *bike, f32 hit) {
     return RR_sfxCrash(bike, hit);
 }
 
-// The tyres of a player's rolling bike, or its body sliding when it has fallen, by surface. 1 while it's to be heard.
+// The tyres of a player's rolling bike, or its body sliding when it has fallen, by the surface; each frame
+// (RR_bikeSoundsUpdate).
+// Riding on the road or on rock makes no sound. It gets louder up to 13.4 m/s (30 mph) and higher up to 35.8 (80 mph).
+// The sound in the racer's slot goes on, or is started again when it has ended or the surface has changed. Returns 1
+// while it's to be heard, else 0.
 s32 RR_sfxRoll(Bike *bike) {
     SfxSlot *slot = &g_sfx_slots[bike->racer->id][SFX_ROLL];
     EngineSfx *engine = g_engine_sfx[bike->kind];
@@ -511,7 +538,12 @@ s32 RR_sfxRoll(Bike *bike) {
     return 1;
 }
 
-// The engine of a player's bike: the starting sound, then idling, pulling or coasting.
+// The engine of a player's bike, each frame: the starting sound in the first second of the race, then idling, pulling
+// or coasting.
+// Pulling while the wanted rpm are above the engine's (less rpm_margin): louder the more is wanted, higher with the
+// average rpm. Idling near 1000 rpm if the engine has such a sound, else coasting. The sound in the racer's slot is
+// changed when the kind changes and started again when it has ended. Returns 0 while the bike tumbles (it then stops),
+// else 1.
 s32 RR_sfxEngine(Bike *bike) {
     SfxSlot *slot = &g_sfx_slots[bike->racer->id][SFX_ENGINE];
     EngineSfx *engine = g_engine_sfx[bike->kind];
@@ -578,7 +610,9 @@ s32 RR_sfxEngine(Bike *bike) {
     return 1;
 }
 
-// Tyres skidding, by the worse of the two wheels. 1 while it's to be heard.
+// Tyres skidding, each frame: as loud as the worse of the two wheels slides (sliding_fract, 0 - 1). For computer
+// riders only when one slides at 0.9 or more, and never while the bike tumbles. Returns 1 while it's to be heard, else
+// 0.
 s32 RR_sfxSkid(Bike *bike) {
     SfxSlot *slot = &g_sfx_slots[bike->racer->id][SFX_SKID];
     f32 vol;
@@ -607,7 +641,10 @@ s32 RR_sfxSkid(Bike *bike) {
     return 1;
 }
 
-// A police bike's siren. There is one for all of them: the loudest.
+// A police bike's siren, each frame for every bike; there is one for all of them, in racer 0's slot: the loudest of
+// the frame.
+// A computer cop's goes by his distance and is silent far away; a player's is only heard for 5 seconds after he has
+// shouted, a little quieter.
 void RR_sfxSiren(Bike *bike) {
     SfxSlot *slot = &g_sfx_slots[0][SFX_SIREN];
     f32 vol;
@@ -638,8 +675,9 @@ void RR_sfxSiren(Bike *bike) {
     }
 }
 
-// What a policeman shouts when he's close to the racer he's after, at most every 20 seconds and
-// never the same twice in a row.
+// What a computer policeman shouts when he's within 3 of the racer he's after; for every bike each frame.
+// At most every 20 seconds for all of them together, and never the same twice in a row: it picks at random until it is
+// another one. 1.3 times as loud as his other sounds.
 void RR_sfxCopShout(Bike *bike) {
     SfxSlot *slot = &g_sfx_slots[0][SFX_COP];
     Racer *racer = bike->racer;
@@ -679,7 +717,7 @@ void RR_sfxCopShout(Bike *bike) {
     }
 }
 
-// Cuts a policeman's shout short when he's hit.
+// Cuts a policeman's shout short when a player's hard blow hits him (from RR_sfxRiderStruck).
 void RR_sfxCopShoutStop(Rider *attacker, Rider *rider) {
     if (rider->character >= SKIN_COP_FIRST && rider->character <= SKIN_COP_LAST
         && attacker->racer->is_cpu == 0 && g_sfx_slots[0][SFX_COP].handle != -1) {
@@ -687,7 +725,8 @@ void RR_sfxCopShoutStop(Rider *attacker, Rider *rider) {
     }
 }
 
-// The body of a riding bike scraping along the ground. 1 while it's to be heard.
+// The body of a riding bike scraping along the ground, each frame that it touches (physics): the engine kind's scrape
+// sound at the bike's volume. Not while it tumbles. Returns 1 while it's to be heard, else 0.
 s32 RR_sfxScrape(Bike *bike) {
     SfxSlot *slot = &g_sfx_slots[bike->racer->id][SFX_SCRAPE];
     EngineSfx *engine = g_engine_sfx[bike->kind];
@@ -712,8 +751,11 @@ s32 RR_sfxScrape(Bike *bike) {
     return 1;
 }
 
-// A vehicle's engine, with its pitch by how fast it comes closer to the first player, and a
-// second sound when it comes near. 1 while it's to be heard.
+// A vehicle's engine or siren, each frame, and a second sound when it comes near.
+// The volume goes by its distance to the first player and its speed (full from 30 m/s); police cars that chase and one
+// ambulance in eight have a siren instead. The pitch moves by -4 semitones * v / 338, v being how fast it moves away:
+// a rough Doppler effect by the speed of sound. Within pass_dist_sq it makes a passing sound once, 3 semitones lower
+// for every other vehicle. Returns 1 while it's to be heard, else 0.
 s32 RR_sfxTraffic(Traffic *traffic) {
     Vec2f vel;
     Vec2f pos;
@@ -836,15 +878,17 @@ s32 RR_sfxTraffic(Traffic *traffic) {
     return 1;
 }
 
-// The end of a race, each after a moment. They are louder than the sounds in the race.
+// The race is won: a fanfare after a second, louder than the sounds in the race.
 void RR_sfxRaceWon(void) {
     RR_soundPlayLater(1.0f, SOUND_RACE_WON, 242, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
+// The race is over and the player has qualified: its sound after a second.
 void RR_sfxRaceQualified(void) {
     RR_soundPlayLater(1.0f, SOUND_RACE_QUALIFIED, 242, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
+// The race is over and the player hasn't qualified: one of two sounds after a second, by even and odd frames.
 void RR_sfxRaceLost(void) {
     if (g_frame_count & 1) {
         RR_soundPlayLater(1.0f, SOUND_RACE_LOST_1, 242, 128, 0, SOUND_PRIORITY_PLAYER);
@@ -853,33 +897,41 @@ void RR_sfxRaceLost(void) {
     }
 }
 
-// What the cop says; kind: COP_PICTURE_...
+// What the cop says when he has caught the player, after 0.75 s; kind (COP_PICTURE_...) is the cop on the screen.
 void RR_sfxBusted(s32 kind) {
     RR_soundPlayLater(0.75f, RR_sfxPickBusted(kind), 242, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
+// The bike is wrecked: one of the sounds for it after 0.75 s.
 void RR_sfxWrecked(void) {
     RR_soundPlayLater(0.75f, RR_sfxPickWrecked(), 242, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
+// The game is over: its sound after 0.75 s.
 void RR_sfxGameOver(void) {
     RR_soundPlayLater(0.75f, SOUND_GAME_OVER, 242, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
-// Three of the sounds of RR_sfxWeaponSelect, louder. Nothing calls them.
+// The sound of RR_sfxWeaponSelect for bare hands, louder.
+// UNUSED: nothing calls it.
 void RR_sfxSelectHands(void) {
     RR_soundPlay(SOUND_SELECT_HANDS, 245.0f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
+// A sound for picking something that nothing else plays (SOUND_SELECT_UNUSED), as loud as the other two.
+// UNUSED: nothing calls it.
 void RR_sfxSelectUnused(void) {
     RR_soundPlay(SOUND_SELECT_UNUSED, 245.0f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
+// The sound of RR_sfxWeaponSelect for chain and nunchaku, louder.
+// UNUSED: nothing calls it.
 void RR_sfxSelectChain(void) {
     RR_soundPlay(SOUND_SELECT_CHAIN, 245.0f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
-// The statistics after a race: a sound for each line as it appears. "Batteries": a blow and a cry.
+// The statistics after a race have a sound for each line as it appears. "Batteries": a smack and a hard cry 0.2 s
+// later, of a woman or a man by even and odd frames.
 void RR_sfxStatBatteries(void) {
     s32 voice;
 
@@ -891,7 +943,8 @@ void RR_sfxStatBatteries(void) {
     RR_soundPlayLater(0.2f, RR_sfxPickCryHard(voice), 166, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
-// A cry and a crash.
+// "Accidents caused": the cry of a rider going down, of a man or a woman by odd and even frames, and a big crash 0.4 s
+// later.
 void RR_sfxStatAccidents(void) {
     s32 voice = SKIN_SPORT_MALE_FIRST;
 
@@ -902,7 +955,7 @@ void RR_sfxStatAccidents(void) {
     RR_soundPlayLater(0.4f, SOUND_CRASH_4, 166, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
-// A crash and a cry.
+// "Hit and runs": a crash and a light cry 0.2 s later.
 void RR_sfxStatHitAndRuns(void) {
     s32 id = RR_sfxPickCryLight(SKIN_SPORT_MALE_FIRST);
 
@@ -910,7 +963,7 @@ void RR_sfxStatHitAndRuns(void) {
     RR_soundPlayLater(0.2f, id, 166, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
-// Resisting arrest: a cop shouts.
+// "Resisted arrest": a cop shouts, one of two sounds by even and odd frames.
 void RR_sfxStatResisted(void) {
     s32 id = SOUND_RESISTED_1;
 
@@ -920,12 +973,13 @@ void RR_sfxStatResisted(void) {
     RR_soundPlay(id, 166.4f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
-// Cops assaulted.
+// Cops assaulted: the same as for "Batteries", a smack and a cry.
 void RR_sfxStatAssaulted(void) {
     RR_sfxStatBatteries();
 }
 
-// A shout, cut short by a blow, and a cry.
+// Most wanted: a cop's shout, cut short after 0.55 s by a smack, and the cry of somebody knocked out. Man or woman,
+// and which shout, by odd and even frames.
 void RR_sfxStatMostWanted(void) {
     s32 odd = g_frame_count & 1;
     s32 id = SOUND_MOST_WANTED_1;
@@ -944,23 +998,25 @@ void RR_sfxStatMostWanted(void) {
     RR_soundPlayLater(0.8f, RR_sfxPickCryKo(voice), 166, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
-// Three blows.
+// Punching bag: three smacks, now, after 0.4 and after 0.6 s.
 void RR_sfxStatPunchingBag(void) {
     RR_soundPlay(RR_sfxPickSmack(), 166.4f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
     RR_soundPlayLater(0.4f, RR_sfxPickSmack(), 166, 128, 0, SOUND_PRIORITY_PLAYER);
     RR_soundPlayLater(0.6f, RR_sfxPickSmack(), 166, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
-// Weapons stolen or lost.
+// Weapons stolen or lost: the notice of RR_sfxNotice.
 void RR_sfxStatWeapons(void) {
     RR_sfxNotice();
 }
 
+// Cage rattler: plays the sound made for that line alone, SOUND_CAGE_RATTLER, a little louder than a player's sounds
+// in the race.
 void RR_sfxStatCageRattler(void) {
     RR_soundPlay(SOUND_CAGE_RATTLER, 166.4f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
-// An electric shock and a cry.
+// Lightning rod: an electric shock and a hard cry 0.2 s later, of a woman or a man by even and odd frames.
 void RR_sfxStatLightningRod(void) {
     s32 voice;
 
@@ -972,17 +1028,21 @@ void RR_sfxStatLightningRod(void) {
     RR_soundPlayLater(0.2f, RR_sfxPickCryHard(voice), 166, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
-// Stop sound effects, songs or both, fading out by speed (0: at once). Always 1. Only RR_soundStopEffects is used.
+// Stops all sound effects and songs, fading out by speed (0: at once). Always returns 1.
+// UNUSED: nothing calls it.
 s32 RR_soundStopAll(s32 speed) {
     MusStop(MUS_STOP_EFFECTS | MUS_STOP_SONGS, speed);
     return 1;
 }
 
+// Stops all songs, fading out by speed (0: at once). Always returns 1.
+// UNUSED: nothing calls it.
 s32 RR_soundStopSongs(s32 speed) {
     MusStop(MUS_STOP_SONGS, speed);
     return 1;
 }
 
+// Stops all sound effects, fading out by speed (0: at once); at the start and the end of races. Always returns 1.
 s32 RR_soundStopEffects(s32 speed) {
     MusStop(MUS_STOP_EFFECTS, speed);
     return 1;

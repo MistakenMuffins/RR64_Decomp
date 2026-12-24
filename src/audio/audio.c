@@ -18,7 +18,7 @@ void RR_audioSchedInit(void);
 void RR_audioWaitRetrace(void);
 void RR_audioRunTask(MusTask *mus_task);
 
-static s32 s_audio_heap_used = 0;           // what MusInitialize returned
+static s32 s_audio_heap_used = 0;           // UNUSED: what MusInitialize returned (never read)
 static MusSched s_audio_sched_hooks = {
     RR_audioSchedInit,
     RR_audioWaitRetrace,
@@ -26,11 +26,11 @@ static MusSched s_audio_sched_hooks = {
 };
 
 static SchedClient s_audio_sched_client;
-static s32 s_unused_800C0DA8[2];
+static s32 s_unused_800C0DA8[2];  // UNUSED
 static OSMesgQueue s_audio_retrace_queue;   // retrace messages
-static s32 s_unused_800C0DC8[2];
+static s32 s_unused_800C0DC8[2];  // UNUSED
 static OSMesgQueue s_audio_done_queue;      // audio task done
-static s32 s_unused_800C0DE8[2];
+static s32 s_unused_800C0DE8[2];  // UNUSED
 static OSMesg s_audio_retrace_msgs[4];
 static OSMesg s_audio_done_msgs[4];
 u8 g_song_data1[0x100];
@@ -69,7 +69,10 @@ extern u8 s_song6_rom_end[];
 extern u8 s_song7_rom[];
 extern u8 s_song7_rom_end[];
 
-// Loads the banks and the songs and starts the music library.
+// Loads the sound banks and the songs from the ROM and starts the music library, once at start-up.
+// The samples themselves stay in the ROM (s_wave_bank_rom). Without the Expansion Pak the library gets 8 channels, a
+// smaller heap and fewer, smaller DMA buffers; with it 16 channels. It runs through our scheduler
+// (s_audio_sched_hooks), at 44100 Hz, songs and effects both at full master volume.
 void RR_audioInit(void) {
     MusConfig config;
 
@@ -130,7 +133,8 @@ void RR_audioInit(void) {
 
 #define ROM_DMA_CHUNK 0x4000        // 16 KB
 
-// Copies size bytes from ROM in DMAs of ROM_DMA_CHUNK, waiting for each one.
+// Copies size bytes from the ROM (address rom) to ram in DMAs of ROM_DMA_CHUNK, waiting for each one. Drops the data
+// cache for each piece first, so that the CPU sees the new bytes.
 void RR_romDma(u32 rom, u8 *ram, s32 size) {
     OSIoMesg io;
     OSMesg msg;
@@ -152,14 +156,16 @@ void RR_romDma(u32 rom, u8 *ram, s32 size) {
     }
 }
 
-// Scheduler hook: become a scheduler client.
+// Scheduler hook, called by the music library when it starts: makes the two message queues and becomes a client of our
+// scheduler, which then sends a message each retrace.
 void RR_audioSchedInit(void) {
     osCreateMesgQueue(&s_audio_retrace_queue, s_audio_retrace_msgs, 4);
     osCreateMesgQueue(&s_audio_done_queue, s_audio_done_msgs, 4);
     RR_schedAddClient(&g_sched, &s_audio_sched_client, &s_audio_retrace_queue);
 }
 
-// Scheduler hook: wait for the next retrace message.
+// Scheduler hook: waits for the next retrace message, so that the music library makes one piece of sound per frame.
+// Throws away one more message if there is a second one waiting, and goes on waiting for messages of other types.
 void RR_audioWaitRetrace(void) {
     OSMesg msg;
 
@@ -169,7 +175,9 @@ void RR_audioWaitRetrace(void) {
     } while (((SchedMsg *)msg)->type != OS_SC_RETRACE_MSG);
 }
 
-// Scheduler hook: run one audio task and wait until it is done.
+// Scheduler hook: runs one audio task of the music library on the RSP and waits until it is done.
+// Fills an OSTask and a SchedTask from *mus_task, sends it to the scheduler's audio queue and waits for the message in
+// s_audio_done_queue; that is why the two can be locals.
 void RR_audioRunTask(MusTask *mus_task) {
     SchedTask sched_task;
     OSTask task;

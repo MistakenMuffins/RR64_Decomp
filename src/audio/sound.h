@@ -25,7 +25,7 @@ typedef struct SoundEvent {
 // A song in the ROM (g_songs[], ends with a NULL).
 typedef struct Song {
     void *data;
-    f32 unused_value;       // 20, -1 at the end; never read
+    f32 unused_value;       // UNUSED: 20, -1 at the end (never read)
 } Song;
 
 // The music player (g_music).
@@ -53,13 +53,13 @@ typedef struct VoiceSounds {
     s16 num_light;
     s16 num_hard;
     s16 num_ko;
-    s16 num_unused;         // never read, as is unused
+    s16 num_unused;         // UNUSED: how many in unused (never read)
     s16 num_shouts;         // 0 unless a cop
     s16 *light;             // cries: a light blow, a crash
     s16 *hard;              // a hard blow
     s16 *ko;                // knocked out
     s16 *shouts;            // a cop's
-    s16 *unused;            // a copy of hard, or of ko for characters 30 - 39
+    s16 *unused;            // UNUSED: a copy of hard, or of ko for characters 30 - 39 (never read)
 } VoiceSounds;
 
 // A sound a racer keeps going, or when it last made one (0x10 bytes, by racer and slot).

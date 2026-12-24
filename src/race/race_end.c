@@ -33,9 +33,10 @@ static s32 s_prize_money = 0;               // prize money of the last race
 static s32 s_game_over_sounded = 0;         // the sound has been started
 static f32 s_opponent_skill_min = 0.3f;     // the least and the most it can be
 static f32 s_opponent_skill_max = 0.7f;
-static u8 s_name_letter = 0;                // first letter offered; never read
+static u8 s_name_letter = 0;                // UNUSED: set to 'M', never read; first letter offered
 
-// The bonus for what the racer did to the others.
+// Returns the bonus for what the racer did to the others, before it is multiplied by the level: 10 for each racer of
+// another gang he brought down, 20 for each cop he knocked out, 1 for each pedestrian hit or run over.
 s16 RR_combatBonus(Racer *racer) {
     s16 bonus;
 
@@ -46,19 +47,22 @@ s16 RR_combatBonus(Racer *racer) {
     return bonus;
 }
 
-// Always 1.
+// A leftover: always returns 1.
+// UNUSED: only RR_raceEndTrueCall calls it, which nothing calls.
 s32 RR_raceEndTrue(void) {
     return 1;
 }
 
-// Empty hooks of GAME_STATE_GAME_SELECT.
+// Does nothing: the state table needs an enter hook for GAME_STATE_GAME_SELECT.
 void RR_gameSelectEnter(void) {
 }
 
+// Does nothing: the state table needs a post hook for GAME_STATE_GAME_SELECT.
 void RR_gameSelectPost(void) {
 }
 
-// Starts entering a name: eleven empty places.
+// Starts entering a name for a new game: clears the screen's leftovers, goes to the first letter and fills the name
+// with eleven "_" and the end mark.
 void RR_nameEntryEnter(void) {
     s32 i;
 
@@ -71,15 +75,15 @@ void RR_nameEntryEnter(void) {
     g_player_info.name[i] = 0;
 }
 
-// Empty hook of GAME_STATE_NAME_ENTRY.
+// Does nothing: the state table needs a post hook for GAME_STATE_NAME_ENTRY.
 void RR_nameEntryPost(void) {
 }
 
-// Empty hook of GAME_STATE_RACE_SELECT.
+// Does nothing: the state table needs a post hook for GAME_STATE_RACE_SELECT.
 void RR_raceSelectPost(void) {
 }
 
-// What every screen starts with: no events, no text, no sound effects.
+// What most screens start with: frees all timed events, empties the text queue and stops the sound effects.
 void RR_screenReset(void) {
     RR_eventPoolReset();
     g_time_events = RR_eventListInit();
@@ -87,7 +91,8 @@ void RR_screenReset(void) {
     RR_soundStopEffects(0);
 }
 
-// The bike was wrecked in a race of the Big Game: the repair is paid.
+// The bike was wrecked in a race of the Big Game: plays the sound, takes the repair bill of the level off the player's
+// money and adds the race to his totals. The money may go below 0. Enter hook of GAME_STATE_WRECKED_BILL.
 void RR_wreckedEnter(void) {
     RR_screenReset();
     RR_sfxWrecked();
@@ -96,11 +101,13 @@ void RR_wreckedEnter(void) {
     g_player_info.race_time += g_racers[0].race_time;
 }
 
-// Empty hook of GAME_STATE_WRECKED_BILL.
+// Does nothing: the state table needs a post hook for GAME_STATE_WRECKED_BILL.
 void RR_wreckedPost(void) {
 }
 
-// A cop caught the player in a race of the Big Game: the fine is paid.
+// A cop caught the player in a race of the Big Game: picks a cop's picture by chance if it isn't known who did it,
+// plays the sound, takes the fine of the level off the player's money and adds the race to his totals. Enter hook of
+// GAME_STATE_BUSTED_FINE.
 void RR_bustedEnter(void) {
     RR_screenReset();
     if (g_cop_picture == COP_PICTURE_NONE) {
@@ -112,11 +119,12 @@ void RR_bustedEnter(void) {
     g_player_info.race_time += g_racers[0].race_time;
 }
 
-// Empty hook of GAME_STATE_BUSTED_FINE.
+// Does nothing: the state table needs a post hook for GAME_STATE_BUSTED_FINE.
 void RR_bustedPost(void) {
 }
 
-// 1 until it is the line's turn to appear.
+// Returns 1 until it is the line's turn to appear: line 0 comes after 0.8 seconds on the screen, each next one 0.8
+// seconds later.
 s32 RR_lineWaiting(s32 line) {
     if ((line + 1) * s_end_line_time < g_state_time) {
         return 0;
@@ -124,7 +132,11 @@ s32 RR_lineWaiting(s32 line) {
     return 1;
 }
 
-// Not in the first three: works out the money and the consolation prize. A race qualified for before pays less.
+// Not in the first three: works out the money and the consolation prize. Enter hook of GAME_STATE_NOT_QUALIFIED.
+// The prize money goes by the place and is divided by one more than how often the race has been qualified for before;
+// the combat bonus is multiplied by the level. Without prize money the music gives way to the sound for losing. A
+// consolation prize is picked by chance and counted every time, but RR_raceEndRender only shows it if there is no
+// prize money.
 void RR_raceEndEnter(void) {
     u32 times_qualified;
     Racer *racer;
@@ -132,6 +144,8 @@ void RR_raceEndEnter(void) {
     RR_screenReset();
     times_qualified = ((u32)g_player_info.wins[g_player_info.level] >> (g_race_index * WINS_BITS)) & WINS_MASK;
     racer = g_racers;
+    // ORIGINAL BUG (likely): from 9th place on this reads past the end of prize (RACE_PRIZES), here and in
+    // RR_raceEndRender. No effect: the unused bytes that follow are 0, which means no prize.
     s_prize_money = g_race_setup.prize[racer->info->place] / (times_qualified + 1);
     g_player_info.money += s_prize_money;
     g_player_info.money += (g_player_info.level + 1) * RR_combatBonus(racer);
@@ -145,7 +159,9 @@ void RR_raceEndEnter(void) {
     g_player_info.consolation_prizes[s_consolation_prize]++;
 }
 
-// GAME_STATE_NOT_QUALIFIED's screen, line by line.
+// Draws GAME_STATE_NOT_QUALIFIED's screen, line by line as time goes on (RR_lineWaiting): the place, the money or the
+// lack of it with the combat bonus, the consolation prize if there was no prize money, and what the player has now. A
+// or Start brings the music back and goes on, without waiting for the lines.
 void RR_raceEndRender(void) {
     char buf[40];
     Racer *racer = g_racers;
@@ -191,7 +207,9 @@ void RR_raceEndRender(void) {
     }
 }
 
-// In the first three: works out the money and counts the race as qualified.
+// In the first three: works out the money as in RR_raceEndEnter and counts the race as qualified for. The count is the
+// race's 4 bits in the level's wins, and stops at 15. Plays the sound for winning or for qualifying. Enter hook of
+// GAME_STATE_QUALIFIED.
 void RR_qualifiedEnter(void) {
     u32 times_qualified;
     Racer *racer;
@@ -221,11 +239,12 @@ void RR_qualifiedEnter(void) {
     }
 }
 
-// Empty hook of GAME_STATE_QUALIFIED.
+// Does nothing: the state table needs an exit hook for GAME_STATE_QUALIFIED.
 void RR_qualifiedExit(void) {
 }
 
-// The level whose shop sells the bike.
+// Returns the level whose shop sells the bike (BIKE_KIND_ number), from a fixed list. Special and unknown bikes count
+// as LEVEL_5, police bikes go up a level each. RR_qualifiedRender uses it to see if the player may advance.
 s32 RR_bikeLevel(u32 bike) {
     switch (bike) {
         case BIKE_KIND_DUMOTO_500:
@@ -271,8 +290,11 @@ s32 RR_bikeLevel(u32 bike) {
     }
 }
 
-// GAME_STATE_QUALIFIED's screen. With all races of the level qualified it goes on to the next level, if the bike is
-// from that level's shop; after the last level comes the reward.
+// Draws GAME_STATE_QUALIFIED's screen: place, prize money, combat bonus, what the player has now. Then sees if all
+// races of the level have been qualified for.
+// If not, A or Start goes on to the list of races. If so, it leads to the reward after the last level; to the next
+// level if the bike is from that level's shop, which unlocks the level, gives one of its weapons (up to the most he
+// can carry) and puts it in his hand; otherwise to the list of races, on the line for the bike shop.
 void RR_qualifiedRender(void) {
     char buf[40];
     s32 all_qualified = 1;
@@ -345,7 +367,7 @@ void RR_qualifiedRender(void) {
     }
 }
 
-// Plays the sound once and waits for A or Start.
+// Runs the "game over" screen: plays the sound once (s_game_over_sounded) and goes on when A or Start is pressed.
 void RR_gameOverPost(void) {
     if (s_game_over_sounded == 0) {
         RR_sfxGameOver();
@@ -357,20 +379,23 @@ void RR_gameOverPost(void) {
     }
 }
 
-// Always 1; nothing calls it.
+// A leftover: returns RR_raceEndTrue's 1.
+// UNUSED: nothing calls it.
 s32 RR_raceEndTrueCall(void) {
     return RR_raceEndTrue();
 }
 
-// Empty hook of GAME_STATE_LEVEL_WELCOME.
+// Does nothing: the state table needs a post hook for GAME_STATE_LEVEL_WELCOME.
 void RR_levelWelcomePost(void) {
 }
 
-// Empty hook of GAME_STATE_CODE_REWARD.
+// Does nothing: the state table needs a post hook for GAME_STATE_CODE_REWARD.
 void RR_codeRewardPost(void) {
 }
 
-// The results: GAME_STATE_LEVEL_STATS' post hook.
+// Draws the statistics after a race of the Big Game: what the player did, then the awards he got, line after line. A
+// or Start leads to the screen for the first three or the one for the others, by his place. Post hook of
+// GAME_STATE_LEVEL_STATS.
 void RR_levelStatsPost(void) {
     f32 x;
     f32 y;
@@ -378,7 +403,7 @@ void RR_levelStatsPost(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
 
-    __sinf(g_clock);    // not used, in the ROM too
+    __sinf(g_clock);    // UNUSED: the result is thrown away, here and below
     x = sx * 40.0f;
     y = sy * 50.0f;
     __sinf(g_clock);
@@ -391,7 +416,8 @@ void RR_levelStatsPost(void) {
     }
 }
 
-// The list of races: goes to the first race not qualified yet, if the one picked last is.
+// Opens the list of races: if the race picked last has been qualified for, goes to the first of the level that hasn't,
+// or to the first of all if there is none. g_race_shown -1 has the race's map and text set up anew.
 void RR_raceSelectEnter(void) {
     s32 i;
 
@@ -412,7 +438,9 @@ void RR_raceSelectEnter(void) {
     g_race_shown = -1;
 }
 
-// Sets up a race of the Big Game. The opponents get better with each race qualified on the level.
+// Sets up a race of the Big Game and its countdown. The opponents' skill goes from 0.3 to 0.7 with the number of races
+// of the level already qualified for. The race's table says how many racers of each gang and how many cops there are.
+// Then takes the racers, gives the first one the player's bike, outfit, gang and name, and puts them on the grid.
 void RR_levelRaceEnter(void) {
     s32 qualified = 0;
     s32 i;
@@ -448,7 +476,8 @@ void RR_levelRaceEnter(void) {
     RR_raceGridSetup();
 }
 
-// Enters a menu screen; nothing calls it.
+// Would open a menu screen: clears the last screen's leftovers and says that a menu is up.
+// UNUSED: nothing calls it.
 void RR_menuScreenEnter(void) {
     RR_screenReset();
     g_menu_up = 1;

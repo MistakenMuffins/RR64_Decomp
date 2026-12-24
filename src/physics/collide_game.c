@@ -32,6 +32,10 @@
 
 #define HARD_HIT 100.0f             // from this impulse on a bike or rider crashes into something
 #define BLAME_TIME 2.0f             // seconds a racer is to blame for what happens to the one he hit
+// ORIGINAL BUG: g_rumble has one entry per player, but this file sets it by Racer.view for the computer racers too,
+// whose view is -1. That writes to the variable before it, g_has_controller_pak[3]: the fourth controller seems to have
+// a Controller Pak, so its Rumble Pak is not looked for in a pause. Meant: only for players, as RR_attackHitRacer does
+// in one of its two places.
 #define RUMBLE_HIT 10               // frames (g_rumble)
 #define RUMBLE_BLOW 15
 
@@ -84,12 +88,16 @@ void RR_racerRamRider(Racer *attacker, Racer *victim, f32 impulse);
 void RR_racerNoteBump(Racer *attacker, Racer *victim, f32 impulse);
 void RR_racerNoteBikeBlow(Racer *attacker, Racer *victim, f32 impulse);
 
-// For two types that never touch each other.
+// Does nothing: the handler table needs a function for two types that never touch each other.
+// UNUSED: a, b (never read).
 void RR_collideNone(void *a, void *b) {
 }
 
-// The attacker puts his weapon in the front wheel of the victim's bike: the wheel stops and
-// a riding bike is thrown forward over it.
+// The attacker puts his weapon in the front wheel of the victim's bike: the wheel stops, and a riding bike is thrown
+// forward over it.
+// The front wheel is marked as jammed, stops turning and slides, the rear wheel leaves the ground. If the bike rides,
+// it gets a push forward and up and a turn about its side axis, all by its mass and speed and stronger with a damage
+// power-up or cheat. The blame for a crash in the next BLAME_TIME seconds is started. See ORIGINAL BUG below.
 void RR_racerJamWheel(Racer *attacker, Racer *victim) {
     Bike *bike = victim->bike;
     Rider *attacker_rider = attacker->rider;
@@ -123,6 +131,10 @@ void RR_racerJamWheel(Racer *attacker, Racer *victim) {
         RR_sfxWheelJam(attacker->bike, bike);
         g_rumble[bike->racer->view] = RUMBLE_HIT;
     }
+    // ORIGINAL BUG (likely): last_hitter is not set to the attacker, as every other hit does. He gets no points if the
+    // jam makes the victim crash; and if nobody had hit the victim before, a knockout by another racer in this time
+    // counts a RACER_EVENT_TAG_TEAM for last_hitter NULL, which writes to an address near 0. Clearing blame.racer has
+    // the same danger if the bike lies already: RR_collideBikeProp then uses it as a racer.
     victim->rider->blame.time = BLAME_TIME;
     victim->rider->blame.racer = NULL;
     victim->rider->blame.chain = 0;
@@ -131,8 +143,11 @@ void RR_racerJamWheel(Racer *attacker, Racer *victim) {
     victim->bike->blame.chain = 0;
 }
 
-// Two bikes: racers near each other also draft and are kept apart a little.
-// ROM quirk: hit_impulse gets the added impulses with the wrong sign (elsewhere it is new - old). Nothing reads it.
+// Two bikes near each other: they push each other away, ride in each other's slipstream, and bump.
+// The one further back is kept off a little (within 50, two players within 75), and within 25 one may draft (less
+// drag). If they can touch, they are pushed apart; when just one has crashed the other may hop over it
+// (RR_bikeHitBody). A bump over s_bump_min_impulse is noted for the grudges and the blame of both, and heard. See
+// ORIGINAL BUG below.
 void RR_collideBikeBike(Bike *a, Bike *b) {
     Vec3f dir;
     Vec3f old_impulse_a;
@@ -163,6 +178,8 @@ void RR_collideBikeBike(Bike *a, Bike *b) {
             RR_vec3Copy(&a->body.impulse, &old_impulse_a);
             RR_vec3Copy(&b->body.impulse, &old_impulse_b);
             impulse = RR_bodyHitBody(&a->body, &b->body);
+            // ORIGINAL BUG: hit_impulse gets the added impulses with the wrong sign (old - new). No effect, because
+            // nothing reads it. Meant: new - old, as in RR_bikeHitWall.
             RR_vec3Sub(&old_impulse_a, &a->body.impulse, &diff_a);
             RR_vec3Sub(&old_impulse_b, &b->body.impulse, &diff_b);
             RR_vec3Add(&a->hit_impulse, &diff_a, &a->hit_impulse);
@@ -177,8 +194,11 @@ void RR_collideBikeBike(Bike *a, Bike *b) {
     }
 }
 
-// A bike against a rider: it runs into him (never into its own), and his blow may land on it (a kick, or a weapon put
-// in its front wheel).
+// A bike against a rider: it runs into him (never into its own rider while he is on it), and his blow may land on it.
+// First bike against body (RR_bikeHitBody). Only a bike in the air or on its rear wheel hurts him by that
+// (RR_racerRamRider); one who is on foot also gets the tag. Then his blow, if it can hit now and has not yet: a short
+// kick pushes the bike and makes him to blame for a crash; a move that jams wheels must touch the front wheel, and
+// costs him the weapon. If that was his last of the kind, the next weapon he has is picked.
 void RR_collideBikeRider(Bike *bike, Rider *rider) {
     Hit hit;
     Vec3f dir;
@@ -238,7 +258,8 @@ void RR_collideBikeRider(Bike *bike, Rider *rider) {
     }
 }
 
-// A racer's blow lands on a prop: it falls over and counts as a pedestrian hit.
+// A racer's blow lands on a prop: it falls over, and if it was still alive and the blow does damage it counts as a
+// pedestrian hit (event and score). Any damage is enough: its health goes to 0.
 void RR_attackHitProp(Racer *racer, Prop *prop, f32 damage) {
     prop->new_state = PROP_STATE_DOWN;
     if (damage > 0.0f && prop->health > 0.0f) {
@@ -248,7 +269,8 @@ void RR_attackHitProp(Racer *racer, Prop *prop, f32 damage) {
     }
 }
 
-// A racer runs a prop over. The same, with another event.
+// A racer runs a prop over: if it was still alive it falls, its health goes to 0, and it counts as a pedestrian run
+// over (event and score). Nothing happens the second time.
 void RR_racerRunOverProp(Racer *racer, Prop *prop) {
     if (prop->health > 0.0f) {
         RR_racerEventAdd(&racer->events, RACER_EVENT_PED_RUN_OVER, racer->name, 0);
@@ -258,8 +280,9 @@ void RR_racerRunOverProp(Racer *racer, Prop *prop) {
     }
 }
 
-// Only a hit stronger than the prop's mass runs it over. If the bike has crashed, whoever made it crash gets the
-// points.
+// A bike against a prop, which is an upright cylinder while it stands or walks and a body with spheres when it is down.
+// Only a hit stronger than the prop's mass runs it over. If the bike has crashed, whoever is to blame for that
+// (blame.racer) gets the points, else its own racer. A standing prop that is hit is also heard and felt.
 void RR_collideBikeProp(Bike *bike, Prop *prop) {
     Vec3f dir;
     f32 dist;
@@ -288,7 +311,10 @@ void RR_collideBikeProp(Bike *bike, Prop *prop) {
     }
 }
 
-// A vehicle is a box: v0 - v1 is the bottom edge of its right side, and its width the box's thickness.
+// A bike against a vehicle, which is a box: v0 - v1 is the bottom edge of its right side, and its width the box's
+// thickness.
+// The two corners come from the vehicle's middle, its axes, length and width. RR_bikeHitVehicle does the rest. From
+// HARD_HIT on it is a crash: hit_hard is set for the bike's update, with sound and rumble.
 void RR_collideBikeTraffic(Bike *bike, Traffic *traffic) {
     Vec3f v0;
     Vec3f v1;
@@ -313,6 +339,8 @@ void RR_collideBikeTraffic(Bike *bike, Traffic *traffic) {
 }
 
 // The same box against a rider, on his bike or not, and against his blow.
+// His body is pushed off. If he is on foot and the hit is hard it counts as roadkill, with a sound. A blow that can hit
+// now and touches the vehicle counts as RACER_EVENT_HIT_VEHICLE and is used up (has_hit); the vehicle feels nothing.
 void RR_collideRiderTraffic(Rider *rider, Traffic *traffic) {
     Vec3f v0;
     Vec3f v1;
@@ -342,7 +370,8 @@ void RR_collideRiderTraffic(Rider *rider, Traffic *traffic) {
     }
 }
 
-// The same box against a prop, which a hard hit knocks over.
+// The same box against a prop, which is pushed off. A hit stronger than its mass knocks it over and takes its health;
+// nobody gets points for it.
 void RR_collidePropTraffic(Prop *prop, Traffic *traffic) {
     Vec3f v0;
     Vec3f v1;
@@ -365,7 +394,10 @@ void RR_collidePropTraffic(Prop *prop, Traffic *traffic) {
     }
 }
 
-// The taker gets a weapon from the loser. A loser without another one of the kind picks his next weapon.
+// The taker catches the loser's weapon with his empty hand.
+// The taker gets one of the kind (RR_riderAddWeapon) and the loser has one less; if that was the last of the one he has
+// selected, he picks the next weapon he has, or his hands. Both blows are used up (has_hit), and both racers get an
+// event.
 void RR_riderTakeWeapon(Rider *taker, Rider *loser, s32 weapon) {
     RR_riderAddWeapon(taker, weapon);
     RR_sfxWeaponGet(WEAPON_GET_STOLEN, taker);
@@ -383,9 +415,13 @@ void RR_riderTakeWeapon(Rider *taker, Rider *loser, s32 weapon) {
     RR_racerEventAdd(&loser->racer->events, RACER_EVENT_LOST_WEAPON, taker->racer->name, weapon);
 }
 
-// Notes the two nearest racers of each rider, pushes the riders apart, and lands their blows: weapon against weapon,
-// then each against the other rider. The parameters are copied first and used once more themselves; the ROM's address
-// reuse shows the two apart.
+// Two riders: notes who is near, pushes them apart, and lands their blows.
+// Each keeps his nearest and next nearest racer, for aiming. Body against body is a bump that is only noted (no
+// damage). Then the blows that can hit now (blow_live) and have not yet: weapon against weapon first, where an empty
+// hand can take the other's weapon, then each against the other rider. A landed blow pushes him and takes health by the
+// move's damage, times 2 or 4 with a power-up or cheat, and times 0.75 from a computer racer against a player when
+// several play.
+// The parameters are copied first and used once more themselves; the ROM's address reuse shows the two apart.
 void RR_collideRiderRider(Rider *first, Rider *second) {
     Rider *a = first;
     Rider *b = second;
@@ -494,7 +530,11 @@ void RR_collideRiderRider(Rider *first, Rider *second) {
 }
 
 // A rider's blow against a prop, and his body against it.
-// ROM quirk: while a blow is live, dist is from the weapon in the second test too.
+// A blow that can hit now pushes the prop and knocks it down (RR_attackHitProp). Then the bodies push each other apart,
+// and a push stronger than the prop's mass runs it over.
+// ORIGINAL BUG: while a blow can hit, dist is still the one from the weapon in the second test. The prop then counts as
+// near his body by where the weapon is: a touch can be missed for these few steps when the weapon is far from the prop.
+// Probably meant: a distance of its own for each.
 void RR_collideRiderProp(Rider *rider, Prop *prop) {
     Hit hit;
     f32 dist;
@@ -518,7 +558,7 @@ void RR_collideRiderProp(Rider *rider, Prop *prop) {
     }
 }
 
-// Props push each other apart, unless both stand.
+// Two props push each other apart if they touch, unless both just stand. Nothing else happens to them.
 void RR_collidePropProp(Prop *a, Prop *b) {
     f32 dist;
 
@@ -530,27 +570,32 @@ void RR_collidePropProp(Prop *a, Prop *b) {
     }
 }
 
-// The handlers with the two types the other way round.
+// RR_collideBikeRider with the two the other way round: the handler table is by the types of a and b.
 void RR_collideRiderBike(Rider *rider, Bike *bike) {
     RR_collideBikeRider(bike, rider);
 }
 
+// RR_collideRiderProp with the two the other way round, for the handler table.
 void RR_collidePropRider(Prop *prop, Rider *rider) {
     RR_collideRiderProp(rider, prop);
 }
 
+// RR_collideBikeProp with the two the other way round, for the handler table.
 void RR_collidePropBike(Prop *prop, Bike *bike) {
     RR_collideBikeProp(bike, prop);
 }
 
+// RR_collideBikeTraffic with the two the other way round, for the handler table.
 void RR_collideTrafficBike(Traffic *traffic, Bike *bike) {
     RR_collideBikeTraffic(bike, traffic);
 }
 
+// RR_collideRiderTraffic with the two the other way round, for the handler table.
 void RR_collideTrafficRider(Traffic *traffic, Rider *rider) {
     RR_collideRiderTraffic(rider, traffic);
 }
 
+// RR_collidePropTraffic with the two the other way round, for the handler table.
 void RR_collideTrafficProp(Traffic *traffic, Prop *prop) {
     RR_collidePropTraffic(prop, traffic);
 }
@@ -569,19 +614,21 @@ static void (*s_collide_handlers[8][8])() = {
      RR_collideTrafficProp, RR_collideNone},
 };
 
-// Empties both grids.
+// Empties both grids at the start of a frame's collisions, by setting their numbers of squares to 0.
 void RR_collideGridsReset(void) {
     s_static_square_count = 0;
     s_moving_square_count = 0;
 }
 
-// Puts a node at the start of a list.
+// Puts a node at the start of a list: it points to the old first one, and head to it.
 void RR_collideNodePush(CollideNode **head, CollideNode *node) {
     node->next = *head;
     *head = node;
 }
 
-// Files a node into the square of the moving grid at x, y. Squares are made as they are needed.
+// Files a node into the square of the moving grid at x, y (metres).
+// The squares are 8 wide and counted from the world's corner. The square is looked for in the list of used ones; a new
+// one is made if it is not there. Nothing checks whether s_moving_squares is full.
 void RR_collideMovingAdd(CollideNode *node, f32 x, f32 y) {
     f32 half = g_world_size * 0.5f;
     s32 square_x = (s32)(x + half) >> 3;
@@ -603,7 +650,10 @@ void RR_collideMovingAdd(CollideNode *node, f32 x, f32 y) {
     }
 }
 
-// The same for the static grid: a cell of the track and one of its 8 x 8 squares.
+// The same for the static grid, whose squares belong to the track's cells: 8 x 8 in each, as the scenery and wall lists
+// are.
+// x and y are turned into quarters from the grid's corner, which give the cell and the square in it. Nothing checks
+// whether s_static_squares is full.
 void RR_collideStaticAdd(CollideNode *node, f32 x, f32 y) {
     f32 half = (g_grid_width * g_cell_size) >> 1;
     f32 grid_x = x * 4.0f + half;
@@ -632,8 +682,9 @@ void RR_collideStaticAdd(CollideNode *node, f32 x, f32 y) {
     }
 }
 
-// Tests everything in the moving grid against what is in the same square and in the ones around it. Each pair of
-// squares comes up once: a square looks to its left and at the three below it.
+// Tests everything in the moving grid against what is in the same square and in the ones around it.
+// Each pair goes to the handler for its two types (s_collide_handlers). Each pair of squares comes up once: a square
+// looks to its left and at the three below it.
 void RR_collideMovingRun(void) {
     s32 i;
     s32 j;
@@ -667,6 +718,12 @@ void RR_collideMovingRun(void) {
 }
 
 // The attacker's blow lands on the victim's rider: takes health, stuns or blinds him, and counts who knocked out whom.
+// damage has the power-ups in it already.
+// Both racers get their events. If he is on his bike and not out yet: a move that stuns or blinds sets that time
+// instead (damage is in seconds there), any other takes damage off his health. At 0 he is knocked out: score, grudge
+// and gang events, the blame goes to the attacker, and if a cop did it the victim is busted and out of the race.
+// Otherwise the blame for a crash in the next BLAME_TIME seconds is started.
+// ORIGINAL BUG: for a computer racer this writes g_rumble[-1] (see RUMBLE_HIT).
 void RR_attackHitRacer(Racer *attacker, Racer *victim, f32 damage) {
     AttackMove *move = attacker->rider->move;
     Rider *victim_rider = victim->rider;
@@ -767,8 +824,12 @@ void RR_attackHitRacer(Racer *attacker, Racer *victim, f32 damage) {
     }
 }
 
-// The attacker runs into the victim's rider and takes some of his health. If somebody else is to blame for the attacker
-// being out of control, the knockout is that racer's (chain counts the racers in between).
+// The attacker runs into the victim's rider and takes some of his health: impulse^2 / 1000. An impulse of 0 only notes
+// the hit.
+// At 0 he is knocked out. If somebody else is to blame for the attacker being out of control, the knockout is that
+// racer's (chain counts the racers in between); one the attacker caused by his own crash gets RACER_EVENT_OUCH too. If
+// he stays on, the blame for a crash in the next BLAME_TIME seconds goes to the attacker, or to whoever is to blame for
+// him. See ORIGINAL BUG below.
 void RR_racerRamRider(Racer *attacker, Racer *victim, f32 impulse) {
     Rider *victim_rider = victim->rider;
     s32 chain;
@@ -796,6 +857,8 @@ void RR_racerRamRider(Racer *attacker, Racer *victim, f32 impulse) {
             if (attacker->bike->blame.racer != NULL) {
                 if (attacker->bike->blame.racer != attacker) {
                     RR_racerEventAdd(&attacker->bike->blame.racer->events, RACER_EVENT_KO, victim->name, 0);
+                    // ORIGINAL BUG (likely): the event goes to the racer to blame, but the score to the attacker. In a
+                    // deathmatch the wrong one gets the point. Probably meant: blame.racer, as in RR_racerCrashCount.
                     RR_scoreKnockout(attacker, victim);
                     RR_racerEventAdd(&attacker->bike->blame.racer->events, RACER_EVENT_CHAIN_KO, victim->name, 0);
                     chain = attacker->bike->blame.chain + 1;
@@ -844,7 +907,11 @@ void RR_racerRamRider(Racer *attacker, Racer *victim, f32 impulse) {
     }
 }
 
-// The attacker bumps the victim: notes who is to blame if the victim crashes soon.
+// The attacker bumps the victim: notes who is to blame if the victim crashes in the next BLAME_TIME seconds.
+// Only for a rider on his bike whom nobody is to blame for yet. last_hitter is the attacker. If the attacker himself is
+// out of control because of a third racer, that one is to blame and the chain gets one longer; nothing is taken from
+// the health.
+// UNUSED: impulse (never read).
 void RR_racerNoteBump(Racer *attacker, Racer *victim, f32 impulse) {
     if (victim->rider->on_bike && victim->rider->health > 0.0f && victim->bike->blame.racer == NULL) {
         victim->rider->blame.last_hitter = attacker;
@@ -874,7 +941,10 @@ void RR_racerNoteBump(Racer *attacker, Racer *victim, f32 impulse) {
     }
 }
 
-// The attacker's kick lands on the victim's bike: he is to blame if the victim crashes soon.
+// The attacker's kick lands on the victim's bike: he is to blame if the victim crashes in the next BLAME_TIME seconds.
+// Sets last_hitter and racer to him, for the victim's rider and bike, with a chain of -1. Only if the rider is on the
+// bike and has health left.
+// UNUSED: impulse (never read).
 void RR_racerNoteBikeBlow(Racer *attacker, Racer *victim, f32 impulse) {
     if (victim->rider->on_bike && victim->rider->health > 0.0f) {
         victim->rider->blame.last_hitter = attacker;
@@ -888,7 +958,8 @@ void RR_racerNoteBikeBlow(Racer *attacker, Racer *victim, f32 impulse) {
     }
 }
 
-// Forgets every rider's nearest racers before RR_collideRiderRider looks for them again.
+// Forgets every active rider's nearest and next nearest racer (NULL, 10000 and 11000 away) before RR_collideRiderRider
+// looks for them again.
 void RR_nearestRacersReset(void) {
     u32 i;
     Racer *racers = g_racers;
@@ -908,8 +979,11 @@ void RR_nearestRacersReset(void) {
 // The size of a pickup, in hundredths as all DfSubs: 4 across, 12 high.
 static DfSub s_pickup_size = {{0}, 400, 400, 1200, 0, ROAD_OBJECT_TAG_PICKUP};
 
-// Everything in the static grid against the placed objects (g_object_insts): signs, and things to pick up.
-// A pickup that is taken (RR_riderTouchPickup) is removed.
+// Everything in the static grid against the objects placed on the track (g_object_insts): signs, and things to pick up.
+// Each object in a loaded cell is a box or a post, by its DfSub; a pickup is a cylinder of s_pickup_size. It is tested
+// against the bikes, riders, blows and props in every used square within OBJECT_REACH of it. A hard hit makes a bike
+// crash (hit_hard). Only riders touch pickups; one that is taken (RR_riderTouchPickup) is removed from the list at the
+// end.
 void RR_collidePlacedRun(void) {
     Vec3f v0;
     Vec3f v1;
@@ -991,6 +1065,8 @@ void RR_collidePlacedRun(void) {
                                 if (rider->blow_live && !rider->has_hit &&
                                     RR_bodyHitBox(&rider->attack.weapon, &v0, &v1, height, depth) != 0.0f) {
                                     rider->has_hit = 1;
+                                    // ORIGINAL BUG (likely): the sound goes by the impulse on his body, not the
+                                    // weapon's (see RR_collideStaticRun).
                                     RR_sfxRiderImpact(rider, impulse);
                                 }
                             } else if (node->type == COLLIDE_TYPE_PROP) {
@@ -1077,8 +1153,13 @@ void RR_collidePlacedRun(void) {
     }
 }
 
-// Everything in the static grid against what never moves: the scenery and walls of its sub-square, then the
-// placed objects.
+// Everything in the static grid against what never moves: the scenery and walls of its square, then the placed objects.
+// For each used square in a loaded cell the lists of the track data are walked: scenery items are boxes or posts (young
+// trees are softer), walls come as sheets, boxes and triangles. List entries are offsets that count back from
+// themselves. Their corners are turned into metres, and each is tested against every bike, rider, blow and prop in the
+// square. A hit on a bike over HARD_HIT is a crash: hit_hard, a sound for what it hit, and rumble. A blow that touches
+// something is used up (has_hit).
+// ORIGINAL BUG: for a computer racer this writes g_rumble[-1] (see RUMBLE_HIT).
 void RR_collideStaticRun(void) {
     Vec3f v0;
     Vec3f v1;
@@ -1162,6 +1243,9 @@ void RR_collideStaticRun(void) {
                                 if (rider->blow_live && !rider->has_hit &&
                                     RR_bodyHitBox(&rider->attack.weapon, &v0, &v1, height, depth) != 0.0f) {
                                     rider->has_hit = 1;
+                                    // ORIGINAL BUG (likely): impulse is the one on his body, not the weapon's. A blow
+                                    // against a box or triangle is only heard if his body hits it hard too. Probably
+                                    // meant: the impulse of the weapon's test.
                                     RR_sfxRiderImpact(rider, impulse);
                                 }
                             } else if (node->type == COLLIDE_TYPE_PROP) {
@@ -1277,6 +1361,7 @@ void RR_collideStaticRun(void) {
                                 if (rider->blow_live && !rider->has_hit &&
                                     RR_bodyHitBox(&rider->attack.weapon, &v0, &v1, height, depth) != 0.0f) {
                                     rider->has_hit = 1;
+                                    // ORIGINAL BUG (likely): the body's impulse again.
                                     RR_sfxRiderImpact(rider, impulse);
                                 }
                             } else if (node->type == COLLIDE_TYPE_PROP) {
@@ -1316,6 +1401,7 @@ void RR_collideStaticRun(void) {
                                 if (rider->blow_live && !rider->has_hit &&
                                     RR_bodyHitTri(&rider->attack.weapon, &v0, &v1, &v2) != 0.0f) {
                                     rider->has_hit = 1;
+                                    // ORIGINAL BUG (likely): the body's impulse again.
                                     RR_sfxRiderImpact(rider, impulse);
                                 }
                             } else if (node->type == COLLIDE_TYPE_PROP) {
@@ -1332,7 +1418,7 @@ void RR_collideStaticRun(void) {
     RR_collidePlacedRun();
 }
 
-// A bike is on top of nothing until the tests of this frame say so.
+// A bike is on top of nothing until the tests of this frame say so: clears vehicle_under and on_top for all its points.
 void RR_bikeClearTops(Bike *bike) {
     s32 i;
 
@@ -1342,8 +1428,9 @@ void RR_bikeClearTops(Bike *bike) {
     }
 }
 
-// Files what can hit scenery and walls and runs those tests: bikes, riders and props that are down or in the air. Also
-// moves the bikes' hop_step on.
+// Files what can hit scenery and walls, and runs those tests: bikes, riders, and props that are down or in the air.
+// Each goes into the static grid by its place after this step. Before that every bike's marks of the last frame are
+// cleared, and its hop_step moves on (1, 2, 3, then 0, when it may hop again).
 void RR_collideStaticAll(void) {
     Racer *racers = g_racers;
     u32 i;
@@ -1378,7 +1465,10 @@ void RR_collideStaticAll(void) {
     RR_collideStaticRun();
 }
 
-// Files everything that can hit each other and runs those tests.
+// Files everything that can hit each other and runs those tests: bikes, riders, props that can be hit, and driving
+// vehicles.
+// They go into the moving grid by their place after this step, vehicles by the present one. The riders' nearest racers
+// are looked for afresh on the way.
 void RR_collideMovingAll(void) {
     Racer *racers = g_racers;
     u32 i;
@@ -1412,7 +1502,9 @@ void RR_collideMovingAll(void) {
     RR_collideMovingRun();
 }
 
-// All collisions of a frame. At the end the pushes a rider got on his bike are passed on to it.
+// All collisions of a step: called before the forces are added up.
+// First against what stands still, then against each other. The tests only collect impulses, the bodies move later. At
+// the end the pushes a rider got on his bike are passed on to it.
 void RR_collideAll(void) {
     Racer *racers = g_racers;
     u32 i;

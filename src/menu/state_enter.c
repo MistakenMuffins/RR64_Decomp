@@ -22,7 +22,10 @@
 #include "race/race_load.h"
 #include "race/race_setup.h"
 
-// A camera mode with its distances ahead and behind swinging, and the C buttons moving g_camera_turn. Nothing calls it.
+// A camera mode: view `view`'s camera turns slowly around its bike, by one radian a second. The C buttons turn it
+// further through g_camera_turn, the distances ahead and behind swing by half with two slow waves, and the road's
+// slope and the bike's lean tilt it. The two rotations follow their goals by a tenth each frame.
+// UNUSED: nothing calls it.
 void RR_cameraSwingUnused(s32 view) {
     Vec3f eye;
     Vec3f at;
@@ -73,6 +76,8 @@ void RR_cameraSwingUnused(s32 view) {
     RR_quatRotate(&g_camera_look_rots[view], &at_dir, &g_camera_look_dirs[view]);
 }
 
+// Enters GAME_STATE_TITLE: drops the last screen's events, text and sounds, forgets the race's route and starts
+// counting the title's frames from 0.
 void RR_titleEnter(void) {
     RR_screenReset();
     g_race.route = NULL;
@@ -81,7 +86,8 @@ void RR_titleEnter(void) {
     g_title_frames = 0;
 }
 
-// The statistics after a race; smaller text for several players.
+// Enters the statistics after a race: drops the last screen's events, text and sounds, starts the lines one by one
+// again, and picks the text's size, smaller for several players.
 void RR_statsEnter(void) {
     RR_screenReset();
     RR_statLinesReset();
@@ -92,6 +98,8 @@ void RR_statsEnter(void) {
     }
 }
 
+// Enters GAME_STATE_MAIN_MENU. Seeds the random numbers from the frame count, so from when the player got here,
+// and shuffles the songs the first time.
 void RR_mainMenuEnter(void) {
     RR_screenReset();
     RR_randSeed(g_frame_count);
@@ -99,6 +107,7 @@ void RR_mainMenuEnter(void) {
     g_menu_up = 1;
 }
 
+// Enters GAME_STATE_RACE_SETUP. The -1 in g_race_shown makes the screen set up its race preview anew.
 void RR_raceSetupEnter(void) {
     RR_screenReset();
     g_shop_bike_shown = -1;
@@ -106,7 +115,9 @@ void RR_raceSetupEnter(void) {
     g_menu_up = 1;
 }
 
-// Nothing calls it: g_state_table has RR_stateNop for GAME_STATE_MULTI_SETUP.
+// Would enter the setup for several players: no bikes or race shown yet, and the first g_multi_players
+// controllers take part, the others don't.
+// UNUSED: nothing calls it; g_state_table has RR_stateNop for GAME_STATE_MULTI_SETUP.
 void RR_multiSetupEnter(void) {
     s32 i;
 
@@ -128,13 +139,15 @@ void RR_multiSetupEnter(void) {
     g_menu_up = 1;
 }
 
-// Runs the timed events, not while the Controller Pak menu is up at the start (g_intro_skip).
+// Runs the timed events that are due, for the title and other screens without a menu. They wait while the
+// Controller Pak menu is up at the start (g_intro_skip).
 void RR_introTick(void) {
     if (g_intro_skip == 0) {
         g_time_events = RR_eventsRun(g_state_time, g_time_events);
     }
 }
 
+// Runs the timed events that are due, once a frame in the menus.
 void RR_menuTick(void) {
     g_time_events = RR_eventsRun(g_state_time, g_time_events);
 }
@@ -148,10 +161,12 @@ void RR_menuRender(void) {
     RR_textQueueDraw();
 }
 
+// Does nothing; the state table needs a function here for the menus.
 void RR_menuUpdate(void) {
 }
 
-// Nothing calls it.
+// Asks for the title screen as the next state.
+// UNUSED: nothing calls it.
 void RR_titleRequest(void) {
     RR_stateRequest(GAME_STATE_TITLE);
 }

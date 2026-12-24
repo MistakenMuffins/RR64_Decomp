@@ -31,7 +31,8 @@ u16 g_levels_unlocked[LEVEL_COUNT] = {
 };
 PlayerInfo g_player_info;
 
-// Unlocks a level, or all up to it, and the arenas that go with them.
+// Unlocks a level for the other game modes (g_levels_unlocked), with `all` every level below it too, and the
+// arena that goes with each. The last level (LEVEL_COP_MODE) has no arena.
 void RR_levelUnlock(s32 level, u16 all) {
     s32 i = level;
     s32 first = level;
@@ -48,7 +49,9 @@ void RR_levelUnlock(s32 level, u16 all) {
     } while (i >= first);
 }
 
-// For a new game. ROM quirk: race_time keeps what the game before had.
+// Sets the player's progress up for a new game: no name, no money, first bike and skin, bare hands, LEVEL_1, and
+// all counts, wins and prizes at 0. ORIGINAL BUG: race_time is left out, so a new game goes on adding to the time of
+// the game before. That number is only stored in the save; no screen shows it. race_time = 0 was meant.
 void RR_playerInfoReset(PlayerInfo *info) {
     s32 i;
     s32 j;
@@ -78,7 +81,8 @@ void RR_playerInfoReset(PlayerInfo *info) {
     }
 }
 
-// Nothing calls it.
+// Copies a player's whole progress from src to dst.
+// UNUSED: nothing calls it.
 void RR_playerInfoCopy(PlayerInfo *src, PlayerInfo *dst) {
     *dst = *src;
 }

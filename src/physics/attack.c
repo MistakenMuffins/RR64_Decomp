@@ -15,12 +15,12 @@
 #include "race/race_frame.h"
 #include "world/particle.h"
 
-static s32 s_unused_800A54D0 = 0;
-static s32 s_unused_800A54D4 = 0;
+static s32 s_unused_800A54D0 = 0;   // UNUSED: never read or set
+static s32 s_unused_800A54D4 = 0;   // UNUSED: never read or set
 s32 g_buttons_next_weapon = RACE_BUTTON_NEXT_WEAPON;
 s32 g_buttons_brake = RACE_BUTTONS_BRAKE;
 s32 g_buttons_special = RACE_BUTTONS_WHEEL_JAM;
-static char *s_unused_800A54E4[2] = {"Sport", "Cruiser"};    // by RIDER_KIND_
+static char *s_unused_800A54E4[2] = {"Sport", "Cruiser"};    // UNUSED: never read. By RIDER_KIND_
 
 // RiderAttack.model, by weapon. Only whether it is -1 (none) matters: the model comes from g_weapon_model_ids.
 static s16 s_weapon_model_numbers[WEAPON_COUNT] = {
@@ -351,7 +351,9 @@ s32 g_weapon_model_ids[WEAPON_COUNT] = {
 
 void RR_weaponBodySetup(Rider *rider, s32 weapon, s32 move);
 
-// How hard the current move hits.
+// Sets how hard the current move hits: damage (health, or seconds for the weapons that stun or blind) and push. Blows
+// with hands and feet have fixed values by move, the longer ones harder; from ATTACK_MOVE_WEAPON on they come from the
+// tables by weapon. Taunts get values too, but never hit.
 void RR_attackSetDamage(Rider *rider) {
     RiderAttack *attack = &rider->attack;
 
@@ -381,7 +383,8 @@ void RR_attackSetDamage(Rider *rider) {
     }
 }
 
-// The attack move a weapon starts with (punch button). The one after it goes to the other side (backhand button).
+// The attack move a weapon starts with (punch button): all swung ones share ATTACK_MOVE_WEAPON, the others have their
+// own, and hands punch. The move after it goes to the other side (backhand button).
 s32 RR_attackFirstMove(s32 weapon) {
     switch (weapon) {
     case WEAPON_SPIKED_CLUB:
@@ -412,6 +415,13 @@ s32 RR_attackFirstMove(s32 weapon) {
 
 // The controls of a rider on the bike: starts, holds and ends attack moves, and picks the weapon. held and changed
 // (pressed or let go since the last frame) are RACE_BUTTON_ bits, steer_x is the stick's x.
+// attack_time runs from 0 to 1 through a move. First comes the windup. A button let go within combo_window (0.2
+// seconds) turns the move into its short one with bare hands; one that is held keeps him at the end of the windup (from
+// hold_time to windup_end, so a chain keeps swinging). Letting go starts the blow (blow_released), which can hit
+// between hit_start and hit_end (blow_live).
+// When no move runs, or the last is past next_from, an attack button starts a new one: the move and weapon by the
+// button, the side by where the nearest racer is, or the next nearest if he is the better target. Otherwise the weapon
+// button selects the next weapon he has. See ORIGINAL BUG below.
 void RR_riderAttackControls(Racer *racer, u16 held, u16 changed, f32 steer_x) {
     Rider *rider = racer->rider;
     Bike *bike = racer->bike;
@@ -652,6 +662,9 @@ void RR_riderAttackControls(Racer *racer, u16 held, u16 changed, f32 steer_x) {
     } else if (held & changed & g_buttons_next_weapon) {
         // The next weapon he has any of.
         rider->weapon_selected++;
+        // ORIGINAL BUG: after the last weapon (the chain) this first looks at weapon_count[WEAPON_COUNT], as the end is
+        // only tested after another step. No effect as long as that spare entry is 0, and nothing sets it. Meant: test
+        // for the end first.
         while (rider->bike->weapon_count[rider->weapon_selected] == 0) {
             rider->weapon_selected++;
             if (rider->weapon_selected >= (u32)WEAPON_COUNT) {
@@ -666,7 +679,8 @@ void RR_riderAttackControls(Racer *racer, u16 held, u16 changed, f32 steer_x) {
     }
 }
 
-// Puts an effect's first particle at pos. t is how far the blow is, 0 - 1.
+// Puts an effect's first particle at pos, without speed, for the mace's cloud. t is how far the blow is, 0 - 1, and
+// becomes its age. Does nothing without an effect or particle.
 void RR_effectPlaceParticle(Emitter *effect, Vec3f *pos, f32 t) {
     if (effect != NULL) {
         Particle *particle = effect->particles;
@@ -680,8 +694,9 @@ void RR_effectPlaceParticle(Emitter *effect, Vec3f *pos, f32 t) {
     }
 }
 
-// Runs an effect's first three particles from pos along dir, three times over while t goes from 0 to 1. Each is a third
-// of the way behind the one before; the second and third are also shaken about.
+// Runs an effect's first three particles from pos along dir (0.4 far), three times over while t goes from 0 to 1, for
+// the sparks of the tazer and cattle prod. Each is a third of the way behind the one before; the second and third are
+// also shaken about in place and age.
 void RR_effectSpray(Emitter *effect, Vec3f *pos, Vec3f *dir, f32 t) {
     Particle *particle;
     Vec3f offset;
@@ -735,7 +750,8 @@ void RR_effectSpray(Emitter *effect, Vec3f *pos, Vec3f *dir, f32 t) {
     }
 }
 
-// Hides an effect's particles.
+// Hides an effect's particles, when its blow is over: all become PARTICLE_HIDDEN, which is not drawn. NULL (no effect)
+// is all right.
 void RR_effectHide(Emitter *effect) {
     Particle *particle;
 
@@ -746,7 +762,13 @@ void RR_effectHide(Emitter *effect) {
     }
 }
 
-// Moves the weapon's body along with the current attack move.
+// Moves the weapon's body (or fist, or foot) along with the current attack move, so that it can hit things. Called for
+// the part of a move around the blow.
+// t is how far the blow is between hit_start and hit_end. The place is the move's reach in the rider's axes, to the
+// side he attacks, plus a piece along the blow's direction (blow_dir), which turns from angle_start to angle_end. That
+// is done for now, with the direction of the last step, and for after this step. The body's speed is blow_speed along
+// the blow plus the rider's, and its axes turn with the blow. The effect of a mace, tazer or cattle prod is placed at
+// its tip. In the first call of a move (weapon_placed is 0) it starts from the rider's middle.
 void RR_weaponBodyUpdate(Rider *rider) {
     Body *body = &rider->attack.weapon;
     s32 straight = 0;
@@ -854,7 +876,10 @@ void RR_weaponBodyUpdate(Rider *rider) {
     }
 }
 
-// Sets up the weapon's body for a move: mass, inertia and up to three spheres along it.
+// Sets up the weapon's body at the start of a move: mass, inertia and two or three spheres along it, the one at the
+// hand with the move's radius.
+// Hands are light and short, a pool cue or banana light and long, a bat, baton, chain or nunchaku long, a tazer short,
+// the rest in between. It starts where the rider is, and with his axes and speed.
 void RR_weaponBodySetup(Rider *rider, s32 weapon, s32 move) {
     Body *body = &rider->attack.weapon;
 
@@ -1003,8 +1028,11 @@ void RR_weaponBodySetup(Rider *rider, s32 weapon, s32 move) {
     body->flags = 0;
 }
 
-// The push a blow gives the body it hits, from the weapon's direction and power. Returns its size. weapon_body is
-// unused.
+// The push a blow gives the body it hits, on top of the impulse of the touch. Returns its size.
+// The strength is the move's push, but at most 20 times the target's mass, and 3 or 6 times that with a damage
+// power-up. The direction is the blow's; punches and swings also push forward, backhands back. The impulse and the turn
+// it causes at the place of the hit are joined with the target's (RR_vec3AddMaxLength). See ORIGINAL BUG below.
+// UNUSED: weapon_body (never read).
 f32 RR_attackPushBody(Rider *rider, Body *weapon_body, Body *target, Hit *hit) {
     Vec3f push;
     Vec3f target_pos;
@@ -1015,6 +1043,8 @@ f32 RR_attackPushBody(Rider *rider, Body *weapon_body, Body *target, Hit *hit) {
 
     RR_vec3Lerp(&target->pos, &target->pos_next, &target_pos, hit->t);
     strength = target->params.mass * 20.0f < rider->attack.push ? target->params.mass * 20.0f : rider->attack.push;
+    // ORIGINAL BUG (likely): the damage cheats (g_damage_x2_all, g_damage_x4_all) only count here if he has a power-up
+    // as well, so they make a blow hurt more but not push more. Probably meant: without this test, as everywhere else.
     if (rider->power_up != POWER_UP_NONE) {
         if (rider->power_up == POWER_UP_DOUBLE_DAMAGE || g_damage_x2_all) {
             strength *= 3.0f;

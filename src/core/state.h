@@ -31,7 +31,7 @@ extern u16 g_state_back_request;    // set: go to the state's back link
 extern f32 g_clock;
 extern f32 g_state_time;
 extern f32 g_state_run_time;    // since the state changed
-extern f32 g_average_fps;       // frames per second since then (20 at the change)
+extern f32 g_average_fps;       // UNUSED: frames per second since then (20 at the change), never read
 extern u32 g_state_frames;
 extern u32 g_frame_count;
 

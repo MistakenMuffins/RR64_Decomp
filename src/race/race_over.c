@@ -14,8 +14,10 @@
 
 u16 g_pause_quit = 0;
 
-// Returns 1 if the race is over, by the rules of its game mode. With one player the others get 5 more seconds after
-// the last finish.
+// Returns 1 if the race is over, by the rules of its game mode; asked once a frame until it is.
+// Cop mode: no perp is left, one has reached the finish or the player's bike is broken. Deathmatch and tag: the best
+// score is the goal. Ped Hunt: somebody has finished. Races: nobody is left, or with several players no player is;
+// with one player the others get 5 more seconds after the last finish. See ORIGINAL BUG below.
 s32 RR_raceIsOver(void) {
     s32 over = 0;
 
@@ -26,6 +28,8 @@ s32 RR_raceIsOver(void) {
         }
         break;
     case GAME_MODE_DEATHMATCH:
+        // ORIGINAL BUG (likely): the score has to be exactly the goal, here and in tag mode. Two points within a frame
+        // can jump over it, and as no score ever goes down the race then doesn't end by itself. Meant: >=.
         if (g_score_order[0].score == DEATHMATCH_GOAL) {
             over = 1;
         }
@@ -59,12 +63,13 @@ s32 RR_raceIsOver(void) {
     return over;
 }
 
-// Exit hook of the menus.
+// Leaves a menu: clears the flags for the pause and for a menu being up. Exit hook of the main menu and the set-up,
+// shop and race list screens.
 void RR_menuExit(void) {
     g_paused = 0;
     g_menu_up = 0;
 }
 
-// Empty hook of GAME_STATE_MAIN_MENU.
+// Does nothing: the state table needs a post hook for GAME_STATE_MAIN_MENU.
 void RR_mainMenuPost(void) {
 }

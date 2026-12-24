@@ -26,10 +26,12 @@ typedef struct QueuedText {
 typedef char QueuedText_size_check[(sizeof(QueuedText) == 0x58) ? 1 : -1];
 
 static s32 s_text_count = 0;
-static u32 s_text_highlight_color = 0;     // alpha, red, green, blue from the top byte down; never read
+// UNUSED: only written (RR_textQueueReset); alpha, red, green, blue from the top byte down.
+static u32 s_text_highlight_color = 0;
 static QueuedText s_text_queue[TEXT_QUEUE_SIZE];
 
-// Empties the queue and works out this frame's highlight colour, a pulsing yellow.
+// Empties the text queue. It also works out this frame's highlight colour, a yellow that pulses between 60% and
+// 100% with g_clock, but nothing reads that.
 void RR_textQueueReset(void) {
     f32 r = 255.0f;
     f32 g = 255.0f;
@@ -46,7 +48,9 @@ void RR_textQueueReset(void) {
     s_text_highlight_color |= (u32)a << 24;
 }
 
-// When the queue is full the text is left out.
+// Queues a string to be drawn at the end of the frame, with all its settings: place in pixels, colour of the
+// letters and of the box, font, box and shadow on or off, scale. The string is copied, at most 63 characters.
+// When 64 strings are queued already the text is left out.
 void RR_textDrawEx(char *str, f32 x, f32 y, u8 r, u8 g, u8 b, u8 a, u8 box_r, u8 box_g, u8 box_b, u8 box_a,
                    s16 font, u16 box, u16 shadow, f32 scale) {
     QueuedText *entry;
@@ -72,13 +76,14 @@ void RR_textDrawEx(char *str, f32 x, f32 y, u8 r, u8 g, u8 b, u8 a, u8 box_r, u8
     }
 }
 
-// Without a box, with a shadow.
+// Queues a string the way the menus use it: no box, but a shadow. x and y are for a 320x240 screen and are scaled
+// to the real one; scale itself is not.
 void RR_textDraw(char *str, f32 x, f32 y, u8 *rgba, s16 font, f32 scale) {
     RR_textDrawEx(str, x * g_ui_scale_x, y * g_ui_scale_y, rgba[0], rgba[1], rgba[2], rgba[3], 0, 0, 0, 0,
                   font, 0, 1, scale);
 }
 
-// Draws what is queued and empties the queue.
+// Draws all queued strings in the order they came and empties the queue. Needs RR_fontLoadSmall before it.
 void RR_textQueueDraw(void) {
     s32 i;
     QueuedText *entry;

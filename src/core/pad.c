@@ -22,7 +22,7 @@ u16 g_controller_changed[MAX_PLAYERS] = {0, 0, 0, 0};       // changed since the
 s8 g_stick_x[MAX_PLAYERS] = {0, 0, 0, 0};
 s8 g_stick_y[MAX_PLAYERS] = {0, 0, 0, 0};
 u16 g_menu_buttons[MAX_PLAYERS] = {0, 0, 0, 0};             // changed and held: just pressed
-static u16 s_controller_released[MAX_PLAYERS] = {0, 0, 0, 0}; // changed and not held: just released
+static u16 s_controller_released[MAX_PLAYERS] = {0, 0, 0, 0}; // UNUSED: just released (changed, not held), never read
 static u16 s_controller_last[MAX_PLAYERS] = {0, 0, 0, 0};   // held at the last read
 static u8 s_pak_font_to_ascii[96] = {
     32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 48, 49, 50, 51, 52, 53, 54, 55,
@@ -48,7 +48,7 @@ s16 g_rumble[MAX_PLAYERS];                                  // frames left to ru
 static OSContPad s_cont_pads[MAX_PLAYERS];
 static s16 s_has_rumble_pak[MAX_PLAYERS];                   // 1: Rumble Pak in the slot
 
-// Splits the changed buttons of the controllers in mask into just pressed and just released.
+// Splits the changed buttons of the controllers in mask into just pressed (g_menu_buttons) and just released.
 #define SPLIT_CHANGED(mask)                                                             \
     {                                                                                   \
         s32 i;                                                                          \
@@ -60,7 +60,10 @@ static s16 s_has_rumble_pak[MAX_PLAYERS];                   // 1: Rumble Pak in 
         }                                                                               \
     }
 
-// Stops every motor: at a reset, and now and then outside races.
+// Stops the rumble motors of all four controllers: at a reset, when the game is paused, after a race, and now and then
+// wherever no player is racing. Waits for the read that is under way, sets each motor up again and stops it, and sets
+// the time left to rumble to 0; RR_rumbleUpdate then starts the next read. The new reading isn't used: g_menu_buttons
+// is worked out again from the last one.
 void RR_rumbleStopAll(void) {
     s16 *rumble = g_rumble;
     s32 i;
@@ -76,7 +79,8 @@ void RR_rumbleStopAll(void) {
     RR_rumbleUpdate();
 }
 
-// The same without setting the motors up again; nothing calls it.
+// RR_rumbleStopAll without setting the motors up again.
+// UNUSED: nothing calls it
 void RR_rumbleStop(void) {
     s16 *rumble = g_rumble;
     s32 i;
@@ -91,7 +95,11 @@ void RR_rumbleStop(void) {
     RR_rumbleUpdate();
 }
 
-// Starts and stops the motors, looks for new Rumble Paks once a second and starts the next read.
+// Once a frame, after the controllers have been read: brings each motor in line with g_rumble, the frames it has left
+// to run, and counts that down. A motor is started when it stands and has frames left, stopped when it runs and has
+// none; in the attract mode nothing rumbles. On the title screen and in the pause it looks every 30 frames for a Rumble
+// Pak in the slots without a Controller Pak, and stops its motor; such a pak is only used after the next
+// RR_rumbleDetect. Ends by starting the next controller read.
 void RR_rumbleUpdate(void) {
     s32 i;
 
@@ -130,7 +138,10 @@ void RR_rumbleUpdate(void) {
     osContStartReadData(&s_si_queue);
 }
 
-// Start-up: finds the controllers and what is in their pak slots.
+// Start-up: finds the controllers (g_cont_pattern) and what is in their pak slots. A pak that answers as a Controller
+// Pak is noted in g_has_controller_pak; one that seems broken may be a Rumble Pak, so its motor is tried and
+// s_has_rumble_pak set if that works. g_pak_error gets the result, "no pak" for a Rumble Pak. Then starts the first
+// read.
 void RR_padInit(void) {
     s32 i;
     s32 err;
@@ -165,7 +176,10 @@ void RR_padInit(void) {
     RR_rumbleUpdate();
 }
 
-// Looks at the first controller's pak slot again.
+// Looks at the first controller's pak slot again, for the menus that save and load. Forgets the last scan of the pak
+// (RR_pakStateReset) and tries to set up the Controller Pak. g_pak_error[0] is then PAK_OK, "new pak" if it was changed
+// for another one, "no pak" for a Rumble Pak, or what is wrong. A Rumble Pak isn't noted here: controller 1 doesn't
+// rumble until RR_rumbleDetect.
 void RR_pakDetect(void) {
     s32 i;
 
@@ -200,7 +214,9 @@ void RR_pakDetect(void) {
     RR_rumbleUpdate();
 }
 
-// Looks for Rumble Paks in every slot.
+// Looks for Rumble Paks in every slot, when a race starts: a pak that isn't a good Controller Pak and whose motor can
+// be set up is one (s_has_rumble_pak). g_has_controller_pak becomes 0 for all, so that the save menu looks for the pak
+// again.
 void RR_rumbleDetect(void) {
     s32 i;
 
@@ -226,7 +242,9 @@ void RR_rumbleDetect(void) {
     RR_rumbleUpdate();
 }
 
-// Reads the buttons of the controllers in mask: changed since the last read, and held.
+// Reads only the buttons of the controllers in mask (a bit each): changed gets those that differ from the last read,
+// held those that are down.
+// UNUSED: nothing calls it
 void RR_padReadButtons(u16 *changed, u16 *held, u32 mask) {
     s32 i;
 
@@ -241,8 +259,10 @@ void RR_padReadButtons(u16 *changed, u16 *held, u32 mask) {
     }
 }
 
-// Reads buttons and sticks, and keeps g_cont_pattern up to date. Without controller 1 the others
-// count as unplugged too.
+// Takes the reading of all four controllers: the buttons that changed since the last one, those held, and the sticks. A
+// controller that doesn't answer counts as untouched, and its bit in g_cont_pattern goes off until it answers again.
+// Without controller 1 the others count as unplugged too, see ORIGINAL BUG below.
+// UNUSED: mask (never read; g_controller_mask is always all four)
 void RR_padRead(u16 *changed, u16 *held, s8 *stick_x, s8 *stick_y, u32 mask) {
     s32 i;
 
@@ -270,6 +290,9 @@ void RR_padRead(u16 *changed, u16 *held, s8 *stick_x, s8 *stick_y, u32 mask) {
             }
         }
     } else {
+        // ORIGINAL BUG (likely): nothing here looks whether controller 1 answers again, so its bit stays off. Once it
+        // has been unplugged for a moment, no controller works until the power is switched off. The title screen does
+        // ask for that ("Please Power Off and Attach Controller"), but a race just goes on.
         for (i = 0; i < MAX_PLAYERS; i++) {
             g_cont_pattern &= ~(1 << i);
             s_cont_pads[i].button = 0;
@@ -284,16 +307,19 @@ void RR_padRead(u16 *changed, u16 *held, s8 *stick_x, s8 *stick_y, u32 mask) {
     }
 }
 
-// Once a frame: the controllers in mask, then the motors and the next read.
+// Once a frame: takes the reading of the controllers, works out which buttons were just pressed (only for those in
+// mask), then does the rumble motors and starts the next read.
 void RR_padUpdate(u32 mask) {
-    s32 i;
+    s32 i;      // UNUSED: SPLIT_CHANGED has its own
 
     RR_padRead(g_controller_changed, g_controller_buttons, g_stick_x, g_stick_y, mask);
     SPLIT_CHANGED(mask)
     RR_rumbleUpdate();
 }
 
-// Turns a Controller Pak name into ASCII; "Other Game" if it has characters we can't show.
+// Turns n characters of a name on a Controller Pak into ASCII with a table; codes without a character become spaces.
+// With a code past the pak's font (a Japanese name, for example) dst becomes "Other Game". Only then does dst get a 0
+// at the end.
 void RR_pakNameToAscii(u8 *src, u8 *dst, s32 n) {
     s32 i;
 
@@ -306,19 +332,23 @@ void RR_pakNameToAscii(u8 *src, u8 *dst, s32 n) {
     }
 }
 
-// Turns ASCII into a Controller Pak name of 16 characters.
+// Turns n characters of ASCII (at most 16) into a name for the Controller Pak with a table, and fills it up to 16 with
+// 0. Characters that the pak doesn't have become 0. See ORIGINAL BUG below.
 void RR_pakNameFromAscii(u8 *src, u8 *dst, s32 n) {
     s32 i;
 
     for (i = 0; i < 16; i++) {
         dst[i] = 0;
     }
+    // ORIGINAL BUG: small letters and all else from 0x60 on read past the end of the table (96 entries). No effect, the
+    // game only passes capitals. Probably meant to check for that.
     for (i = 0; i < n; i++) {
         dst[i] = s_ascii_to_pak_font[src[i]];
     }
 }
 
-// How many files the pak can hold and how many it has. Tries again if the pak was changed.
+// How many files the pak of controller chan can hold and how many it has. If the pak was changed, it is detected again
+// (only controller 1's, the only one the game uses) and asked once more. Returns an error code, PAK_OK if it worked.
 s32 RR_pakNumFiles(s32 chan, s32 *max_files, s32 *files_used) {
     s32 err;
 
@@ -337,7 +367,8 @@ s32 RR_pakNumFiles(s32 chan, s32 *max_files, s32 *files_used) {
     return err;
 }
 
-// How many bytes are free on the pak. As all the Pak functions it returns an error code, PAK_OK if it worked.
+// How many bytes are free on the pak of controller chan. As all these functions it waits for the controller read under
+// way, talks to the pak, and starts the next read. Returns an error code, PAK_OK if it worked.
 s32 RR_pakFreeBytes(s32 chan, s32 *free_bytes) {
     s32 err;
 
@@ -347,7 +378,8 @@ s32 RR_pakFreeBytes(s32 chan, s32 *free_bytes) {
     return err;
 }
 
-// Reads one of our files. Sizes are whole 32-byte blocks.
+// Reads the first size bytes (rounded up to whole blocks of 32) of one of this game's files into buf: finds the file by
+// its name and extension, then reads it. Returns an error code, PAK_OK if it worked.
 s32 RR_pakFileRead(s32 chan, u8 *game_name, u8 *ext_name, s32 size, void *buf) {
     s32 file;
     s32 err;
@@ -365,7 +397,8 @@ s32 RR_pakFileRead(s32 chan, u8 *game_name, u8 *ext_name, s32 size, void *buf) {
     return err;
 }
 
-// Writes one of our files, making it first if it isn't there.
+// Writes size bytes (rounded up to whole blocks of 32) from buf to one of this game's files. If there is no such file
+// it is made first, at least 256 bytes (a page) long. Returns an error code, PAK_OK if it worked.
 s32 RR_pakFileWrite(s32 chan, u8 *game_name, u8 *ext_name, s32 size, void *buf) {
     s32 file;
     s32 err;
@@ -389,7 +422,8 @@ s32 RR_pakFileWrite(s32 chan, u8 *game_name, u8 *ext_name, s32 size, void *buf) 
     return err;
 }
 
-// Deletes a file, also another game's.
+// Deletes the file with these codes and names from the pak of controller chan, also another game's. Returns an error
+// code, PAK_OK if it worked.
 s32 RR_pakFileDelete(s32 chan, u16 company, u32 game, u8 *game_name, u8 *ext_name) {
     s32 err;
 
@@ -399,7 +433,8 @@ s32 RR_pakFileDelete(s32 chan, u16 company, u32 game, u8 *game_name, u8 *ext_nam
     return err;
 }
 
-// The state of every file on the pak, with one error code per file.
+// Asks for name, size and codes of the first count files on the pak, for the list in the pak menu. Every file has its
+// own error code in errs (an empty place gives an error). Always returns PAK_OK.
 s32 RR_pakFileStates(s32 chan, PfsState *states, s32 *errs, s32 count) {
     s32 i;
 
@@ -411,7 +446,7 @@ s32 RR_pakFileStates(s32 chan, PfsState *states, s32 *errs, s32 count) {
     return PAK_OK;
 }
 
-// Tries to repair a pak whose header is damaged.
+// Tries to repair a pak whose header (ID) is damaged; files may be lost. Returns an error code, PAK_OK if it worked.
 s32 RR_pakRepairId(s32 chan) {
     s32 err;
 

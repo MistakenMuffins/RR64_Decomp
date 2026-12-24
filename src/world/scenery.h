@@ -12,7 +12,7 @@ typedef struct SceneryItem {
     f32 height;             // 0x20
     u8 pad24[4];
     u16 kind;               // 0x28, index into g_road_object_defs
-    u16 unused_tag;         // many values, only copied to the Obstacle
+    u16 unused_tag;         // UNUSED: many values, only copied to the Obstacle, where nothing reads it
     u8 pad2C[4];
 } SceneryItem; // 0x30
 

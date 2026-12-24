@@ -30,7 +30,12 @@ f32 g_track_map_angle_goal = 0.0f;
 f32 g_track_map_angle = 0.0f;
 static RacerInfo s_map_walker;              // walks along the path
 
-// Builds the race's path and starts the map: the first dot, start and finish.
+// Starts the track map of the race picked in a menu. Builds the race's path, sets a walker (s_map_walker) at its start
+// and makes room for a dot every 500 units, of which only the first is worked out here; RR_trackMapDraw does the
+// others.
+// For the dots, the start and the finish: takes the point on the path, loads the world around it, drops a probe to the
+// ground for the height and scales it all down to map units. Also sets the angle the map should turn to
+// (g_track_map_angle_goal), from the middle between start and finish.
 void RR_trackMapBuild(void) {
     Obj obj;
     Vec2f from;
@@ -95,8 +100,10 @@ void RR_trackMapBuild(void) {
     g_track_map_angle_goal = -RR_angleWrap(RR_atan2Fast(mid.y, mid.x));
 }
 
-// Adds the next dot (frees the path after the last one), then draws the map turned like the
-// model beside it (pos, rot).
+// Draws the track map, and works out one more dot each time until all are there, so that the road grows; the time
+// after that it frees the path. A new dot is made as in RR_trackMapBuild, 500 units on from the last.
+// Each dot is shifted, turned by rot and shifted again, then moved by a small part of pos, so the map goes with the
+// model beside it. The sprite for the start is always there, the one for the finish once all dots are.
 void RR_trackMapDraw(Vec3f *pos, Vec4f *rot) {
     Vec3f mark;
     Obj obj;

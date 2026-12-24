@@ -19,7 +19,7 @@ typedef struct BodySpheres {
 
 // Sphere centres in world space.
 typedef struct SphereSet {
-    s32 count;
+    s32 count;              // UNUSED: never set or read, BodySpheres.count is used
     Vec3f p[4];
 } SphereSet;
 
@@ -74,7 +74,7 @@ typedef struct Body {
 typedef struct Hit {
     f32 t;                  // when: 0 now, 1 at the end of the step
     f32 depth;              // how far they overlap already
-    s32 i;                  // the sphere of the first body
+    s32 i;                  // the sphere of the first body. UNUSED: set, never read
     s32 j;                  // and of the second
     Vec3f pos;
     Vec3f normal;           // away from the second body, towards the first

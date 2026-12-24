@@ -9,7 +9,7 @@
 typedef struct Xform {
     Vec3f pos;
     Vec4f rot;
-    s32 count;              // entries in the buffer this one belongs to
+    s32 count;              // UNUSED: only written: entries in the buffer this one belongs to
 } Xform; // 0x20
 
 // An object of a model file's tree; what follows depends on the type (N64Group and N64Entity below,
@@ -21,7 +21,7 @@ typedef struct ModelObj {
 // Relative link to a child object; resolved to a pointer while walking.
 typedef struct ObjRef {
     s32 offset;
-    s32 size;               // in bytes, never read
+    s32 size;               // UNUSED: never read: in bytes
     void *ptr;
 } ObjRef;
 
@@ -148,7 +148,7 @@ typedef struct Inst {
     s32 type;               // INST_TYPE_ number
     InstOwner owner;
     f32 lod_dist[MAX_PLAYERS];  // 0x08, per view: distance from the camera, squared
-    Vec4f unused;           // always 0, never read
+    Vec4f unused;           // UNUSED: set to 0, never read
     Node *model;            // 0x28, lods[lod]
     Node *lods[LOD_COUNT];          // 0x2C
     struct Inst *prev;      // 0x38
@@ -176,7 +176,7 @@ typedef char Node_size_check[(sizeof(Node) == 0x18) ? 1 : -1];
 typedef char Inst_size_check[(sizeof(Inst) == 0x148) ? 1 : -1];
 
 // Drawing (model_draw.c). flags: TEXTURE_ bits.
-extern s32 g_tris_drawn;
+extern s32 g_tris_drawn;        // UNUSED: only counted
 extern u16 g_untextured_hidden;
 extern u8 *g_texture_loaded;    // texels loaded last
 extern s32 g_combine_mode;      // set last: COMBINE_MODE_

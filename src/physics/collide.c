@@ -19,7 +19,7 @@
 #define SWEEP_MISS_TRIANGLE -37.0f          // touches the triangle's plane, but not the triangle
 #define SWEEP_INSIDE_BOX -137.314163f       // not a miss: the centre is already in the box (RR_sphereBoxSweepTime)
 
-// The radii of a body's spheres.
+// The radii of a body's spheres (an array, by sphere).
 static inline f32 *bodyRadii(Body *body) {
     return body->params.spheres.r;
 }
@@ -39,7 +39,7 @@ static f32 s_hop_max_facing = -0.5f;            // the bike must ride at the wal
 
 void RR_bodySpheresUpdate(Body *body);
 
-// out = a without its part along b (b has length 1).
+// out = a without its part along b: a - b * (a dot b). b must have length 1.
 void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out) {
     Vec3f along_b;
 
@@ -47,7 +47,8 @@ void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out) {
     RR_vec3Sub(a, &along_b, out);
 }
 
-// 1: the bike is in the air, on its rear wheel or hopping already, so it goes over what it hits.
+// Whether a bike goes over what it hits instead of bouncing off: it is in the air, on its rear wheel (state or
+// wheelie_timer) or hopping already (hop_step). Returns 1 or 0.
 s32 RR_bikeCanHopOver(Bike *bike) {
     if (0.0f < bike->wheelie_timer || bike->state == BIKE_STATE_WHEELIE || bike->state == BIKE_STATE_AIRBORNE ||
         bike->hop_step != 0) {
@@ -56,7 +57,9 @@ s32 RR_bikeCanHopOver(Bike *bike) {
     return 0;
 }
 
-// When two moving spheres first touch, 0 - 1. SWEEP_MISS: their paths never meet.
+// When two moving spheres first touch: 0 is now, 1 the end of the step. SWEEP_MISS: their paths never meet.
+// Seen from b, only a moves: the distance of the centres is set equal to the sum of the radii, which gives a quadratic
+// equation for the time, and the earlier solution counts. It may be below 0 or over 1; the caller has to reject those.
 f32 RR_sphereSweepTime(Vec3f *from_a, Vec3f *to_a, f32 radius_a, Vec3f *from_b, Vec3f *to_b, f32 radius_b) {
     f32 t0, t1;
     f32 motion_x, motion_y, motion_z, offset_x, offset_y, offset_z;
@@ -83,7 +86,8 @@ f32 RR_sphereSweepTime(Vec3f *from_a, Vec3f *to_a, f32 radius_a, Vec3f *from_b, 
     return t0;
 }
 
-// The same for two circles, seen from above.
+// RR_sphereSweepTime for two moving circles, seen from above: the same quadratic equation with x and y only. Used for
+// upright cylinders, whose heights the caller checks. SWEEP_MISS if they never meet.
 f32 RR_circleSweepTime(Vec2f *from_a, Vec2f *to_a, f32 radius_a, Vec2f *from_b, Vec2f *to_b, f32 radius_b) {
     f32 t0, t1;
     f32 motion_x, motion_y, offset_x, offset_y;
@@ -107,8 +111,11 @@ f32 RR_circleSweepTime(Vec2f *from_a, Vec2f *to_a, f32 radius_a, Vec2f *from_b, 
     return t0;
 }
 
-// Pushes two bodies apart at a hit (the normal points from b to a): takes away 0.9 of the speed they meet with, plus
-// more the deeper they overlap. Returns the size of the impulse.
+// Pushes two bodies apart at a hit (the normal points from b to a). Returns the size of the impulse.
+// The speed at which the two places of touch come together (turning included) times 0.9, divided by 1 / mass and arm^2
+// / inertia of both, is the impulse that takes away 0.9 of it. It is at least s_hit_min_impulse times the mean mass,
+// plus more the deeper they overlap (s_hit_depth_impulse). a gets it along the normal and b against it, and both get
+// the turn it causes. RR_vec3AddMaxLength joins it with the other impulses of this step.
 f32 RR_bodyPairImpulse(Body *a, Body *b, Hit *hit) {
     Vec3f arm_a, arm_b, arm_a_x_normal, arm_b_x_normal, impulse_vec;
     f32 inertia_a, inertia_b, arm_a_sq, arm_b_sq, impulse, min_impulse;
@@ -148,8 +155,9 @@ f32 RR_bodyPairImpulse(Body *a, Body *b, Hit *hit) {
     return impulse;
 }
 
-// Pushes a body away from something that cannot move. stop_factor 1 takes away the speed against it, 2 would throw the
-// body back as fast. Returns the size of the impulse.
+// Pushes a body away from something that cannot move. Returns the size of the impulse.
+// The same formula as RR_bodyPairImpulse with one body only. stop_factor 1 takes away the speed against the thing, 2
+// would throw the body back as fast. It also has the least push and the addition for the depth.
 f32 RR_bodyImpulse(Body *body, Hit *hit, f32 stop_factor) {
     Vec3f arm, arm_x_normal, impulse_vec;
     f32 inertia, impulse, arm_sq, min_impulse;
@@ -174,8 +182,8 @@ f32 RR_bodyImpulse(Body *body, Hit *hit, f32 stop_factor) {
     return impulse;
 }
 
-// Whether two bodies, dist apart, could touch in this step. The three after it do the same for a bike: dir is the
-// direction to the other, as a bike reaches further along its length than to the side.
+// Whether two bodies, dist apart, could touch in this step: a quick test before the exact ones. 1 unless dist is more
+// than both max_radius and their movement against each other together.
 s32 RR_bodyNearBody(Body *a, Body *b, f32 dist) {
     Vec3f relative_step;
 
@@ -186,6 +194,9 @@ s32 RR_bodyNearBody(Body *a, Body *b, f32 dist) {
     return 1;
 }
 
+// The same for two bikes. dir is the direction from one to the other: a bike reaches as far as its radius to the side
+// and max_radius along its length, so the reach goes by how much its axis_x points along dir. Both get a tenth or two
+// of the radius extra.
 s32 RR_bikeNearBike(Body *a, Body *b, Vec3f *dir, f32 dist) {
     Vec3f relative_step;
     f32 step_len, reach_a, reach_b;
@@ -202,6 +213,8 @@ s32 RR_bikeNearBike(Body *a, Body *b, Vec3f *dir, f32 dist) {
     return 1;
 }
 
+// The same for a bike and a rider: the bike's reach goes by the direction dir as in RR_bikeNearBike, the rider's is his
+// max_radius on every side.
 s32 RR_bikeNearRider(Body *bike_body, Body *rider_body, Vec3f *dir, f32 dist) {
     Vec3f relative_step;
     f32 step_len;
@@ -216,7 +229,8 @@ s32 RR_bikeNearRider(Body *bike_body, Body *rider_body, Vec3f *dir, f32 dist) {
     return 1;
 }
 
-// Level distances only.
+// The same for a bike and a prop, as RR_bikeNearBike but with the prop's radius and nothing extra. Level distances
+// only: the caller leaves the height out of dir and dist, and it is left out of the movement here.
 s32 RR_bikeNearProp(Body *bike_body, Prop *prop, Vec3f *dir, f32 dist) {
     Body *prop_body = &prop->body;
     Vec3f relative_step;
@@ -233,8 +247,11 @@ s32 RR_bikeNearProp(Body *bike_body, Prop *prop, Vec3f *dir, f32 dist) {
     return 1;
 }
 
-// Finds the first touch of two bodies in this step and describes it in hit, without pushing them. Returns whether they
-// touch.
+// Finds the first touch of two bodies in this step and describes it in hit, without pushing them: used to see whether a
+// weapon lands. Returns 1 if they touch, else 0 (hit is then not filled in).
+// Every sphere of a is swept against every sphere of b, and the earliest touch wins (time 0 if they overlap already).
+// hit gets the two spheres, the time, the place between the centres and the normal from b to a. The depth stays 0, even
+// if they overlap.
 s32 RR_bodyFindHit(Body *a, Body *b, Hit *hit) {
     s32 *count_a = &a->params.spheres.count;
     s32 *count_b = &b->params.spheres.count;
@@ -281,7 +298,10 @@ s32 RR_bodyFindHit(Body *a, Body *b, Hit *hit) {
     return found;
 }
 
-// Pushes two bodies apart, once for each pair of spheres that touch.
+// Pushes two bodies apart, once for each pair of spheres that touch in this step.
+// Every sphere of a is swept against every sphere of b. Pairs that overlap already touch at time 0, and their depth
+// makes the push stronger. RR_bodyPairImpulse gives each touch its impulse. Returns the largest one, 0 if nothing
+// touched.
 f32 RR_bodyHitBody(Body *a, Body *b) {
     s32 *count_a = &a->params.spheres.count;
     s32 *count_b = &b->params.spheres.count;
@@ -337,7 +357,11 @@ f32 RR_bodyHitBody(Body *a, Body *b) {
     return max_impulse;
 }
 
-// A body's spheres against a prop that stands: an upright cylinder.
+// A body's spheres against a prop that stands: an upright cylinder, prop->height high around its middle.
+// Each sphere is swept as a circle against the moving cylinder's; its centre must be between foot and top at that time.
+// The normal is level, and RR_bodyPairImpulse pushes both. Returns the largest impulse. The game uses RR_bikeHitProp
+// for bikes and RR_bodyHitBody for the rest.
+// UNUSED: nothing calls it.
 f32 RR_bodyHitProp(Body *body, Prop *prop) {
     Body *prop_body = &prop->body;
     s32 *count = &body->params.spheres.count;
@@ -359,6 +383,7 @@ f32 RR_bodyHitProp(Body *body, Prop *prop) {
     RR_vec3Copy(&prop_body->pos_next, &foot_next);
     foot_next.z -= prop->height * 0.5f;
     RR_vec3ToVec2(&prop_body->pos, &prop_xy);
+    // UNUSED: this own_xy is overwritten in the loop before it is read.
     RR_vec3ToVec2(&body->pos, &own_xy);
     radius = prop_body->params.radius;
     height = prop->height;
@@ -404,7 +429,11 @@ f32 RR_bodyHitProp(Body *body, Prop *prop) {
     return max_impulse;
 }
 
-// The same for a bike, which may hop over the prop.
+// A bike against a prop that stands (an upright cylinder, as in RR_bodyHitProp), which it may hop over.
+// Each sphere is swept as a circle, with its centre between foot and top. Normally both are pushed apart. A bike that
+// can hop over things (RR_bikeCanHopOver) is thrown steeply up instead, once: hop_step is set, no more spheres are
+// tested, and the prop's top is noted as ground for the rear wheel (on_top, rear_wheel_top). Returns the largest
+// impulse. See ORIGINAL BUG below.
 f32 RR_bikeHitProp(Bike *bike, Prop *prop) {
     Body *body = &bike->body;
     Body *prop_body = &prop->body;
@@ -427,6 +456,7 @@ f32 RR_bikeHitProp(Bike *bike, Prop *prop) {
     RR_vec3Copy(&prop_body->pos_next, &foot_next);
     foot_next.z -= prop->height * 0.5f;
     RR_vec3ToVec2(&prop_body->pos, &prop_xy);
+    // UNUSED: this own_xy is overwritten in the loop before it is read.
     RR_vec3ToVec2(&body->pos, &own_xy);
     radius = prop_body->params.radius;
     height = prop->height;
@@ -467,6 +497,10 @@ f32 RR_bikeHitProp(Bike *bike, Prop *prop) {
             hit->pos.y = foot_at_t.y + hit->normal.y * radius;
             hit->pos.z = center.z;
             if (RR_bikeCanHopOver(bike)) {
+                // ORIGINAL BUG (likely): the 2 is added after the masses, and the speed is not kept from being below 0.
+                // The bike is thrown up much weaker than over anything else, or even down if it already moves away from
+                // the prop. Probably meant as in RR_bikeHitPost and RR_bikeHitBody: at least 0, plus a least speed,
+                // then times the mass.
                 impulse = RR_vec3Dot(&prop_body->vel_next, &hit->normal) - RR_vec3Dot(&body->vel_next, &hit->normal);
                 impulse /= 1.0f / body->params.mass + 1.0f / prop_body->params.mass;
                 impulse += 2.0f;
@@ -496,7 +530,8 @@ f32 RR_bikeHitProp(Bike *bike, Prop *prop) {
     return max_impulse;
 }
 
-// When a moving circle first touches one that stands still, 0 - 1, or SWEEP_MISS.
+// When a moving circle first touches one that stands still: 0 is now, 1 the end of the step. The quadratic equation of
+// RR_sphereSweepTime in x and y, with one of them moving. SWEEP_MISS if it never does.
 f32 RR_circlePointSweepTime(Vec2f *from, Vec2f *to, f32 radius, Vec2f *center, f32 center_radius) {
     f32 t0, t1;
     f32 motion_x, motion_y, offset_x, offset_y;
@@ -520,8 +555,11 @@ f32 RR_circlePointSweepTime(Vec2f *from, Vec2f *to, f32 radius, Vec2f *center, f
     return t0;
 }
 
-// A body's spheres against an upright cylinder whose foot is at pos. hardness: 1 for a solid one, less for a young
-// tree.
+// A body's spheres against something round that cannot move, like a tree or a sign's post: an upright cylinder whose
+// foot is at pos.
+// After a quick test of the distance each sphere is swept as a circle against it, with its centre between foot and top.
+// A touch pushes the body off level (RR_bodyImpulse). hardness: 1 for a solid one, less for a young tree, which takes
+// less of the speed. Returns the largest impulse, 0 without a touch.
 f32 RR_bodyHitPost(Body *body, Vec3f *pos, f32 radius, f32 height, f32 hardness) {
     s32 *count = &body->params.spheres.count;
     SphereSet *prev = &body->prev;
@@ -583,7 +621,10 @@ f32 RR_bodyHitPost(Body *body, Vec3f *pos, f32 radius, f32 height, f32 hardness)
     return max_impulse;
 }
 
-// The same for a bike, which may hop over the post if it is low enough.
+// A bike against such a post. The same tests as RR_bodyHitPost, but it may hop over the post.
+// If the top is less than s_hop_reach above the bike's middle and the bike can hop (RR_bikeCanHopOver), it is thrown
+// steeply up, once (hop_step), by s_hop_min_speed plus a part of its speed against the post. Otherwise it is pushed
+// off, with sparks when its body sphere scrapes near a camera. Returns the largest impulse.
 f32 RR_bikeHitPost(Bike *bike, Vec3f *pos, f32 radius, f32 height, f32 hardness) {
     Body *body = &bike->body;
     Body *same_body = body;     // the ROM keeps the pointer twice
@@ -676,8 +717,10 @@ f32 RR_bikeHitPost(Bike *bike, Vec3f *pos, f32 radius, f32 height, f32 hardness)
     return max_impulse;
 }
 
-// Whether a rider touches the pickup at pos in this step and can take it (RR_riderTakePickup). It reaches 4 lower
-// than pos.
+// Whether a rider touches the pickup at pos in this step and can take it. Returns what RR_riderTakePickup says, 0
+// without a touch.
+// The pickup is an upright cylinder like the posts, but reaches 4 lower than pos (pos is lowered during the test and
+// put back). His spheres are swept against it, and the first touch takes it.
 s32 RR_riderTouchPickup(Rider *rider, Vec3f *pos, f32 radius, f32 height, s32 pickup) {
     Vec2f pickup_xy, own_xy, step_xy;
     Vec3f center;
@@ -720,8 +763,10 @@ s32 RR_riderTouchPickup(Rider *rider, Vec3f *pos, f32 radius, f32 height, s32 pi
     return 0;
 }
 
-// When a sphere first touches the upright plane through v0 and v1, 0 - 1, or SWEEP_MISS; the ends and the height are
-// left to the caller. depth: how far it is in already (then the time is 0).
+// When a sphere first touches the upright plane through v0 and v1: 0 is now, 1 the end of the step, SWEEP_MISS if it
+// does not come nearer. The ends and the height are left to the caller.
+// Its distance from the plane, on the side it is on, less the radius, is divided by its speed towards it. If it is
+// already nearer than its radius the time is 0 and depth says how far it is in, else depth is 0.
 f32 RR_sphereWallSweepTime(Vec3f *from, Vec3f *to, f32 radius, Vec3f *v0, Vec3f *v1, f32 *depth) {
     Vec3f normal, edge, up, from_v0, motion;
     f32 side, dist, normal_motion, t;
@@ -753,7 +798,11 @@ f32 RR_sphereWallSweepTime(Vec3f *from, Vec3f *to, f32 radius, Vec3f *v0, Vec3f 
     return t;
 }
 
-// The same for a triangle, whose edges count too.
+// When a sphere first touches a triangle. The time and depth are as in RR_sphereWallSweepTime, for the triangle's
+// plane.
+// Then the place of the centre at that time is tested against the three edges. Inside all three it is a touch; outside,
+// it is one only if the edges it is outside of are nearer than the radius, else SWEEP_MISS_TRIANGLE. See ORIGINAL BUG
+// below.
 f32 RR_sphereTriSweepTime(Vec3f *from, Vec3f *to, f32 radius, Vec3f *v0, Vec3f *v1, Vec3f *v2, f32 *depth) {
     Vec3f normal, edge01, edge02, edge12, from_corner, motion, center, edge_x_offset;
     f32 side, dist, normal_motion, t, outside_dist, edge_dist;
@@ -791,6 +840,10 @@ f32 RR_sphereTriSweepTime(Vec3f *from, Vec3f *to, f32 radius, Vec3f *v0, Vec3f *
         return t;
     }
     RR_vec3Lerp(from, to, &center, t);
+    // ORIGINAL BUG (likely): the distance to the edges is in space, so at a time after 0, when the centre is just
+    // radius away from the plane, it can't be less than the radius. A touch on an edge is therefore missed until the
+    // sphere cuts the plane at the start of a later step. Past two edges the greater distance counts, not the smaller,
+    // which can miss a touch near a blunt corner.
     inside = 1;
     RR_vec3Sub(&center, v0, &from_corner);
     RR_vec3Cross(&edge01, &from_corner, &edge_x_offset);
@@ -825,8 +878,11 @@ f32 RR_sphereTriSweepTime(Vec3f *from, Vec3f *to, f32 radius, Vec3f *v0, Vec3f *
     return SWEEP_MISS_TRIANGLE;
 }
 
-// A body's spheres against an upright wall: bottom edge v0 - v1 (it may slope), height high. Applies an impulse for
-// each sphere that touches it and returns the largest one.
+// A body's spheres against an upright wall without thickness: bottom edge v0 - v1 (it may slope), height high.
+// A body that is and stays further away than max_radius is skipped. Each sphere is swept against the wall's plane, then
+// its place along the wall and its height are checked, both with the radius as margin. The push is always level and to
+// the side the body's middle was on, so a sphere that is already through comes back. Returns the largest impulse, 0
+// without a touch.
 f32 RR_bodyHitWall(Body *body, Vec3f *v0, Vec3f *v1, f32 height) {
     BodySpheres *spheres = &body->params.spheres;
     s32 *count = &spheres->count;
@@ -915,9 +971,12 @@ f32 RR_bodyHitWall(Body *body, Vec3f *v0, Vec3f *v1, f32 height) {
     return max_impulse;
 }
 
-// The bike's version of RR_bodyHitWall, over five spheres (BIKE_SPHERE_). The wheels see the wall 0.25 lower. A bike in
-// the air or on its rear wheel (RR_bikeCanHopOver) that comes over the top is thrown up and over once (hop_step),
-// noting the top's height (on_top, front_wheel_top - rear_top).
+// The bike's version of RR_bodyHitWall, over five spheres (BIKE_SPHERE_): body, wheels, nose and tail. The wheels see
+// the wall 0.25 lower.
+// A bike in the air or on its rear wheel (RR_bikeCanHopOver) is thrown up and over, once (hop_step), if the top is low
+// enough (s_hop_reach) and it rides at the wall or is above it already. The top's height is then noted as ground for
+// all of the bike (on_top, front_wheel_top - rear_top). Otherwise it is pushed off, with sparks for the body sphere.
+// Returns the largest impulse.
 f32 RR_bikeHitWall(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height) {
     Body *body = &bike->body;
     Hit hit_data;
@@ -1075,8 +1134,10 @@ f32 RR_bikeHitWall(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height) {
     return max_impulse;
 }
 
-// A body's spheres against one track triangle (v1 is the corner both edges start from). Applies an
-// impulse for each sphere that touches it and returns the largest one.
+// A body's spheres against one triangle of the walls (v1 is the corner both edges start from).
+// A body that is and stays further from its plane than max_radius is skipped. Each sphere is swept against the triangle
+// (RR_sphereTriSweepTime), and a touch pushes the body along the triangle's normal, to the side its middle was on.
+// Returns the largest impulse, 0 without a touch.
 f32 RR_bodyHitTri(Body *body, Vec3f *v0, Vec3f *v1, Vec3f *v2) {
     BodySpheres *spheres = &body->params.spheres;
     s32 *count = &spheres->count;
@@ -1152,7 +1213,11 @@ f32 RR_bodyHitTri(Body *body, Vec3f *v0, Vec3f *v1, Vec3f *v2) {
 
 // Sweeps a sphere against an upright box: front face v0 - v1, thickness behind it, height ignored. Returns the time of
 // the first touch and the touched side's normal. Already touching: 0, with the overlap in *depth, or SWEEP_INSIDE_BOX
-// if the centre is inside the box. Never touching: SWEEP_MISS.
+// (and no normal) if the centre is inside the box. Never touching: SWEEP_MISS.
+// The centre is measured along the box's two directions before and after the step: how far in front of the face, and
+// how far past the v1 end. For each direction comes the time when the sphere gets into the box's range, or out of it.
+// It touches when it is in both ranges, and the side is the one of the range it got into last. The corners are square,
+// not round. See ORIGINAL BUG below.
 f32 RR_sphereBoxSweepTime(
     Vec3f *from, Vec3f *to, f32 radius, Vec3f *v0, Vec3f *v1, f32 thickness, Vec3f *normal, f32 *depth) {
     Vec3f dir, up, from_v1;
@@ -1287,7 +1352,10 @@ f32 RR_sphereBoxSweepTime(
         }
         return SWEEP_MISS;
     }
-    // Already touching: push out through the nearest side.
+    // Already touching: which side to push it out of, and how deep it is in there.
+    // ORIGINAL BUG (likely): at a corner, past both a face and an end, this takes the side the centre is less far past,
+    // where the overlap is the greatest. A body that touches the end of a wall near its corner is pushed out sideways,
+    // and harder. Probably meant: the side it is further past, which is the shortest way out.
     if (0.0f < end_dist0) {
         if (face_dist0 < -thickness && -(face_dist0 + thickness) < end_dist0) {
             *depth = face_dist0 + radius + thickness;
@@ -1321,8 +1389,10 @@ f32 RR_sphereBoxSweepTime(
     return 0.0f;
 }
 
-// A body's spheres against an upright box: face v0 - v1, height, thickness. Applies an impulse for each sphere that
-// touches it and returns the largest one.
+// A body's spheres against an upright box: face v0 - v1, height, thickness.
+// The whole body is tried first, as one sphere of max_radius; if its middle is inside the box nothing happens at all.
+// Then each sphere is swept (RR_sphereBoxSweepTime), its height is checked with the radius as margin, and a touch
+// pushes the body off level (RR_bodyImpulse). Returns the largest impulse, 0 without a touch.
 f32 RR_bodyHitBox(Body *body, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
     BodySpheres *spheres = &body->params.spheres;
     s32 *count = &spheres->count;
@@ -1375,8 +1445,10 @@ f32 RR_bodyHitBox(Body *body, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
     return max_impulse;
 }
 
-// The bike's version of RR_bodyHitBox. The wheels see the box 0.15 lower. A bike in the air or on its rear wheel
-// (RR_bikeCanHopOver) that comes over the top is thrown up and back once (hop_step) instead of just bouncing off.
+// The bike's version of RR_bodyHitBox, for the thick walls. The wheels see the box 0.15 lower.
+// A bike in the air or on its rear wheel (RR_bikeCanHopOver) is thrown up and back, once (hop_step), if the top is low
+// enough (s_hop_reach) and it rides at that side or is above the top already. What it already has as upward speed is
+// taken off that push. Otherwise it is pushed off, with sparks for the body sphere. Returns the largest impulse.
 f32 RR_bikeHitWallBox(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
     Body *body = &bike->body;
     s32 *count = &body->params.spheres.count;
@@ -1470,8 +1542,10 @@ f32 RR_bikeHitWallBox(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height, f32 thicknes
     return max_impulse;
 }
 
-// RR_bikeHitWallBox with one height for all spheres. A sphere already inside the box counts as a touch at t = 0 here,
-// and the top's height is noted for it (on_top, front_wheel_top - rear_top).
+// A bike against a box of the scenery or a sign: RR_bikeHitWallBox with one height for all spheres.
+// A sphere already inside the box counts as a touch at time 0 here, and the top's height is noted as ground for that
+// part of the bike (on_top, front_wheel_top - rear_top). Such a touch has no normal: a hop goes straight up, and
+// otherwise nothing is pushed although the least impulse is returned.
 f32 RR_bikeHitBox(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
     Body *body = &bike->body;
     BodySpheres *spheres = &body->params.spheres;
@@ -1576,9 +1650,10 @@ f32 RR_bikeHitBox(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
     return max_impulse;
 }
 
-// RR_bodyHitBox against a box on a moving vehicle: the body is put into the vehicle's frame of reference (step and
-// velocity taken off) for the test and put back afterwards. Unlike there, the impulse is along the normal of the whole
-// body's sweep, not of the sphere's own.
+// RR_bodyHitBox against a box on a moving vehicle. Only the body is pushed, not the vehicle.
+// The body is put into the vehicle's frame of reference (the vehicle's step and velocity taken off its own) for the
+// test and put back afterwards, so that the box can be taken as standing still. Returns the largest impulse, 0 without
+// a touch. See ORIGINAL BUG below.
 f32 RR_bodyHitVehicle(Body *body, Traffic *traffic, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
     BodySpheres *spheres = &body->params.spheres;
     s32 *count = &spheres->count;
@@ -1631,6 +1706,9 @@ f32 RR_bodyHitVehicle(Body *body, Traffic *traffic, Vec3f *v0, Vec3f *v1, f32 he
                 } else {
                     hit->depth = 0.0f;
                 }
+                // ORIGINAL BUG (likely): normal is still the one of the whole body's sweep; the line that copies
+                // sphere_normal into it, as in the other box tests, is missing. Near a vehicle's corner the push can go
+                // to another side than the one the sphere touched.
                 RR_vec3Copy(&normal, &hit->normal);
                 impulse = RR_bodyImpulse(body, hit, 1.02f);
                 if (max_impulse < impulse) {
@@ -1650,10 +1728,11 @@ f32 RR_bodyHitVehicle(Body *body, Traffic *traffic, Vec3f *v0, Vec3f *v1, f32 he
     return max_impulse;
 }
 
-// The bike's version of RR_bodyHitVehicle (and RR_bikeHitBox against a moving vehicle). Spheres
-// already inside the box note the vehicle (vehicle_under). A bike that comes over the vehicle
-// (in the air, on its rear wheel or already inside) is thrown along the normal, and
-// RACER_EVENT_RODE_OVER_VEHICLE is counted.
+// The bike's version of RR_bodyHitVehicle: RR_bikeHitBox in the vehicle's frame of reference.
+// A sphere already inside the box touches at time 0 and notes the vehicle as ground for that part of the bike
+// (vehicle_under). A bike in the air, on its rear wheel or already inside is thrown steeply up, once (hop_step), if the
+// vehicle is lower than s_hop_vehicle_max_height or its top is within reach; RACER_EVENT_RODE_OVER_VEHICLE is counted.
+// Otherwise it is pushed off, with sparks for the body sphere. Returns the largest impulse, 0 without a touch.
 f32 RR_bikeHitVehicle(Bike *bike, Traffic *traffic, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
     Body *body = &bike->body;
     BodySpheres *spheres = &body->params.spheres;
@@ -1739,7 +1818,8 @@ f32 RR_bikeHitVehicle(Bike *bike, Traffic *traffic, Vec3f *v0, Vec3f *v1, f32 he
                     impulse *= body->params.mass;
                     normal.z = s_hop_up;
                     RR_vec3Normalize(&normal);
-                    RR_vec3Scale(&normal, &impulse_vec, impulse);       // twice in the ROM too
+                    // Twice in the ROM too; no effect.
+                    RR_vec3Scale(&normal, &impulse_vec, impulse);
                     RR_vec3Scale(&normal, &impulse_vec, impulse);
                     RR_vec3AddMaxLength(&body->impulse, &impulse_vec, &body->impulse);
                     bike->hop_step = 1;
@@ -1773,7 +1853,10 @@ f32 RR_bikeHitVehicle(Bike *bike, Traffic *traffic, Vec3f *v0, Vec3f *v1, f32 he
     return max_impulse;
 }
 
-// The bike against a body that may lie under it: a fallen rider, bike or prop. It hops over a lower one.
+// The bike against a body that may lie under it: a rider, a fallen bike or a prop that is down.
+// The spheres are swept as in RR_bodyHitBody, and each touch pushes both apart. If the bike's middle is higher and it
+// can hop (RR_bikeCanHopOver), it is thrown steeply up instead and the other body down, once: after that hop_step ends
+// the tests. Returns the largest impulse, 0 without a touch.
 f32 RR_bikeHitBody(Bike *bike, Body *other) {
     Body *bike_body = &bike->body;
     s32 *count_a = &bike_body->params.spheres.count;
@@ -1853,7 +1936,8 @@ f32 RR_bikeHitBody(Bike *bike, Body *other) {
     return max_impulse;
 }
 
-// Works out where a body's spheres are now (prev) and after this step (cur).
+// Works out where a body's spheres are now (prev, from pos and the axes) and after this step (cur, from pos_next and
+// the next axes), in world space, and sets spheres_ready. The tests call it when they first need them.
 void RR_bodySpheresUpdate(Body *body) {
     s32 i;
     s32 *count = &body->params.spheres.count;

@@ -18,7 +18,9 @@
 static u16 s_race_loaded = 0;       // all steps of RR_raceLoadUpdate are done
 RaceSetup g_race_setup;
 
-// Loads a step a frame (the first frames only show the screen). In time the steps are 7, 8, 9.
+// Loads the race in three steps, one in each of the state's frames 7, 8 and 9, so that the screen is shown first: the
+// path, then obstacles and things to pick up, then the turns for the arrows. After the last one s_race_loaded lets the
+// player go on.
 void RR_raceLoadUpdate(void) {
     if (g_state_frames == 9) {
         RR_routeTurnsBuild(g_race.route);
@@ -32,8 +34,9 @@ void RR_raceLoadUpdate(void) {
     }
 }
 
-// The "Get Ready..." screen. Goes on once the race is loaded: in the attract mode at once, else when A or Start is
-// pressed.
+// Draws the "Get Ready..." screen with its hint about the Rumble Pak (the attract mode has a plain ground instead).
+// Goes on to the next state once the race is loaded: in the attract mode at once, else when A or Start is pressed;
+// then it also looks for Rumble Paks, as one may just have been plugged in.
 void RR_raceLoadRender(void) {
     f32 sx = g_screen_width / 320.0f;
     f32 sy = g_screen_height / 240.0f;
@@ -70,9 +73,12 @@ void RR_raceLoadRender(void) {
     }
 }
 
-// Loads the road network, finds the finish on it and resets the race's standing for the game mode.
+// Begins to load a race (g_race_track, g_game_mode): sets the race's buttons, loads the road network, finds the finish
+// on it and clears the race's standing (g_race). The game mode decides whether it goes in rounds, whether there are
+// scores and places, and whether there is a finish. Last it measures the route. The rest is loaded by
+// RR_raceLoadUpdate.
 void RR_raceLoadEnter(void) {
-    s32 unused[4];              // inferred: the ROM's stack frame has 16 bytes that nothing uses
+    s32 unused[4];              // UNUSED: inferred, the ROM's stack frame has 16 bytes that nothing uses
 
     g_buttons_next_weapon = RACE_BUTTON_NEXT_WEAPON;
     g_buttons_brake = RACE_BUTTONS_BRAKE;
@@ -141,7 +147,8 @@ void RR_raceLoadEnter(void) {
     g_race.path_length = RR_routeLength(g_race.route);
 }
 
-// Frees the menu's map and the road network and loads the track around the start.
+// Leaves the loading screen: frees the menu's track map and the road network, empties the world and loads the track
+// around the start (the route's finish if it is ridden backwards).
 void RR_raceLoadExit(void) {
     if (g_map_dots != NULL) {
         RR_heapFree(HEAP_GENERAL, g_map_dots);

@@ -25,7 +25,16 @@ void RR_attackPoint(Vec3f *out, Racer *racer, s32 move);
 Racer *RR_cpuMainTarget(Racer *racer);
 Racer *RR_racerNearest(Racer *racer);
 
-// Sets or clears the attack buttons (RACE_BUTTONS_BLOW) in *held.
+// Decides whom a computer rider hits, when and how, each frame after it has picked its line: sets or clears the attack
+// buttons (RACE_BUTTONS_BLOW) in *held.
+// Now and then (target_time) it looks for its two targets. For each it decides anew at decide_time whether it wants to
+// hit: a random number against a chance made of the style's values for main or near target, gang relation, player or
+// computer rider, raised by a grudge for everything the other one did to it or its gang. Then it picks a random move,
+// or the special one late in the race.
+// With a button down: a held move is let go when both targets are out of the side it hits on, or when the blow is
+// expected to land. With no button down it presses one as soon as attack_time has passed and a target it wants to hit
+// is within 3 (held moves) or where the blow would land (others).
+// No targets in a race without a route. See the ORIGINAL BUG marks below.
 void RR_cpuAttack(Racer *racer, u16 *held) {
     f32 now = g_race.time;
     Rider *rider = racer->rider;
@@ -116,7 +125,9 @@ void RR_cpuAttack(Racer *racer, u16 *held) {
             if (his_status->gang_knocked_out & gang) {
                 grudge += fight->gang_knocked_out_grudge;
             }
-            // ROM quirk: the last three are kept by gang, but read by racer
+            // ORIGINAL BUG: the last three are kept by gang, but looked up by racer: bit should be gang, and knockouts
+            // should go by racer->gang. The rider bears the grudge of whatever gang has its own id as number; ids from
+            // GANG_COUNT on have no gang and read past the end of gang_knockouts.
             if (his_status->gang_ever_attacked & bit) {
                 grudge += fight->gang_ever_attacked_grudge;
             }
@@ -172,6 +183,9 @@ void RR_cpuAttack(Racer *racer, u16 *held) {
                     return;
                 }
             }
+            // ORIGINAL BUG: with this test the button is let go at once whenever the rider wants to hit the near
+            // target, whether the blow reaches it or not, and the test further down that looks at the distance to it
+            // is never passed. Probably left over from before that one was written.
             if (near_target != NULL && cpu->wants_hit[near_target->id] != 0) {
                 *held &= ~RACE_BUTTONS_BLOW;
                 cpu->next_attack = NULL;
@@ -180,6 +194,9 @@ void RR_cpuAttack(Racer *racer, u16 *held) {
             if (rider->move == NULL) {
                 time = 0.12f;
             } else {
+                // ORIGINAL BUG: a move's hit_start comes after its windup_end, so this time is negative and the places
+                // are predicted backwards: held blows are let go a little late or early. hit_start - windup_end was
+                // probably meant.
                 time = (rider->move->windup_end - rider->move->hit_start) / rider->move->speed;
             }
             done = 0;
@@ -199,6 +216,7 @@ void RR_cpuAttack(Racer *racer, u16 *held) {
             if (done) {
                 return;
             }
+            // Never true: the near target is dealt with above (see ORIGINAL BUG there).
             if (cpu->near_target != NULL && cpu->wants_hit[cpu->near_target->id] != 0
                 && RR_vec2DistanceSq((Vec2f *)&cpu->near_target->rider->body.pos, (Vec2f *)&rider->body.pos) < 36.0f) {
                 RR_attackPoint(&blow_pos, racer, cpu->next_attack->move);
@@ -243,6 +261,8 @@ void RR_cpuAttack(Racer *racer, u16 *held) {
             if (rider->move == NULL) {
                 time = 0.12f;
             } else {
+                // ORIGINAL BUG (likely): rider->move is the last move made, not the one planned, so the time to the
+                // blow can be another move's. The entry of g_attack_moves for next_attack was probably meant.
                 time = rider->move->hit_start / rider->move->speed;
             }
             done = 0;
@@ -261,7 +281,9 @@ void RR_cpuAttack(Racer *racer, u16 *held) {
             if (!done && cpu->near_target != NULL && cpu->wants_hit[cpu->near_target->id] != 0
                 && RR_vec2DistanceSq((Vec2f *)&cpu->near_target->rider->body.pos, (Vec2f *)&rider->body.pos) < 36.0f) {
                 RR_attackPoint(&blow_pos, racer, cpu->next_attack->move);
-                // ROM quirk: always 0.12 s here, not time
+                // ORIGINAL BUG: always 0.12 s here, not time as for the main target. Moves that take longer to land
+                // are pressed by where the near target will be too early, and miss more often. Probably left over from
+                // before time was worked out.
                 RR_racerPredictPoint(racer, &blow_pos, 0.12f, &blow_pos);
                 RR_racerPredictPoint(racer, &cpu->near_target->rider->body.pos, 0.12f, &target_pos);
                 if (RR_vec3Distance(&blow_pos, &target_pos)
@@ -279,8 +301,10 @@ void RR_cpuAttack(Racer *racer, u16 *held) {
     }
 }
 
-// When taunt_time is due: maybe presses the taunt button, unless about to hit the nearest racer or leaning too far.
-// (More than 80000 s to wait: g_clock has started again from 0.)
+// Maybe presses the taunt button when taunt_time is due; every 16th frame.
+// Does it with the style's taunt_chance, but not when about to hit the near target within taunt_gap and not when
+// leaning more than 22.5 degrees. Either way taunt_time is then -1 (no taunt) until something sets it again. More than
+// 80000 s to wait means that g_clock has started again from 0: due at once.
 void RR_cpuTaunt(Racer *racer, u16 *held) {
     CpuState *cpu = racer->cpu;
     f32 wait;
@@ -312,7 +336,8 @@ void RR_cpuTaunt(Racer *racer, u16 *held) {
     cpu->taunt_time = -1.0f;
 }
 
-// The same for win_taunt_time, with its own chance; also sets the next taunt_time.
+// Maybe taunts after knocking somebody out: the same as RR_cpuTaunt for win_taunt_time, with the style's
+// win_taunt_chance. When it does, the next ordinary taunt is due after twice taunt_delay.
 void RR_cpuWinTaunt(Racer *racer, u16 *held) {
     CpuState *cpu = racer->cpu;
     FightStyle *fight;
@@ -341,9 +366,9 @@ void RR_cpuWinTaunt(Racer *racer, u16 *held) {
     cpu->taunt_time = g_clock + fight->taunt_delay * 2.0f;
 }
 
-// a and b ran into each other (called by RR_collideBikeBike).
-// ROM quirk: decide_time goes by the other racer, but a's is tested and set by a's own index here, and b's is
-// tested by b's own and set by a's.
+// a and b ran into each other (from RR_collideBikeBike): each side notes the other in its bumped and ever_bumped bits,
+// and both put their next taunt off by their taunt_delay.
+// Meant to make a computer rider that didn't want to hit decide anew after react_delay; see ORIGINAL BUG below.
 void RR_grudgeBump(Racer *a, Racer *b) {
     RacerStatus *status;
     s32 bit;
@@ -357,6 +382,9 @@ void RR_grudgeBump(Racer *a, Racer *b) {
         status = b->status;
         status->bumped |= bit;
         status->ever_bumped |= bit;
+        // ORIGINAL BUG: decide_time goes by the other racer, but a's is tested and set by a's own id here, and b's is
+        // tested by b's own and set by a's. A rider's own entry is never set far ahead, so neither condition is ever
+        // true: being bumped doesn't make anybody decide sooner. [b->id] for a and [a->id] for b were meant.
         if (a->is_cpu != 0 && a->cpu->wants_hit[b->id] == 0
             && a->cpu->decide_time[a->id] - g_race.time > a->fight_style->react_delay) {
             a->cpu->decide_time[a->id] = g_race.time + a->fight_style->react_delay;
@@ -370,7 +398,10 @@ void RR_grudgeBump(Racer *a, Racer *b) {
     }
 }
 
-// Like RR_grudgeBump, only on a's side and only when the two are close (called by RR_riderAttackControls).
+// a swings at b (from RR_riderAttackControls): noted in a's attacked bits, by racer and by gang, if the two bikes are
+// within 2.24 of each other. Both put their next taunt off by their taunt_delay.
+// Meant to make b, if a computer rider that didn't want to hit a, decide anew after react_delay; see ORIGINAL BUG
+// below.
 void RR_grudgeAttack(Racer *a, Racer *b) {
     RacerStatus *status;
     s32 bit;
@@ -390,13 +421,17 @@ void RR_grudgeAttack(Racer *a, Racer *b) {
     status->gang_attacked |= gang;
     status->gang_ever_attacked |= gang;
     if (b->is_cpu != 0 && b->cpu->wants_hit[a->id] == 0) {
+        // ORIGINAL BUG: should be [a->id], as in RR_grudgeKnockout: decide_time goes by the other racer. b's own entry
+        // isn't read by anything that matters, so b decides about a no sooner than usual.
         b->cpu->decide_time[b->id] = g_race.time + b->fight_style->react_delay;
     }
     a->cpu->taunt_time = g_clock + a->fight_style->taunt_delay;
     b->cpu->taunt_time = g_clock + b->fight_style->taunt_delay;
 }
 
-// a hit b: recorded on a's side; b decides anew soon, if it didn't want to hit (called by RR_attackHitRacer).
+// a's blow or ramming hit b: noted in a's hit bits, by racer and by gang; nothing if b is NULL.
+// Meant to make b, if a computer rider that didn't want to hit a, decide anew after react_delay; see ORIGINAL BUG
+// below.
 void RR_grudgeHit(Racer *a, Racer *b) {
     RacerStatus *status = a->status;
     s32 bit;
@@ -412,12 +447,14 @@ void RR_grudgeHit(Racer *a, Racer *b) {
     status->gang_hit |= gang;
     status->gang_ever_hit |= gang;
     if (b->is_cpu != 0 && b->cpu->wants_hit[a->id] == 0) {
+        // ORIGINAL BUG: should be [a->id], the same as in RR_grudgeAttack: b doesn't hit back sooner than usual.
         b->cpu->decide_time[b->id] = g_race.time + b->fight_style->react_delay;
     }
 }
 
-// a knocked b out: recorded and counted on a's side, per racer and per gang. The two racers nearest to a decide anew
-// about him soon, and a computer rider may taunt.
+// a knocked b out: noted and counted on a's side, by racer and by gang.
+// The two racers nearest to a, if computer riders that don't want to hit him, decide anew about him after their
+// react_delay; a's own taunt of triumph is due in half a second (computer riders only act on it).
 void RR_grudgeKnockout(Racer *a, Racer *b) {
     RacerStatus *status = a->status;
     s32 bit = 1 << b->id;
@@ -438,8 +475,10 @@ void RR_grudgeKnockout(Racer *a, Racer *b) {
     a->cpu->win_taunt_time = g_clock + 0.5f;
 }
 
-// Which side to hit on: 1 or -1, towards the nearest racer (the second one if the first is in the
-// same gang), at random if there is none.
+// Which side to hit on: 1 left or -1 right, towards the nearest racer, at random if there is none.
+// The second nearest counts instead if it is within 3 and of another gang while the nearest is of the same. On the
+// road and riding within 30 degrees of its direction it compares the two offsets from the road's middle, else it looks
+// at which side of the bike the target is on.
 f32 RR_attackSide(Racer *racer) {
     Rider *rider = racer->rider;
     Racer *nearest = rider->nearest;
@@ -476,7 +515,8 @@ f32 RR_attackSide(Racer *racer) {
     return -1.0f;
 }
 
-// Where the blow of a move lands.
+// Where the blow of a move (ATTACK_MOVE_) would land now, into *out: the move's reach, turned to the side from
+// RR_attackSide and by the rider's axes, added to the rider's position.
 void RR_attackPoint(Vec3f *out, Racer *racer, s32 move) {
     Rider *rider = racer->rider;
     Vec3f reach;
@@ -487,7 +527,8 @@ void RR_attackPoint(Vec3f *out, Racer *racer, s32 move) {
     RR_vec3Add(&rider->body.pos, out, out);
 }
 
-// The main target: the first racer still in the race, else the nearest one if two or more are left.
+// The main target: the first racer that hasn't finished yet, or, when that is this racer itself, the nearest one if it
+// is still riding and two or more are left; else NULL.
 Racer *RR_cpuMainTarget(Racer *racer) {
     RacerInfo *info = racer->info;
 
@@ -500,11 +541,13 @@ Racer *RR_cpuMainTarget(Racer *racer) {
     return NULL;
 }
 
+// The nearest racer, which becomes the near target; NULL if there is none.
 Racer *RR_racerNearest(Racer *racer) {
     return racer->info->nearest;
 }
 
-// Which way the path bends, from its signed radius: 1 or -1, 0 if it is nearly straight.
+// Which way the path bends, from its signed radius (> 0: left): 1 bends right, -1 left, 0 if it is nearly straight
+// (more than 500). See ORIGINAL BUG below.
 f32 RR_bendSide(f32 radius) {
     if (radius < -500.0f) {
         return 0.0f;
@@ -512,6 +555,9 @@ f32 RR_bendSide(f32 radius) {
     if (radius < 0.0f) {
         return 1.0f;
     }
+    // ORIGINAL BUG: RR_bezier2Radius gives 0 for a straight, which counts as a left bend here. Computer riders then
+    // ride up to a target on the left instead of looking at the next bend or keeping to their side. Few segments of
+    // the tracks are that straight.
     if (radius < 500.0f) {
         return -1.0f;
     }

@@ -5,13 +5,13 @@
 
 #define BLOCK_HDR(b) ((u8 *)(b) + ((b)->pad + HEADER_SIZE) - (u8 *)(b))  // header + padding
 
-// The payload address. An inline function, not a macro: RR_heapFree and RR_heapAllocAt only
-// match that way.
+// The address of a block's payload: behind the header and the padding. An inline function, not a macro: RR_heapFree and
+// RR_heapAllocAt only match that way.
 static inline u8 *blockData(HeapBlock *b) {
     return (u8 *)b + (b->pad + HEADER_SIZE);
 }
 
-// Forgets every heap.
+// Forgets every heap, at start-up: base and size become 0. The memory itself isn't touched.
 void RR_heapResetAll(void) {
     s32 i;
 
@@ -21,14 +21,16 @@ void RR_heapResetAll(void) {
     }
 }
 
-// Forgets one heap.
+// Forgets one heap in the same way.
+// UNUSED: nothing calls it
 void RR_heapReset(s32 heap) {
     g_heap_size[heap] = 0;
     g_heap_base[heap] = 0;
 }
 
-// Makes a heap of the size bytes at base: one free block over the whole area plus the end block. What it hands out
-// is aligned to align (a power of two).
+// Makes a heap of the size bytes at base. align (a power of two) is what the addresses that it hands out are divisible
+// by. Writes one free block over the whole area, with padding up to the first aligned address, and the end block behind
+// it (size 0, in use), at which every search stops.
 void RR_heapInit(s32 heap, HeapBlock *base, s32 size, s32 align) {
     HeapBlock *block;
     u32 payload;
@@ -55,10 +57,9 @@ void RR_heapInit(s32 heap, HeapBlock *base, s32 size, s32 align) {
     block->pad = 0;
 }
 
-// Allocates size bytes, rounded up to 8, in the first free block that is large enough, and splits that when the rest
-// can hold a header and its padding.
-// ROM quirk: when no block is large enough it stays at the end block for ever. RR_heapAllocAt and RR_heapFree
-// do the same with an address that is not in the heap.
+// Allocates size bytes, rounded up to a multiple of 8, and returns their address. Takes the first free block that is
+// large enough. If the rest of it can hold a header, the padding to the next aligned address and some bytes, the rest
+// becomes a free block of its own; else the whole block is handed out. Never returns NULL, see ORIGINAL BUG below.
 void *RR_heapAlloc(s32 heap, u32 size) {
     HeapBlock *block;
     HeapBlock *rest;
@@ -70,6 +71,8 @@ void *RR_heapAlloc(s32 heap, u32 size) {
         size = (size & ~7) + 8;
     }
     block = g_heap_base[heap];
+    // ORIGINAL BUG: when no block is large enough this loop stays at the end block for ever, and the game hangs.
+    // Probably meant to stop there and return NULL, or an error.
     while (block->used || block->size < size) {
         if (block->size != 0) {
             block = BLOCK_NEXT(block);
@@ -101,8 +104,10 @@ split:
     return (u8 *)block + (pad + HEADER_SIZE);
 }
 
-// Allocates size bytes at addr. It looks for the block around addr, but not whether that is free: only for a
-// heap where nothing else is there yet.
+// Allocates size bytes, rounded up to a multiple of 8, at the address addr: for the frame buffers and the like. Finds
+// the block around addr, makes what is before addr a block of its own (or padding, if it is 8 bytes or less), and what
+// is behind the new block a free one if it is large enough. Returns addr. It doesn't look whether the block is free, so
+// it is only for places where nothing has been allocated yet. See ORIGINAL BUG below.
 void *RR_heapAllocAt(s32 heap, u32 size, u8 *addr) {
     HeapBlock *block;
     HeapBlock *rest;
@@ -116,6 +121,8 @@ void *RR_heapAllocAt(s32 heap, u32 size, u8 *addr) {
     if (size & 7) {
         size = (size & ~7) + 8;
     }
+    // ORIGINAL BUG: as in RR_heapAlloc, the loop never ends when addr is in no block of this heap or the block is too
+    // small, even if size fits exactly (>=). No effect: the addresses in RR_memLayoutInit all fit.
     while (addr < (u8 *)block + HEADER_SIZE || addr >= blockData(block) + block->size
            || size >= (u32)(blockData(block) + block->size - addr)) {
         if (block->size != 0) {
@@ -161,12 +168,16 @@ void *RR_heapAllocAt(s32 heap, u32 size, u8 *addr) {
     return blockData(block);
 }
 
-// Frees the block whose payload is ptr, merging free neighbours on the way.
+// Frees the block that was handed out as ptr. Walks the heap from the start and joins free blocks that follow each
+// other on the way; then marks the block as free and joins it with the free block before it and with all free ones
+// behind it. See ORIGINAL BUG below.
 void RR_heapFree(s32 heap, void *ptr) {
     HeapBlock *block;
     HeapBlock *prev;
 
     prev = block = g_heap_base[heap];
+    // ORIGINAL BUG: the loop stays at the end block for ever when ptr isn't a block in use of this heap: NULL, another
+    // heap's, or one that has been freed already. The game then hangs. Probably meant to stop at the end.
     for (;;) {
         if (block->used) {
             if (blockData(block) == ptr) {

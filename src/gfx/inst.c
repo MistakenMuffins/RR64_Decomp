@@ -9,7 +9,7 @@
 #include "gfx/view.h"
 #include "world/link.h"
 
-static s32 s_inst_used = 0;
+static s32 s_inst_used = 0;             // UNUSED: only counted: instances handed out
 static Inst *s_inst_pool = NULL;
 LodDists g_lod_dists = {
     {25.0f, 225.0f, 400.0f, 1600.0f},   // 5, 15, 20 and 40, squared
@@ -19,7 +19,8 @@ static Vec4f s_lod_offsets = {0.0f, 0.0f, 0.0f, 0.0f};      // added to g_lod_di
 
 static Inst *s_inst_free;
 
-// Clears the pool and chains every entry onto the free list.
+// Makes the pool of instances at the start of the game: frees an old one, allocates g_inst_pool_size of them, clears
+// each and chains it to the next as the free list. The last one is done after the loop, as it has no next.
 void RR_instPoolInit(void) {
     u32 i;
     s32 j;
@@ -73,7 +74,9 @@ void RR_instPoolInit(void) {
     s_inst_pool[g_inst_pool_size - 1].next = NULL;
 }
 
-// Gives an instance back, with its nodes, matrices and (unless shared) display lists.
+// Gives an instance back when a thing goes: frees its matrices, its nodes and (unless shared) its display lists, clears
+// it and puts it at the head of the free list. Ignores NULL and one that is free already. Doesn't take it out of the
+// list it is in: RR_instListFreeHead does.
 void RR_instFree(Inst *inst) {
     Inst *head;
     s32 j;
@@ -119,7 +122,8 @@ void RR_instFree(Inst *inst) {
     inst->next = head;
 }
 
-// Takes an instance from the free list; NULL if there is none left.
+// Takes an instance from the head of the free list; NULL if there is none left. The caller fills it in and adds it to a
+// list.
 Inst *RR_instAlloc(void) {
     Inst *inst;
 
@@ -132,7 +136,8 @@ Inst *RR_instAlloc(void) {
     return inst;
 }
 
-// Frees the head of *list and makes the next one the head.
+// Frees the instance *list and closes the gap. With one before it (*list is then a place inside a list) the neighbours
+// are linked to each other and *list is left as it was; without, *list becomes the next one.
 void RR_instListFreeHead(Inst **list) {
     Inst *head = *list;
     Inst *prev = head->prev;
@@ -155,14 +160,15 @@ void RR_instListFreeHead(Inst **list) {
     }
 }
 
-// Frees all instances of the list.
+// Frees all instances of the list, one after the other from its head. The caller has to clear its own pointer to the
+// list.
 void RR_instListFree(Inst *list) {
     while (list != NULL) {
         RR_instListFreeHead(&list);
     }
 }
 
-// Adds inst at the end of *list.
+// Adds inst at the end of *list: walks to the last one and links the two. An empty list becomes inst alone.
 void RR_instListAppend(Inst **list, Inst *inst) {
     Inst *last = *list;
 
@@ -177,7 +183,8 @@ void RR_instListAppend(Inst **list, Inst *inst) {
     }
 }
 
-// Adds inst at the start of *list.
+// Adds inst at the start of *list and links the old head to it.
+// UNUSED: nothing calls it.
 void RR_instListPrepend(Inst **list, Inst *inst) {
     Inst *head = *list;
 
@@ -190,13 +197,16 @@ void RR_instListPrepend(Inst **list, Inst *inst) {
     *list = inst;
 }
 
-// Moves the distances at which the level of detail changes (squared, as g_lod_dists.base).
+// Moves the distances at which the level of detail changes, by copying offsets to s_lod_offsets: metres squared, added
+// to g_lod_dists.base. 0 while racing, 5 for the nearest two after the finish.
 void RR_instSetLodOffsets(Vec4f *offsets) {
     RR_vec4Copy(offsets, &s_lod_offsets);
 }
 
-// Picks the level of detail (0: the best) by the distance from the camera; one worse with a split screen. Does
-// nothing for hidden instances.
+// Picks which of its three models an instance shows (0: the best) by lod_dist, the squared distance from the current
+// view's camera: 0 up to the second distance of g_lod_dists.base, 1 up to the fourth, then 2. s_lod_offsets is added to
+// the distances, and .rider for riders. With a split screen it is one level worse. Keeps the old level in prev_lod.
+// Does nothing for hidden instances.
 void RR_instUpdateLod(Inst *inst) {
     Vec4f max_dists;
     s32 lod = 0;

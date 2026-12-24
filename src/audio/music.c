@@ -8,7 +8,8 @@
 #include "core/util.h"
 #include "gfx/video.h"
 
-// In the order before the shuffle. The second number is never read.
+// In the order before the shuffle.
+// UNUSED: the second number (never read).
 Song g_songs[] = {
     {g_song_data1, 20.0f},
     {g_song_data2, 20.0f},
@@ -95,7 +96,9 @@ s32 g_music_volume_race;
 
 void RR_musicSetTarget(Music *music);
 
-// Sets the player up with a list of songs that ends with a NULL; it doesn't play yet.
+// Sets the music player up with a list of songs that ends with a NULL, once at start-up; it doesn't play yet.
+// The last song counts as the current one, so that the first one comes first. Sets the default volumes: 7 of 10 in the
+// race, 10 elsewhere.
 void RR_musicInit(Music *music, Song *songs) {
     s32 n;
 
@@ -120,7 +123,8 @@ void RR_musicInit(Music *music, Song *songs) {
     s_music_ptr = music;
 }
 
-// Starts to play, fading in; RR_musicUpdate starts the song.
+// Starts the music, fading in from silence; does nothing if it is playing already. Only sets the flags: RR_musicUpdate
+// starts the song.
 void RR_musicPlay(void) {
     Music *music = s_music_ptr;
 
@@ -131,7 +135,8 @@ void RR_musicPlay(void) {
     }
 }
 
-// Shuffles the songs; the one playing stays the current one.
+// Puts the songs in a random order, by swapping each with a random one; music->cur is moved along, so that the one
+// playing stays the current one. Does the same to songs_2, which is always empty.
 void RR_musicShuffle(void) {
     Music *music = s_music_ptr;
     Song *cur = *music->cur;
@@ -164,7 +169,7 @@ void RR_musicShuffle(void) {
     }
 }
 
-// Shuffles the first time only.
+// Shuffles the songs the first time it is called only, so that each power-on has an order of its own.
 void RR_musicShuffleOnce(void) {
     Music *music = s_music_ptr;
 
@@ -174,7 +179,7 @@ void RR_musicShuffleOnce(void) {
     }
 }
 
-// Stops the music until RR_musicPlay.
+// Stops the music at once until RR_musicPlay is called; also when the reset button is pressed.
 void RR_musicStop(void) {
     Music *music = s_music_ptr;
 
@@ -182,7 +187,8 @@ void RR_musicStop(void) {
     music->playing = 0;
 }
 
-// Mutes the music: fading out here, at once in RR_musicMute.
+// Mutes the music, fading out: sets the target volume to 0 and counts up muted, which holds it there until
+// RR_musicFadeIn.
 void RR_musicFadeOut(void) {
     Music *music = s_music_ptr;
 
@@ -190,6 +196,7 @@ void RR_musicFadeOut(void) {
     music->muted++;
 }
 
+// Mutes the music at once: like RR_musicFadeOut, but the volume itself goes to 0 too.
 void RR_musicMute(void) {
     Music *music = s_music_ptr;
 
@@ -198,7 +205,8 @@ void RR_musicMute(void) {
     music->muted++;
 }
 
-// Back to the state's volume, fading in.
+// Ends any muting and goes back to the volume of the game's state, fading in: one call is enough, however often it was
+// muted.
 void RR_musicFadeIn(void) {
     Music *music = s_music_ptr;
 
@@ -206,7 +214,8 @@ void RR_musicFadeIn(void) {
     music->muted = 0;
 }
 
-// The same at once. Nothing calls it.
+// Ends any muting and goes back to the volume of the game's state at once.
+// UNUSED: nothing calls it.
 void RR_musicUnmute(void) {
     Music *music = s_music_ptr;
 
@@ -215,14 +224,18 @@ void RR_musicUnmute(void) {
     music->volume = music->target;
 }
 
-// Stops the song; RR_musicUpdate then starts the next one. Nothing calls it.
+// Goes on to the next song: stops the current one, and RR_musicUpdate then starts the next.
+// UNUSED: nothing calls it.
 void RR_musicNext(void) {
     Music *music = s_music_ptr;
 
     MusHandleStop(music->handle, 0);
 }
 
-// Once a frame: starts the next song when one is over, and moves the volume towards its target.
+// Keeps the music going, once a frame: starts the next song when one is over (after the last one the first again), and
+// moves the volume towards its target.
+// Takes the levels from the volume options, works the target out again when state, options or muting have changed (0
+// while muted) and moves the volume by 0.75 a second; full volume is 105 for the library.
 void RR_musicUpdate(void) {
     Music *music = s_music_ptr;
     s32 changed = 0;
@@ -270,7 +283,8 @@ void RR_musicUpdate(void) {
     }
 }
 
-// Sets the target volume from the current state's level.
+// Sets the target volume (0 - 1) from the level that the current game state has in s_music_state_levels; the last
+// entry, off, for a state that isn't there.
 void RR_musicSetTarget(Music *music) {
     s32 i = 0;
 

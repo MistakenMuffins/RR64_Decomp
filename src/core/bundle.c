@@ -1,7 +1,7 @@
 // Bundles (0x8000D0C0 - 0x8000D728): node files hold trees of objects that refer to each other by
 // offsets. These walk a loaded file, turn the offsets into pointers and note where things are.
 // s_op_names has the original names of the object types. In the functions obj is the object to walk,
-// parent the one it was reached from and depth how deep that is; nothing reads the last two.
+// parent the one it was reached from and depth how deep that is.
 #include "common.h"
 #include "gfx/anim.h"
 #include "gfx/model.h"
@@ -62,7 +62,7 @@ typedef struct OpName {
 } OpName;
 
 static s32 s_anim_load_bone = 0;    // bones so far in the animation being loaded
-static s32 s_weapon_anim_load_bone = 0;
+static s32 s_weapon_anim_load_bone = 0;     // the same for the weapons'
 
 #define OP_NAME_COUNT 98
 
@@ -170,7 +170,13 @@ static OpName s_op_names[OP_NAME_COUNT] = {
 
 static s32 s_lod_load_count;        // levels of detail so far
 
-// Puts the animations of the riders' file into g_anims.
+// Puts the animations of the riders' file into g_anims, once at start-up. Calls itself for what is below obj:
+// - the bundle: turns each child's offset (counted from its ObjRef) into a pointer and goes on with the child;
+// - an animation: takes the next place, ++g_anim_last, and goes on with its first bone;
+// - a bone: notes where it and its rotation and position keys are, and goes on with what lies behind the keys if that
+//   is a bone too. The bones have no count: another type ends the animation.
+// See ORIGINAL BUG below.
+// UNUSED: parent (never read) and depth (only passed on).
 void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
     ObjRef *ref;
     s32 count;
@@ -198,6 +204,9 @@ void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
             break;
         case NODE_TYPE_BONE:
             cursor = (AnimCursor *)obj;
+            // ORIGINAL BUG: no check for more than RIDER_BONE_COUNT (11) bones. Animations 1, 5, 13, 14 and 40 have a
+            // twelfth, without keys, which is written over the next animation's first. No effect, because the next
+            // animation is loaded right after and writes its own there. Probably meant to be left out.
             g_anims[g_anim_set][g_anim_last][s_anim_load_bone].cur = cursor;
             g_anims[g_anim_set][g_anim_last][s_anim_load_bone].rot = cursor->keys;
             g_anims[g_anim_set][g_anim_last][s_anim_load_bone].pos = (PosKey *)&cursor->keys[cursor->rot_count];
@@ -212,7 +221,9 @@ void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
     }
 }
 
-// The same for the weapons' file and g_weapon_anims.
+// RR_animBundleLoad for the weapons' file: the same steps, but it fills g_weapon_anims, which has no sets, and counts
+// with g_weapon_anim_last. It also sets g_anim_set, the riders' set; that is 0 in both files.
+// UNUSED: parent (never read) and depth (only passed on).
 void RR_boneAnimBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
     ObjRef *ref;
     s32 count;
@@ -255,7 +266,10 @@ void RR_boneAnimBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
     }
 }
 
-// Writes the model of each level of detail to out.
+// Finds the models of a bike's file, one per level of detail, and writes their addresses to out (best first). The
+// bundle's children are linked as in RR_animBundleLoad; each child (NODE_TYPE_LOD) has the offset of its model, in
+// bytes.
+// UNUSED: parent (never read) and depth (only passed on).
 void RR_lodBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out) {
     ObjRef *ref;
     s32 count;
@@ -278,7 +292,10 @@ void RR_lodBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out
     }
 }
 
-// Writes the models of a bundle to out and their number to *out_count.
+// Finds the models of a file with single objects (decals, weapons, the speedometer): writes their addresses to out and
+// their number to *out_count. Links the children as in RR_animBundleLoad; each child (NODE_TYPE_OBJECT) has the offset
+// of its model, in units of 8 bytes.
+// UNUSED: parent (never read) and depth (only passed on).
 void RR_objectBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out, s32 *out_count) {
     ObjRef *ref;
     s32 count;
@@ -301,7 +318,9 @@ void RR_objectBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **
     }
 }
 
-// Writes the addresses of the two lists' children to out_a and out_b.
+// Writes the addresses of a skin bundle's children to two lists: the first count_a to out_a, the count_b after them to
+// out_b. Only works out the addresses; the file isn't changed. Does nothing for another type.
+// UNUSED: nothing calls it; parent (never read)
 void RR_skinBundleLoad(SkinBundle *bundle, ModelObj *parent, void **out_b, void **out_a) {
     ObjRef *ref = (ObjRef *)bundle;
     s32 count;
@@ -320,7 +339,9 @@ void RR_skinBundleLoad(SkinBundle *bundle, ModelObj *parent, void **out_b, void 
     }
 }
 
-// Writes the addresses of the children to out and their number to *out_count.
+// Writes the addresses of a sprite bundle's children to out and their number to *out_count. The file isn't changed.
+// Does nothing for another type.
+// UNUSED: nothing calls it; parent (never read)
 void RR_spriteBundleLoad(ModelObj *obj, ModelObj *parent, void **out, s32 *out_count) {
     ObjRef *ref;
     s32 count;
@@ -336,7 +357,8 @@ void RR_spriteBundleLoad(ModelObj *obj, ModelObj *parent, void **out, s32 *out_c
     }
 }
 
-// The original name of an object type; NULL if it has none.
+// The original name of an object type, for messages: searches s_op_names from the start. NULL if it isn't there.
+// UNUSED: nothing calls it
 char *RR_opName(s32 type) {
     s32 i;
     OpName *op;

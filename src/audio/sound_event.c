@@ -16,7 +16,7 @@ static SoundEvent s_sound_event_pool[SOUND_EVENT_COUNT];
 SoundEvent *RR_soundEventAlloc(void);
 SoundEvent *RR_soundEventInsert(SoundEvent *event, SoundEvent *list);
 
-// Plays a sound now; returns the music library's handle for it, -1 if it isn't played.
+// Plays a sound (SOUND_...) now, if vol is above 18; returns the music library's handle for it, -1 if it isn't played.
 s32 RR_soundPlay(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority) {
     if (SOUND_VOLUME_MIN < vol) {
         return MusStartEffect2(sound, vol, pan, restart, priority);
@@ -24,7 +24,7 @@ s32 RR_soundPlay(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority) {
     return -1;
 }
 
-// The same with its pitch moved by freq; returns only whether it is played.
+// The same as RR_soundPlay with its pitch moved by freq semitones; returns only whether it is played (1 or 0).
 s32 RR_soundPlayFreq(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority, f32 freq) {
     s32 handle;
 
@@ -38,7 +38,8 @@ s32 RR_soundPlayFreq(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority, f32
     return 0;
 }
 
-// Plays a sound in delay seconds, if there is room in the pool.
+// Plays a sound in delay seconds: files an event in g_sound_events. Not if vol is 18 or less; if all 5 events are
+// waiting already, the sound is lost. SOUND_NONE stops all effects then.
 void RR_soundPlayLater(f32 delay, s32 sound, s32 vol, s32 pan, s32 restart, s32 priority) {
     SoundEvent *event;
 
@@ -58,7 +59,8 @@ void RR_soundPlayLater(f32 delay, s32 sound, s32 vol, s32 pan, s32 restart, s32 
     }
 }
 
-// The same with its pitch moved by freq.
+// The same as RR_soundPlayLater with the sound's pitch moved by freq semitones, for voices that shouldn't all sound
+// alike.
 void RR_soundPlayLaterFreq(f32 delay, s32 sound, s32 vol, s32 pan, s32 restart, s32 priority, f32 freq) {
     SoundEvent *event;
 
@@ -78,7 +80,7 @@ void RR_soundPlayLaterFreq(f32 delay, s32 sound, s32 vol, s32 pan, s32 restart, 
     }
 }
 
-// Puts all of the pool on the free list.
+// Links all events of the pool into the free list, once at start-up.
 void RR_soundEventPoolInit(void) {
     s32 i;
 
@@ -92,12 +94,12 @@ void RR_soundEventPoolInit(void) {
     s_sound_event_free = s_sound_event_pool;
 }
 
-// The empty list, for g_sound_events.
+// The empty list (NULL), what g_sound_events starts as.
 SoundEvent *RR_soundEventListInit(void) {
     return NULL;
 }
 
-// Takes one from the pool, NULL if none is left.
+// Takes an event from the free list; NULL if all are in use.
 SoundEvent *RR_soundEventAlloc(void) {
     SoundEvent *event = s_sound_event_free;
 
@@ -107,7 +109,7 @@ SoundEvent *RR_soundEventAlloc(void) {
     return event;
 }
 
-// Files event by its time; returns the new list head.
+// Files event into list by its time, before the first one that isn't earlier; returns the new list head.
 SoundEvent *RR_soundEventInsert(SoundEvent *event, SoundEvent *list) {
     SoundEvent *head = list;
     SoundEvent *next;
@@ -127,12 +129,13 @@ SoundEvent *RR_soundEventInsert(SoundEvent *event, SoundEvent *list) {
     return head;
 }
 
+// Puts an event back at the head of the free list.
 void RR_soundEventFree(SoundEvent *event) {
     event->next = s_sound_event_free;
     s_sound_event_free = event;
 }
 
-// Plays the event's sound, or stops the effects.
+// Does what a due event says: plays its sound, with its pitch if it has one, or stops all effects for SOUND_NONE.
 void RR_soundEventRun(SoundEvent *event) {
     s32 handle;
 
@@ -146,8 +149,9 @@ void RR_soundEventRun(SoundEvent *event) {
     }
 }
 
-// Runs the due events and returns the new list head. Events more than an hour ahead are dropped:
-// g_clock has wrapped.
+// Runs the events that are due at now, once a frame, and returns the new list head.
+// The list is sorted by time, so it stops at the first one that isn't due. Events more than an hour ahead are dropped:
+// g_clock has started again from 0.
 SoundEvent *RR_soundEventsUpdate(f32 now, SoundEvent *list) {
     SoundEvent *event = list;
 

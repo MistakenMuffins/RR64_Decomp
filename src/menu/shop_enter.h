@@ -9,8 +9,8 @@ extern BikeForSale *g_shop_bikes[LEVEL_COUNT];     // the bikes for sale, per le
 extern s32 g_shop_bike_counts[LEVEL_COUNT];        // how many
 extern s32 g_shop_cursor;               // bike shown, index in the level's list
 extern BikeForSale g_shop_bike;         // that bike
-extern s32 g_shop_bike_shown;           // 0 in the shops, -1 for the race setup; never read (inferred, like
-                                        // g_race_shown)
+// UNUSED: only written: 0 in the shops, -1 for the race setup (meant like g_race_shown, inferred).
+extern s32 g_shop_bike_shown;
 
 // Called through g_state_table (core/state.c).
 void RR_gangShopPost(void);     // empty, as the next

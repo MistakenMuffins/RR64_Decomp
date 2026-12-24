@@ -96,11 +96,12 @@ static SpriteQueued s_sprite_queue[2][SPRITE_QUEUE_SIZE];
 
 static f32 s_sprite_view_mtxs[4][4][4]; // view * projection per view
 static u16 s_sprite_mtx_ready[4];       // which of s_sprite_view_mtxs are set up this frame
-static f32 s_unused_800C03E0[4][4];     // the size of one more matrix
+static f32 s_unused_800C03E0[4][4];     // UNUSED: never read; the size of one more matrix
 static f32 s_sprite_viewport[4];        // scale x/y, translation x/y in pixels
 static SpriteLoad *s_sprite_loads;      // the streamed sprites, loading or loaded
 
-// The current view's viewport (scale x/y, translation x/y) in pixels.
+// Notes the current view's viewport in pixels (scale x and y, then the middle x and y) for projecting sprites; the
+// RSP's numbers are in quarter pixels.
 void RR_spriteLoadViewport(void) {
     s_sprite_viewport[0] = g_frame_gfx->vp[g_view_current].vp.vscale[0] * 0.25f;
     s_sprite_viewport[1] = g_frame_gfx->vp[g_view_current].vp.vscale[1] * 0.25f;
@@ -108,7 +109,8 @@ void RR_spriteLoadViewport(void) {
     s_sprite_viewport[3] = g_frame_gfx->vp[g_view_current].vp.vtrans[1] * 0.25f;
 }
 
-// s_sprite_view_mtxs[view] = look-at * perspective of the view's camera i.
+// Works out the matrix that takes a place in the scene to a view's picture: s_sprite_view_mtxs[view] = look-at *
+// perspective of that view, in the scale of basis, turned back from the RSP's fixed-point form to floats.
 void RR_spriteViewMatrix(s32 view, s32 basis) {
     f32 look[4][4];
     f32 proj[4][4];
@@ -118,8 +120,12 @@ void RR_spriteViewMatrix(s32 view, s32 basis) {
     guMtxCatF(look, proj, s_sprite_view_mtxs[view]);
 }
 
-// Draws one sprite as texture rectangles, in tiles of 64x64 (4-bit) or 64x32 pixels if it's too
-// big for texture memory. Render state is only set when it changes.
+// Draws one sprite as texture rectangles. bank is only needed for the tiles' offsets; pixels and palette are its
+// picture, args where and how.
+// Sets the render mode, combiner, colours and scissor, each only when it differs from what the last sprite left; then
+// the palette. The picture is cut into tiles that fit into texture memory, 64 x 64 pixels (4-bit) or 64 x 32 (8-bit),
+// or is one tile if it is small. Goes through them row by row, loading each and drawing it at its place in quarter
+// pixels. Mirrored sprites start at the far side, go back and step through the texture the other way.
 void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry *entry, SpriteArgs *args) {
     Gfx *gfx = g_gfx_head;
     u32 *tiles = NULL;
@@ -400,7 +406,9 @@ void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry 
     g_gfx_head = gfx;
 }
 
-// Draws sprite id now; a streamed sprite only once it's loaded.
+// Draws sprite id of a bank at once, for RR_spriteRenderQueue: looks up its pixels and palette and calls
+// RR_spriteRender. In a streamed bank they are in the sprite's slot, whose age goes back to 0; one that isn't loaded
+// yet is left out for this frame.
 void RR_spriteDrawNow(SpriteBank *bank, u16 id, SpriteArgs *args) {
     SpriteEntry *entry;
     void *pixels;
@@ -424,7 +432,10 @@ void RR_spriteDrawNow(SpriteBank *bank, u16 id, SpriteArgs *args) {
     RR_spriteRender(bank, pixels, palette, entry, args);
 }
 
-// Streamed banks: starts loading sprite id's pixels (and palette) unless it's loaded or loading.
+// Makes sure that a sprite of a streamed bank gets loaded; does nothing for whole banks. Sets its age to 0. If it is
+// neither loaded nor on its way, allocates memory for the pixels and the palette (32 bytes for 4-bit ones, else 512),
+// asks the loader for both and adds the sprite to s_sprite_loads. The loader sets SPRITE_SLOT_FLAG_LOADED when the
+// pixels are there.
 void RR_spriteStreamIn(SpriteBank *bank, u16 id, u16 flags) {
     SpriteEntry *entry;
     u32 size;
@@ -476,7 +487,9 @@ void RR_spriteStreamIn(SpriteBank *bank, u16 id, u16 flags) {
     }
 }
 
-// Queues sprite id for this frame.
+// Queues sprite id for this frame; it is drawn at the end by RR_spriteRenderQueue, over the scene. Copies the arguments
+// to the next free entry and starts loading the sprite if its bank is streamed. When the queue is full
+// (SPRITE_QUEUE_SIZE) the sprite is dropped. The arguments: in sprite.h.
 void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 offset_x, s16 offset_y, f32 scale_x,
                    f32 scale_y, f32 alpha, f32 red, f32 green, f32 blue, f32 red2, f32 green2,
                    f32 blue2, u16 flags, u16 screen_part) {
@@ -508,7 +521,9 @@ void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 offset_x, 
     }
 }
 
-// RR_spriteDraw with the arguments in a SpriteArgs.
+// Queues a sprite for this frame, as RR_spriteDraw, with the arguments in a SpriteArgs. The only way to pass a picture
+// that is not in a bank (SPRITE_FLAG_OWN_PIXELS).
+// UNUSED: nothing calls it.
 void RR_spriteDrawArgs(SpriteBank *bank, u16 id, SpriteArgs *args) {
     SpriteQueued *queued;
 
@@ -541,13 +556,14 @@ void RR_spriteDrawArgs(SpriteBank *bank, u16 id, SpriteArgs *args) {
     }
 }
 
-// Forgets the streamed sprites, without freeing anything.
+// Forgets the list of streamed sprites, without freeing anything: at the start of the game, when there are none.
 void RR_spriteLoadsReset(void) {
     s_sprite_loads = NULL;
 }
 
-// Loads a sprite bank's header from ROM [start, end); its pixels and palettes [data, data_end)
-// too, unless streamed, then they load per sprite on first use.
+// Loads a sprite bank from the ROM and returns it: the header [start, end), and its pixels and palettes [data,
+// data_end) too, unless streamed. Then they are loaded sprite by sprite on first use, and it gets an array of empty
+// slots for them. Also empties the queues of both frame buffers.
 SpriteBank *RR_spriteBankLoad(u32 start, u32 end, u32 data, u32 data_end, u16 streamed) {
     SpriteBank *bank;
     SpriteBank *new_bank;
@@ -573,14 +589,16 @@ SpriteBank *RR_spriteBankLoad(u32 start, u32 end, u32 data, u32 data_end, u16 st
     return bank;
 }
 
-// ROM address of sprite id's pixels.
+// Returns the ROM address of sprite id's pixels: the bank's data plus the offset in its entry.
+// UNUSED: nothing calls it.
 u32 RR_spritePixelsRom(SpriteBank *bank, u16 id) {
     SpriteEntry *entry = (SpriteEntry *)((u8 *)bank + bank->entries) + id;
 
     return bank->rom + entry->offset;
 }
 
-// ROM address of sprite id's palette.
+// Returns the ROM address of sprite id's palette: the bank's data plus the offset that the palette table has for it.
+// UNUSED: nothing calls it.
 u32 RR_spritePaletteRom(SpriteBank *bank, u16 id) {
     SpriteEntry *entry = (SpriteEntry *)((u8 *)bank + bank->entries) + id;
     u32 *palettes = (u32 *)((u8 *)bank + bank->palettes);
@@ -588,7 +606,8 @@ u32 RR_spritePaletteRom(SpriteBank *bank, u16 id) {
     return bank->rom + palettes[entry->palette];
 }
 
-// Sprite id's entry.
+// Returns sprite id's entry in the bank's table.
+// UNUSED: nothing calls it.
 SpriteEntry *RR_spriteEntry(SpriteBank *bank, u16 id) {
     SpriteEntry *entry = (SpriteEntry *)((u8 *)bank + bank->entries);
 
@@ -596,9 +615,10 @@ SpriteEntry *RR_spriteEntry(SpriteBank *bank, u16 id) {
     return entry;
 }
 
-// Draws the frame's queued sprites and empties the queue, then frees streamed sprites that
-// haven't been drawn for SPRITE_MAX_AGE frames. SPRITE_FLAG_WORLD_POS ones have a world position, projected here
-// with the view matrix that screen_part picks; the others are already in screen coordinates.
+// Draws the sprites queued for this frame and empties the queue. A SPRITE_FLAG_WORLD_POS one has a place in the scene:
+// it is projected with the matrix of the view that screen_part belongs to, left out when it is behind the camera, too
+// far or off the screen, and with SPRITE_FLAG_SHRINK made smaller with the distance. The others are in screen
+// coordinates already. After that it frees the streamed sprites that haven't been drawn for SPRITE_MAX_AGE frames.
 void RR_spriteRenderQueue(void) {
     u16 i;
     s32 view;

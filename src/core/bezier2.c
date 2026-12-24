@@ -6,7 +6,7 @@
 #include "core/util.h"
 #include "core/vec.h"
 
-// The point of the curve at t.
+// out = the point of the curve at t: t^2 b + u^2 a + 2 t u c.
 void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t) {
     f32 tt = t * t;
     f32 u = 1.0f - t;
@@ -15,7 +15,7 @@ void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t) {
     out->y = tt * b->y + u * u * a->y + (t + t) * u * c->y;
 }
 
-// Unit direction of the curve at t.
+// out = the direction in which the curve runs at t, length 1: the derivative 2 (t b - u a + (1 - 2t) c), normalised.
 void RR_bezier2Tangent(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t) {
     f32 u = 1.0f - t;
     f32 c_weight = 1.0f - (t + t);
@@ -25,7 +25,8 @@ void RR_bezier2Tangent(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t) {
     RR_vec2Normalize(out);
 }
 
-// The tangent turned 90 degrees.
+// out = the direction across the curve at t, length 1: the tangent turned 90 degrees from +x towards +y. Tells what is
+// on which side of a road.
 void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t) {
     f32 x;
     f32 y;
@@ -37,7 +38,9 @@ void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t) {
     out->x = -y;
 }
 
-// t of the point closest to the curve's turning point; 0.5 for a straight line.
+// t of the place where the curve bends most (the vertex of the parabola): there the derivative, which changes evenly
+// with t, is shortest. The result can be outside 0 - 1. 0.5 if the derivative doesn't change: a straight line with c in
+// the middle.
 f32 RR_bezier2ExtremeT(Vec2f *a, Vec2f *b, Vec2f *c) {
     f32 ax = a->x;
     f32 dx = c->x - ax;
@@ -53,7 +56,8 @@ f32 RR_bezier2ExtremeT(Vec2f *a, Vec2f *b, Vec2f *c) {
     return -(dy * curve_y + dx * curve_x) / curve_sq;
 }
 
-// Radius of curvature at t (0 if the curve is nearly straight there).
+// Radius of the bend at t: speed^3 / (first derivative x second derivative). Its sign tells the side: positive when
+// the curve turns from +x towards +y. 0 stands for nearly straight (cross product within 0.001).
 f32 RR_bezier2Radius(Vec2f *a, Vec2f *b, Vec2f *c, f32 t) {
     f32 ex = b->x - a->x;
     f32 dx = c->x - a->x;
@@ -77,7 +81,8 @@ f32 RR_bezier2Radius(Vec2f *a, Vec2f *b, Vec2f *c, f32 t) {
     return radius;
 }
 
-// Real roots of a x^2 + b x + c = 0. Returns how many (0, 1 or 2).
+// Real roots of a x^2 + b x + c = 0, with the usual formula; for a = 0 the root of the line b x + c. Returns how many
+// (0, 1 or 2) and stores that many: with one, *root2 is not set.
 s32 RR_solveQuadratic(f32 a, f32 b, f32 c, f32 *root1, f32 *root2) {
     f32 discriminant = b * b - a * 4.0f * c;
 
@@ -102,10 +107,11 @@ s32 RR_solveQuadratic(f32 a, f32 b, f32 c, f32 *root1, f32 *root2) {
     return 1;
 }
 
-// Where the curve crosses the line through p0 and p1: t on the curve, the point, and s along the line (0 at p0,
-// 1 at p1). Of two crossings it takes the one with the smaller |s|. Returns 0 if there is none.
+// Where the curve crosses the line through p0 and p1: *t on the curve, the point (out), and *s along the line (0 at p0,
+// 1 at p1). Neither has to be within 0 - 1. Returns 0, and stores nothing, if there is no crossing.
 // The curve is put into the line's equation, solved for y (first half) or for x if the line is steeper (second half),
-// which gives a quadratic equation for t.
+// which gives a quadratic equation for t. Of two crossings it takes the one nearer to p0, with the smaller |s|; if
+// both are as near, the one on p1's side.
 s32 RR_bezier2CrossLine(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *s) {
     f32 dx = p1->x - p0->x;
     f32 dy = p1->y - p0->y;
@@ -197,8 +203,9 @@ s32 RR_bezier2CrossLine(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *
     return 0;
 }
 
-// Like RR_bezier2CrossLine, but prefers the crossing whose t is on the curve (0 to 1), or nearest to it; the
-// smaller |s| decides only when both are on it.
+// Like RR_bezier2CrossLine, with the same equations and results, but it prefers the crossing that is on the curve
+// (t from 0 to 1), or the one whose t is less far outside. The smaller |s| decides only when both are on it. For
+// finding where a bike is along a piece of road.
 s32 RR_bezier2CrossLineOnCurve(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *s) {
     f32 dx = p1->x - p0->x;
     f32 dy = p1->y - p0->y;
@@ -300,12 +307,14 @@ s32 RR_bezier2CrossLineOnCurve(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, 
     return 0;
 }
 
-// Matched by a library signature as osBbUsbDevGetHandle, but it's game code.
+// Returns -1. Matched by a library signature as osBbUsbDevGetHandle, but it's game code.
+// UNUSED: nothing calls it
 s32 RR_returnMinusOne(void) {
     return -1;
 }
 
-// Length of the curve's control polygon cut once (a, mid of a-c, mid of c-b, b).
+// Quick length of the curve, a little too long: that of the three lines a, middle of a-c, middle of c-b, b, which run
+// close around it.
 f32 RR_bezier2LengthRough(Vec2f *a, Vec2f *b, Vec2f *c) {
     Vec2f mid[2];
     f32 len;
@@ -320,7 +329,7 @@ f32 RR_bezier2LengthRough(Vec2f *a, Vec2f *b, Vec2f *c) {
     return len + RR_vec2Distance(&mid[1], b);
 }
 
-// Rough distance from p to the curve, using the same polygon.
+// Rough distance from p to the curve: the smallest distance to the three lines of RR_bezier2LengthRough.
 f32 RR_bezier2DistanceRough(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *p) {
     Vec2f mid[2];
     f32 best;
@@ -342,7 +351,8 @@ f32 RR_bezier2DistanceRough(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *p) {
     return best;
 }
 
-// Curve length, summed over 1000 steps.
+// Exact length of the curve: the sum of 1000 short straight steps along it.
+// UNUSED: nothing calls it
 f32 RR_bezier2Length(Vec2f *a, Vec2f *b, Vec2f *c) {
     Vec2f prev;
     Vec2f cur;

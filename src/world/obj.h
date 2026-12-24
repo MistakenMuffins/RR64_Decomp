@@ -51,11 +51,11 @@ typedef struct GridCellData {
 
 // The triangles of a cell that share a texture; as N64Polyset, but with a shorter header.
 typedef struct GridPart {
-    u32 type;
+    u32 type;               // UNUSED: never read
     u8 pad4[0xA];
     u16 count;              // 0xE, meshes
     u8 pad10[2];
-    u16 texture_slot;       // 0x12, index in the shared textures
+    u16 texture_slot;       // 0x12, index in the shared textures; RR_textureFind reads it, as N64Polyset.texture_slot
     u8 pad14[4];
     Mesh meshes[1];         // 0x18
 } GridPart;
@@ -75,7 +75,7 @@ typedef struct Obj {
     f32 x;
     f32 y;
     f32 z;
-    f32 unused_max;         // set to the largest float, never read
+    f32 unused_max;         // UNUSED: set to the largest float, never read
     u8 cell_x;              // the grid cell it is in
     u8 cell_y;
     u8 sub_x;               // the square of that cell
@@ -83,7 +83,7 @@ typedef struct Obj {
     u16 key;                // GridItem.key of the square: sub_x and sub_y interleaved
     u16 prev_key;
     u16 same_cell;          // 1: in the cell of the last lookup, so what was found then can be used
-    u16 unused_flag;        // cleared with same_cell, never set or read
+    u16 unused_flag;        // UNUSED: cleared with same_cell, never set or read
     GridBlock *block;
     GridBlock *prev_block;
     GridItem *item;

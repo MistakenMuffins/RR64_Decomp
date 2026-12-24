@@ -10,7 +10,7 @@ typedef struct Gfx {
 } Gfx;
 
 typedef struct Mtx {
-    s32 m[16];
+    s32 m[16];              // UNUSED by name: matrices are only passed on and copied whole
 } Mtx;
 
 // An RSP viewport. The union is what the ROM shows (as in libultra): view.c and sprite.c
@@ -22,7 +22,7 @@ typedef struct Viewport {
 
 typedef union Vp {
     Viewport vp;
-    s64 force_align;
+    s64 force_align;        // UNUSED: only there to put the union on an 8-byte boundary
 } Vp; // 0x10
 
 typedef struct ViewportList {
