@@ -71,7 +71,6 @@ extern f32 D_8009E13C[4];
 extern f32 D_8009E14C[4];
 extern Vec2f g_welcome_pos[24];
 extern u16 D_8009E224;
-extern u16 D_8009EB36;
 extern u16 D_8009EB28;
 extern f32 D_8009EB2C;
 extern f32 D_8009EB30;
@@ -1249,7 +1248,7 @@ void RR_optionsMenuRender(void) {
     func_8007D970();
 }
 
-// The bike preview: with D_8009E224 == 0 the bike's picture (sprite D_8009EB36) on two
+// The bike preview: with D_8009E224 == 0 the bike's picture (sprite D_8009EB34) on two
 // shadow bars; otherwise the 3D model on the menu background, turning towards
 // D_800A4EF8. Loads the model first if D_800A1460 is still empty.
 void RR_bikePreviewDraw(void) {
@@ -1283,7 +1282,7 @@ void RR_bikePreviewDraw(void) {
         rgba[3] = 0.5f;
         RR_boxQueue(x + w * 0.5, y - h * 0.5 + bh, bw, h, rgba);
         RR_boxQueue(x - w * 0.5 + bw, y + h * 0.5, w - bw, bh, rgba);
-        RR_spriteDraw(g_ui_sprites, D_8009EB36, x, y, 0.0f, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f,
+        RR_spriteDraw(g_ui_sprites, D_8009EB34, x, y, 0.0f, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
         return;
     }

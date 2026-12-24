@@ -19,7 +19,6 @@ extern Racer100 D_800A4310[];
 extern Racer104 D_800D4A00[];
 extern Racer D_800D8570[];
 extern s32 D_800A54E0;
-extern u16 D_800A24C6;
 extern f32 D_800A6458[];
 extern s32 D_800A6418;
 
@@ -122,7 +121,7 @@ void func_800512C8(Racer *r, Vec3f *start) {
     Racer104 *q = r->unk104;
 
     D_800D5AA0[r->unk0] = D_800A6400;
-    D_800A24C6 = D_800A54E0;
+    D_800A2490[6].buttons = D_800A54E0;
     func_80051150(r, start);
     func_80051428(r);
     q->unk8 = RR_cpuRandOffset(r);

@@ -38,15 +38,15 @@ typedef struct ALWaveTable {
     s32 len;
     u8 type;                // 0: ADPCM
     u8 flags;               // 1: the pointers below are remapped
-    void *loop;
-    void *book;             // ADPCM only
+    struct ALADPCMLoop *loop;
+    struct ALADPCMBook *book;   // ADPCM only
 } ALWaveTable;
 
 // A synthesizer voice (0x1C bytes).
 typedef struct ALVoice {
     struct ALVoice *next;
     struct ALVoice *prev;
-    void *pvoice;
+    struct PVoice *pvoice;
     ALWaveTable *table;
     void *client_data;
     s16 state;
@@ -91,16 +91,9 @@ typedef struct PtrBank {
     ALWaveTable **wave_list;
 } PtrBank;
 
-// A volume envelope (7 bytes).
-typedef struct Envelope {
-    u8 speed;
-    u8 init_vol;
-    u8 attack_speed;
-    u8 max_vol;
-    u8 decay_speed;
-    u8 sustain_vol;
-    u8 release_speed;
-} Envelope;
+// A volume envelope, laid out as the arguments of the envelope command (Fdefa): speed, first volume,
+// attack speed, highest volume, decay speed, sustain volume, release speed.
+typedef u8 Envelope[7];
 
 // What one note of a drum channel plays (6 bytes).
 typedef struct Drum {
@@ -315,8 +308,8 @@ s32 MusHandleWaveCount(s32 handle);
 u16 *MusHandleWaveAddress(s32 handle);
 void MusSetMarkerCallback(void (*callback)(s32 handle, s32 marker));
 
-// The rest of the library and the audio library underneath (still asm).
-void func_80083DE0(s32 fx_type);
+// The rest of the library (libmus_*.c) and the audio library underneath (src/n_audio).
+s32 func_80083DE0(s32 fx_type);
 void func_80084290(Sched *sched);
 void func_80084440(MusConfig *config, s32 vsyncs_per_second, s32 fx_type);
 void func_80084830(u8 *heap, s32 length);
@@ -324,7 +317,7 @@ void *__MusIntMemMalloc(s32 size);
 s32 func_800848AC(void);
 void func_800848FC(void *dst, void *src, s32 size);
 void func_80086C70(ALPlayer *player);
-void func_80086CC0(ALVoice *voice, ALVoiceConfig *config);
+s32 func_80086CC0(ALVoice *voice, ALVoiceConfig *config);
 void func_80086EB0(ALVoice *voice, u8 mix);
 void func_80086F50(ALVoice *voice, u8 pan);
 void func_80086FE0(ALVoice *voice, f32 pitch);

@@ -4,7 +4,7 @@ of every function, coloured by match status.
     python -I tools/progress.py
 
 Reads symbol_addrs.txt (names, addresses, sizes), roadrash64.yaml (which ROM ranges are C)
-and src/*.c (INCLUDE_ASM = parked). The page holds only names, addresses and sizes: no ROM data.
+and src/**/*.c (INCLUDE_ASM = parked). The page holds only names, addresses and sizes: no ROM data.
 Run it after each batch and commit both files.
 """
 import json, re
@@ -20,7 +20,7 @@ LIB_NAME = re.compile(r"^(os|__|gu|al[A-Z]|_)")
 def pieces():
     """(vram start, vram end, kind, name) for each code piece of the main segment."""
     text = (ROOT / "roadrash64.yaml").read_text(encoding="utf-8")
-    rows = re.findall(r"^\s*- \[(0x[0-9A-Fa-f]+), (\w+)(?:, (\w+))?\]", text, re.M)
+    rows = re.findall(r"^\s*- \[(0x[0-9A-Fa-f]+), (\w+)(?:, ([\w/]+))?\]", text, re.M)
     out = []
     started = False
     for i, (rom, kind, name) in enumerate(rows):
@@ -37,7 +37,7 @@ def pieces():
 
 def parked():
     names = set()
-    for f in (ROOT / "src").glob("*.c"):
+    for f in (ROOT / "src").glob("**/*.c"):
         names |= set(re.findall(r'INCLUDE_ASM\("[^"]+",\s*(\w+)\)', f.read_text(encoding="utf-8")))
     return names
 
@@ -63,7 +63,7 @@ def main():
             status, group = "lib", "library (libultra, libc)"
         elif piece[2] == "c":
             status = "parked" if name in park else "matched"
-            group = re.sub(r"_[a-z]$", "", piece[3])      # frontend_b.c .. -> frontend
+            group = re.sub(r"_[a-z]$|/.*", "", piece[3])  # frontend_b.c .. -> frontend, n_audio/ -> one group
         else:
             status = "asm"
             group = f"asm {piece[0]:08X}"

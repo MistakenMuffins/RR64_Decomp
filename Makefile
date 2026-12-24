@@ -64,18 +64,19 @@ $(BUILD)/src/%.obj: $(BUILD)/src/%.sn.s
 $(BUILD)/src/%.o: $(BUILD)/src/%.obj tools/lnk2elf.py
 	python3 tools/lnk2elf.py $< $@
 
-# libmus, the SDK's music library, was built with gcc 2.7.2 and GNU as instead (docs/compiler.md):
-#   cppn64 -> cc1n64 -> tools/libmus_fixup.py -> GNU as
-LIBMUS_CPP := tools/vendor/sn272_0006/cppn64.exe -undef -I include -D_LANGUAGE_C -D__n64__ -D__GNUC__=2 \
-              -DINCLUDE_ASM_USE_MACRO_INC=1
-LIBMUS_CC  := tools/vendor/sn272_0006/cc1n64.exe -quiet -O2 -G0 -mips2 -mcpu=r4000 -mmips-as
+# libmus, the SDK's music library, was built with gcc 2.7.2 and GNU as 2.6 instead (docs/compiler.md).
+# The gcc driver runs its own cpp, cc1 and that as; -B says where they are.
+LIBMUS_CC := tools/vendor/gcc-2.7.2/gcc -Btools/vendor/gcc-2.7.2/ -Btools/vendor/binutils-2.6/ -c -O2 -G0 \
+             -mips2 -mcpu=r4000 -nostdinc -I include -D_LANGUAGE_C
 
-$(BUILD)/src/libmus%.o: src/libmus%.c tools/libmus_fixup.py $(wildcard include/*.h) $(wildcard asm/nonmatchings/libmus*/*.s)
+$(BUILD)/src/libmus%.o: src/libmus%.c $(wildcard include/*.h) $(wildcard asm/nonmatchings/libmus*/*.s)
 	@mkdir -p $(dir $@)
-	$(LIBMUS_CPP) $< $(@:.o=.i)
-	$(LIBMUS_CC) $(@:.o=.i) -o $(@:.o=.gcc.s)
-	python3 tools/libmus_fixup.py $(@:.o=.gcc.s) $(@:.o=.gas.s)
-	$(AS) -EB -mips2 -mabi=32 -G0 -O2 --no-pad-sections -I . -I include -o $@ $(@:.o=.gas.s)
+	$(LIBMUS_CC) -o $@ $<
+
+# n_audio, the SDK's audio library under libmus: the same tools and flags.
+$(BUILD)/src/n_audio/%.o: src/n_audio/%.c $(wildcard include/*.h) $(wildcard asm/nonmatchings/n_audio/*/*.s)
+	@mkdir -p $(dir $@)
+	$(LIBMUS_CC) -o $@ $<
 
 $(BUILD)/%.o: %.bin
 	@mkdir -p $(dir $@)

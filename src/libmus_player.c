@@ -3,8 +3,7 @@
 // its envelope, bends and sweeps on, and tells the synthesizer what changed. The game's side is in
 // sound_event.c and audio.c.
 //
-// Built with its own compiler, not the game's (docs/compiler.md, "libmus"). The functions still in asm have
-// their C in nonmatching/libmus_player.c.
+// Built with its own compiler, not the game's (docs/compiler.md, "libmus").
 #include "include_asm.h"
 #include "libmus.h"
 
@@ -27,7 +26,7 @@ f32 __MusIntProcessVibrato(Channel *ch);
 void __MusIntProcessContinuousVolume(Channel *ch);
 void __MusIntProcessContinuousPitchBend(Channel *ch);
 f32 __MusIntPowerOf2(f32 x);
-void __MusIntRemapPtrBank(PtrBank *bank, u8 *wbk);
+void __MusIntRemapPtrBank(void *bank, u8 *wbk);
 s32 __MusIntRandom(s32 range);
 void __MusIntInitialiseChannel(Channel *ch);
 s32 __MusIntFindChannel(SongHeader *song, s32 channel);
@@ -64,13 +63,100 @@ extern FifoCommand *fifo_addr;
 extern u32 D_800DF740;
 extern void *D_800DF7C0;
 
-// The next byte of a stream of commands; p is where it stands.
-#define NEXT_BYTE(p) ({ u8 *next_ = (p); (p) = next_ + 1; *next_; })
+// The files keep signed bytes in unsigned fields.
+#define SIGNED_BYTE(c) ((c) & 0x80 ? (c) - 0x100 : (c))
 
-const f64 D_80007D80 = 1.0;
-INCLUDE_ASM("asm/nonmatchings/libmus_player", Fenvelope);
+// Takes over the envelope at data (its 7 bytes in order) and works out the volume steps they give.
+static inline void set_envelope(Channel *ch, u8 *data) {
+    s32 value;
+    s32 volume;
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", func_8007FE9C);
+    value = *data++;
+    if (value == 0) {
+        value = 1;
+    }
+    ch->env_speed = value;
+    ch->env_scale = 1024 / value;
+    ch->env_init_vol = *data++;
+    value = *data++;
+    ch->attack_speed = value;
+    volume = *data++;
+    ch->env_max_vol = volume;
+    ch->attack_step = 1.0 / (f32)value * (f32)(volume - ch->env_init_vol);
+    value = *data++;
+    ch->decay_speed = value;
+    volume = *data++;
+    ch->env_sustain_vol = volume;
+    ch->decay_step = 1.0 / (f32)value * (f32)(volume - ch->env_max_vol);
+    value = *data++;
+    ch->release_speed = value;
+    ch->release_step = 1.0 / (f32)value;
+}
+
+u8 *Fenvelope(Channel *ch, u8 *data) {
+    s32 value;
+
+    value = *data++;
+    if (value & 0x80) {
+        value &= 0x7F;
+        value <<= 8;
+        value |= *data++;
+    }
+    set_envelope(ch, ch->song->envelopes[value]);
+    return data;
+}
+
+s32 func_8007FE9C(MusConfig *config) {
+    s32 i;
+    ALVoiceConfig vc;
+
+    D_800DF7C0 = config->diskrom_handle;
+    D_800DF740 = config->control_flag;
+    max_channels = config->channels + 4;
+    if (osTvType == 0) {
+        mus_vsyncs_per_second = 50;
+    } else {
+        mus_vsyncs_per_second = 60;
+    }
+    mus_next_frame_time = 1000000 / mus_vsyncs_per_second;
+    func_80084830(config->heap, config->heap_length);
+    func_80084290(config->sched);
+    mus_voices = __MusIntMemMalloc((max_channels - 4) * sizeof(ALVoice));
+    mus_channels = __MusIntMemMalloc(max_channels * sizeof(Channel));
+    mus_channels2 = &mus_channels[4];
+    __MusIntFifoOpen(config->fifo_length);
+    mus_init_bank = NULL;
+    mus_default_bank = NULL;
+    if (config->ptr != NULL && config->wbk != NULL) {
+        MusPtrBankInitialize(config->ptr, config->wbk);
+    }
+    mus_init_fxbank = NULL;
+    mus_default_fxbank = NULL;
+    if (config->default_fxbank != NULL) {
+        MusFxBankInitialize(config->default_fxbank);
+    }
+    marker_callback = NULL;
+    mus_current_fxtype = 2;
+    func_80084440(config, mus_vsyncs_per_second, 2);
+    MusSetMasterVolume(3, 0x7FFF);
+    mus_next_handle = 1;
+    mus_random_seed = 0x12345678;
+    plr_player.next = NULL;
+    plr_player.handler = __MusIntMain;
+    plr_player.client_data = &plr_player;
+    func_80086C70(&plr_player);
+    for (i = 0; i < max_channels; i++) {
+        mus_channels[i].playing = 0;
+        __MusIntInitialiseChannel(&mus_channels[i]);
+        vc.unity_pitch = 0;
+        vc.priority = config->thread_priority;
+        vc.fx_bus = 0;
+        if (i >= 4) {
+            func_80086CC0(&mus_voices[i - 4], &vc);
+        }
+    }
+    return func_800848AC();
+}
 
 void MusSetMasterVolume(s32 flags, s32 volume) {
     if (flags & 1) {
@@ -89,29 +175,309 @@ s32 MusStartSong(void *song) {
     return handle;
 }
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", MusStartSongFromMarker);
+s32 MusStartSongFromMarker(void *song, s32 marker) {
+    s32 handle;
+    s32 i;
+    Channel *ch;
+    u8 command;
+    s32 value;
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", MusStartEffect);
+    handle = __MusIntStartSong(song);
+    for (i = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+        if (ch->handle == handle && ch->song == song && ch->data != NULL) {
+            // goto, not a loop: the ROM shows gcc did not treat it as one (no jumptable address in a register).
+        next_command:
+            command = *ch->data;
+            if (command >= 0x80) {
+                if (command == 0xAB && ch->data[1] == marker) {
+                    goto found;
+                }
+                ch->data = jumptable[command & 0x7F](ch, ch->data + 1);
+            } else {
+                ch->data++;
+                if (ch->velocity_on) {
+                    ch->velocity = *ch->data++;
+                    if (ch->velocity >= 0x80) {
+                        ch->velocity &= 0x7F;
+                        ch->velocity_on = 0;
+                        ch->default_velocity = ch->velocity;
+                    }
+                } else {
+                    ch->velocity = ch->default_velocity;
+                }
+                if (ch->fixed_length != 0 && ch->ignore == 0) {
+                    ch->length = ch->fixed_length;
+                } else {
+                    ch->ignore = 0;
+                    command = *ch->data++;
+                    if (command < 0x80) {
+                        ch->length = command;
+                    } else {
+                        ch->length = ((command & 0x7F) << 8) + *ch->data++;
+                    }
+                }
+                ch->frame += ch->length << 8;
+            }
+            if (ch->data != NULL) {
+                goto next_command;
+            }
+        found:
+            ch->note_end_frame = ch->frame;
+            if (ch->data != NULL) {
+                u8 *data = ch->data + 2;
+                value = *data++;
+                if (value >= 0x80) {
+                    value &= 0x7F;
+                    value <<= 8;
+                    value |= *data++;
+                }
+                ch->count = 0;
+                ch->length = value;
+                ch->data = data;
+                ch->frame -= value << 8;
+            }
+            ch->note_start_frame = ch->frame;
+            if (ch->volume_data != NULL) {
+                __MusIntProcessContinuousVolume(ch);
+            }
+            if (ch->pitchbend_data != NULL) {
+                __MusIntProcessContinuousPitchBend(ch);
+            }
+        }
+    }
+    MusHandleUnPause(handle);
+    return handle;
+}
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", func_80080450);
+s32 MusStartEffect(s32 number) {
+    FxHeader *fx;
+    s32 handle;
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", func_80080568);
+    if (mus_init_fxbank == NULL) {
+        if (mus_default_fxbank == NULL) {
+            mus_init_bank = NULL;
+            return 0;
+        }
+        fx = mus_default_fxbank;
+    } else {
+        fx = mus_init_fxbank;
+        mus_init_fxbank = NULL;
+    }
+    if (mus_init_bank == NULL) {
+        mus_init_bank = fx->ptr_bank;
+    }
+    handle = __MusIntFindChannelAndStart(fx, number, 0x80, 0x80, -1);
+    mus_init_bank = NULL;
+    return handle;
+}
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", MusAsk);
+s32 func_80080450(s32 number, s32 volume, s32 pan, s32 restart, s32 priority) {
+    s32 i;
+    Channel *ch;
+    FxHeader *fx;
+    s32 handle;
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", func_800806B4);
+    if (mus_init_fxbank != NULL) {
+        fx = mus_init_fxbank;
+        mus_init_fxbank = NULL;
+    } else {
+        fx = mus_default_fxbank;
+        if (fx == NULL) {
+            mus_init_bank = NULL;
+            return 0;
+        }
+    }
+    if (mus_init_bank == NULL) {
+        mus_init_bank = fx->ptr_bank;
+    }
+    if (restart) {
+        for (i = 4, ch = mus_channels2; i < max_channels; i++, ch++) {
+            if (ch->fx_number == number && ch->fx == fx) {
+                if (priority == -1) {
+                    priority = fx->effects[number].priority;
+                }
+                handle = __MusIntStartEffect(ch, fx, number, volume, pan, priority);
+                mus_init_bank = NULL;
+                return handle;
+            }
+        }
+    }
+    handle = __MusIntFindChannelAndStart(fx, number, volume, pan, priority);
+    mus_init_bank = NULL;
+    return handle;
+}
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", func_80080768);
+s32 func_80080568(s32 flags, s32 speed) {
+    s32 i;
+    Channel *ch;
+    s32 length;
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", func_800807C0);
+    length = speed;
+    if (length == 0) {
+        length = 1;
+    }
+    for (i = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+        if ((ch->fx != NULL && (flags & 1)) || (ch->fx == NULL && (flags & 2))) {
+            if (ch->data != NULL && ch->stopping == -1) {
+                if (ch->flags & CH_PAUSED) {
+                    ch->stopping_speed = 1;
+                    ch->stopping = 0;
+                    ch->flags &= ~CH_PAUSED;
+                } else {
+                    ch->stopping_speed = length;
+                    ch->stopping = speed;
+                }
+            }
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", MusHandleSetPan);
+s32 MusAsk(s32 flags) {
+    s32 i, count;
+    Channel *ch;
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", func_80080890);
+    for (i = 0, count = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+        if (ch->data != NULL && ((ch->fx != NULL && (flags & 1)) || (ch->fx == NULL && (flags & 2)))) {
+            count++;
+        }
+    }
+    return count;
+}
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", MusHandleSetTempo);
+s32 func_800806B4(s32 handle, s32 speed) {
+    s32 i, count, length;
+    Channel *ch;
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", MusHandleSetReverb);
+    if (handle == 0) {
+        return 0;
+    }
+    length = speed;
+    if (length == 0) {
+        length = 1;
+    }
+    for (i = 0, count = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+        if (ch->handle == handle && ch->stopping == -1) {
+            if (ch->flags & CH_PAUSED) {
+                ch->stopping_speed = 1;
+                ch->stopping = 0;
+                ch->flags &= ~CH_PAUSED;
+            } else {
+                ch->stopping_speed = length;
+                ch->stopping = speed;
+            }
+            count++;
+        }
+    }
+    return count;
+}
+
+s32 func_80080768(s32 handle) {
+    Channel *ch;
+    s32 count, i;
+
+    if (handle == 0) {
+        return 0;
+    }
+    for (i = 0, count = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+        if (ch->handle == handle) {
+            count++;
+        }
+    }
+    return count;
+}
+
+s32 func_800807C0(s32 handle, s32 vol) {
+    s32 i, count;
+    Channel *ch;
+
+    if (handle == 0) {
+        return 0;
+    }
+    for (i = 0, count = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+        if (ch->handle == handle) {
+            ch->volume_scale = vol;
+            count++;
+        }
+    }
+    return count;
+}
+
+s32 MusHandleSetPan(s32 handle, s32 pan) {
+    s32 i, count;
+    Channel *ch;
+
+    if (handle == 0) {
+        return 0;
+    }
+    for (i = 0, count = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+        if (ch->handle == handle) {
+            ch->pan_scale = pan;
+            ch->old_pan = 0xFF;
+            count++;
+        }
+    }
+    return count;
+}
+
+s32 func_80080890(s32 handle, f32 freq) {
+    s32 i, count;
+    Channel *ch;
+
+    if (handle == 0) {
+        return 0;
+    }
+    for (i = 0, count = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+        if (ch->handle == handle) {
+            ch->freq_offset = freq + ch->distort;
+            count++;
+        }
+    }
+    return count;
+}
+
+s32 MusHandleSetTempo(s32 handle, s32 tempo) {
+    s32 i, count;
+    Channel *ch;
+
+    if (handle == 0) {
+        return 0;
+    }
+    if (tempo < 1) {
+        tempo = 1;
+    } else if (tempo > 0x100) {
+        tempo = 0x100;
+    }
+    for (i = 0, count = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+        if (ch->handle == handle) {
+            ch->tempo_scale = tempo;
+            ch->tempo = (ch->base_tempo * tempo) >> 7;
+            count++;
+        }
+    }
+    return count;
+}
+
+s32 MusHandleSetReverb(s32 handle, s32 reverb) {
+    s32 i, count;
+    Channel *ch;
+
+    if (handle == 0) {
+        return 0;
+    }
+    if (reverb < 0) {
+        reverb = 0;
+    } else if (reverb > 0x7F) {
+        reverb = 0x7F;
+    }
+    for (i = 0, count = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+        if (ch->handle == handle) {
+            ch->reverb_base = reverb;
+            ch->old_reverb = 0xFF;
+            count++;
+        }
+    }
+    return count;
+}
 
 void MusPtrBankInitialize(void *bank, void *wbk) {
     __MusIntRemapPtrBank(bank, wbk);
@@ -137,7 +503,20 @@ PtrBank *MusPtrBankGetCurrent(void) {
     return mus_default_bank;
 }
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", MusHandleGetPtrBank);
+PtrBank *MusHandleGetPtrBank(s32 handle) {
+    s32 i;
+    Channel *ch;
+
+    if (handle == 0) {
+        return NULL;
+    }
+    for (i = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+        if (ch->handle == handle) {
+            return ch->ptr_bank;
+        }
+    }
+    return NULL;
+}
 
 // The three requests below go to the player's thread through the fifo.
 s32 MusHandlePause(s32 handle) {
@@ -179,7 +558,26 @@ s32 MusSetSongFxChange(s32 on) {
     return result;
 }
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", MusFxBankInitialize);
+void MusFxBankInitialize(void *bank) {
+    s32 i;
+    FxHeader *fx;
+    u8 *base;
+
+    fx = bank;
+    base = bank;
+    if (fx->flags & 1) {
+        return;
+    }
+    if (mus_default_fxbank == NULL) {
+        mus_default_fxbank = fx;
+    }
+    fx->flags = 1;
+    fx->ptr_bank = NULL;
+    fx->wave_table = (u16 *)((u32)base + (u32)fx->wave_table);
+    for (i = 0; i < fx->count; i++) {
+        fx->effects[i].data = (u8 *)((u32)base + (u32)fx->effects[i].data);
+    }
+}
 
 s32 MusFxBankNumberOfEffects(FxHeader *bank) {
     return bank->num_effects;
@@ -209,9 +607,40 @@ void func_80080C9C(MusSched *sched) {
     D_800A81AC = sched;
 }
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", MusHandleWaveCount);
+s32 MusHandleWaveCount(s32 handle) {
+    s32 i;
+    Channel *ch;
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", MusHandleWaveAddress);
+    if (handle != 0) {
+        for (i = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+            if (ch->handle == handle) {
+                if (ch->song == NULL) {
+                    return ch->fx->num_waves;
+                }
+                return ch->song->num_waves;
+            }
+        }
+    }
+    return 0;
+}
+
+u16 *MusHandleWaveAddress(s32 handle) {
+    s32 i;
+    Channel *ch;
+
+    if (handle == 0) {
+        return NULL;
+    }
+    for (i = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+        if (ch->handle == handle) {
+            if (ch->song != NULL) {
+                return ch->song->wave_table;
+            }
+            return ch->fx->wave_table;
+        }
+    }
+    return NULL;
+}
 
 void MusSetMarkerCallback(void (*callback)(s32 handle, s32 marker)) {
     marker_callback = callback;
@@ -333,8 +762,114 @@ s32 __MusIntMain(void *node) {
     return mus_next_frame_time;
 }
 
-const f64 D_80007D88 = 1.0;
-INCLUDE_ASM("asm/nonmatchings/libmus_player", __MusIntGetNewNote);
+void __MusIntGetNewNote(Channel *ch, s32 x) {
+    u8 *data;
+    u8 command;
+    s32 note;
+    s32 wave;
+    PtrBank *bank;
+    u8 reverb;
+
+    data = ch->data;
+    if (data != NULL) {
+    next_command:
+        command = *data;
+        if (command >= 0x80) {
+            data = jumptable[command & 0x7F](ch, data + 1);
+            if (data != NULL) {
+                goto next_command;
+            }
+        }
+    }
+    ch->data = data;
+    if (data != NULL) {
+        ch->port_base = ch->last_note;
+        note = *ch->data++;
+        if (ch->velocity_on) {
+            ch->velocity = *ch->data++;
+            if (ch->velocity >= 0x80) {
+                ch->velocity &= 0x7F;
+                ch->velocity_on = 0;
+                ch->default_velocity = ch->velocity;
+            }
+        } else {
+            ch->velocity = ch->default_velocity;
+        }
+        if (ch->fixed_length != 0) {
+            if (ch->ignore == 0) {
+                ch->length = ch->fixed_length;
+            } else {
+                ch->ignore = 0;
+                command = *ch->data++;
+                if (command < 0x80) {
+                    ch->length = command;
+                } else {
+                    ch->length = ((command & 0x7F) << 8) + *ch->data++;
+                }
+            }
+        } else {
+            command = *ch->data++;
+            if (command < 0x80) {
+                ch->length = command;
+            } else {
+                ch->length = ((command & 0x7F) << 8) + *ch->data++;
+            }
+        }
+        ch->note_start_frame = ch->note_end_frame;
+        ch->note_end_frame += ch->length << 8;
+        ch->count = 0;
+        ch->wobble_current = 0;
+        ch->wobble_count = ch->wobble_off_speed;
+        if (ch->song != NULL && ch->drums == NULL && ch->song->wave_table[ch->wave_number] == 0xFFFF) {
+            note = 0x60;
+        }
+        if (note != 0x60) {
+            bank = ch->ptr_bank;
+            if (ch->drums != NULL) {
+                ch->wave_number = ch->drums[note].wave;
+                ch->pan = ch->drums[note].pan >> 1;
+                set_envelope(ch, ch->song->envelopes[ch->drums[note].envelope]);
+                note = ch->drums[note].note;
+            }
+            if (!ch->env_trigger_off) {
+                __MusIntInitEnvelope(ch);
+            }
+            if (ch->sweep_speed) {
+                __MusIntInitSweep(ch);
+            }
+            wave = ch->wave_number;
+            if (ch->song != NULL) {
+                wave = ch->song->wave_table[wave];
+            } else {
+                wave = ch->fx->wave_table[wave];
+            }
+            if (!ch->trigger_off) {
+                ch->wave = bank->wave_list[wave];
+                if (ch->playing && ch->old_volume != 0) {
+                    ch->old_volume = 0;
+                    func_80087070(&mus_voices[x], 0, mus_next_frame_time);
+                } else {
+                    __MusIntSetVoice(ch, x);
+                }
+            }
+            ch->base_note = (f32)note + bank->detune[wave].semitones;
+command = ch->transpose * (1 - ch->ignore_transpose); ch->base_note += (f32)SIGNED_BYTE(command);            reverb = ch->reverb;
+            if (reverb != ch->old_reverb) {
+                ch->old_reverb = reverb;
+                func_80086EB0(&mus_voices[x], ch->reverb_base + (((0x80 - ch->reverb_base) * reverb) >> 7));
+            }
+        } else if (ch->env_phase < 4) {
+            ch->env_phase = 4;
+            ch->env_count = 1;
+            ch->release_frame = ch->frame;
+            ch->release_start_vol = ch->env_current;
+        }
+    } else if (ch->playing) {
+        ch->playing = 0;
+        func_80087070(&mus_voices[x], 0, mus_next_frame_time);
+        func_800871B0(&mus_voices[x]);
+    }
+}
 
 void __MusIntSetVoice(Channel *ch, s32 x) {
     if (ch->playing) {
@@ -517,27 +1052,30 @@ f32 __MusIntProcessWobble(Channel *ch) {
     return ch->wobble_current;
 }
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", __MusIntProcessVibrato);
+f32 __MusIntProcessVibrato(Channel *ch) {
+    s32 ticks;
 
+    ticks = ch->count - ch->vibrato_delay;
+    if (ticks > 0) {
+        ch->vibrato = __sinf(ticks * ch->vibrato_step) * ch->vibrato_depth;
+        return ch->vibrato;
+    }
+    return 0.0f;
+}
 // The volume stream: a volume below 0x80 lasts one tick; with 0x80 set, a length follows (one or two bytes).
 void __MusIntProcessContinuousVolume(Channel *ch) {
     u8 value;
-    s32 repeat;
-    s32 count;
 
     do {
-        count = ch->volume_repeat;
-        count--;
         ch->volume_frame += 256;
-        if ((ch->volume_repeat = count) == 0) {
-            value = NEXT_BYTE(ch->volume_data);
+        if (--ch->volume_repeat == 0) {
+            value = *ch->volume_data++;
             if (value >= 0x80) {
                 ch->volume = value & 0x7F;
-                value = NEXT_BYTE(ch->volume_data);
+                value = *ch->volume_data++;
                 if (value >= 0x80) {
-                    repeat = (value & 0x7F) << 8;
-                    ch->volume_repeat = repeat;
-                    ch->volume_repeat = repeat + 2 + NEXT_BYTE(ch->volume_data);
+                    ch->volume_repeat = (value & 0x7F) << 8;
+                    ch->volume_repeat += *ch->volume_data++ + 2;
                 } else {
                     ch->volume_repeat = value + 2;
                 }
@@ -552,23 +1090,18 @@ void __MusIntProcessContinuousVolume(Channel *ch) {
 // The pitch bend stream, stored the same way.
 void __MusIntProcessContinuousPitchBend(Channel *ch) {
     u8 value;
-    s32 repeat;
-    s32 count;
 
     do {
-        count = ch->pitchbend_repeat;
-        count--;
         ch->pitchbend_frame += 256;
-        if ((ch->pitchbend_repeat = count) == 0) {
-            value = NEXT_BYTE(ch->pitchbend_data);
+        if (--ch->pitchbend_repeat == 0) {
+            value = *ch->pitchbend_data++;
             if (value >= 0x80) {
                 ch->last_bend = (f32)(value & 0x7F) - 64.0;
                 ch->pitchbend_offset = ch->last_bend * ch->bend_range;
-                value = NEXT_BYTE(ch->pitchbend_data);
+                value = *ch->pitchbend_data++;
                 if (value >= 0x80) {
-                    repeat = (value & 0x7F) << 8;
-                    ch->pitchbend_repeat = repeat;
-                    ch->pitchbend_repeat = repeat + 2 + NEXT_BYTE(ch->pitchbend_data);
+                    ch->pitchbend_repeat = (value & 0x7F) << 8;
+                    ch->pitchbend_repeat += *ch->pitchbend_data++ + 2;
                 } else {
                     ch->pitchbend_repeat = value + 2;
                 }
@@ -601,8 +1134,44 @@ f32 __MusIntPowerOf2(f32 x) {
                   x2 * x2 * x2 * 0.000154035303933816);
 }
 
-const f64 D_80007E18 = 100.0;
-INCLUDE_ASM("asm/nonmatchings/libmus_player", __MusIntRemapPtrBank);
+void __MusIntRemapPtrBank(void *addr, u8 *wbk) {
+    s32 i;
+    PtrBank *bank = addr;
+    f32 value;
+    u8 c;
+    Detune *detune;
+    ALWaveTable *wave;
+
+    if (bank->flags & 0x80000000) {
+        return;
+    }
+    bank->flags |= 0x80000000;
+    __MusIntRemapPtrs(&bank->basenote, addr, 3);
+    __MusIntRemapPtrs(bank->wave_list, addr, bank->count);
+    for (i = 0; i < bank->count; i++) {
+        detune = &bank->detune[i];
+        c = detune->raw;
+        value = SIGNED_BYTE(c);
+        detune->semitones = value / 100.0;
+        c = bank->basenote[i] - 48;
+        value = SIGNED_BYTE(c);
+        detune->semitones += value;
+        if (bank->wave_list[i]->flags == 0) {
+            u32 start = (u32)bank->wave_list[i]->base;
+            if ((start & 0xFF000000) != 0xFF000000) {
+                start += (u32)wbk; bank->wave_list[i]->base = (u8 *)start;
+            }
+            bank->wave_list[i]->flags = 1;
+            if (bank->wave_list[i]->loop != NULL) {
+                bank->wave_list[i]->loop = (void *)((u32)bank->wave_list[i]->loop + (u32)addr);
+            }
+            if (bank->wave_list[i]->type == 0) {
+                bank->wave_list[i]->book = (void *)((u32)bank->wave_list[i]->book + (u32)addr);
+            }
+        }
+    }
+    osWritebackDCacheAll();
+}
 
 // 0 to range, from a shift register.
 s32 __MusIntRandom(s32 range) {
@@ -625,7 +1194,6 @@ void __MusIntInitialiseChannel(Channel *ch) {
     u8 *p;
     u32 i;
     u8 playing;
-    s32 tempo;
 
     playing = ch->playing;
     p = (u8 *)ch;
@@ -635,9 +1203,7 @@ void __MusIntInitialiseChannel(Channel *ch) {
     }
     ch->old_reverb = 0xFF;
     ch->old_pan = 0xFF;
-    tempo = 0x6000 / mus_vsyncs_per_second;
-    ch->base_tempo = tempo;
-    ch->tempo = tempo;
+    ch->tempo = ch->base_tempo = 0x6000 / mus_vsyncs_per_second;
     ch->default_velocity = 0x7F;
     ch->volume = 0x7F;
     ch->pan = 0x40;
@@ -660,8 +1226,6 @@ void __MusIntInitialiseChannel(Channel *ch) {
     ch->attack_step = 1.0f;
     ch->decay_step = 1.0f / 255.0f;
     ch->release_step = 1.0f / 15.0f;
-    ch->base_tempo = tempo;
-    ch->tempo = tempo;
     ch->ptr_bank = mus_init_bank != NULL ? mus_init_bank : mus_default_bank;
     ch->playing = playing;
 }
@@ -708,7 +1272,17 @@ s32 __MusIntFindChannel(SongHeader *song, s32 channel) {
     return channel % (max_channels - 4) + 4;
 }
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", __MusIntRemapPtrs);
+inline void __MusIntRemapPtrs(void *ptrs, void *base, s32 count) {
+    s32 i;
+    u32 *list = ptrs;
+    u32 offset = (u32)base;
+
+    for (i = 0; i < count; i++) {
+        if (list[i] != 0) {
+            list[i] += offset;
+        }
+    }
+}
 
 // Sets up a channel to play an effect; returns its new handle.
 inline s32 __MusIntStartEffect(Channel *ch, FxHeader *fx, s32 number, s32 volume, s32 pan, s32 priority) {
@@ -727,11 +1301,81 @@ inline s32 __MusIntStartEffect(Channel *ch, FxHeader *fx, s32 number, s32 volume
     return ch->handle;
 }
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", __MusIntFindChannelAndStart);
+s32 __MusIntFindChannelAndStart(FxHeader *fx, s32 number, s32 volume, s32 pan, s32 priority) {
+    s32 i;
+    Channel *ch;
+    Channel *best;
+    s32 lowest;
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", __MusIntStartSong);
+    if (priority == -1) {
+        priority = fx->effects[number].priority;
+    }
+    lowest = priority + 1;
+    for (i = 4, ch = mus_channels2; i < max_channels; i++, ch++) {
+        if (ch->data == NULL) {
+            return __MusIntStartEffect(ch, fx, number, volume, pan, priority);
+        }
+        if (ch->fx != NULL && ch->priority < lowest) {
+            lowest = ch->priority;
+            best = ch;
+        }
+    }
+    if (lowest < priority) {
+        return __MusIntStartEffect(best, fx, number, volume, pan, priority);
+    }
+    return 0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", __MusIntHandleSetFlag);
+s32 __MusIntStartSong(void *addr) {
+    SongHeader *song = addr;
+    s32 i;
+    s32 handle;
+    s32 channels;
+    Channel *ch;
+
+    channels = song->num_channels;
+    if (song->remapped == 0) {
+        song->remapped = 1;
+        __MusIntRemapPtrs(&song->data, addr, 7);
+        __MusIntRemapPtrs(song->data, addr, channels);
+        __MusIntRemapPtrs(song->volume, addr, channels);
+        __MusIntRemapPtrs(song->pitchbend, addr, channels);
+    }
+    handle = mus_next_handle++;
+    ch = &mus_channels[__MusIntFindChannel(song, -1)];
+    __MusIntInitialiseChannel(ch);
+    ch->velocity_on = 1;
+    ch->song = song;
+    ch->flags |= CH_PAUSED | CH_MASTER;
+    ch->data = ch->data_base = song->master_track;
+    ch->handle = handle;
+    for (i = 0; i < channels; i++) {
+        if (song->data[i] != NULL) {
+            ch = &mus_channels[__MusIntFindChannel(song, i)];
+            __MusIntInitialiseChannel(ch);
+            ch->velocity_on = 1;
+            ch->song = song;
+            ch->flags |= CH_PAUSED;
+            ch->volume_data = ch->volume_base = song->volume[i];
+            ch->pitchbend_data = ch->pitchbend_base = song->pitchbend[i];
+            ch->data = ch->data_base = song->data[i];
+            ch->handle = handle;
+        }
+    }
+    mus_init_bank = NULL;
+    return handle;
+}
+
+void __MusIntHandleSetFlag(s32 handle, u32 clear, u32 set) {
+    s32 i;
+    Channel *ch;
+
+    for (i = 0, ch = mus_channels; i < max_channels; i++, ch++) {
+        if (ch->handle == handle) {
+            ch->flags = (ch->flags & clear) | set;
+        }
+    }
+}
 
 // ---- The commands (jumptable) -------------------------------------------------
 
@@ -796,7 +1440,26 @@ u8 *Fdefa(Channel *ch, u8 *data) {
     return data;
 }
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", Ftempo);
+u8 *Ftempo(Channel *ch, u8 *data) {
+    s32 i;
+    s32 tempo;
+    s32 scaled;
+    Channel *other;
+
+    tempo = *data++ * 0x6000 / 120 / mus_vsyncs_per_second;
+    scaled = (tempo * ch->tempo_scale) >> 7;
+    if (ch->fx != NULL) {
+        ch->tempo = tempo;
+    } else {
+        for (i = 0, other = mus_channels; i < max_channels; i++, other++) {
+            if (other->song == ch->song) {
+                other->base_tempo = tempo;
+                other->tempo = scaled;
+            }
+        }
+    }
+    return data;
+}
 
 u8 *Fendit(Channel *ch, u8 *data) {
     ch->endit = *data++;
@@ -806,12 +1469,10 @@ u8 *Fendit(Channel *ch, u8 *data) {
 
 u8 *Fcutoff(Channel *ch, u8 *data) {
     u16 value;
-    u8 low;
 
-    value = *data++;
-    low = *data++;
+    value = *data++ << 8;
+    value |= *data++;
     ch->endit = 0;
-    value = (value << 8) | low;
     ch->cutoff = value;
     return data;
 }
@@ -916,7 +1577,29 @@ u8 *Ffor(Channel *ch, u8 *data) {
     return data;
 }
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", Fnext);
+u8 *Fnext(Channel *ch, u8 *data) {
+    s32 i;
+
+    i = ch->loop_depth - 1;
+    if (ch->loop_count[i] != 0xFF) {
+        ch->loop_count[i]--;
+        if (ch->loop_count[i] == 0) {
+            ch->loop_depth = i;
+            i = -1;
+        }
+    }
+    if (i >= 0) {
+        data = ch->loop_data[i];
+        ch->volume_data = ch->loop_volume_data[i];
+        ch->pitchbend_data = ch->loop_pitchbend_data[i];
+        ch->volume = ch->loop_volume[i];
+        ch->last_bend = ch->loop_bend[i];
+        ch->volume_repeat = ch->loop_volume_repeat[i];
+        ch->pitchbend_repeat = ch->loop_pitchbend_repeat[i];
+        ch->pitchbend_offset = ch->last_bend * ch->bend_range;
+    }
+    return data;
+}
 
 u8 *Fwobble(Channel *ch, u8 *data) {
     ch->wobble_amount = *data++;
@@ -1024,7 +1707,29 @@ u8 *Fvolume(Channel *ch, u8 *data) {
     return data;
 }
 
-INCLUDE_ASM("asm/nonmatchings/libmus_player", Fstartfx);
+u8 *Fstartfx(Channel *ch, u8 *data) {
+    s32 number;
+    s32 handle;
+    s32 i;
+    Channel *other;
+
+    number = *data++;
+    if (number >= 0x80) {
+        number = ((number & 0x7F) << 8) + *data++;
+    }
+    ch->priority++;
+    handle = __MusIntFindChannelAndStart(ch->fx, number, ch->volume_scale, ch->pan_scale, ch->priority);
+    ch->priority--;
+    if (handle != 0) {
+        for (i = 0, other = mus_channels; i < max_channels; i++, other++) {
+            if (other->handle == handle) {
+                other->handle = ch->handle;
+                other->ptr_bank = ch->ptr_bank;
+            }
+        }
+    }
+    return data;
+}
 
 u8 *Fbendrange(Channel *ch, u8 *data) {
     ch->bend_range = (f32)*data++ * (1.0 / 64.0);

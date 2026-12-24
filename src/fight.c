@@ -13,7 +13,6 @@
 extern f32 g_clock;
 extern u32 g_frame_count;
 extern s32 D_800A234C[][9];
-extern AttackPick D_800A2490[];
 extern f32 D_800A24D0;
 
 f32 RR_rand01(void);
