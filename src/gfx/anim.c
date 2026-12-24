@@ -7,27 +7,14 @@
 //           1/600 a call, ANIM_FLAG_WRAP: t wraps instead of stopping at 1
 //   unused  every caller passes something, nothing reads it
 #include "common.h"
-#include "model.h"
-#include "anim.h"
+#include "core/quat.h"
+#include "core/vec.h"
+#include "gfx/anim.h"
+#include "gfx/node.h"
 
-extern s32 g_anim_last;
-extern s32 s_mirror_bones[11];     // each bone's mirror image
-extern s32 g_anim_set;
-extern AnimTrack g_anims[][85][11];
-extern AnimTrack g_weapon_anims[][4];
+extern s32 s_mirror_bones[11];  // each bone's mirror image
 extern f32 s_anim_frame_ms;
 extern f32 s_anim_frame_ms_avg;
-
-Node *RR_nodeFollow(Node *n, s16 link);
-void RR_vec3Scale(Vec3f *v, Vec3f *out, f32 s);
-void RR_vec3Add(Vec3f *a, Vec3f *b, Vec3f *out);
-void RR_vec3Lerp(Vec3f *a, Vec3f *b, Vec3f *out, f32 t);
-void RR_vec3sLerp(Vec3s *a, Vec3s *b, Vec3f *out, f32 t);
-void RR_vec3sToVec3f(Vec3s *in, Vec3f *out);
-void RR_vec4cToVec4f(Vec4c *in, Vec4f *out);
-void RR_quatMul(Vec4f *a, Vec4f *b, Vec4f *out);
-void RR_quatSlerp(f32 t, Vec4f *a, Vec4f *b, Vec4f *out);
-void RR_quatSlerpPacked(f32 t, Vec4c *a, Vec4c *b, Vec4f *out);
 
 void RR_animSetSelect(s32 x) {
     g_anim_set = x;

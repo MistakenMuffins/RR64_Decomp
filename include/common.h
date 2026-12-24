@@ -46,9 +46,6 @@ typedef struct Vtx {
 
 #define PI 3.14159265f
 
-f32 sqrtf(f32);
 #define fabsf(x) ((f32)__builtin_fabs(x))  // gives abs.s
-f32 __sinf(f32);
-f32 __cosf(f32);
 
 #endif

@@ -1,47 +1,29 @@
 // State hooks: entering the title, the statistics and the menus; the menu's tick and render.
 // (0x800721D0 - 0x8007279C)
 #include "common.h"
-#include "bike.h"
-#include "event.h"
-#include "font.h"
-#include "menu.h"
-#include "pad.h"
-#include "race.h"
-#include "state.h"
-#include "text.h"
+#include "ultra.h"
+#include "ai/route.h"
+#include "audio/sound.h"
+#include "core/pad.h"
+#include "core/quat.h"
+#include "core/state.h"
+#include "core/state_hooks.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/camera.h"
+#include "gfx/sprite.h"
+#include "menu/font.h"
+#include "menu/menu.h"
+#include "menu/shop_enter.h"
+#include "menu/text.h"
+#include "race/event.h"
+#include "race/race_end.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
+#include "race/race_setup.h"
 
-extern u16 g_intro_skip;
-extern s32 g_title_frames;
-extern s32 g_multi_players;
-extern Vec3f g_camera_turn;
-extern Vec3f g_camera_eye_dirs[];
-extern Vec3f g_camera_look_dirs[];
-extern f32 g_camera_yaw_per_lean;
-extern f32 g_camera_pitch_per_slope;
-extern f32 g_camera_back_normal[4];
-extern f32 g_camera_back[4];
-extern f32 g_camera_ahead_normal[4];
-extern f32 g_camera_ahead[4];
-extern Vec4f g_camera_eye_rots[];
-extern Vec4f g_camera_look_rots[];
-extern f32 g_camera_pitches[];
-extern f32 g_camera_follow_rates[];
-extern s32 g_view_racer[];        // racer shown in each view
-extern s32 g_race_shown;
 extern s32 D_800A74C0[4];
 extern s32 D_800A74E0[4];
-extern u16 g_pad_playing[4];
-extern Racer g_racers[];
-
-void RR_randSeed(u32 seed);
-f32 RR_angleWrap(f32 a);
-void RR_eulerToQuat(Vec3f *e, Vec4f *q);
-void RR_quatSlerp(f32 t, Vec4f *a, Vec4f *b, Vec4f *out);
-void RR_quatRotate(Vec4f *q, Vec3f *v, Vec3f *out);
-void RR_frontendRender(void);
-void RR_spriteRenderQueue(void);
-void RR_stateRequest(s32 state);
-void RR_musicShuffleOnce(void);
 
 // A camera mode with its distances ahead and behind swinging, and the C buttons moving g_camera_turn. Nothing calls it.
 void RR_cameraSwingUnused(s32 view) {

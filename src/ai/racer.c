@@ -4,44 +4,35 @@
 // (s_smooth_speed), a smoothed 2D acceleration (s_smooth_accel), predicted positions after t seconds,
 // and track-distance differences between two racers. RR_cpuDrive is the computer riders' driving.
 #include "common.h"
-#include "bike.h"
-#include "race.h"
-#include "racer.h"
-#include "path.h"
+#include "ultra.h"
+#include "ai/cpu.h"
+#include "ai/fight.h"
+#include "ai/lane.h"
+#include "ai/pace.h"
+#include "ai/path.h"
+#include "ai/racer.h"
+#include "ai/route.h"
+#include "ai/track_roads.h"
+#include "audio/sound.h"
+#include "core/bezier2.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/video.h"
+#include "physics/bike.h"
+#include "physics/body.h"
+#include "race/race_event.h"
 
-extern f32 g_clock;
-extern u32 g_state_frames;
 extern s16 s_stuck_checks[];
 extern f32 s_smooth_speed[];
 extern Vec2f s_smooth_accel[];
 extern f32 s_speed_smooth_time;
 extern f32 s_accel_smooth_time;
 
-void RR_bikeSoundsUpdate(Bike *k);
-void RR_vec2Copy(Vec2f *src, Vec2f *dst);
-f32 RR_vec2Length(Vec2f *v);
-f32 RR_clampF(f32 x, f32 min, f32 max);
 void RR_racerSmoothAccel(Vec2f *out, Racer *r);
-f32 RR_racerForwardSpeed(Racer *r);
-void RR_vec3ToVec2(Vec3f *src, Vec2f *dst);
-f32 RR_bezier2Radius(Vec2f *a, Vec2f *b, Vec2f *c, f32 t);
-f32 RR_randF(f32 max);
-void RR_bikeCrash(Bike *k);
-void RR_racerControlsRelease(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
 void RR_racerPredictPos(Racer *r, Vec2f *out, f32 t);
 s32 RR_cpuIsStuck(Racer *r);
-void RR_racerSmoothSpeedUpdate(Racer *r);
 void RR_racerSmoothAccelUpdate(Racer *r);
-s32 RR_pathCross(Racer *r, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-void RR_racerLeavePath(Racer *r);
-s32 RR_racerTrackUpdate(Racer *r);
-void RR_cpuPickOffset(Racer *r);
-f32 RR_cpuRandOffset(Racer *r);
-void RR_cpuAttack(Racer *r, u16 *held);
-void RR_cpuSetThrottle(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle);
-s32 RR_racerFindNode(Racer *r);
-void RR_racerCrashCount(Racer *r);
-f32 atanf(f32 x);
 
 void RR_racerRunControls(Racer *r) {
     Vec3f v;

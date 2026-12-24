@@ -1,7 +1,7 @@
 # Boot, threads and the main loop
 
 How Road Rash 64 starts up and runs a frame. The names are in
-`symbols/names.txt` and the types are in `include/`.
+`symbols/names.txt` and the types are in the headers in `src/`.
 
 ## Boot
 

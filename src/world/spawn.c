@@ -2,15 +2,25 @@
 // demand (s_skin_textures texture slots, g_models model cache) and spawns instances
 // onto the race's instance lists (g_bike_insts ... g_object_insts).
 #include "common.h"
-#include "bike.h"
-#include "cheat.h"
-#include "link.h"
-#include "load.h"
-#include "model.h"
-#include "pad.h"
-#include "particle.h"
-#include "road.h"
-#include "world.h"
+#include "core/atan.h"
+#include "core/heap.h"
+#include "core/load.h"
+#include "core/pad.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "gfx/inst.h"
+#include "gfx/inst_draw.h"
+#include "gfx/model.h"
+#include "gfx/node.h"
+#include "menu/cheat.h"
+#include "race/hud.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
+#include "world/decal.h"
+#include "world/particle.h"
+#include "world/pool.h"
+#include "world/spawn.h"
+#include "world/world.h"
 
 // Texture slot: pointer, ROM offset / 32, size / 8.
 typedef struct TexEnt {
@@ -23,29 +33,7 @@ typedef struct NodeSet {
     ModelObj *p[3];
 } NodeSet;
 
-void RR_atanTableInit(void);
-Inst *RR_instAlloc(void);
-void RR_instListAppend(Inst **list, Inst *p);
-void RR_instListFree(Inst *list);
-Node *RR_nodeListBuild(ModelObj *obj);
-Node *RR_nodeListBuildB(ModelObj *obj);
-Node *RR_nodeFollow(Node *n, s16 link);
-Node *RR_nodeAlloc(void);
-void RR_nodeRemoveList(Node *n);
-void *RR_heapAlloc(s32 heap, u32 size);
-void RR_heapFree(s32 heap, void *ptr);
-s32 RR_randI(s32 n);
-void RR_hudReset(void);
-void RR_instBuildLists(Inst *p, Inst *list);
-void RR_emitterPoolInit(void);
-void RR_particlePoolInit(void);
-u32 RR_skinPickUnused(u32 n, s32 slot);
-void RR_shadowModelsInit(void);
-void RR_spawnPointsInit(void);
 void RR_skinFileInit(void);
-
-extern u8 g_skins_rom;       // cartridge address of the texture file (scalar u8: see -G1 in tools/egcs_cc.sh)
-extern u32 g_frame_count;
 
 extern u32 s_sport_bike_roms[];
 extern u32 s_sport_bike_rom_ends[];
@@ -61,34 +49,20 @@ extern s32 s_weapon_model_count;
 extern s32 s_bike_model_index[];
 extern s16 s_menu_textures[4][4];
 extern s32 s_menu_texture_next;
-extern s32 g_skin_count;
 extern s32 s_menu_model_load_delay;
 extern s32 s_menu_model_free_delay;
-extern u32 g_noncop_count;
-extern ModelObj *g_weapon_anim_file;
-extern ModelObj *g_speedometer_file;
-extern ModelObj *g_rider_anim_file;
-extern ModelObj *g_weapon_model_file;
-extern Node *g_speedometer_dial;
 extern ModelObj *s_cruiser_bike_files[];
 extern TexEnt s_skin_textures[];
 extern NodeSet s_sport_bike_lods[];
-extern Node *g_speedometer_needle;
 extern ModelObj *s_cop_bike_files[];
 extern void *s_skin_models[];
 extern ModelObj *s_sport_bike_files[];
 extern NodeSet s_special_bike_lods[];
 extern ModelObj *s_speedometer_models[];
-extern ModelObj *g_decal_model_file;
 extern ModelObj *s_special_bike_files[];
-extern ModelObj *g_decal_models[];
 extern NodeSet s_cruiser_bike_lods[];
-extern ModelObj *g_weapon_models[];
 extern SkinFile *s_skin_file_hdr;
 extern NodeSet s_cop_bike_lods[];
-extern Racer g_racers[];
-extern Node *g_bike_shadows[];
-extern Node *g_rider_shadows[];
 
 void RR_mathInit(void) {
     RR_atanTableInit();
@@ -817,4 +791,3 @@ void RR_skinFileInit(void) {
     }
     RR_heapFree(HEAP_GENERAL, s_skin_file_hdr);
 }
-

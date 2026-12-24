@@ -280,7 +280,7 @@ What has moved registers or instructions so far, when the logic was already righ
   constants (`f32 h = k->terrain_pitch;`). Reusing one float variable for two unrelated values can
   fix the saved-register choice (RR_bikeIntegrateAngularGrip).
 - **Compile-time offset checks:** egcs 1.1 has no `__builtin_offsetof`; use
-  `typedef char x[((u32)&((T *)0)->f == o) ? 1 : -1];` (`BIKE_ASSERT_OFFSET` in include/bike.h).
+  `typedef char x[((u32)&((T *)0)->f == o) ? 1 : -1];` (`BIKE_ASSERT_OFFSET` in src/physics/bike.h).
 - **Side-by-side diff:** convert out.obj with lnk2elf.py, `mips-linux-gnu-objdump -d -M
   reg-names=numeric` it, objdump the same range of baserom.us.z64 (`-b binary -m mips -EB
   --start-address/--stop-address`), and `diff -y`. Clearer than sncmp when counts shift.

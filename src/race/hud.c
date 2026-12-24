@@ -1,32 +1,24 @@
 // The in-race HUD (0x80030200 - 0x8003430C): RR_hudReset and the one big RR_raceHudRender.
 // Repeated pieces are macros: DRAW_x(i) draws x for view i at the current (x, y).
 #include "common.h"
-#include "bike.h"
-#include "gfx.h"
-#include "race.h"
-#include "sprite.h"
-#include "text.h"
+#include "ultra.h"
+#include "ai/route.h"
+#include "core/game.h"
+#include "core/game_thread.h"
+#include "core/profile.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "gfx/color.h"
+#include "gfx/sprite.h"
+#include "gfx/video.h"
+#include "menu/text.h"
+#include "physics/body.h"
+#include "race/hud.h"
+#include "race/race_event.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
 
 extern f32 s_hud_smooth[4];
-extern Racer g_racers[];
-extern s32 g_view_racer[];        // racer shown in each view
-extern s32 g_split_screen;          // view layout
-extern u16 g_paused;
-extern u16 g_item_sprites[];
-extern s32 g_screen_width;
-extern s32 g_screen_height;
-extern u32 g_frame_count;
-extern SpriteBank *g_ui_sprites;
-
-f32 RR_clampF(f32 x, f32 min, f32 max);
-void RR_envColorWhite(void);
-s32 sprintf(char *buf, const char *fmt, ...);
-void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
-                   f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
-                   f32 arg15, u16 arg16, u16 arg17);
-void RR_speedometerDraw(f32 x, f32 y, f32 scale, f32 rpm, s32 speed, s32 gear);
-void RR_eventMessageDraw(EventMessage *p);
-s32 RR_racerArrow(s32 racer, f32 *r, f32 *g, f32 *b);
 
 void RR_hudReset(void) {
     s_hud_smooth[0] = s_hud_smooth[1] = s_hud_smooth[2] = s_hud_smooth[3] = 0.0f;

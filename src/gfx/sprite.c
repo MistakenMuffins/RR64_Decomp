@@ -2,9 +2,12 @@
 // in per sprite on first use, a per-frame queue of sprites to draw (RR_spriteDraw), and the
 // code that turns the queue into display lists.
 #include "common.h"
-#include "gfx.h"
-#include "load.h"
-#include "sprite.h"
+#include "ultra.h"
+#include "core/heap.h"
+#include "core/load.h"
+#include "gfx/sprite.h"
+#include "gfx/video.h"
+#include "gfx/view.h"
 
 typedef struct SpriteLoad {
     SpriteBank *bank;
@@ -37,31 +40,18 @@ typedef struct SpriteQueued {
     u16 screen_part;
 } SpriteQueued; // 0x4C
 
-extern void *RR_heapAlloc(s32 heap, u32 size);
-extern void RR_heapFree(s32 heap, void *ptr);
-extern f32 RR_viewGetFarScaled(s32 i);
-extern void guMtxL2F(f32 mf[4][4], Mtx *m);
-extern void guMtxCatF(f32 a[4][4], f32 b[4][4], f32 out[4][4]);
-void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry *e, SpriteArgs *a);
-void RR_spriteStreamIn(SpriteBank *bank, u16 id, u16 flags);
-
-extern s32 g_view_current;
-extern s32 g_view_mtx_buffer;          // matrix buffer
-extern s32 g_gfx_buffer;
 extern f32 s_sprite_view_mtxs[][4][4];  // view * projection per view
 extern u16 s_sprite_counts[2];
 extern SpriteQueued s_sprite_queue[2][96];
 extern f32 s_sprite_viewport[4];
-extern SpriteLoad *s_sprite_loads;   // pending streamed loads
-extern s32 g_screen_width;
-extern s32 g_screen_height;
-extern u16 s_sprite_screen_part;          // RR_spriteRender's current render state
+extern SpriteLoad *s_sprite_loads;      // pending streamed loads
+extern u16 s_sprite_screen_part;        // RR_spriteRender's current render state
 extern u16 s_sprite_state_set;
 extern s32 s_sprite_render_mode;
 extern s32 s_sprite_combine_mode;
 extern s16 s_sprite_zbuffer;
-extern f32 s_sprite_depth_scale;          // depth scale of 3D sprites
-extern f32 s_sprite_shrink_rate;          // how fast SPRITE_FLAG_SHRINK sprites shrink with depth
+extern f32 s_sprite_depth_scale;        // depth scale of 3D sprites
+extern f32 s_sprite_shrink_rate;        // how fast SPRITE_FLAG_SHRINK sprites shrink with depth
 extern u16 s_sprite_mtx_ready[4];       // which of s_sprite_view_mtxs are set up this frame
 
 // The current view's viewport (scale x/y, translation x/y) in pixels.

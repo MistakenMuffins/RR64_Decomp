@@ -1,7 +1,7 @@
 // Heap allocator: up to 16 heaps, each a chain of blocks with 8-byte headers ending in a
 // used block of size 0 (0x8001BCF0 - 0x8001C1C0).
 #include "common.h"
-#include "heap.h"
+#include "core/heap.h"
 
 #define BLOCK_HDR(b) ((u8 *)(b) + ((b)->pad + HEADER_SIZE) - (u8 *)(b))  // header + padding
 

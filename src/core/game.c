@@ -4,24 +4,18 @@
 // g_render_go_queue / g_render_done_queue, runs the current state's render, update and post hooks, and keeps
 // a running frames-per-second figure in g_average_fps.
 #include "common.h"
-#include "pad.h"
-#include "sched.h"
-#include "sound.h"
-#include "state.h"
-#include "video.h"
+#include "ultra.h"
+#include "audio/sound.h"
+#include "core/game.h"
+#include "core/pad.h"
+#include "core/profile.h"
+#include "core/state.h"
+#include "gfx/video.h"
 
 extern u16 s_variable_frame_rate;
-extern s32 g_controller_mask;
 extern f32 s_loop_ticks;
 extern f32 s_sync_ticks;
 extern f32 s_hooks_ticks;
-extern f32 g_frame_time;
-extern f32 g_frame_vblanks;
-extern OSMesgQueue g_render_go_queue;
-extern OSMesgQueue g_render_done_queue;
-
-u32 RR_profileLap(void);
-void RR_gameStateTick(void);
 
 void RR_gameFrame(void) {
     f32 t;

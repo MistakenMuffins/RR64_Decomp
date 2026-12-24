@@ -1,17 +1,17 @@
 // Riders close to each other and how the field is kept together (0x80079D10 - 0x8007A3D8): less drag near
 // another rider, the push that keeps two apart and the help for whoever is behind.
 #include "common.h"
-#include "bike.h"
-#include "race.h"
-#include "racer.h"
+#include "ai/draft.h"
+#include "ai/racer.h"
+#include "ai/route.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "physics/body.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
 
-extern s32 g_speed_class;
-extern f32 g_class_top_speed[];
-extern f32 s_rubber_band_gap[];        // gap for the full effect, by class
-extern f32 s_class_grip[];        // Bike.gravity_scale at normal speed, by class
-extern Racer g_racers[];
-
-f32 RR_clampF(f32 x, f32 lo, f32 hi);
+extern f32 s_rubber_band_gap[];     // gap for the full effect, by class
+extern f32 s_class_grip[];          // Bike.gravity_scale at normal speed, by class
 
 // Two riders within 25 of each other, n from b to a: one that rides straight away from the other gets less drag.
 void RR_racersDraft(Racer *a, Racer *b, Vec3f *n, f32 d) {

@@ -2,8 +2,8 @@
 // offsets. These walk a loaded file, turn the offsets into pointers and note where things are.
 // s_op_names has the original names of the object types (0x44 is "op_N64AnimationBundle").
 #include "common.h"
-#include "model.h"
-#include "anim.h"
+#include "gfx/anim.h"
+#include "gfx/model.h"
 
 // A bundle: count children. 0x44 animations, 0x45 sprites.
 typedef struct Bundle {
@@ -60,15 +60,11 @@ typedef struct OpName {
     char *name;
 } OpName;
 
-extern s32 s_anim_load_bone;          // bones so far in the animation being loaded
+extern s32 s_anim_load_bone;    // bones so far in the animation being loaded
 extern s32 s_weapon_anim_load_bone;
 extern OpName s_op_names[98];
-extern s32 g_anim_last;          // animations of the current set
 extern s32 s_weapon_anim_last;
-extern s32 g_anim_set;          // current set
-extern s32 s_lod_load_count;          // levels of detail so far
-extern AnimTrack g_anims[][85][11];
-extern AnimTrack g_weapon_anims[][4];
+extern s32 s_lod_load_count;    // levels of detail so far
 
 void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
     ObjRef *ref;

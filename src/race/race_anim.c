@@ -1,13 +1,22 @@
 // Animation of the race's model instances (0x8005AEE0 - 0x8005C00C): the figures on the bikes, what
 // they hold, the bikes' wheels (and the marks they leave) and the animated props.
 #include "common.h"
-#include "bike.h"
-#include "decal.h"
-#include "model.h"
-#include "pad.h"
-#include "race.h"
-#include "road.h"
-#include "state.h"
+#include "core/game.h"
+#include "core/pad.h"
+#include "core/quat.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/anim.h"
+#include "gfx/inst.h"
+#include "gfx/node.h"
+#include "gfx/video.h"
+#include "gfx/view.h"
+#include "race/race_anim.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
+#include "world/decal.h"
+#include "world/spawn.h"
 
 // Animation numbers of a figure, by Rider.kind (0x38 bytes).
 typedef struct RiderAnims {
@@ -29,29 +38,8 @@ typedef struct RiderAnims {
 
 typedef char RiderAnims_size_check[(sizeof(RiderAnims) == 0x38) ? 1 : -1];
 
-extern s32 s_weapon_model_ids[];            // model by weapon, -1: none
-extern u16 g_paused;
-extern u16 g_skid_marks_on;
+extern s32 s_weapon_model_ids[];    // model by weapon, -1: none
 extern RiderAnims s_rider_anim_ids[];
-extern ModelObj *g_decal_models[];
-extern ModelObj *g_weapon_models[];
-extern Racer g_racers[];
-extern s32 g_view_current;
-extern s32 g_view_count;
-
-void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out);
-void RR_vec4Copy(Vec4f *src, Vec4f *dst);
-void RR_eulerToQuat(Vec3f *e, Vec4f *q);
-f32 RR_clampF(f32 x, f32 min, f32 max);
-Node *RR_nodeFollow(Node *n, s16 link);
-void RR_nodeRemoveList(Node *n);
-Node *RR_nodeListBuild(ModelObj *obj);
-// Pose a model from keyframes (anim.c).
-void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused);
-void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 scale);
-void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 weight);
-void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused);
-void RR_weaponAnimPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused);
 
 // The squared distance to the nearest view, from an instance's distances.
 static inline f32 nearestView(f32 *dists) {

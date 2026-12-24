@@ -4,39 +4,30 @@
 // requested with RR_stateRequest, going through GAME_STATE_TRANSITION (a black screen) when the
 // new state needs one.
 #include "common.h"
-#include "pad.h"
-#include "state.h"
-#include "world.h"
+#include "ultra.h"
+#include "core/game.h"
+#include "core/pad.h"
+#include "core/state.h"
+#include "gfx/anim.h"
+#include "gfx/sprite.h"
+#include "gfx/video.h"
+#include "menu/save.h"
+#include "world/link.h"
+#include "world/pool.h"
+#include "world/spawn.h"
+#include "world/world.h"
 
 extern s32 s_state_next;
 extern f32 D_800A181C;
 extern f32 s_last_input_time;
 extern u16 s_attract_when_idle;
-extern u16 g_state_back_request;
 extern u16 s_state_fade[58];
 extern u16 s_state_fade_keep[58];
 extern s32 s_state_after_transition;
 extern s32 s_unblank_frames;
 extern u16 s_transition_keep;
-extern u16 g_paused;
 extern void (*s_state_camera_setups[58])(void);
-extern f32 g_frame_dt;
-extern s32 g_frames_to_skip;
-extern s32 g_screen_mode;
-extern s32 g_black_frames;
 
-void osViBlack(s32 active);
-void RR_spriteRenderQueue(void);
-void RR_instsFreeAll(void);
-void RR_pakStateReset(void);
-void RR_bikePoolInit(void);
-void RR_riderPoolInit(void);
-void RR_propPoolInit(void);
-void RR_trafficPoolInit(void);
-void RR_animCursorsReset(void);
-void RR_linkPoolInit(void);
-void RR_stateRequest(s32 state);
-void RR_gameStateChange(s32 old, s32 new);
 void RR_poolsInit(void);
 
 void RR_stateTransitionPost(void) {

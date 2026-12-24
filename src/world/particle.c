@@ -1,31 +1,20 @@
 // Particles (0x80077780 - 0x80079130): sparks, dust and the like. Each emitter owns a few particles; they fly
 // under gravity and drag, bounce off the ground and are drawn as sprites (particle.h, pool.c).
 #include "common.h"
-#include "body.h"
-#include "model.h"
-#include "obj.h"
-#include "particle.h"
-#include "sprite.h"
+#include "core/game_thread.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/camera.h"
+#include "gfx/inst.h"
+#include "gfx/sprite.h"
+#include "gfx/video.h"
+#include "physics/collide.h"
+#include "world/obj.h"
+#include "world/particle.h"
+#include "world/pool.h"
 
-extern s32 g_split_screen;          // view layout
-extern s32 g_particle_used;
-extern SpriteBank *g_ui_sprites;
+extern ParticleKind s_particle_kinds[];
 
-Emitter *RR_emitterAlloc(void);
-void RR_emitterFree(Emitter *p);
-Particle *RR_particleAlloc(void);
-void RR_particleFree(Particle *p);
-s32 RR_randI(s32 n);
-f32 RR_randF(f32 max);
-f32 RR_rand01(void);
-f32 RR_clampF(f32 x, f32 lo, f32 hi);
-void RR_objInit(Obj *o);
-void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out);
-void RR_vec3RotateAxis(Vec3f *v, Vec3f *out, Vec3f *axis, f32 angle);
-s32 RR_posToScene(Vec3f *pos, Vec3f *out);
-void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
-                 f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
-                 f32 arg15, u16 arg16, u16 arg17);
 void RR_particleBounce(Particle *p, Emitter *f);
 
 s32 RR_emitterInit(Emitter *f, s32 count, s32 kind) {

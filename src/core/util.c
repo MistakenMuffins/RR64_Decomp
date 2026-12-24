@@ -1,5 +1,6 @@
 // Small maths, string and random-number helpers (0x8001A1D0 - 0x8001A604).
 #include "common.h"
+#include "core/util.h"
 
 extern u32 s_rand_seed;
 

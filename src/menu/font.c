@@ -2,9 +2,9 @@
 // drawn as texture rectangles: a box behind it, a shadow, the letters. A tab moves on to a column
 // as many digits wide as the string had before it.
 #include "common.h"
-#include "font.h"
-#include "gfx.h"
-#include "model.h"
+#include "core/load.h"
+#include "gfx/video.h"
+#include "menu/font.h"
 
 typedef struct FontGlyph {
     u16 used;               // 0: nothing to draw, only move on
@@ -18,18 +18,17 @@ typedef struct FontGlyph {
 
 #define GLYPH_TAB 'c'       // what a tab becomes
 
-extern s32 g_screen_height;
-extern s32 s_font_loaded;           // font in texture memory (FONT_...), -1 none
-extern s32 s_font_sheet;            // the large font's image that is loaded
+extern s32 s_font_loaded;       // font in texture memory (FONT_...), -1 none
+extern s32 s_font_sheet;        // the large font's image that is loaded
 extern FontGlyph s_font_glyphs_medium[];
 extern FontGlyph s_font_glyphs_small[];
 extern FontGlyph s_font_glyphs_large[];
-extern Gfx s_text_setup_dl[];            // render state for text
-extern s16 s_text_color;             // red, then green, blue, alpha
+extern Gfx s_text_setup_dl[];   // render state for text
+extern s16 s_text_color;        // red, then green, blue, alpha
 extern s16 s_text_color_g;
 extern s16 s_text_color_b;
 extern s16 s_text_color_a;
-extern s16 s_text_box_color;         // the same for the box
+extern s16 s_text_box_color;    // the same for the box
 extern s16 s_text_box_color_g;
 extern s16 s_text_box_color_b;
 extern s16 s_text_box_color_a;

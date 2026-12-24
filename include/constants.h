@@ -5,7 +5,7 @@
 // other, #defines for flag bits and single values. Never give a variable or member an enum type: in this
 // compiler that is unsigned and can change the code.
 // Where the ROM has its own names they are quoted; "(inferred)" marks what the code does not show outright.
-// Families that stay in their own header: CHEAT_ (menu.h), SFX_ slots (sfx.h), LOAD_ (load.c), A_ and AL_ (n_audio.h).
+// Families that stay in their own header: CHEAT_ (cheat.h), SFX_ slots (sfx.h), LOAD_ (load.c), A_ and AL_ (n_audio.h).
 
 // ---------------------------------------------------------------- the game: modes, levels, states
 
@@ -1003,14 +1003,6 @@ enum {
     SETUP_AMOUNT_SOME = 2,
     SETUP_AMOUNT_LOTS = 3
 };
-
-// libultra's names. The last argument of osRecvMesg and osSendMesg.
-#define OS_MESG_NOBLOCK 0
-#define OS_MESG_BLOCK 1
-
-// osTvType.
-#define OS_TV_PAL 0
-#define OS_TV_NTSC 1
 
 // N64Polyset.texture.
 #define TEXTURE_NONE 0xFFFF

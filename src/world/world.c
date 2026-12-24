@@ -1,23 +1,31 @@
 // The track cells around the players (0x8007A3E0 - 0x8007D8D0): loads their ground, textures, roadside
 // objects and models from ROM when they come near, forgets them again, and draws them.
 #include "common.h"
-#include "body.h"
-#include "gfx.h"
-#include "load.h"
-#include "model.h"
-#include "obj.h"
-#include "road.h"
-#include "scenery.h"
-#include "sched.h"
-#include "state.h"
-#include "view.h"
-#include "world.h"
+#include "ultra.h"
+#include "core/atan.h"
+#include "core/game_thread.h"
+#include "core/heap.h"
+#include "core/load.h"
+#include "core/quat.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/camera.h"
+#include "gfx/color.h"
+#include "gfx/cull.h"
+#include "gfx/inst_draw.h"
+#include "gfx/model.h"
+#include "gfx/node.h"
+#include "gfx/video.h"
+#include "gfx/view.h"
+#include "menu/cheat.h"
+#include "world/world.h"
 
 #define PHASES 3            // cell lists kept per view: this frame's and the two before
 #define CELL_LISTS 96       // display lists for cells
 
 // Size of a file before its table.
-#define HEADER_SIZE(file, entry) (sizeof(file) - sizeof(entry))
+#define FILE_HEADER_SIZE(file, entry) (sizeof(file) - sizeof(entry))
 
 // The start of the track file; its textures' entries come first, then the cells'. Offsets count from the entry.
 typedef struct TrackFile {
@@ -58,63 +66,36 @@ typedef struct CellList {
     s32 count;              // 0xF8
 } CellList; // 0xFC
 
-void RR_heapFree(s32 heap, void *ptr);
-void *RR_heapAlloc(s32 heap, u32 size);
-Node *RR_nodeListBuild(ModelObj *obj);
-void RR_nodeRemoveList(Node *n);
-void RR_nodeToScene(Node *n, Vec3f *pos, Vec4f *rot, s32 scale);
-void RR_nodeToSceneFacing(Node *n, Vec3f *pos, Vec4f *rot, s32 scale);
-void RR_loadAllocAsync(void *dst, s32 heap, s32 size, u32 rom);
-f32 RR_clampF(f32 x, f32 min, f32 max);
-s32 RR_clampI(s32 x, s32 lo, s32 hi);
-f32 RR_atan2Fast(f32 y, f32 x);
-f32 RR_angleWrap(f32 a);
-void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 m[4][4]);
-void RR_mtxLoad(Mtx *m);
-void RR_viewLoadMatrices(s32 i);
-void RR_envColorBlack(void);
-void RR_envColorWhite(void);
-void RR_primColorClear(void);
+extern TrackFile s_track_file_rom;  // cartridge addresses: the track file,
+extern u8 s_models_rom;             // the models (scalar u8: see -G1 in tools/egcs_cc.sh)
+extern u8 s_scenery_rom;            // and the scenery
 
-extern TrackFile s_track_file_rom;    // cartridge addresses: the track file,
-extern u8 s_models_rom;           // the models (scalar u8: see -G1 in tools/egcs_cc.sh)
-extern u8 s_scenery_rom;           // and the scenery
-
-extern s32 g_view_current;
-extern s32 g_brightness;
-extern u16 g_untextured_hidden;
-extern s32 g_view_mtx_buffer;          // matrix buffer
-extern s32 g_view_basis_loaded;          // basis whose matrices are loaded
-extern s32 g_split_screen;          // view layout
-extern u32 s_world_updates[4];       // per view: updates done
-extern s32 s_model_count;          // models in g_models
-extern u16 s_cell_loading;          // set: a cell is being loaded
-extern f32 s_world_view_angle;          // direction the camera looks in
+extern u32 s_world_updates[4];              // per view: updates done
+extern s32 s_model_count;                   // models in g_models
+extern u16 s_cell_loading;                  // set: a cell is being loaded
+extern f32 s_world_view_angle;              // direction the camera looks in
 extern s32 s_cells_behind;
 extern s32 s_cells_beside;
-extern u16 s_draw_collision;          // set: draw the cells from their collision triangles
+extern u16 s_draw_collision;                // set: draw the cells from their collision triangles
 extern s32 s_model_group_sizes[];
-extern OSMesgQueue g_load_async_done_queue;  // loads done that nobody waited for
-extern s32 g_tris_drawn;
-extern Gfx g_scratch_gfx[];        // scratch list, to measure
-extern Mtx *s_cell_mtxs[2][4];   // cell matrices: buffer, view
+extern Mtx *s_cell_mtxs[2][4];              // cell matrices: buffer, view
 extern u16 s_in_cell_mtx;
 extern Gfx *s_cell_lists[CELL_LISTS];
-extern Vec3f s_world_origin;        // middle of the camera's cell
-extern s32 s_view_cell_x;          // the camera's cell
+extern Vec3f s_world_origin;                // middle of the camera's cell
+extern s32 s_view_cell_x;                   // the camera's cell
 extern s32 s_view_cell_y;
 extern s32 s_shared_texture_count;
-extern u16 s_cell_waiting;          // set while waiting for a cell to load
+extern u16 s_cell_waiting;                  // set while waiting for a cell to load
 extern TrackFile *s_track_file;
 extern SceneryFile *s_scenery_file;
 extern CellList s_view_cells[PHASES][4];
-extern s32 s_cell_mtx_view;          // view and matrix buffer being drawn
+extern s32 s_cell_mtx_view;                 // view and matrix buffer being drawn
 extern s32 s_cell_mtx_buffer;
 extern TrackFile *s_track_file_base;
 extern ModelFile *s_model_file;
-extern Node *s_model_nodes[];      // the models' node lists
-extern CellList *s_view_cells_now;    // the current view's
-extern Gfx *s_cell_list_ends[CELL_LISTS]; // the end commands of s_cell_lists
+extern Node *s_model_nodes[];               // the models' node lists
+extern CellList *s_view_cells_now;          // the current view's
+extern Gfx *s_cell_list_ends[CELL_LISTS];   // the end commands of s_cell_lists
 
 void RR_cellDrawDirect(GridCellData *data);
 void RR_cellPartDraw(GridPart *part, u32 flags);
@@ -136,7 +117,7 @@ void RR_worldInit(void) {
     s_world_updates[1] = 0;
     s_world_updates[2] = 0;
     s_world_updates[3] = 0;
-    RR_loadAlloc(&s_track_file, HEAP_GENERAL, HEADER_SIZE(TrackFile, FileEntry), (u32)&s_track_file_rom);
+    RR_loadAlloc(&s_track_file, HEAP_GENERAL, FILE_HEADER_SIZE(TrackFile, FileEntry), (u32)&s_track_file_rom);
     s_track_file_base = s_track_file;
     g_world_size = s_track_file->size;
     g_grid_width = s_track_file->width;
@@ -145,7 +126,7 @@ void RR_worldInit(void) {
     g_grid_sub_shift = s_track_file->sub_shift;
     RR_heapFree(HEAP_GENERAL, s_track_file);
     RR_loadAlloc(&s_track_file, HEAP_GENERAL,
-                  (s_shared_texture_count + g_grid_width * g_grid_width) * sizeof(FileEntry) + HEADER_SIZE(TrackFile, FileEntry),
+                  (s_shared_texture_count + g_grid_width * g_grid_width) * sizeof(FileEntry) + FILE_HEADER_SIZE(TrackFile, FileEntry),
                   (u32)&s_track_file_rom);
     s_track_file_base = s_track_file;
     e = s_track_file->entries;
@@ -206,7 +187,7 @@ void RR_sceneryModelsInit(void) {
     file = s_model_file;
     n = file->count;
     s_model_count = n;
-    size = n * sizeof(FileEntry) + HEADER_SIZE(ModelFile, FileEntry);
+    size = n * sizeof(FileEntry) + FILE_HEADER_SIZE(ModelFile, FileEntry);
     RR_heapFree(HEAP_GENERAL, file);
     RR_loadAlloc(&s_model_file, HEAP_GENERAL, size, (u32)&s_models_rom);
     file = s_model_file;
@@ -234,9 +215,9 @@ void RR_sceneryInit(void) {
     if (s_model_file != NULL) {
         RR_heapFree(HEAP_GENERAL, s_model_file);
     }
-    RR_loadAlloc(&s_model_file, HEAP_GENERAL, HEADER_SIZE(ModelFile, FileEntry), (u32)&s_models_rom);
+    RR_loadAlloc(&s_model_file, HEAP_GENERAL, FILE_HEADER_SIZE(ModelFile, FileEntry), (u32)&s_models_rom);
     RR_loadAlloc(&s_scenery_file, HEAP_GENERAL,
-                  g_grid_width * g_grid_width * sizeof(s32) + HEADER_SIZE(SceneryFile, s32),
+                  g_grid_width * g_grid_width * sizeof(s32) + FILE_HEADER_SIZE(SceneryFile, s32),
                   (u32)&s_scenery_rom);
     RR_sceneryModelsInit();
     file = s_scenery_file;

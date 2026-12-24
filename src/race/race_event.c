@@ -1,18 +1,15 @@
 // What the racers do to each other: event counts, the messages about them and the scores of the game modes.
 // (0x800635B0 - 0x8006446C)
 #include "common.h"
-#include "body.h"
-#include "bike.h"
-#include "race.h"
-#include "text.h"
+#include "ultra.h"
+#include "ai/route.h"
+#include "core/util.h"
+#include "gfx/video.h"
+#include "menu/text.h"
+#include "race/race_event.h"
+#include "race/race_load.h"
 
-extern Racer g_racers[];
-extern char *s_weapon_hit_words[];          // what a weapon does ("Clubbed"), by weapon
-extern s32 g_screen_width;
-extern s32 g_screen_height;
-
-s32 sprintf(char *buf, const char *fmt, ...);
-s32 RR_strCopy(char *dst, char *src);
+extern char *s_weapon_hit_words[];  // what a weapon does ("Clubbed"), by weapon
 
 void RR_eventMessageClear(EventMessage *p) {
     p->is_on = 0;

@@ -1,23 +1,13 @@
 // Quaternion helpers (0x80015040 - 0x80015C10). Vec4f holds x, y, z (the vector
 // part) and w (the scalar). The file starts after the stray words at 0x80015034.
 #include "common.h"
-
-void RR_vec3ToVec4(Vec3f *src, Vec3f *dst);
-void RR_vec4ToVec3(Vec3f *src, Vec3f *dst);
-f32 RR_vec3Normalize(Vec3f *v);
-void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out);
-f32 RR_vec3Dot(Vec3f *a, Vec3f *b);
-void RR_vec4cToVec4f(Vec4c *in, Vec4f *out);
-f32 RR_angleWrap(f32 a);
-f32 RR_atan2Fast(f32 y, f32 x);
-f32 RR_sqrtfSafe(f32 x);
-f32 acosf(f32 x);
-f32 asinf(f32 x);
+#include "ultra.h"
+#include "core/atan.h"
+#include "core/quat.h"
+#include "core/vec.h"
 
 f32 RR_quatLength(Vec4f *q);
 f32 RR_quatLengthSq(Vec4f *q);
-void RR_quatConjugate(Vec4f *q, Vec4f *out);
-void RR_quatMul(Vec4f *a, Vec4f *b, Vec4f *out);
 
 // Unit-length copy of q. Returns the old length; no zero check.
 f32 RR_quatNormalize(Vec4f *q, Vec4f *out) {

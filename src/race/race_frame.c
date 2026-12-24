@@ -1,82 +1,47 @@
 // The race's frame (0x8006A600 - 0x8006B734): the state hooks that draw the race and move
 // everything in it.
 #include "common.h"
-#include "bike.h"
-#include "body.h"
-#include "decal.h"
-#include "event.h"
-#include "font.h"
-#include "gfx.h"
-#include "model.h"
-#include "obj.h"
-#include "particle.h"
-#include "race.h"
-#include "racer.h"
-#include "road.h"
-#include "sprite.h"
-#include "state.h"
-#include "text.h"
-#include "world.h"
+#include "ai/cpu.h"
+#include "ai/draft.h"
+#include "ai/route.h"
+#include "core/game.h"
+#include "core/game_thread.h"
+#include "core/state.h"
+#include "core/vec.h"
+#include "gfx/camera.h"
+#include "gfx/cull.h"
+#include "gfx/inst.h"
+#include "gfx/inst_draw.h"
+#include "gfx/model.h"
+#include "gfx/sprite.h"
+#include "gfx/video.h"
+#include "gfx/view.h"
+#include "menu/font.h"
+#include "menu/menu.h"
+#include "menu/text.h"
+#include "physics/bike.h"
+#include "physics/collide_game.h"
+#include "physics/contact.h"
+#include "physics/rider.h"
+#include "race/event.h"
+#include "race/hud.h"
+#include "race/race_anim.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
+#include "race/race_setup.h"
+#include "world/decal.h"
+#include "world/particle.h"
+#include "world/pool.h"
+#include "world/road.h"
+#include "world/spawn.h"
+#include "world/world.h"
 
-extern s32 g_screen_change_delay;          // frames until a new screen size is set
-extern u16 g_paused;
-extern s32 g_split_screen;          // view layout
-extern Vec3f g_scene_origin;        // origin the scene is drawn from
-extern u16 g_can_put_back;          // a racer may be put back on the road (one a frame)
-extern u16 g_cells_load_skip[];
-extern u16 g_cells_load_ran[];
-extern s32 s_countdown_sprites[3];       // sprites of the countdown, by g_countdown
-extern u16 g_race_half_steps;          // two steps a frame
-extern u16 g_skid_marks_on;
+extern s32 s_countdown_sprites[3];  // sprites of the countdown, by g_countdown
 extern u16 s_shadows_on;
-extern u16 g_use_inst_lists;
-extern u16 s_racer_was_cpu[];        // per racer: is_cpu of the last step
-extern u32 s_traffic_freed_frame;          // frame a vehicle was last taken away
-extern u32 s_prop_freed_frame;          // and a prop
+extern u16 s_racer_was_cpu[];       // per racer: is_cpu of the last step
+extern u32 s_traffic_freed_frame;   // frame a vehicle was last taken away
+extern u32 s_prop_freed_frame;      // and a prop
 extern Decal *s_decal_drawn;
-extern s32 g_tris_drawn;
-extern Vec3f g_camera_at;
-extern Racer g_racers[];
-extern s32 g_view_count;
-extern s32 g_screen_width;
-extern s32 g_screen_height;
-extern SpriteBank *g_ui_sprites;
-
-void RR_viewSetLayout(s32 layout);
-void RR_viewBuildMatrices(void);
-void RR_viewSelect(s32 i, s32 border, u16 clear);
-void RR_cameraUpdateDirs(s32 view);
-void RR_cameraUpdate(s32 view);
-void RR_instancesToScene(void);
-s32 RR_posToScene(Vec3f *pos, Vec3f *out);
-void RR_cullSetup(s32 i);
-void RR_cullInsts(void);
-void RR_ridersAnimate(void);
-void RR_wheelsAnimate(void);
-void RR_weaponsAnimate(void);
-void RR_propsAnimate(void);
-void RR_shadowsDraw(void);
-void RR_vec4Copy(Vec4f *src, Vec4f *dst);
-void RR_instDrawList(Inst *inst, u16 own_mtx);
-void RR_instListDraw(Inst *inst);
-void RR_instListFreeHead(Inst **list);
-void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
-                   f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
-                   f32 arg15, u16 arg16, u16 arg17);
-void RR_spriteRenderQueue(void);
-void RR_raceHudRender(s32 parts);
-void RR_collideAll(void);
-void RR_racerRubberBand(Racer *r);
-void RR_racerCatchUp(Racer *p);
-void RR_bikeForces(Bike *k);
-void RR_riderGravityDrag(Rider *r);
-void RR_racerPlayerControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
-void RR_racerControlsRelease(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
-void RR_bikeUpdate(Bike *k);
-void RR_racerCheckRespawn(Racer *p);
-void RR_riderUpdate(Rider *r);
-void RR_propFree(Prop *p);
-void RR_trafficFree(Traffic *p);
 
 // Clock hook of the states whose events run on the clock: does what is due.
 void RR_raceEventsRun(void) {

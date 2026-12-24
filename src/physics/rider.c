@@ -1,44 +1,30 @@
 // Riders (0x80034F60 - 0x80037AB0): setting up a rider's rigid body and the ground under his feet and
 // head, gravity and drag, the ground forces, getting on and off the bike, and rider events.
 #include "common.h"
-#include "bike.h"
-#include "particle.h"
+#include "audio/sfx.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/camera.h"
+#include "gfx/video.h"
+#include "physics/attack.h"
+#include "physics/bike.h"
+#include "physics/body.h"
+#include "physics/collide.h"
+#include "physics/contact.h"
+#include "physics/rider.h"
+#include "race/race_event.h"
+#include "race/race_load.h"
+#include "world/obj.h"
+#include "world/particle.h"
 
-extern Racer g_racers[];
 // Struct fields, not plain globals: RR_riderEvent reads them after storing through r.
 typedef struct RiderTune {
     f32 v;
 } RiderTune;
 extern RiderTune s_damage_x2_time;
 extern RiderTune s_damage_x4_time;
-extern s32 g_camera_mode[];
-extern f32 g_frame_vblanks;
 
-void RR_vec4Copy(Vec4f *src, Vec4f *dst);
-void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
-void RR_bodyClearForces(Body *b);
-void RR_bodyClearImpulses(Body *b);
-s32 RR_bodyIntegrateLinear(Body *b);
-void RR_bodyIntegrateAngular(Body *b);
-s32 RR_bodyPredictLinear(Body *b);
-void RR_bodyPredictAngular(Body *b);
-void RR_bodyStepDelta(Body *b);
-s32 RR_randI(s32 n);
-void RR_effectHide(Emitter *p);
-void RR_objInit(Obj *o);
-void RR_hitInfoClear(HitInfo *p);
-void RR_hitInfoTick(HitInfo *p);
-void RR_weaponBodyUpdate(Rider *r);
-void RR_bodyLoadParams(Body *b, s32 kind);
-void RR_sfxWeaponGet(s32 a, Rider *r);
-void RR_riderReset(Rider *r);
 void RR_bikeRiderGetOff(Bike *k, Rider *r);
-void RR_riderGroundForces(Rider *r);
-void RR_riderUpdate(Rider *r);
-void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out);
-f32 RR_groundSpringForce(f32 x, Vec3f *v, f32 mass);
-f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind);
-void RR_sfxRiderImpact(Rider *r, f32 hit);
 
 void RR_riderBodyParams(Body *b, s32 kind) {
     b->params.mass = 40.0f;

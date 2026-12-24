@@ -1,11 +1,12 @@
 // Whether the race is over (0x800740A0 - 0x800741FC).
 #include "common.h"
-#include "bike.h"
-#include "race.h"
-#include "state.h"
-
-extern Racer g_racers[];
-extern u16 g_paused;          // the clocks stand still
+#include "ai/route.h"
+#include "core/game.h"
+#include "core/state.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
+#include "race/race_over.h"
+#include "race/race_setup.h"
 
 s32 RR_raceIsOver(void) {
     s32 over = 0;

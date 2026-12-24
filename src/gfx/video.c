@@ -3,47 +3,41 @@
 // the screen up and clears it), calls the state's render hook, and hands the list to the scheduler
 // (RR_frameEnd).
 #include "common.h"
-#include "body.h"
-#include "gfx.h"
-#include "heap.h"
-#include "menu.h"
-#include "model.h"
-#include "sched.h"
-#include "state.h"
-#include "video.h"
+#include "ultra.h"
+#include "core/game_thread.h"
+#include "core/profile.h"
+#include "core/sched.h"
+#include "core/state.h"
+#include "gfx/color.h"
+#include "gfx/model.h"
+#include "gfx/video.h"
+#include "gfx/view.h"
+#include "menu/cheat.h"
+#include "race/race_frame.h"
+#include "world/link.h"
 
 #define GPACK_RGBA5551(r, g, b, a) ((((r) << 8) & 0xF800) | (((g) << 3) & 0x7C0) | (((b) >> 2) & 0x3E) | ((a) & 1))
 
-extern u8 rspbootTextEnd[];         // the end of rspboot (same address as gspF3DEX2_NoN_fifoTextStart)
-extern u8 gspF3DEX2_NoN_fifoDataStart[];             // the graphics microcode's data
-
-extern s32 s_vi_mode_index;              // the mode we start from: 0 NTSC, 28 MPAL
-extern s32 g_gfx_buffer;
-extern f32 g_frame_vblanks;
-extern OSTask s_gfx_tasks[2];        // graphics task per frame buffer
+extern s32 s_vi_mode_index;             // the mode we start from: 0 NTSC, 28 MPAL
+extern OSTask s_gfx_tasks[2];           // graphics task per frame buffer
 extern OSTask *s_gfx_task;
-extern u16 g_screen_full_height;              // 1: the rows fill the TV's height, 0: letterboxed
-extern s32 s_letterbox_rows_wanted;              // rows skipped at the top of the screen
-extern s32 s_letterbox_rows;              // the same, as now shown
-extern s32 g_frames_to_skip;              // frames whose display list isn't sent
-extern s32 g_screen_mode;              // screen size used by one-view races
+extern s32 s_letterbox_rows_wanted;     // rows skipped at the top of the screen
+extern s32 s_letterbox_rows;            // the same, as now shown
 extern void (*s_screen_setters[4])(void);
 extern f32 s_fog_start;
 extern f32 s_fog_end;
+
 // The colour the screen is cleared to, also the fog colour. (Their names matter: the compiler hands
 // out stack slots for their addresses in the order of a hash of the names.)
 extern s32 s_frame_fog_red;
 extern s32 s_frame_fog_green;
 extern s32 s_frame_fog_blue;
-extern u16 s_gfx_waits_to_skip;              // frames before the first wait for the graphics task
+extern u16 s_gfx_waits_to_skip;         // frames before the first wait for the graphics task
 extern s32 s_frames_begun;
 extern s32 D_8009CCB0;
-extern s32 g_screen_change_delay;              // frames until a new screen size is set
-extern Gfx s_frame_start_list[];            // render state every frame starts with
-extern s32 s_frame_not_sent;              // 1: the last frame wasn't sent
-extern s32 g_resize_clear_frames;              // frames left of clearing the frame buffers for the new size
-extern s32 g_black_frames;              // frames left to stay black
-extern s32 s_gfx_count_max;              // longest display list so far
+extern Gfx s_frame_start_list[];        // render state every frame starts with
+extern s32 s_frame_not_sent;            // 1: the last frame wasn't sent
+extern s32 s_gfx_count_max;             // longest display list so far
 extern f32 s_frame_dt_smooth;
 extern u16 s_geom_zbuffer;              // geometry mode bits
 extern u16 s_geom_shade;
@@ -52,49 +46,20 @@ extern u16 s_geom_cull_front;
 extern u16 s_geom_cull_back;
 extern u16 s_geom_fog;
 extern u16 s_geom_lighting;
-extern s32 g_view_basis_loaded;
-extern s32 g_split_screen;
-extern u16 g_race_half_steps;
-extern OSMesgQueue s_gfx_done_queue;      // graphics task done
-extern void *g_gfx_lists[2];
+extern OSMesgQueue s_gfx_done_queue;    // graphics task done
 extern OSMesg s_gfx_done_buf[2];
-extern Sched g_sched;
 extern OSViMode *s_vi_mode;
 extern OSThread s_render_thread;
 extern u64 s_render_stack[0x400];
-extern OSMesgQueue g_render_go_queue;      // game thread to render thread: go
-extern f32 g_ui_scale_x;
-extern f32 g_ui_scale_y;
 extern OSMesg s_render_go_buf[1];
 extern s32 s_screen_width_wanted;
 extern s32 s_screen_height_wanted;
-extern OSMesgQueue g_render_done_queue;      // render thread to game thread: done
-extern s32 g_screen_width;
-extern s32 g_screen_height;
-extern u32 g_mtx_count;
 extern SchedTask s_gfx_sched_tasks[2];
 extern OSMesg s_render_done_buf[1];
 extern OSViMode s_vi_mode_copy;
 extern s32 D_800B08A0;
 extern s32 D_800B08A4;
-extern s32 g_view_current;
-extern u32 g_gfx_list_size;
-extern u32 g_screen_width_max;
-extern u32 g_screen_height_max;
-extern void *g_rsp_output_end;
-extern void *g_rsp_stack;
-extern u8 *g_rsp_output;
-extern void *g_z_buffer;
-extern void *g_frame_buffers[2];
 
-void _bcopy(void *src, void *dst, s32 n);
-void osViSetSpecialFeatures(u32 func);
-void osViBlack(s32 active);
-void osCreateThread(OSThread *t, s32 id, void (*entry)(void *), void *arg, void *sp, s32 pri);
-void osStartThread(OSThread *t);
-OSMesgQueue *RR_schedGetGfxQ(Sched *sc);
-void RR_envColorBlack(void);
-void RR_primColorClear(void);
 void RR_frameBegin(void);
 void RR_frameEnd(void);
 u32 RR_geometryModeStart(void);

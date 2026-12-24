@@ -1,8 +1,6 @@
 // The player's progress (0x8005F420 - 0x8005F570). Its rodata is only names of things for .data tables.
 #include "common.h"
-#include "race.h"
-
-extern u16 g_levels_unlocked[15];      // set: can be chosen
+#include "menu/player.h"
 
 // Unlocks entry n of g_levels_unlocked, or all up to n, and the arenas that go with them.
 void RR_levelUnlock(s32 n, u16 all) {

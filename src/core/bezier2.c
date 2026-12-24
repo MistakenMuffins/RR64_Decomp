@@ -1,14 +1,10 @@
 // Quadratic Bezier curves in 2D (0x80017050 - 0x80018018). A curve runs from a to b
 // with control point c.
 #include "common.h"
-
-f32 RR_vec2Normalize(Vec2f *v);
-f32 RR_vec2Length(Vec2f *v);
-void RR_bezier2Tangent(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-f32 RR_outsideRange(f32 x, f32 lo, f32 hi);
-f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
-f32 RR_vec2SegmentDistance(Vec2f *a, Vec2f *b, Vec2f *p);
-void RR_vec2Copy(Vec2f *src, Vec2f *dst);
+#include "ultra.h"
+#include "core/bezier2.h"
+#include "core/util.h"
+#include "core/vec.h"
 
 void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t) {
     f32 tt = t * t;

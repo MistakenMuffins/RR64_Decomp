@@ -1,7 +1,8 @@
 // Display-list colour setters (0x8001F700 - 0x8001F960): the env and prim colours, with a
 // copy of the last values set kept in globals.
 #include "common.h"
-#include "gfx.h"
+#include "gfx/color.h"
+#include "gfx/video.h"
 
 extern s16 s_env_r;
 extern s16 s_env_g;

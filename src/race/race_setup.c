@@ -3,170 +3,71 @@
 // the road ahead of the leader as the race goes on. Then the state hooks: the race's frame, the
 // screens after it, the statistics, the attract mode.
 #include "common.h"
-#include "bike.h"
-#include "body.h"
-#include "event.h"
-#include "link.h"
-#include "load.h"
-#include "menu.h"
-#include "obj.h"
-#include "pad.h"
-#include "path.h"
-#include "race.h"
-#include "racer.h"
-#include "road.h"
-#include "scenery.h"
-#include "sfx.h"
-#include "state.h"
-#include "text.h"
-#include "view.h"
+#include "ultra.h"
+#include "ai/cpu.h"
+#include "ai/path.h"
+#include "ai/racer.h"
+#include "ai/route.h"
+#include "audio/sfx.h"
+#include "core/atan.h"
+#include "core/bezier2.h"
+#include "core/game.h"
+#include "core/game_thread.h"
+#include "core/pad.h"
+#include "core/quat.h"
+#include "core/state.h"
+#include "core/state_hooks.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/camera.h"
+#include "gfx/inst.h"
+#include "gfx/video.h"
+#include "menu/cheat.h"
+#include "menu/menu.h"
+#include "menu/player.h"
+#include "menu/text.h"
+#include "physics/bike.h"
+#include "physics/rider.h"
+#include "race/event.h"
+#include "race/pause.h"
+#include "race/race_end.h"
+#include "race/race_event.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
+#include "race/race_over.h"
+#include "race/race_setup.h"
+#include "world/link.h"
+#include "world/obj.h"
+#include "world/pool.h"
+#include "world/road.h"
+#include "world/spawn.h"
 
-extern s32 g_menu_cursor;
-extern f32 g_pulse_yellow[4];
-extern f32 g_pulse_grey[4];
-extern u8 g_menu_text_color[4];
-extern s32 g_game_mode;          // game mode picked in the menus
-extern s32 g_multi_page;          // vs. setup page
-extern s32 g_cop_picture;          // COP_PICTURE_; NONE: pick one
-extern u16 g_pause_camera_adjust;          // the pause menu page adjusts the camera
-extern s32 g_racer_skins[];        // per racer
-extern u16 g_damage_x2_all;
-extern u16 g_damage_x4_all;
-extern s32 g_racer_bikes[];        // per racer
-extern u16 g_paused;
-extern s32 g_controller_mask;
 extern s32 s_attract_race_type;
-extern s32 g_split_screen;          // view layout
-extern s32 g_camera_mode[];        // camera mode per view (index in s_camera_modes)
-extern Vec3f g_pack_center;        // middle of the racers
-extern f32 s_pack_center_weight;          // weight of g_pack_center so far
-extern s32 g_attract_camera;          // index in g_attract_camera_modes
-extern s32 g_attract_camera_modes[];
-extern Vec4f g_camera_eye_rots[];
-extern Vec4f g_camera_look_rots[];
-extern u16 g_camera_adjusted[];
-extern s32 g_pickup_max;          // most pickups on the road at once (g_pickup_count)
-extern s32 g_speed_class;
-extern s32 s_level_speed_class[];        // by level
-extern s32 g_track_index;
-extern s32 g_race_track;
-extern u32 g_cop_count;
-extern u32 g_noncop_count;          // racers without the cops
-extern s32 g_view_racer[];        // racer shown in each view
+extern f32 s_pack_center_weight;        // weight of g_pack_center so far
+extern s32 s_level_speed_class[];       // by level
 extern u16 s_press_start_shown;
-extern f32 g_opponent_skill;
 extern f32 s_police_car_share;          // share of police cars among the vehicles
-extern s32 g_level_weapon[][2];     // weapon a player starts with, by speed class and Rider.kind
-extern s32 s_traffic_spawned;          // vehicles set up so far
-extern s32 s_props_spawned;          // and pedestrians
+extern s32 s_traffic_spawned;           // vehicles set up so far
+extern s32 s_props_spawned;             // and pedestrians
 extern f32 s_stat_line_time;
-extern char s_stat_end_one[];       // "."
-extern char s_stat_end_many[];       // "s!"
-extern s32 g_race_index;
-extern s32 s_grid_columns;          // racers side by side on the grid
-extern s32 g_level_race_counts[];        // per level
-extern char s_player_names[][12];   // "Player 1" ...
-extern u16 g_pad_playing[4];       // per controller: takes part
-extern u32 g_bike_pool_size;          // Bike and Rider count
+extern char s_stat_end_one[];           // "."
+extern char s_stat_end_many[];          // "s!"
+extern s32 s_grid_columns;              // racers side by side on the grid
+extern char s_player_names[][12];       // "Player 1" ...
 extern PathPos s_racer_path_pos[];
 extern RacerStatus s_racer_status[];
-extern char s_finish_place_text[][40];   // place at the finish, by racer
+extern char s_finish_place_text[][40];  // place at the finish, by racer
 extern char s_finish_time_text[][40];   // time at the finish, by racer
-extern u8 s_stat_line_shown[20];       // lines of the statistics that have been shown
+extern u8 s_stat_line_shown[20];        // lines of the statistics that have been shown
 extern RepeatEvent s_pickup_spawns;
 extern RepeatEvent s_pedestrian_spawns;
 extern RepeatEvent s_cop_spawns;
 extern RepeatEvent s_traffic_spawns;
-extern Racer g_racers[];
-extern u16 g_intro_skip;
-extern u8 g_pulse_color[4];
-extern s32 g_screen_height;
-extern s32 g_screen_width;
-extern s32 g_title_frames;
+extern Event *s_front_events;           // the same by distance along the track: of the first racer that is no cop (RacerInfo.is_cop)
+extern Event *s_leader_events;          // and of the leader (RaceState.leader)
+extern RacerInfo s_racer_info[];
 
 #define FLT_MAX 3.4028235e38f
-
-f32 RR_bezier2LengthRough(Vec2f *a, Vec2f *b, Vec2f *c);
-void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-void RR_bezier2Tangent(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-f32 RR_angleWrap(f32 a);
-f32 RR_atan2Fast(f32 y, f32 x);
-void RR_vec2Copy(Vec2f *src, Vec2f *dst);
-void RR_vec3SetXy(Vec2f *src, Vec2f *dst);
-void RR_vec2Add(Vec2f *a, Vec2f *b, Vec2f *out);
-void RR_vec2Rotate(Vec2f *v, Vec2f *out, f32 angle);
-void RR_eulerToQuat(Vec3f *e, Vec4f *q);
-f32 RR_minF(f32 a, f32 b);
-s32 RR_minI(s32 a, s32 b);
-s32 RR_randI(s32 n);
-f32 RR_rand01(void);
-f32 RR_randF(f32 max);
-s32 RR_strCopy(char *dst, char *src);
-void RR_instSetLodOffsets(Vec4f *pos);
-void RR_objInit(Obj *o);
-void RR_riderInit(Rider *r, s32 model, s32 a2);
-void RR_riderReset(Rider *r);
-void RR_bikeRiderGetOn(Bike *k, Rider *r);
-void RR_bikeInit(Bike *k, s32 idx, s32 kind);
-void RR_bikeReset(Bike *k);
-void RR_racerControlsAtStart(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
-void RR_racerControlsWaitForPlayer(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
-void RR_racerNoControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
-void RR_bikeApplyControls(Racer *p, u16 pressed, u16 held, f32 throttle, f32 brake, Vec3f *steer);
-void RR_bikePlace(Bike *k, Vec2f *pos, f32 yaw, f32 speed);
-Bike *RR_bikeAlloc(void);
-Rider *RR_riderAlloc(void);
-Prop *RR_propAlloc(void);
-Traffic *RR_trafficAlloc(void);
-void RR_instAddBike(Bike *o, s32 arg1, u32 kind);
-void RR_instAddRider(Rider *o, s32 arg1, s32 a2, u32 kind);
-void RR_instAddProp(Prop *o, s32 arg1);
-void RR_instAddTraffic(Traffic *o, s32 arg1);
-Link *RR_linkAlloc(void);
-void RR_instAddPickup(Link *o, SpawnPoint *p);
-void RR_cpuDrive(Racer *r);
-s32 RR_pathSegOfNode(Racer *r, s32 seg);
-s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-void RR_cpuWaitControls(Racer *r, u16 *a, u16 *b, f32 *c, f32 *d, Vec3f *v);
-void RR_racerPathInit(Racer *r, Vec3f *start);
-void RR_racerPathReset(Racer *r);
-void RR_cpuInit(Racer *r, Vec3f *start);
-void RR_cpuReset(Racer *r);
-void RR_cpuPickRiders(RaceSetup *s, f32 a, f32 b, f32 c, s32 n);
-void RR_racerPickProfile(Racer *r, s32 type);
-void RR_eventMessageOn(RacerEvents *e, s32 view);
-void RR_racerEventsClear(RacerEvents *e);
-void RR_racerInfoPlaceAt(f32 dist, PathNode *nodes, RacerInfo *info, s32 *node, f32 *t);
-f32 RR_racerInfoAdvance(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
-void RR_racerInfoReset(RacerInfo *info);
-f32 RR_racerInfoDist(RacerInfo *info);
-void RR_racePlayersTake(void);
-s32 sprintf(char *buf, const char *fmt, ...);
-s32 RR_wrapI(s32 x, s32 lo, s32 hi);
-void RR_colorPulse(f32 *a, f32 *b);
-void RR_buttonHintsDraw(char *a, char *b, char *c);
-void RR_stateRequest(s32 state);
-void RR_cameraButtons(void);
-void RR_racerControlsRollOut(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
-void RR_racerRunControls(Racer *r);
-void RR_racerSoundsOnly(Racer *r);
-void RR_sfxStatBatteries(void);
-void RR_sfxStatAccidents(void);
-void RR_sfxStatHitAndRuns(void);
-void RR_sfxStatResisted(void);
-void RR_sfxStatAssaulted(void);
-void RR_sfxStatMostWanted(void);
-void RR_sfxStatPunchingBag(void);
-void RR_sfxStatWeapons(void);
-void RR_sfxStatCageRattler(void);
-void RR_sfxStatLightningRod(void);
-void RR_racerEventAdd(RacerEvents *e, s32 event, char *name, s32 kind);
-void RR_racerWayBack(Racer *p);
-void RR_racerWayAhead(Racer *p);
-void RR_raceLoadEnter(void);
-s32 RR_raceIsOver(void);
-u16 RR_pauseUpdate(void);
 
 // Puts a racer (a cop) at the edge of the road at a distance along the track. Returns 0 if the
 // path node there won't do (its type and flags; see RR_roadSpotFind).

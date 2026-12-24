@@ -3,13 +3,24 @@
 // for the wait on the grid (RR_cpuWaitControls), picking the riders (RR_cpuPickRiders) and following the track
 // path (RR_racerFollowPath).
 #include "common.h"
-#include "bike.h"
-#include "event.h"
-#include "path.h"
-#include "race.h"
-#include "racer.h"
-#include "road.h"
-#include "state.h"
+#include "ai/cpu.h"
+#include "ai/fight.h"
+#include "ai/lane.h"
+#include "ai/path.h"
+#include "ai/racer.h"
+#include "ai/route.h"
+#include "ai/track_roads.h"
+#include "audio/sound.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "physics/attack.h"
+#include "physics/bike.h"
+#include "physics/body.h"
+#include "race/event.h"
+#include "race/race_event.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
 
 extern s32 s_gang_order[][8];   // each group's order for RaceSetup.count
 extern RacerProfile s_racer_profiles[];
@@ -17,40 +28,8 @@ extern DriveStyle s_drive_styles[];
 extern FightStyle s_fight_styles[];
 extern PaceStyle s_pace_styles[];
 extern CpuState s_cpu_states[];
-extern Racer g_racers[];
-extern s32 g_buttons_special;
-extern f32 g_class_top_speed[];
-extern s32 g_speed_class;
 
-s32 RR_pathCross(Racer *r, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-void RR_racerLeavePath(Racer *r);
-void RR_bikeSoundsReset(Bike *k);
-void RR_bikeSoundsUpdate(Bike *k);
-f32 RR_randF(f32 max);
-f32 RR_rand01(void);
-s32 RR_randI(s32 n);
-f32 RR_minF(f32 a, f32 b);
-f32 RR_clampF(f32 x, f32 min, f32 max);
-s32 RR_clampI(s32 x, s32 lo, s32 hi);
-s32 RR_wrapI(s32 x, s32 lo, s32 hi);
-char *RR_strCopyN(char *dst, char *src, s32 n);
-void RR_vec3Zero(Vec3f *v);
-void RR_vec2Copy(Vec2f *src, Vec2f *dst);
-void RR_vec3ToVec2(Vec3f *src, Vec2f *dst);
-void RR_racerControlsRollOut(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
-s32 RR_pathNodesCross(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-void RR_racerEventAdd(RacerEvents *e, s32 event, char *name, s32 kind);
-f32 RR_racerInfoAdvance(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
-f32 RR_racerInfoDist(RacerInfo *info);
-void RR_racerSmoothSpeedReset(Racer *r);
-void RR_racerSmoothSpeedUpdate(Racer *r);
-void RR_racerSmoothAccelReset(Racer *r);
-f32 RR_cpuRandOffset(Racer *r);
-s32 RR_racerFindNode(Racer *r);
-void RR_racerPathInit(Racer *r, Vec3f *start);
-void RR_cpuReset(Racer *r);
 void RR_racerFindStyles(Racer *r);
-s32 RR_racerTrackUpdate(Racer *r);
 f32 RR_cpuEasyRadius(Racer *r);
 
 void RR_racerPathInit(Racer *r, Vec3f *start) {

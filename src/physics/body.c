@@ -2,7 +2,10 @@
 // the linear and angular steps (and their "predict" versions, which write the *_next fields
 // without touching the current state) and a vector helper.
 #include "common.h"
-#include "body.h"
+#include "core/quat.h"
+#include "core/vec.h"
+#include "gfx/video.h"
+#include "physics/body.h"
 
 void RR_bodyClearForces(Body *b) {
     RR_vec3Zero(&b->force);

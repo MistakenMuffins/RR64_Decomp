@@ -2,17 +2,14 @@
 // numbers, a sound's volume from its distance to player 1, and the last sounds each racer made
 // (g_sfx_slots).
 #include "common.h"
-#include "bike.h"
-#include "road.h"
-#include "sfx.h"
-#include "sound.h"
-#include "state.h"
+#include "libmus.h"
+#include "audio/sfx.h"
+#include "audio/sound.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "race/race_load.h"
 
-s32 RR_randI(s32 n);
-f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
-f32 RR_clampF(f32 x, f32 min, f32 max);
-
-extern Racer g_racers[];
 // Sound numbers.
 extern s16 s_busted_sounds[6];
 extern s16 s_busted_cop1_sounds[4];

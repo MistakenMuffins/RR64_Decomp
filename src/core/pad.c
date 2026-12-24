@@ -4,43 +4,24 @@
 // RR_padUpdate runs once a frame: buttons, sticks and which buttons changed. RR_rumbleUpdate starts
 // and stops the rumble motors. The rest wraps libultra's osPfs calls for save.c.
 #include "common.h"
-#include "pad.h"
-#include "sched.h"
-#include "state.h"
+#include "ultra.h"
+#include "core/game.h"
+#include "core/pad.h"
+#include "core/state.h"
+#include "menu/save.h"
 
 extern OSPfs s_pfs[4];
-extern OSMesgQueue s_si_queue;      // serial interface: one message when a read is done
+extern OSMesgQueue s_si_queue;          // serial interface: one message when a read is done
 extern OSMesg s_si_msgs[8];
 extern OSContStatus s_cont_status[4];
-extern s16 s_motor_on[4];           // 1: motor running
+extern s16 s_motor_on[4];               // 1: motor running
 extern OSContPad s_cont_pads[4];
-extern s16 s_has_rumble_pak[4];           // 1: Rumble Pak in the slot
-extern u16 s_controller_released[4];           // changed and not held: just released
-extern u16 s_controller_last[4];           // held at the last read
-extern u8 s_pak_font_to_ascii[];             // Controller Pak font code to ASCII
-extern u8 s_ascii_to_pak_font[];             // ASCII to Controller Pak font code
+extern s16 s_has_rumble_pak[4];         // 1: Rumble Pak in the slot
+extern u16 s_controller_released[4];    // changed and not held: just released
+extern u16 s_controller_last[4];        // held at the last read
+extern u8 s_pak_font_to_ascii[];        // Controller Pak font code to ASCII
+extern u8 s_ascii_to_pak_font[];        // ASCII to Controller Pak font code
 extern char *s_pak_other_game_text;
-extern u16 g_paused;
-
-void osSetEventMesg(s32 event, OSMesgQueue *mq, OSMesg msg);
-s32 osContInit(OSMesgQueue *mq, u8 *pattern, OSContStatus *status);
-s32 osContStartReadData(OSMesgQueue *mq);
-void osContGetReadData(OSContPad *pad);
-s32 osMotorInit(OSMesgQueue *mq, OSPfs *pfs, s32 chan);
-s32 osMotorStart(OSPfs *pfs);
-s32 osMotorStop(OSPfs *pfs);
-s32 osPfsInitPak(OSMesgQueue *mq, OSPfs *pfs, s32 chan);
-s32 osPfsNumFiles(OSPfs *pfs, s32 *max_files, s32 *files_used);
-s32 osPfsFreeBlocks(OSPfs *pfs, s32 *bytes);
-s32 osPfsFindFile(OSPfs *pfs, u16 company, u32 game, u8 *game_name, u8 *ext_name, s32 *file);
-s32 osPfsReadWriteFile(OSPfs *pfs, s32 file, u8 flag, s32 offset, s32 size, u8 *buf);
-s32 osPfsAllocateFile(OSPfs *pfs, u16 company, u32 game, u8 *game_name, u8 *ext_name, s32 size, s32 *file);
-s32 osPfsDeleteFile(OSPfs *pfs, u16 company, u32 game, u8 *game_name, u8 *ext_name);
-s32 osPfsFileState(OSPfs *pfs, s32 file, PfsState *state);
-s32 osPfsRepairId(OSPfs *pfs);
-s32 sprintf(char *buf, const char *fmt, ...);
-void RR_pakStateReset(void);
-void RR_rumbleUpdate(void);
 
 // Splits the changed buttons of the controllers in mask into just pressed and just released.
 #define SPLIT_CHANGED(mask)                                                          \

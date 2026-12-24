@@ -1,40 +1,14 @@
 // Bike contact forces (0x800415E0 - 0x8004602C, one original file).
 #include "common.h"
-#include "bike.h"
-#include "obj.h"
-
-f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind);
-void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out);
-f32 RR_groundSpringForce(f32 x, Vec3f *v, f32 mass);
-f32 RR_bikeBrakeTorque(Bike *k);
-f32 RR_bikeDriveForce(Bike *k);
-f32 RR_bikeWheelGrip(Bike *k, BikeWheel *p, f32 *force, f32 *limit);
-void RR_bikeForcesDown(Bike *k);
-void RR_bikeForcesRiding(Bike *k);
-void RR_bikeForcesWheelie(Bike *k);
-void RR_bikeForcesWheelie2(Bike *k);
-void RR_bikeForcesStoppie(Bike *k);
-void RR_bikeForcesAir(Bike *k);
-void RR_bikeForcesSliding(Bike *k);
-void RR_bikeForcesRearSlide(Bike *k);
-void RR_bikeForcesFrontSlide(Bike *k);
-void RR_bikeForcesStoppieSlide(Bike *k);
-void RR_bikeForcesWheelieSlide(Bike *k);
-void RR_bikeForcesStopped(Bike *k);
-void RR_bikeForcesBurnout(Bike *k);
-void RR_bikeForces(Bike *k);
-void RR_bikeWheelUpdateGrip(Bike *k, BikeWheel *p);
-void RR_bikeWheelSpinUpdate(Bike *k, BikeWheel *p);
-void RR_bikeWheelAddForce(Bike *k, BikeWheel *p);
-void RR_bikeWheelAddTorque(Bike *k, BikeWheel *p);
-void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out);
-f32 RR_angleDiff(f32 a, f32 b);
-f32 sqrtf(f32 x);
-f32 RR_rand01(void);
-f32 RR_maxF(f32 a, f32 b);
-f32 tanf(f32 x);
-void RR_racerCrashCount(Racer *r);
-void RR_bikeCrash(Bike *k);
+#include "ultra.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/video.h"
+#include "physics/bike.h"
+#include "physics/body.h"
+#include "physics/collide.h"
+#include "physics/contact.h"
+#include "race/race_event.h"
 
 // Contact forces for a bike down on one point (BIKE_STATE_DOWN_...). Works out the
 // normal force at that point and its friction, with some random extra when the surface has just
@@ -1204,4 +1178,3 @@ void RR_bikeForces(Bike *bk) {
     RR_bikeWheelSpinUpdate(bk, &bk->wheel[WHEEL_FRONT]);
     RR_bikeWheelSpinUpdate(bk, &bk->wheel[WHEEL_REAR]);
 }
-

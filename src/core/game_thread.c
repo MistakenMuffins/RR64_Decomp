@@ -1,46 +1,35 @@
 // The game thread (0x8005AC00 - 0x8005AED4): sets up the heaps for 4 or 8 MB of memory and every
 // subsystem, then runs RR_gameFrame forever.
 #include "common.h"
-#include "heap.h"
-#include "load.h"
-#include "model.h"
-#include "pad.h"
-#include "path.h"
-#include "sched.h"
-#include "sound.h"
-#include "sprite.h"
-#include "video.h"
-#include "world.h"
+#include "ultra.h"
+#include "ai/route.h"
+#include "audio/audio.h"
+#include "audio/sound.h"
+#include "core/game.h"
+#include "core/game_thread.h"
+#include "core/heap.h"
+#include "core/load.h"
+#include "core/pad.h"
+#include "gfx/camera.h"
+#include "gfx/inst.h"
+#include "gfx/model.h"
+#include "gfx/node.h"
+#include "gfx/sprite.h"
+#include "gfx/video.h"
+#include "world/decal.h"
+#include "world/link.h"
+#include "world/spawn.h"
+#include "world/world.h"
 
-extern u32 osMemSize;
-extern u16 g_low_memory;
-extern OSMesgQueue g_pi_dma_queue;      // PI DMA done
 extern OSMesg s_pi_dma_msgs[1];
-extern f32 g_draw_distance_min;
-extern f32 g_draw_distance;
-extern SpriteBank *g_ui_sprites;
 extern Music s_music;
 extern Song s_songs[];
+
 // ROM addresses of the UI sprite bank: header, then pixels and palettes.
 extern u8 s_ui_sprites_rom[];
 extern u8 s_ui_sprites_rom_header_end[];
 extern u8 s_ui_sprites_rom_data[];
 extern u8 s_ui_sprites_rom_end[];
-
-void osViBlack(s32 active);
-void RR_heapResetAll(void);
-void RR_heapInit(s32 heap, HeapBlock *base, s32 size, s32 align);
-void RR_audioInit(void);
-void RR_memLayoutInit(u16 hires);
-void RR_spriteLoadsReset(void);
-SpriteBank *RR_spriteBankLoad(u32 start, u32 end, u32 data, u32 data_end, u16 streamed);
-void RR_routesInit(RouteList *p);
-void RR_nodePoolInit(void);
-void RR_modelsInit(void);
-void RR_decalPoolInit(void);
-void RR_mathInit(void);
-void RR_instPoolInit(void);
-void RR_gameFrame(void);
 
 #define LOW_MEMORY (osMemSize <= 0x400000)
 

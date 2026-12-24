@@ -1,5 +1,9 @@
 // Finding the ground: bit interleaving, object setup and grid lookup (0x80014480 - 0x80014DE4).
-#include "obj.h"
+#include "common.h"
+#include "core/vec.h"
+#include "physics/body.h"
+#include "world/obj.h"
+#include "world/world.h"
 
 // Gathers the even bits of x (0, 2, 4 ... 14) into one byte.
 u8 RR_bitsEven(u16 x) {

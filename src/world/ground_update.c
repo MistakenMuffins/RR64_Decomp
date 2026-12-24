@@ -1,5 +1,8 @@
 // Per-frame ground update for grid objects (0x80014DE4 - 0x80015034).
-#include "obj.h"
+#include "common.h"
+#include "core/vec.h"
+#include "physics/body.h"
+#include "world/obj.h"
 
 // Keeps the object on the ground: re-tests the triangle it was on, then the
 // saved previous one, and only then searches its grid cell. Returns 0 (and

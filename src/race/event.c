@@ -1,6 +1,6 @@
 // Timed events (0x80079130 - 0x800793F8): a pool of 20 and lists sorted by time (event.h).
 #include "common.h"
-#include "event.h"
+#include "race/event.h"
 
 extern Event s_event_pool[20];
 extern Event *s_event_free;

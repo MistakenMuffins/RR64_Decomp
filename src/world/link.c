@@ -2,40 +2,23 @@
 // plus RR_memLayoutInit, which sets the pool sizes and allocates the framebuffers and work
 // buffers for low (320x240) or high (640x240) resolution.
 #include "common.h"
-#include "link.h"
-#include "gfx.h"
+#include "core/game_thread.h"
+#include "core/heap.h"
+#include "gfx/video.h"
+#include "gfx/view.h"
+#include "world/link.h"
+#include "world/pool.h"
 
 typedef struct LinkList {
     Link *head;
 } LinkList;
 
-extern void *RR_heapAlloc(s32 heap, u32 size);
-extern void *RR_heapAllocAt(s32 heap, u32 size, u8 *addr);
-extern void RR_heapFree(s32 heap, void *ptr);
-extern void RR_poolsAlloc(void);
-void RR_linkFree(Link *p);
-
 extern Link *s_link_pool;
 extern s32 s_link_used;
 extern Link *s_link_free;
-extern u32 g_gfx_list_size;
 extern u32 s_link_pool_size;
 extern u32 D_800BC9A8;
-extern u32 g_decal_pool_size;
 extern u32 s_mtx_pool_size;
-extern u32 g_inst_pool_size;
-extern u32 g_prop_pool_size;
-extern u32 g_node_pool_size;
-extern u32 g_bike_pool_size;
-extern u32 g_screen_width_max;
-extern u32 g_traffic_pool_size;
-extern u32 g_screen_height_max;
-extern void *g_rsp_output_end;
-extern void *g_rsp_stack;
-extern u8 *g_rsp_output;
-extern void *g_z_buffer;
-extern void *g_frame_buffers[2];
-extern void *g_gfx_lists[2];
 
 // Allocates the pool (s_link_pool_size links) and chains them all into the free list.
 void RR_linkPoolInit(void) {

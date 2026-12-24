@@ -2,21 +2,19 @@
 // bends that are too tight for the speed, then sets the throttle, or the brake button when the
 // speed has to come down.
 #include "common.h"
-#include "bike.h"
-#include "race.h"
-#include "racer.h"
-#include "path.h"
+#include "ultra.h"
+#include "ai/pace.h"
+#include "ai/path.h"
+#include "ai/racer.h"
+#include "ai/route.h"
+#include "core/bezier2.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "physics/body.h"
+#include "race/race_frame.h"
 
 extern f32 s_pack_gap_factor;
 
-s32 RR_signI(f32 x);
-f32 RR_clampF(f32 x, f32 lo, f32 hi);
-void RR_swapF(f32 *a, f32 *b);
-f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
-void RR_vec2Copy(Vec2f *src, Vec2f *dst);
-f32 RR_bezier2Radius(Vec2f *a, Vec2f *b, Vec2f *c, f32 t);
-f32 RR_racerForwardSpeed(Racer *r);
-f32 RR_racerGap(Racer *a, Racer *b);
 f32 RR_cpuAheadThrottle(Racer *r);
 f32 RR_cpuPackSpeed(Racer *r);
 f32 RR_cpuAheadSpeed(Racer *r);

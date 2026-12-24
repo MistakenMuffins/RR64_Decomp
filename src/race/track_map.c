@@ -1,42 +1,28 @@
 // The track map in the front end (0x800599B0 - 0x8005A358): a row of dots along the race's path,
 // every 500 units, that grows by one dot a frame, with the start and finish marked.
 #include "common.h"
-#include "body.h"
-#include "obj.h"
-#include "race.h"
-#include "path.h"
-#include "sprite.h"
-#include "world.h"
+#include "ai/route.h"
+#include "core/atan.h"
+#include "core/bezier2.h"
+#include "core/game_thread.h"
+#include "core/heap.h"
+#include "core/quat.h"
+#include "core/vec.h"
+#include "gfx/sprite.h"
+#include "race/track_map.h"
+#include "world/obj.h"
+#include "world/world.h"
 
-extern s32 s_map_dot_total;      // dots on the whole map
+extern s32 s_map_dot_total;         // dots on the whole map
 extern s32 s_map_dot_count;
-extern f32 (*g_map_dots)[3];
 extern Vec3f s_map_start;
 extern Vec3f s_map_finish;
-extern f32 s_map_pos_scale;      // how much of the model's position is added
-extern f32 s_map_units_xy;      // track units per map unit, x and y
-extern f32 s_map_units_z;      // and height
-extern Vec3f s_map_offset;    // offset before turning
-extern Vec3f s_map_offset_turned;    // offset after turning
-extern f32 g_track_map_angle_goal;      // heading that turns the middle of the route to a fixed side
-extern RacerInfo s_map_walker;    // walks along the path
-extern SpriteBank *g_ui_sprites;
-
-extern void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
-                   f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
-                   f32 arg15, u16 arg16, u16 arg17);
-void RR_pathNodesBuild(void);
-void RR_racerInfoPlaceAt(f32 dist, PathNode *nodes, RacerInfo *info, s32 *node, f32 *t);
-f32 RR_racerInfoMove(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
-void RR_racerInfoReset(RacerInfo *info);
-void RR_objInit(Obj *o);
-void RR_heapFree(s32 heap, void *p);
-void *RR_heapAlloc(s32 heap, u32 size);
-void RR_vec2Copy(Vec2f *src, Vec2f *dst);
-void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-f32 RR_atan2Fast(f32 y, f32 x);
-f32 RR_angleWrap(f32 a);
-void RR_quatRotate(Vec4f *q, Vec3f *v, Vec3f *out);
+extern f32 s_map_pos_scale;         // how much of the model's position is added
+extern f32 s_map_units_xy;          // track units per map unit, x and y
+extern f32 s_map_units_z;           // and height
+extern Vec3f s_map_offset;          // offset before turning
+extern Vec3f s_map_offset_turned;   // offset after turning
+extern RacerInfo s_map_walker;      // walks along the path
 
 // Builds the race's path and starts the map: the first dot, start and finish.
 void RR_trackMapBuild(void) {

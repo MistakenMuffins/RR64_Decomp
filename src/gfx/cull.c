@@ -1,26 +1,17 @@
 // Culling against the current view, seen from above: a triangle from the eye to the far plane's
 // two corners (0x80019B30 - 0x8001A1CC).
 #include "common.h"
-#include "bike.h"
-#include "gfx.h"
-#include "link.h"
-#include "model.h"
-#include "road.h"
-#include "view.h"
-
-void RR_vec3Copy(Vec3f *src, Vec3f *dst);
-void RR_vec3Add(Vec3f *a, Vec3f *b, Vec3f *out);
-void RR_vec3Sub(Vec3f *a, Vec3f *b, Vec3f *out);
-void RR_vec3Scale(Vec3f *v, Vec3f *out, f32 s);
-f32 RR_vec3Normalize(Vec3f *v);
-s32 RR_vec2InTriangleUv(Vec2f *p, Vec2f *o, Vec2f *q, Vec2f *pt);
-f32 tanf(f32 x);
+#include "ultra.h"
+#include "core/vec.h"
+#include "gfx/camera.h"
+#include "gfx/cull.h"
+#include "gfx/view.h"
+#include "world/spawn.h"
 
 extern CullBox s_cull_box;  // the box around the triangle
 extern Vec3f s_cull_eye;
 extern Vec3f s_cull_far_right;
 extern Vec3f s_cull_far_left;
-extern Vec3f g_scene_origin;
 
 // Works out the triangle (and the box around it) for basis i of the current view.
 void RR_cullSetup(s32 i) {

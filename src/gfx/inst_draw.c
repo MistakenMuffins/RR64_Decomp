@@ -1,32 +1,20 @@
 // Display lists for model instances, built once when the instance is made; its matrices and textures
 // are put in segments 5 and 7 and up when it's drawn (0x80010640 - 0x80012108).
 #include "common.h"
-#include "bike.h"
-#include "gfx.h"
-#include "link.h"
-#include "model.h"
-#include "road.h"
-#include "view.h"
+#include "ultra.h"
+#include "core/heap.h"
+#include "core/quat.h"
+#include "gfx/color.h"
+#include "gfx/inst_draw.h"
+#include "gfx/model.h"
+#include "gfx/node.h"
+#include "gfx/video.h"
+#include "gfx/view.h"
+#include "physics/bike.h"
 
-void _bcopy(void *src, void *dst, s32 n);
-void *RR_heapAlloc(s32 heap, u32 size);
-void RR_heapFree(s32 heap, void *ptr);
-Node *RR_nodeFollow(Node *n, s16 link);
-void RR_nodeRemove(Node *n);
-void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 m[4][4]);
-void RR_envColorSet(u8 *c);
-
-extern u16 g_untextured_hidden;
-extern u32 s_inst_list_size_max;      // size of the longest list
-extern u16 s_inst_lists_shared;      // set: instances of the same model share their lists
-extern s32 g_view_mtx_buffer;      // matrix buffer
-extern s32 g_view_basis_loaded;      // basis whose matrices are loaded
-extern Mtx g_ortho_look_mtx;
-extern Mtx g_ortho_proj_mtx;
-extern s32 s_inst_texture_count;      // textures in the list so far
-extern Gfx g_scratch_gfx[];    // scratch list, to measure
-extern u16 g_persp_norms[][3][2];
-extern s32 g_view_current;
+extern u32 s_inst_list_size_max;    // size of the longest list
+extern u16 s_inst_lists_shared;     // set: instances of the same model share their lists
+extern s32 s_inst_texture_count;    // textures in the list so far
 
 // Loads the texture from segment 7 + slot.
 void RR_textureLoadSegment(Texture *tex, s32 slot, Gfx **gfx, s8 masks, s8 maskt) {

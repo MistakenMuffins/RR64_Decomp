@@ -2,24 +2,19 @@
 // racer or a vehicle (0x80056000 - 0x800585F4). The helpers that pick a sound at random, work out
 // the volume from the distance and start it are in the next file (0x80058600 on).
 #include "common.h"
-#include "bike.h"
-#include "racer.h"
-#include "road.h"
-#include "state.h"
-#include "sfx.h"
-#include "sound.h"
+#include "libmus.h"
+#include "ai/racer.h"
+#include "audio/sfx.h"
+#include "audio/sound.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "race/race_load.h"
 
-extern Racer g_racers[];
-extern f32 s_player_shout_time;      // when RR_sfxPlayerCopShout last played
-extern f32 s_engine_start_length;      // how long an engine's starting sound lasts
+extern f32 s_player_shout_time;     // when RR_sfxPlayerCopShout last played
+extern f32 s_engine_start_length;   // how long an engine's starting sound lasts
 extern f32 s_siren_volume;
-
-s32 RR_randI(s32 n);
-f32 RR_maxF(f32 a, f32 b);
-f32 RR_clampF(f32 x, f32 lo, f32 hi);
-f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
-void RR_vec2Sub(Vec2f *a, Vec2f *b, Vec2f *out);
-f32 RR_vec2Along(Vec2f *a, Vec2f *b);
+extern EngineSfx *s_engine_sfx[];   // by Bike.kind
 
 void RR_sfxCopShoutStop(Rider *a, Rider *r);
 

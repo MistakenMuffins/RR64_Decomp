@@ -1,22 +1,13 @@
 // Pausing the race (0x80074200 - 0x800743B4).
 #include "common.h"
-#include "bike.h"
-#include "pad.h"
-#include "state.h"
-
-extern u16 g_paused;          // the clocks stand still
-extern s32 g_pause_player;
-extern u16 g_pause_resume;          // carry on
-extern u16 g_pause_quit;          // quit the race
-extern u16 g_state_back_request;
-extern s32 g_menu_input[4];
-extern Racer g_racers[];
-
-void RR_menuInputStartOnly(void);
-void RR_menuInputUpdate(void);
-void RR_pauseMenuRender(void);
-void RR_stateRequest(s32 state);
-s32 RR_soundStopEffects(s32 speed);
+#include "audio/sfx.h"
+#include "core/game.h"
+#include "core/pad.h"
+#include "core/state.h"
+#include "menu/menu.h"
+#include "race/pause.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
 
 // Looks for a player pressing Start, or runs the pause menu. Returns whether the race is paused.
 u16 RR_pauseUpdate(void) {

@@ -3,16 +3,16 @@
 // front end's button-glyph drawer. RR_roadObjectDefsLoad loads the file of how each kind of roadside object collides
 // and lists its records.
 #include "common.h"
-#include "cheat.h"
-#include "load.h"
-#include "pad.h"
-#include "road.h"
-#include "sound.h"
+#include "audio/sfx.h"
+#include "core/load.h"
+#include "core/pad.h"
+#include "menu/cheat.h"
 
 extern u8 s_road_object_file_rom;
-extern u8 g_spawn_points_rom;
-extern u8 s_cheat_buttons[8];    // the last buttons, as code bits
-extern s32 s_cheat_button_count;      // number of buttons so far
+extern u8 s_cheat_buttons[8];       // the last buttons, as code bits
+extern s32 s_cheat_button_count;    // number of buttons so far
+extern DfFile *s_road_object_file;
+extern s32 s_road_object_def_count;
 
 void RR_roadObjectDefsLoad(void) {
     s32 i;

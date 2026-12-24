@@ -1,43 +1,22 @@
 // Loading a race (0x80073A70 - 0x80074098): the "Get Ready..." screen and its hooks.
 #include "common.h"
-#include "path.h"
-#include "race.h"
-#include "state.h"
-#include "pad.h"
-#include "text.h"
-#include "world.h"
+#include "ai/path.h"
+#include "ai/route.h"
+#include "ai/track_roads.h"
+#include "core/heap.h"
+#include "core/pad.h"
+#include "core/state.h"
+#include "gfx/video.h"
+#include "menu/menu.h"
+#include "menu/text.h"
+#include "physics/attack.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
+#include "race/track_map.h"
+#include "world/world.h"
 
 extern u16 s_race_loaded;
-extern s32 g_buttons_next_weapon;          // buttons that pick the next weapon
-extern s32 g_buttons_brake;
-extern s32 g_buttons_special;          // buttons held together for a special move
-extern s32 g_track_index;
-extern s32 g_race_track;
-extern s32 g_game_mode;          // game mode from the menu
 extern Route s_race_route;
-extern f32 (*g_map_dots)[3];    // the track map's dots
-extern s32 g_screen_width;
-extern s32 g_screen_height;
-extern u8 g_menu_text_color[4];
-extern f32 g_panel_color[4];
-extern f32 g_legal_bg_color[4];
-
-void RR_pathNodesBuild(void);
-void RR_pathBuild(void);
-void RR_routeTurnsBuild(Route *r);
-void RR_obstaclesBuild(void);
-void RR_pickupsPlace(void);
-f32 RR_routeLength(Route *r);
-void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
-void RR_buttonHintsDraw(char *a, char *b, char *c);
-void RR_stateAdvance(void);
-void RR_rumbleUpdate(void);
-void RR_rumbleDetect(void);
-void RR_trackRoadsLoad(void);
-void RR_trackRoadsFree(void);
-s32 RR_roadNodeNearest(Vec3f *p, s32 *dir);
-f32 RR_roadNodeT(Vec3f *p, s32 node, s32 dir);
-void RR_heapFree(s32 heap, void *p);
 
 void RR_raceLoadUpdate(void) {
     if (g_state_frames == 9) {

@@ -2,10 +2,10 @@
 // that the other threads can go on. Requests sit in a table of 32; their indexes go through a queue.
 // Requests that nobody waits for are put off until no other request is left.
 #include "common.h"
-#include "font.h"
-#include "load.h"
-#include "path.h"
-#include "sched.h"
+#include "ultra.h"
+#include "core/heap.h"
+#include "core/load.h"
+#include "world/spawn.h"
 
 #define LOAD_WAIT 1         // the caller waits for the load
 #define LOAD_FIRST 5        // flags that put a request before the others
@@ -21,29 +21,21 @@ typedef struct LoadRequest {
     u16 done_value;
 } LoadRequest; // 0x1C
 
-extern u16 s_load_free_count;              // number of free requests
-extern u16 s_load_late_read;              // put-off requests: next to read
-extern u16 s_load_late_write;              // and next to write
+extern u16 s_load_free_count;               // number of free requests
+extern u16 s_load_late_read;                // put-off requests: next to read
+extern u16 s_load_late_write;               // and next to write
 extern u64 s_load_stack[0x100];
 extern OSMesg s_load_dma_buf[1];
 extern OSMesg s_load_request_buf[8];
 extern OSThread s_load_thread;
-extern OSMesgQueue g_load_async_done_queue;      // loads done that nobody waited for
 extern OSMesg s_load_async_done_buf[8];
-extern OSMesgQueue s_load_done_queue;      // loads done that the caller waits for
-extern u16 s_load_late_requests[32];          // put-off requests
+extern OSMesgQueue s_load_done_queue;       // loads done that the caller waits for
+extern u16 s_load_late_requests[32];        // put-off requests
 extern OSMesg s_load_done_buf[1];
 extern u16 s_load_free_requests[32];
 extern LoadRequest s_load_requests[32];
-extern OSMesgQueue s_load_dma_queue;      // DMA done
-extern OSMesgQueue s_load_request_queue;      // requests for the loader thread
-
-// Where the start-up files are kept.
-extern ModelObj *g_weapon_anim_file;
-extern ModelObj *g_speedometer_file;
-extern ModelObj *g_rider_anim_file;
-extern ModelObj *g_weapon_model_file;
-extern ModelObj *g_decal_model_file;
+extern OSMesgQueue s_load_dma_queue;        // DMA done
+extern OSMesgQueue s_load_request_queue;    // requests for the loader thread
 
 // Cartridge addresses of the start-up files (scalar u8: see -G1 in tools/egcs_cc.sh).
 extern u8 s_routes_rom;
@@ -51,7 +43,6 @@ extern u8 s_rider_anims_rom;
 extern u8 s_rider_anims_rom_end;
 extern u8 s_decal_models_rom;
 extern u8 s_decal_models_rom_end;
-extern u8 g_skins_rom;
 extern u8 s_font_medium_rom;
 extern u8 s_font_medium_rom_end;
 extern u8 s_font_small_rom;
@@ -68,14 +59,7 @@ extern u8 s_weapon_anims_rom;
 extern u8 s_weapon_anims_rom_end;
 extern u8 s_weapon_models_rom;
 extern u8 s_weapon_models_rom_end;
-extern u8 g_spawn_points_rom;
 extern u8 s_spawn_points_rom_end;
-
-void osInvalDCache(void *p, s32 n);
-s32 osPiStartDma(OSIoMesg *io, s32 pri, s32 dir, u32 rom, void *ram, u32 size, OSMesgQueue *mq);
-void osCreateThread(OSThread *t, s32 id, void (*entry)(void *), void *arg, void *sp, s32 pri);
-void osStartThread(OSThread *t);
-void *RR_heapAlloc(s32 heap, u32 size);
 
 // Takes a free request.
 u16 RR_loadRequestAlloc(void) {

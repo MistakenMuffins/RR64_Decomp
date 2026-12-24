@@ -30,6 +30,7 @@ SN_AS    := tools/vendor/sn272_0006/asn64.exe
 
 ASM_FILES := $(shell find asm -name '*.s' -not -path 'asm/nonmatchings/*')
 C_FILES   := $(shell find src -name '*.c' 2>/dev/null)
+HEADERS   := $(shell find include src -name '*.h')
 BIN_FILES := $(shell find assets -name '*.bin')
 O_FILES   := $(ASM_FILES:%.s=$(BUILD)/%.o) $(C_FILES:%.c=$(BUILD)/%.o) \
              $(BIN_FILES:%.bin=$(BUILD)/%.o)
@@ -50,7 +51,7 @@ $(BUILD)/%.o: %.s include/macro.inc
 	@mkdir -p $(dir $@)
 	$(AS) $(ASFLAGS) -o $@ $<
 
-$(BUILD)/src/%.egcs.s: src/%.c $(wildcard include/*.h)
+$(BUILD)/src/%.egcs.s: src/%.c $(HEADERS)
 	@mkdir -p $(dir $@)
 	tools/egcs_cc.sh $< $@
 
@@ -67,14 +68,14 @@ $(BUILD)/src/%.o: $(BUILD)/src/%.obj tools/lnk2elf.py
 # libmus, the SDK's music library, was built with gcc 2.7.2 and GNU as 2.6 instead (docs/compiler.md).
 # The gcc driver runs its own cpp, cc1 and that as; -B says where they are.
 LIBMUS_CC := tools/vendor/gcc-2.7.2/gcc -Btools/vendor/gcc-2.7.2/ -Btools/vendor/binutils-2.6/ -c -O2 -G0 \
-             -mips2 -mcpu=r4000 -nostdinc -I include -D_LANGUAGE_C
+             -mips2 -mcpu=r4000 -nostdinc -I include -I src -D_LANGUAGE_C
 
-$(BUILD)/src/audio/libmus/%.o: src/audio/libmus/%.c $(wildcard include/*.h) $(wildcard asm/nonmatchings/audio/libmus/*/*.s)
+$(BUILD)/src/audio/libmus/%.o: src/audio/libmus/%.c $(HEADERS) $(wildcard asm/nonmatchings/audio/libmus/*/*.s)
 	@mkdir -p $(dir $@)
 	$(LIBMUS_CC) -o $@ $<
 
 # n_audio, the SDK's audio library under libmus: the same tools and flags.
-$(BUILD)/src/audio/n_audio/%.o: src/audio/n_audio/%.c $(wildcard include/*.h) $(wildcard asm/nonmatchings/audio/n_audio/*/*.s)
+$(BUILD)/src/audio/n_audio/%.o: src/audio/n_audio/%.c $(HEADERS) $(wildcard asm/nonmatchings/audio/n_audio/*/*.s)
 	@mkdir -p $(dir $@)
 	$(LIBMUS_CC) -o $@ $<
 

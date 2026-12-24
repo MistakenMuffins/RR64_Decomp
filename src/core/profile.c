@@ -1,25 +1,19 @@
 // CPU time counter, debug bars for the heaps and the world grid, and the speedometer (0x80012110 - 0x80012870).
 #include "common.h"
-#include "bike.h"
-#include "gfx.h"
-#include "heap.h"
-#include "model.h"
-#include "obj.h"
-#include "racer.h"
-#include "text.h"
+#include "ultra.h"
+#include "core/heap.h"
+#include "core/profile.h"
+#include "core/quat.h"
+#include "gfx/model.h"
+#include "gfx/video.h"
+#include "menu/text.h"
+#include "race/race_load.h"
+#include "world/spawn.h"
+#include "world/world.h"
 
-u32 osGetCount(void);
-s32 sprintf(char *buf, const char *fmt, ...);
-void RR_eulerToQuat(Vec3f *e, Vec4f *q);
-
-extern u16 s_profile_started;      // set once the first lap has started
-extern u32 s_profile_end;      // count at the end of the last lap
-extern u32 s_profile_start;      // count at its start
-extern Racer g_racers[];
-extern Node *g_speedometer_dial;
-extern Node *g_speedometer_needle;
-extern s32 g_screen_width;
-extern s32 g_screen_height;
+extern u16 s_profile_started;   // set once the first lap has started
+extern u32 s_profile_end;       // count at the end of the last lap
+extern u32 s_profile_start;     // count at its start
 
 // CPU ticks since the previous call.
 u32 RR_profileLap(void) {

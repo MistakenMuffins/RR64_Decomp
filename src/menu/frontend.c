@@ -10,18 +10,40 @@
 //   string drawer.
 // The strings defined by name are the ones used from .data, which is still asm.
 #include "common.h"
-#include "bike.h"
-#include "cheat.h"
-#include "gfx.h"
-#include "menu.h"
-#include "model.h"
-#include "pad.h"
-#include "race.h"
-#include "racer.h"
-#include "sound.h"
-#include "sprite.h"
-#include "state.h"
-#include "text.h"
+#include "ultra.h"
+#include "ai/route.h"
+#include "audio/sfx.h"
+#include "audio/sound.h"
+#include "core/game_thread.h"
+#include "core/pad.h"
+#include "core/quat.h"
+#include "core/state.h"
+#include "core/state_hooks.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/camera.h"
+#include "gfx/color.h"
+#include "gfx/inst.h"
+#include "gfx/model.h"
+#include "gfx/sprite.h"
+#include "gfx/video.h"
+#include "gfx/view.h"
+#include "menu/cheat.h"
+#include "menu/menu.h"
+#include "menu/player.h"
+#include "menu/save.h"
+#include "menu/shop_enter.h"
+#include "menu/text.h"
+#include "physics/bike.h"
+#include "physics/rider.h"
+#include "race/pause.h"
+#include "race/race_end.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
+#include "race/race_setup.h"
+#include "race/track_map.h"
+#include "world/link.h"
+#include "world/spawn.h"
 
 // A line of the scrolling credits (s_credits; text NULL ends the table).
 typedef struct {
@@ -39,19 +61,10 @@ typedef struct {
 } BoxCmd;
 
 extern f32 s_pulse_color_f[4];
-extern u8 g_pulse_color[4];
-extern s32 g_menu_input[4];
 extern f32 s_stick_repeat_time[4];
 extern f32 s_menu_repeat_time[4];
-extern s32 g_screen_width;
-extern s32 g_screen_height;
-extern u16 g_intro_skip;
-extern SpriteBank *g_ui_sprites;
-extern f32 g_legal_bg_color[4];
 extern char *s_legal_text[];
 extern u8 s_intro_text_color[4];
-extern u16 g_low_memory;
-extern s32 g_title_frames;
 extern u8 s_welcome_colors[24][3];
 extern u8 s_welcome_color[4];
 extern f32 s_welcome_speed[24][2];
@@ -59,119 +72,71 @@ extern f32 s_welcome_angle[24][2];
 extern f32 s_welcome_radius;
 extern f32 s_welcome_spin;
 extern f32 s_welcome_alpha;
-extern f32 g_pulse_yellow[4];
-extern f32 g_pulse_grey[4];
 extern Vec2f s_welcome_pos[24];
 extern u16 s_preview_track_map;
 extern u16 s_track_map_stale;
 extern f32 s_track_map_eye_x;
 extern f32 s_track_map_eye_z;
-extern f32 g_track_map_angle_goal;
 extern f32 s_track_map_angle;
-extern u8 g_menu_text_color[4];
-extern Racer g_racers[];
-extern u32 g_noncop_count;     // racers without the cops
-extern s32 g_race_index;     // race, index in the level's list
-extern s32 g_race_shown;
-extern u32 g_resolution;     // RESOLUTION_...
-extern s32 g_resize_clear_frames;
-extern s32 g_music_volume_menu;     // music volume "Elsewhere", 0 - 10
-extern s32 g_music_volume_race;     // music volume "In Game", 0 - 10
-extern s32 g_menu_cursor;
 extern s32 s_options_page;
 extern CreditLine s_credits[];
 extern s32 s_reward_page;
 extern f32 s_credits_y;
 extern MenuLine s_options_lines[];
-extern char *s_control_names[]; // what each control does
-extern u8 *s_control_buttons[];   // and its buttons
+extern char *s_control_names[];         // what each control does
+extern u8 *s_control_buttons[];         // and its buttons
 extern f32 s_preview_rider_z;
 extern char *s_bike_names[];
-extern u8 g_highlight_color[4];
 extern f32 s_bike_stat_color[4];
 extern s8 s_bike_stats[][3];
-extern f32 g_panel_color[4];
-extern f32 s_menu_slide;     // slide of the lower menu lines, 1 to 0
-extern f32 s_menu_slide_x_max;  // how far; RR_multiSetupRender only matches with this name (docs/compiler.md)
-extern u32 s_setup_skill;     // opponents' skill
+extern f32 s_menu_slide;                // slide of the lower menu lines, 1 to 0
+extern f32 s_menu_slide_x_max;          // how far; RR_multiSetupRender only matches with this name (docs/compiler.md)
+extern u32 s_setup_skill;               // opponents' skill
 extern s32 s_setup_opponents;
-extern s32 s_setup_traffic;     // SETUP_AMOUNT_..., as the next two
+extern s32 s_setup_traffic;             // SETUP_AMOUNT_..., as the next two
 extern s32 s_setup_cops;
-extern s32 s_setup_peds;     // pedestrians
-extern s32 g_game_mode;
-extern u16 g_skin_picked[4];    // the skin was picked by hand
+extern s32 s_setup_peds;                // pedestrians
 extern MenuLine s_setup_lines[];
 extern Vec3f s_setup_preview_pos;
 extern f32 s_setup_preview_dist;
 extern s32 s_setup_page;
-extern s32 s_setup_changed;     // SETUP_CHANGED_...
-extern f32 s_setup_slide;     // slide of the setup lines, 0 to 1
+extern s32 s_setup_changed;             // SETUP_CHANGED_...
+extern f32 s_setup_slide;               // slide of the setup lines, 0 to 1
 extern f32 s_setup_slide_rate;
 extern f32 s_setup_slide_x;
 extern f32 s_backdrop_z;
 extern LevelChoice s_level_choices[8];
-extern s32 s_level_choice;     // index in s_level_choices
-extern s32 g_racer_skins[];
-extern s32 g_racer_bikes[];
-extern s32 g_picked_bikes[];
-extern u32 g_picked_skins[];   // skin per player
-extern u8 s_default_skins[];    // default skin per bike
-extern u16 g_levels_unlocked[15]; // levels and race lists unlocked
-extern s32 g_track_index;
-extern s32 g_race_track;
+extern s32 s_level_choice;              // index in s_level_choices
+extern u8 s_default_skins[];            // default skin per bike
 extern char *s_track_name;
-extern u32 g_cop_count;
-extern f32 g_opponent_skill;
 extern f32 s_track_length;
-extern s32 g_shop_cursor;     // bike shown, index in the level's list
-extern s32 s_shop_bike_counts[];   // per level
-extern BikeForSale *g_shop_bikes[]; // the bikes for sale, per level
-extern s32 s_scooter_tracks[];   // tracks of the races of LEVEL_SCOOTER, LEVEL_INSANITY and LEVEL_COP_MODE
+extern s32 s_shop_bike_counts[];        // per level
+extern s32 s_scooter_tracks[];          // tracks of the races of LEVEL_SCOOTER, LEVEL_INSANITY and LEVEL_COP_MODE
 extern s32 s_insanity_tracks[];
 extern s32 s_cop_mode_tracks[];
-extern RaceSetup *s_level_races[]; // per level
-extern s32 g_level_race_counts[];   // per level
+extern RaceSetup *s_level_races[];      // per level
 extern f32 s_cops_per_km;
 extern f32 s_peds_per_km;
 extern f32 s_traffic_per_km;
-extern u32 g_bike_pool_size;     // Bike and Rider count
-extern Bike *g_bikes;
-extern Rider *g_riders;
 extern u8 s_disabled_color[4];
-extern char *s_pak_none_text;   // "NO CONTROLLER PAK DETECTED"
-extern char *s_pak_cannot_save_text;   // "GAME CANNOT BE SAVED"
-extern char *s_pak_corrupted_text;   // "Corrupted Controller Pak Found"
-extern char *s_pak_new_text;   // "New Controller PAK Inserted"
-extern u32 s_pak_repair;     // Controller Pak repair: 0 none, 1 failed or done, above that frames left of trying
-extern s32 s_pak_error_shown;     // the pak error on screen
-extern s32 s_pak_error_delay;     // frames until its message shows
-extern u16 g_pak_pages_full;     // no free pages on the pak
-extern s32 g_repair_costs[];
-extern s32 g_busted_fines[]; // fine per level
-extern s32 g_cop_picture;   // COP_PICTURE_NONE: pick one
-extern Vec2f s_talk_picture_pos; // the picture of whoever speaks: cop, mechanic, gang
+extern char *s_pak_none_text;           // "NO CONTROLLER PAK DETECTED"
+extern char *s_pak_cannot_save_text;    // "GAME CANNOT BE SAVED"
+extern char *s_pak_corrupted_text;      // "Corrupted Controller Pak Found"
+extern char *s_pak_new_text;            // "New Controller PAK Inserted"
+extern u32 s_pak_repair;                // Controller Pak repair: 0 none, 1 failed or done, above that frames left of trying
+extern s32 s_pak_error_shown;           // the pak error on screen
+extern s32 s_pak_error_delay;           // frames until its message shows
+extern Vec2f s_talk_picture_pos;        // the picture of whoever speaks: cop, mechanic, gang
 extern Vec2f s_talk_panel_pos;
 extern Vec2f s_talk_panel_size;
 extern Vec2f s_talk_text_pos;
-extern u8 g_money_color[4];
 extern s32 s_shop_page;
 extern Vec3f s_shop_preview_pos;
 extern f32 s_shop_preview_dist;
-extern s32 g_level_weapon[][2];
-extern s32 g_career_race_counts[];        // per level
-extern s32 g_skin_count;
 extern s32 s_pause_page;
-extern u16 g_pause_camera_adjust;          // the page adjusts the camera with the C buttons
 extern MenuLine s_pause_lines[];
 extern MenuLine s_pause_quit_lines[];
 extern MenuLine s_pause_options_lines[];
-extern s32 g_pause_player;
-extern u16 g_pause_resume;
-extern u16 g_pause_quit;
-extern s32 g_frames_to_skip;
-extern s32 g_screen_change_delay;
-extern s32 g_brightness;
-extern s32 g_split_screen;
 extern BoxCmd *s_box_queue_top;
 extern BoxCmd s_box_queue[];
 extern f32 s_hint_plus_color[4];
@@ -182,100 +147,45 @@ extern f32 s_menu_slide_rate;
 extern f32 s_menu_slide_min_step;
 extern f32 s_menu_slide_max_step;
 extern f32 s_name_cursor_color[4];
-extern u8 s_name_grid[][10]; // name entry: the letter grid, "" ends it; ' ' is DONE, '@' a space
+extern u8 s_name_grid[][10];            // name entry: the letter grid, "" ends it; ' ' is DONE, '@' a space
 extern Vec2f s_name_grid_pos;
 extern Vec2f s_name_cell_size;
 extern Vec2f s_name_text_pos;
-extern Vec2f s_name_cursor;    // cursor, in pixels from the grid's corner
+extern Vec2f s_name_cursor;             // cursor, in pixels from the grid's corner
 extern Vec2f s_name_cursor_speed;
-extern s32 g_name_index;      // letter being entered
 extern u8 s_alert_color[4];
 extern u8 s_message_box_color[4];
 extern s32 s_level_menu_page;
 extern s32 s_overwrite_slot;
-extern f32 s_save_message_until;      // when the message in s_save_message goes away
+extern f32 s_save_message_until;        // when the message in s_save_message goes away
 extern char s_save_message[40];
-extern RaceSetup *s_career_races[]; // races of each level
-extern s32 s_multi_skill;      // opponents' skill, SETUP_SKILL_...
-extern s32 s_multi_opponents;      // 0 none, 1 some
-extern s32 s_multi_traffic;        // the same
-extern s32 s_multi_cops;      // cops (never shown)
-extern s32 s_multi_peds;      // pedestrians, SETUP_AMOUNT_...
+extern RaceSetup *s_career_races[];     // races of each level
+extern s32 s_multi_skill;               // opponents' skill, SETUP_SKILL_...
+extern s32 s_multi_opponents;           // 0 none, 1 some
+extern s32 s_multi_traffic;             // the same
+extern s32 s_multi_cops;                // cops (never shown)
+extern s32 s_multi_peds;                // pedestrians, SETUP_AMOUNT_...
 extern s32 s_preview_sprite;
 extern s32 s_arena_sprites[];
-extern MenuLine s_multi_game_lines[]; // lines of the vs. setup, MULTI_PAGE_GAME
-extern MenuLine s_multi_race_lines[]; // and MULTI_PAGE_RACE
-extern char *s_help_thrash[];  // what the kinds of game are about, NULL ends each
+extern MenuLine s_multi_game_lines[];   // lines of the vs. setup, MULTI_PAGE_GAME
+extern MenuLine s_multi_race_lines[];   // and MULTI_PAGE_RACE
+extern char *s_help_thrash[];           // what the kinds of game are about, NULL ends each
 extern char *s_help_laps[];
 extern char *s_help_tag[];
 extern char *s_help_deathmatch[];
 extern char *s_help_ped_hunt[];
-extern s32 g_multi_page;
 extern s32 s_multi_player_state[4];
-extern s32 s_multi_bike_cursor[];    // bike shown, index in the level's list
-extern s32 g_multi_players;
-extern s8 s_multi_line_enabled[6];    // which lines of MULTI_PAGE_RACE from the third on can be changed
+extern s32 s_multi_bike_cursor[];       // bike shown, index in the level's list
+extern s8 s_multi_line_enabled[6];      // which lines of MULTI_PAGE_RACE from the third on can be changed
 extern s32 s_arena_tracks[];
-extern char *s_mode_names[];  // names of the kinds of game
-extern u16 g_pad_playing[4];
+extern char *s_mode_names[];            // names of the kinds of game
+extern BikeParams s_bike_param_table[];
 
-void RR_pakStateReset(void);
-void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
-                   f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
-                   f32 arg15, u16 arg16, u16 arg17);
 void RR_rectFill(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
-void RR_stateAdvance(void);
-void RR_stateRequest(s32 state);
-f32 RR_randF(f32 max);
-f32 RR_clampF(f32 x, f32 min, f32 max);
-f32 RR_vec2Length(Vec2f *v);
-s32 sprintf(char *buf, const char *fmt, ...);
 void RR_buttonGlyphsDraw(u8 *str, f32 x, f32 y);
-void RR_buttonHintsDraw(char *plus_hint, char *b_hint, char *a_hint);
-void RR_instAddTrophy(void);
-void RR_instAddMoney(void);
-void RR_envColorWhite(void);
-void RR_viewSetLayout(s32 layout);
-void RR_viewSelect(s32 i, s32 border, u16 clear);
-void RR_viewUseCamera(s32 i);
-void RR_viewSetFov(f32 fov);
-void RR_viewSetFar(f32 far);
-void RR_viewSetAspect(f32 aspect);
-void RR_viewCameraSet(Vec3f *eye, Vec3f *at, Vec3f *up, s32 i);
-void RR_viewBasisFromCamera(s32 i);
-void RR_viewBuildMatrices(void);
-void RR_eulerToQuat(Vec3f *e, Vec4f *q);
-void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
-void RR_instAddMenuMap(void);
-void RR_trackMapBuild(void);
-f32 RR_angleDiff(f32 a, f32 b);
-void RR_trackMapDraw(Vec3f *v, Vec4f *q);
-s32 RR_wrapI(s32 x, s32 lo, s32 hi);
-s32 RR_strCopy(char *dst, char *src);
-void RR_levelUnlock(s32 id, u16 below); // sets unlock flag id (g_levels_unlocked); below: and all under it
 void RR_rewardSceneDraw(void);
-char *RR_strCopyN(char *dst, char *src, s32 n);
-s32 RR_clampI(s32 x, s32 lo, s32 hi);
 void RR_menuSlideUpdate(void);
 void RR_menuSlideStart(void);
-s32 RR_instAddMenuBike(Bike *o, s32 arg1, u32 kind);
-void RR_instAddMenuRider(Rider *o, s32 arg1, s32 skin, u32 kind);
-s32 RR_menuMapFree(void);
-void RR_instsFreeAll(void);
-f32 RR_routeLength(Route *t);
-void RR_instListFree(Inst *list);
-s32 RR_pakScan(void);
-s32 RR_saveSlotInfo(s32 slot, char *name, s32 *a, s32 *b);
-s32 RR_saveRead(s32 slot, PlayerInfo *data);
-void RR_pakReinit(void);
-void RR_playerInfoReset(PlayerInfo *p);
-s32 RR_randI(s32 n);
-void RR_musicMute(void);
-void RR_musicFadeIn(void);
-void RR_cameraResetZoom(s32 player);
-u32 strlen(const char *s);
-void RR_pakMenuRender(void);
-s32 RR_saveWrite(s32 slot, PlayerInfo *data);
 
 // The bikes' names, used only from .data (still asm).
 const char s_str_bike_police[] = "Police";

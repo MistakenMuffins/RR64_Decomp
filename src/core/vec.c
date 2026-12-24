@@ -1,17 +1,13 @@
 // 2D and 3D vector helpers (0x80012870 - 0x8001447C). The original file may start earlier.
 
 #include "common.h"
+#include "ultra.h"
+#include "core/atan.h"
+#include "core/vec.h"
 
 // 1/127 cut off after nine digits: what the original source used (1.0f / 127.0f
 // rounds one bit higher and doesn't match).
 #define ONE_OVER_127 0.007874015f
-
-void RR_vec3Copy(Vec3f *src, Vec3f *dst);
-void RR_vec3RotateX(Vec3f *v, Vec3f *out, f32 angle);
-void RR_vec3RotateY(Vec3f *v, Vec3f *out, f32 angle);
-void RR_vec3RotateZ(Vec3f *v, Vec3f *out, f32 angle);
-f32 RR_atan2Fast(f32 y, f32 x);
-f32 RR_angleWrap(f32 a);
 
 f32 RR_vec2Dot(Vec2f *a, Vec2f *b) {
     return a->x * b->x + a->y * b->y;

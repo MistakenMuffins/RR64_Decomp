@@ -2,110 +2,48 @@
 // (g_path_nodes) from the route, measures distances along the network and along the path, puts
 // up the objects at the junctions, and keeps track of where each racer is on the way.
 #include "common.h"
-#include "bike.h"
-#include "body.h"
-#include "obj.h"
-#include "race.h"
-#include "racer.h"
-#include "path.h"
-#include "link.h"
-#include "road.h"
-#include "load.h"
-#include "menu.h"
-#include "scenery.h"
-#include "state.h"
-#include "world.h"
+#include "ultra.h"
+#include "ai/cpu.h"
+#include "ai/path.h"
+#include "ai/racer.h"
+#include "ai/route.h"
+#include "ai/track_roads.h"
+#include "core/atan.h"
+#include "core/bezier2.h"
+#include "core/heap.h"
+#include "core/quat.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/camera.h"
+#include "menu/cheat.h"
+#include "menu/menu.h"
+#include "physics/bike.h"
+#include "physics/body.h"
+#include "physics/rider.h"
+#include "race/race_end.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
+#include "world/link.h"
+#include "world/obj.h"
+#include "world/pool.h"
+#include "world/spawn.h"
+#include "world/world.h"
 
-extern s32 g_speed_class;
-extern f32 g_class_top_speed[];
 extern f32 s_put_back_speed_step;
-extern s32 g_game_mode;
-extern s32 s_turn_count;      // turns noted
-extern f32 s_turn_dist[];    // per junction: distance along the route
-extern f32 s_turn_angle[];    // how far the route turns there
-extern s32 s_turn_kind[];    // and which kind of turn that is
-extern u16 g_can_put_back;      // a racer may be put back on the road (one a frame)
-extern f32 s_put_back_finish_gap;      // stay this far short of the finish
-extern f32 s_put_back_racer_gap;      // and this far behind the racer ahead
-extern u16 g_cells_load_skip[];
-extern u16 g_cells_load_ran[];
-extern s32 g_camera_mode[];    // camera mode per view (index in s_camera_modes)
-extern s32 g_attract_camera;
-extern s32 g_attract_camera_modes[];
-extern Vec4f g_camera_eye_rots[];
-extern Vec4f g_camera_look_rots[];
-extern f32 g_camera_raise[4];   // per view: raised to clear the ground
-extern f32 g_camera_back_scales[4];   // per view: pulled in to clear the ground (1: not)
-extern Racer g_racers[];
+extern s32 s_turn_count;            // turns noted
+extern f32 s_turn_dist[];           // per junction: distance along the route
+extern f32 s_turn_angle[];          // how far the route turns there
+extern s32 s_turn_kind[];           // and which kind of turn that is
+extern f32 s_put_back_finish_gap;   // stay this far short of the finish
+extern f32 s_put_back_racer_gap;    // and this far behind the racer ahead
 extern s32 s_obstacle_count;
 extern s32 s_obstacles_wanted;
-extern s32 g_pickup_max;      // most pickups on the road at once (g_pickup_count)
-extern f32 s_way_angle[];    // per view: which way the course goes from the rider's heading
+extern f32 s_way_angle[];           // per view: which way the course goes from the rider's heading
+extern s32 s_route_count;
 
-f32 RR_bezier2LengthRough(Vec2f *a, Vec2f *b, Vec2f *c);
-s32 RR_roadOfNode(s32 node);
-s32 RR_junctionNext(Route *r, s32 n, Junction *j);
-s32 RR_junctionNextReverse(Route *r, s32 end, Junction *j);
-s32 RR_roadNodeNearest(Vec3f *p, s32 *dir);
-f32 RR_roadNodeT(Vec3f *p, s32 node, s32 dir);
-f32 RR_pathNodeT(Vec3f *p, s32 node);
-void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-void RR_bezier2Tangent(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-f32 RR_angleWrap(f32 a);
-f32 RR_angleDiff(f32 a, f32 b);
-f32 RR_atan2Fast(f32 y, f32 x);
-void RR_swapF(f32 *a, f32 *b);
-f32 RR_maxF(f32 a, f32 b);
-void RR_vec2Copy(Vec2f *src, Vec2f *dst);
-void RR_vec3SetXy(Vec2f *src, Vec2f *dst);
-void RR_vec2Add(Vec2f *a, Vec2f *b, Vec2f *out);
-void RR_vec2Sub(Vec2f *a, Vec2f *b, Vec2f *out);
-void RR_eulerToQuat(Vec3f *e, Vec4f *q);
-void RR_objInit(Obj *o);
-Link *RR_linkAlloc(void);
-void RR_instAddSign(Link *o, s32 arg1);
-void *RR_heapAlloc(s32 heap, u32 size);
-void RR_heapFree(s32 heap, void *p);
-f32 RR_racerPutBackDist(Racer *p);
-f32 RR_racerPutBackSpeed(Racer *p);
 s32 RR_roadNodeNext(s32 road, s32 node, s32 dir, s32 *step, s32 *road_out, s32 *dir_out);
-s32 RR_pathNodeNext(s32 node);
-s32 RR_pathNodePrev(s32 node);
-f32 RR_racerInfoMove(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
-f32 RR_racerInfoAdvance(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
 f32 RR_pathDistance(PathNode *nodes, s32 node, f32 t);
-void RR_sideRoadMarkersAdd(s32 node, s32 dir, f32 heading);
-void RR_finishMarkersAdd(s32 node, s32 dir, f32 t);
-void RR_startMarkersAdd(s32 node, s32 dir, f32 t);
-s32 RR_turnKind(f32 a);
-void RR_turnAdd(f32 dist, f32 from, f32 to, s32 n, f32 *side);
-void RR_routeFindTurns(Route *r, RoadPos *p, s32 to_road, s32 to_node, f32 t);
-s32 RR_randI(s32 n);
-s32 RR_pathNodesCrossFar(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-void RR_obstaclePoolInit(void);
-Obstacle *RR_obstacleAlloc(void);
-void RR_obstacleFree(Obstacle *p);
-void RR_instAddPickup(Link *o, SpawnPoint *p);
-void RR_trackRoadsLoad(void);
-void RR_trackRoadsFree(void);
-f32 RR_minF(f32 a, f32 b);
-f32 RR_bezier2ExtremeT(Vec2f *a, Vec2f *b, Vec2f *c);
-f32 RR_bezier2Radius(Vec2f *a, Vec2f *b, Vec2f *c, f32 t);
-void RR_riderReset(Rider *r);
-void RR_bikeRiderGetOn(Bike *k, Rider *r);
-void RR_bikeReset(Bike *k);
-void RR_bikePlace(Bike *k, Vec2f *pos, f32 yaw, f32 speed);
-s32 RR_pathSegOfNode(Racer *r, s32 seg);
-s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-void RR_racerPathReset(Racer *r);
-void RR_cpuReset(Racer *r);
-f32 RR_clampF(f32 x, f32 min, f32 max);
-f32 RR_roadPosMove(Route *r, RoadPos *p, s32 to_road, s32 to_node, f32 t);
-void RR_racerInfoPlaceAt(f32 dist, PathNode *nodes, RacerInfo *info, s32 *node, f32 *t);
-void RR_racerInfoReset(RacerInfo *info);
-f32 RR_racerInfoDist(RacerInfo *info);
-s32 RR_racerPutBack(Racer *p, f32 dist, f32 range, u16 keep);
 
 // Builds the path of the race from its route: counts the nodes, copies them in riding order
 // and measures the race (one way, or a circuit with laps).

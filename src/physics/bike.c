@@ -3,84 +3,38 @@
 // pitch/lean, the wheels' grip states, rigid-body helpers, the bike's setup, gear
 // changes and the racers' control handlers.
 #include "common.h"
-#include "bike.h"
-#include "pad.h"
-#include "particle.h"
-#include "race.h"
-#include "road.h"
-#include "sfx.h"
-#include "state.h"
+#include "ultra.h"
+#include "ai/route.h"
+#include "audio/sfx.h"
+#include "core/atan.h"
+#include "core/game_thread.h"
+#include "core/pad.h"
+#include "core/quat.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/camera.h"
+#include "gfx/video.h"
+#include "physics/attack.h"
+#include "physics/bike.h"
+#include "physics/body.h"
+#include "physics/collide.h"
+#include "race/race_event.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
+#include "world/obj.h"
+#include "world/particle.h"
 
-f32 RR_angleWrap(f32 a);
-f32 RR_angleDiff(f32 a, f32 b);
-f32 RR_atan2Fast(f32 y, f32 x);
-f32 RR_minF(f32 a, f32 b);
-f32 RR_clampF(f32 x, f32 min, f32 max);
-s32 RR_randI(s32 n);
-void RR_eulerToQuat(Vec3f *e, Vec4f *q);
-void RR_vec4Copy(Vec4f *src, Vec4f *dst);
-f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind);
-f32 RR_bikeEngineTorque(Bike *k);
-void RR_bikeWheelUpdateSideAxis(Bike *k, BikeWheel *p);
-void RR_moveIntoRange(f32 *p, f32 lo, f32 lo_step, f32 hi, f32 hi_step);
-void RR_bikeWheelUpdateState(Bike *k, BikeWheel *p);
-void RR_bikeWheelieAlign(Bike *k);
-void RR_bikeYawToVelocity(Bike *bk, f32 k);
-void RR_bodyClearForces(Body *b);
-void RR_bodyClearImpulses(Body *b);
-void RR_bikeUpdateState(Bike *k);
-f32 RR_bodyContactImpulse(Body *b, Vec3f *r, Vec3f *n, f32 k, u16 kind);
-void RR_bodyLoadParams(Body *b, s32 kind);
-
-extern s32 g_buttons_next_weapon;
-extern s32 g_buttons_brake;
 extern f32 s_lean_spring_scale[];
 extern f32 s_lean_spring_air[];
-void RR_riderAttackControls(Racer *p, u16 held, u16 pressed, f32 x);
-void RR_sfxWeaponSelect(s32 weapon);
-void RR_bikeWheelRollForces(Bike *k, BikeWheel *p);
-void RR_bikeWheelSlideEnd(Bike *k, BikeWheel *p);
 
-s32 RR_racerPutBack(Racer *p, f32 dist, f32 range, u16 keep);
-void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
 extern f32 s_shift_rpm_kick;
-extern Racer g_racers[];
-extern s32 g_speed_class;
 extern f32 s_bike_max_health[];
 extern f32 s_slide_time_scale[];
-void RR_bikeReset(Bike *k);
 extern f32 s_extra_slip_angle[];
 extern s32 s_tire_kind[];
-f32 __sinf(f32 x);
-f32 tanf(f32 x);
-s32 RR_signI(f32 x);
-void RR_swapF(f32 *a, f32 *b);
-f32 RR_maxF(f32 a, f32 b);
-f32 atanf(f32 x);
-void RR_bikeWheelStartSlide(BikeWheel *p);
-void RR_objInit(Obj *o);
-void RR_hitInfoClear(HitInfo *p);
-s32 RR_bodyIntegrateLinear(Body *b);
-s32 RR_bodyPredictLinear(Body *b);
-void RR_bodyPredictAngular(Body *b);
-void RR_bodyStepDelta(Body *b);
-void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out);
-extern s32 g_split_screen;          // view layout (0: one view, 1: two, 2: four)
-f32 RR_rand01(void);
-void RR_objReset(Obj *o);
-void RR_objCopy(Obj *src, Obj *dst);
-void RR_bikeCrash(Bike *k);
-void RR_sfxWheelsLand(Bike *k, f32 hit);
-void RR_sfxBikeHitGround(Bike *k, f32 hit);
-void RR_bikeGroundContacts(Bike *k);
-void RR_bikeFindGround(Bike *k);
-void RR_racerEventAdd(RacerEvents *e, s32 event, char *name, s32 kind);
-void RR_racerCrashCount(Racer *r);
-f32 RR_racerPutBackDist(Racer *p);
-void RR_stateRequest(s32 state);
-extern s32 g_camera_mode[];
 extern u16 s_no_air_reset;
-extern Vec3f s_vec3_up;         // straight up
+extern Vec3f s_vec3_up;     // straight up
 
 f32 RR_bikeBrakeTorque(Bike *k) {
     f32 ret = 0.0f;
@@ -830,9 +784,10 @@ void RR_bikeWheelStartSlide(BikeWheel *p) {
 }
 
 // Engine speed, the stall/restart timer, the drive state from the two wheels.
-extern f32 g_state_time;
 extern f32 s_rpm_smoothing;
 extern f32 s_rpm_max_step;
+extern BikeParams *s_bike_params;   // s_bike_param_table
+extern BodyParams *s_body_params;   // by kind
 
 void RR_bikeUpdateState(Bike *k) {
     Body *b = &k->body;

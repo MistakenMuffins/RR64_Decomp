@@ -2,25 +2,18 @@
 // entry to the next), an alloc (pop the head) and a free (push back). Four are heap-allocated
 // by RR_poolsAlloc with sizes from link.c's RR_memLayoutInit, three are static arrays.
 #include "common.h"
-#include "bike.h"
-#include "road.h"
-#include "particle.h"
-
-extern void *RR_heapAlloc(s32 heap, u32 size);
-extern void _bzero(void *dst, s32 n);
-
-extern u32 g_prop_pool_size;          // Prop count
-extern u32 g_bike_pool_size;          // Bike and Rider count
-extern u32 g_traffic_pool_size;          // Traffic count
+#include "ultra.h"
+#include "core/heap.h"
+#include "menu/menu.h"
+#include "world/link.h"
+#include "world/pool.h"
 
 extern Bike *s_bike_pool;
 extern Rider *s_rider_pool;
 extern Prop *s_prop_pool;
 extern Traffic *s_traffic_pool;
-extern Bike *g_bikes;
-extern Rider *g_riders;
 
-extern Bike *s_bike_free;       // the free lists
+extern Bike *s_bike_free;   // the free lists
 extern Rider *s_rider_free;
 extern Prop *s_prop_free;
 extern Traffic *s_traffic_free;
@@ -28,13 +21,12 @@ extern Obstacle *s_obstacle_free;
 extern Emitter *s_emitter_free;
 extern Particle *s_particle_free;
 
-extern s32 s_bike_used;          // entries in use
+extern s32 s_bike_used;     // entries in use
 extern s32 s_rider_used;
 extern s32 s_prop_used;
 extern s32 s_traffic_used;
 extern s32 s_obstacle_used;
 extern s32 s_emitter_used;
-extern s32 g_particle_used;
 
 extern Obstacle s_obstacle_pool[192];
 extern Emitter s_emitter_pool[10];

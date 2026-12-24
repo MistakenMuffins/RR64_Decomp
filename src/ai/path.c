@@ -2,38 +2,22 @@
 // (0x50 bytes each, g_path_segs) are built from the track nodes (g_path_nodes) by RR_pathBuild;
 // the rest find where a line from a point crosses the path, and nudge the control points.
 #include "common.h"
-#include "bike.h"
-#include "race.h"
-#include "path.h"
-#include "world.h"
+#include "ultra.h"
+#include "ai/path.h"
+#include "ai/route.h"
+#include "core/atan.h"
+#include "core/bezier2.h"
+#include "core/heap.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "world/obj.h"
+#include "world/world.h"
 
-extern s32 s_path_start_seg;      // start segment
-extern f32 s_path_join_t;      // t where the joins start
-extern f32 s_path_bend_radius;      // a wider bend counts as straight
-extern f32 s_path_nudge_max;      // how far to move the control points
+extern s32 s_path_start_seg;    // start segment
+extern f32 s_path_join_t;       // t where the joins start
+extern f32 s_path_bend_radius;  // a wider bend counts as straight
+extern f32 s_path_nudge_max;    // how far to move the control points
 
-void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-f32 RR_bezier2ExtremeT(Vec2f *a, Vec2f *b, Vec2f *c);
-f32 RR_bezier2Radius(Vec2f *a, Vec2f *b, Vec2f *c, f32 t);
-void RR_bezier2Tangent(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-s32 RR_bezier2CrossLineOnCurve(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *dist);
-f32 RR_clampF(f32 x, f32 min, f32 max);
-f32 RR_approxHypot(f32 x, f32 y);
-void RR_vec2Copy(Vec2f *src, Vec2f *dst);
-void RR_vec2Add(Vec2f *a, Vec2f *b, Vec2f *out);
-void RR_vec2Sub(Vec2f *a, Vec2f *b, Vec2f *out);
-f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
-f32 RR_vec2Normalize(Vec2f *v);
-f32 RR_sqrtfSafe(f32 x);
-void RR_objInit(Obj *o);
-void osSyncPrintf(const char *fmt, ...);
-void RR_heapFree(s32 heap, void *p);
-void *RR_heapAlloc(s32 heap, u32 size);
-s32 RR_pathNodeNext(s32 node);
-s32 RR_pathNodePrev(s32 node);
-void RR_pathCutCorners(void);
-void RR_pathSmoothJoins(s32 pass);
 f32 RR_vec2SegmentNearest(Vec2f *a, Vec2f *b, Vec2f *p, Vec2f *out, f32 *side);
 
 s32 RR_pathSegOfNode(Racer *r, s32 node) {

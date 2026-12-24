@@ -1,24 +1,17 @@
 // Instance pool: 0x148-byte entries on a free list, linked lists of them and LOD selection
 // (0x8001B600 - 0x8001BCF0).
 #include "common.h"
-#include "model.h"
+#include "core/heap.h"
+#include "core/vec.h"
+#include "gfx/inst.h"
+#include "gfx/node.h"
+#include "gfx/view.h"
+#include "world/link.h"
 
 extern Inst *s_inst_pool;
-extern u32 g_inst_pool_size;
 extern Inst *s_inst_free;
 extern s32 s_inst_used;
 extern Vec4f s_lod_offsets;
-extern s32 g_view_camera;
-extern s32 g_view_layout;
-extern s32 g_view_cols[3];
-extern s32 g_view_rows[3];
-
-void *RR_heapAlloc(s32 heap, u32 size);
-void RR_heapFree(s32 heap, void *ptr);
-void RR_nodeRemoveList(Node *n);
-void RR_vec4Zero(Vec4f *q);
-void RR_vec4Copy(Vec4f *src, Vec4f *dst);
-void RR_vec4Add(Vec4f *a, Vec4f *b, Vec4f *out);
 
 // Clears the pool and chains every entry onto the free list.
 

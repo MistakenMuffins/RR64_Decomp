@@ -1,64 +1,33 @@
 // After a race (0x800727A0 - 0x80073928): wrecked, busted, not qualified and qualified, with the
 // prize money, and the hooks of a few other states around it.
 #include "common.h"
-#include "bike.h"
-#include "race.h"
-#include "sfx.h"
-#include "state.h"
-#include "pad.h"
-#include "event.h"
-#include "text.h"
-#include "view.h"
+#include "ultra.h"
+#include "ai/route.h"
+#include "audio/sfx.h"
+#include "audio/sound.h"
+#include "core/game.h"
+#include "core/pad.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "gfx/camera.h"
+#include "gfx/video.h"
+#include "menu/menu.h"
+#include "menu/player.h"
+#include "menu/text.h"
+#include "race/event.h"
+#include "race/race_end.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
+#include "race/race_setup.h"
 
-extern Racer g_racers[];
-extern s32 g_name_index;          // letter being entered
-extern u8 s_name_letter;           // first letter offered; never read
-extern s32 g_repair_costs[];
-extern s32 g_busted_fines[];        // fine per level
-extern s32 g_cop_picture;          // COP_PICTURE_; NONE: pick one
-extern f32 s_end_line_time;          // time between two lines of the screen
-extern s32 g_race_index;          // race, index in the level's list
-extern s32 g_race_shown;
-extern s32 s_prize_money;          // prize money of the last race
+extern u8 s_name_letter;            // first letter offered; never read
+extern f32 s_end_line_time;         // time between two lines of the screen
+extern s32 s_prize_money;           // prize money of the last race
 extern s32 s_consolation_prize;
 extern char *s_consolation_prizes[];
-extern u8 g_menu_text_color[4];
-extern u8 g_money_color[4];
-extern u8 g_highlight_color[4];
-extern f32 g_panel_color[4];
-extern s32 g_career_race_counts[];        // per level
-extern s32 g_level_weapon[][2];
-extern s32 g_menu_cursor;
-extern s32 s_game_over_sounded;          // the sound has been started
-extern s32 g_screen_width;
-extern s32 g_screen_height;
-extern s32 g_controller_mask;
-extern s32 g_pickup_max;          // most pickups on the road at once
-extern f32 g_opponent_skill;
-extern f32 s_opponent_skill_min;          // the least and the most it can be
+extern s32 s_game_over_sounded;     // the sound has been started
+extern f32 s_opponent_skill_min;    // the least and the most it can be
 extern f32 s_opponent_skill_max;
-extern u32 g_cop_count;
-extern s32 g_speed_class;
-
-s32 RR_soundStopEffects(s32 speed);
-void RR_sfxRaceWon(void);
-void RR_sfxRaceQualified(void);
-void RR_sfxRaceLost(void);
-void RR_sfxGameOver(void);
-void RR_musicFadeOut(void);
-void RR_musicFadeIn(void);
-void RR_levelUnlock(s32 id, u16 below);  // sets unlock flag id (g_levels_unlocked); below: and all under it
-void RR_statsSoloDraw(f32 *x, f32 *y, s32 *line);  // draw the results, line by line
-void RR_statsAwardsDraw(f32 *x, f32 *y, s32 *line);
-void RR_textQueueReset(void);
-void RR_buttonHintsDraw(char *a, char *b, char *c);
-void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
-void RR_stateRequest(s32 state);
-void RR_stateAdvance(void);
-f32 RR_clampF(f32 x, f32 min, f32 max);
-s32 RR_randI(s32 n);
-s32 RR_strCopy(char *dst, char *src);
-s32 sprintf(char *buf, const char *fmt, ...);
 
 // The bonus for what the racer did to the others.
 s16 RR_combatBonus(Racer *r) {

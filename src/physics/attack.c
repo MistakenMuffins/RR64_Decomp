@@ -1,35 +1,23 @@
 // Attacks: the move a rider makes, the weapon's own body for its collisions, and what a blow does.
 // (0x80064470 - 0x80066038)
 #include "common.h"
-#include "body.h"
-#include "bike.h"
-#include "obj.h"
-#include "particle.h"
-#include "race.h"
-#include "racer.h"
-#include "state.h"
+#include "ai/fight.h"
+#include "audio/sfx.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/video.h"
+#include "physics/attack.h"
+#include "physics/bike.h"
+#include "physics/body.h"
+#include "race/race.h"
+#include "race/race_frame.h"
+#include "world/particle.h"
 
-extern u16 g_damage_x2_all;
-extern u16 g_damage_x4_all;
-extern s32 g_buttons_next_weapon;              // buttons that pick the next weapon
-extern s32 g_buttons_special;              // buttons held together for a special move
-extern s16 s_weapon_model_numbers[15];          // the weapon's model, by weapon (-1: none)
-extern f32 s_weapon_push[15];          // by weapon
-extern f32 s_weapon_damage[15];          // damage, by weapon
+extern s16 s_weapon_model_numbers[15];  // the weapon's model, by weapon (-1: none)
+extern f32 s_weapon_push[15];           // by weapon
+extern f32 s_weapon_damage[15];         // damage, by weapon
 
-f32 RR_clampF(f32 x, f32 min, f32 max);
-f32 RR_randF(f32 max);
-void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
-void RR_vec3Lerp(Vec3f *a, Vec3f *b, Vec3f *out, f32 t);
-void RR_vec3Transform(Vec3f *v, Vec3f *a, Vec3f *b, Vec3f *c, Vec3f *out);
-void RR_vec3RotateZ(Vec3f *v, Vec3f *out, f32 angle);
-void RR_vec3RotateAxis(Vec3f *v, Vec3f *out, Vec3f *axis, f32 angle);
-void RR_bodyStepDelta(Body *b);
-void RR_grudgeAttack(Racer *a, Racer *b);
-void RR_sfxWeaponSelect(s32 weapon);
-void RR_sfxPlayerCopShout(Rider *r);
-void RR_sfxAttackSwing(Rider *r);
-void RR_effectHide(Emitter *p);
 void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move);
 
 // How hard the current move hits.

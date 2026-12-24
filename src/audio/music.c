@@ -1,19 +1,22 @@
 // The music player (0x80058A70 - 0x80059010): plays the songs in a shuffled order, one after the
 // other, and moves the volume towards the level the current game state wants.
 #include "common.h"
-#include "sound.h"
-#include "state.h"
-
-s32 RR_randI(s32 n);
+#include "libmus.h"
+#include "audio/sound.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "gfx/video.h"
 
 extern StateVolume s_music_state_levels[];
-extern s32 g_music_volume_menu;      // option "Elsewhere", 0 - 10: MUSIC_LEVEL_MENU and _INTRO
-extern s32 g_music_volume_race;      // option "In Game", 0 - 10: MUSIC_LEVEL_RACE
+
 // What the target volume was last worked out for.
 extern s32 s_music_last_state;      // g_state
-extern s32 s_music_last_in_game;      // g_music_volume_race
-extern s32 s_music_last_elsewhere;      // g_music_volume_menu
+extern s32 s_music_last_in_game;    // g_music_volume_race
+extern s32 s_music_last_elsewhere;  // g_music_volume_menu
 extern s32 s_music_last_muted;      // Music.muted
+extern Music *s_music_ptr;
+
+void RR_musicSetTarget(Music *m);
 
 void RR_musicInit(Music *m, Song *song) {
     s32 n;

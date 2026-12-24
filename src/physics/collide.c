@@ -2,9 +2,15 @@
 // bodies' collision spheres (up to 4 per body, local offsets and radii in
 // Body.spheres), against track triangles and against points, plus the impulse responses.
 #include "common.h"
-#include "bike.h"
-#include "particle.h"
-#include "road.h"
+#include "ultra.h"
+#include "core/bezier2.h"
+#include "core/vec.h"
+#include "physics/bike.h"
+#include "physics/body.h"
+#include "physics/collide.h"
+#include "physics/rider.h"
+#include "race/race_event.h"
+#include "world/particle.h"
 
 static inline f32 *bodyRadii(Body *c) {
     return c->params.spheres.r;
@@ -22,24 +28,7 @@ extern f32 s_hop_vehicle_reach;
 extern f32 s_hop_vehicle_max_height;
 extern f32 s_hop_max_facing;
 
-f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind);
-void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out);
-void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
-f32 RR_vec3DistanceSq(Vec3f *a, Vec3f *b);
-void RR_vec3Lerp(Vec3f *a, Vec3f *b, Vec3f *out, f32 t);
 void RR_bodySpheresUpdate(Body *c);
-f32 RR_bodyPairImpulse(Body *a, Body *b, struct Hit *h);
-void RR_vec3ToVec2(Vec3f *src, Vec2f *dst);
-f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
-f32 RR_vec2Length(Vec2f *v);
-s32 RR_riderEvent(Rider *r, s32 event);
-void RR_racerEventAdd(RacerEvents *e, s32 event, char *name, s32 kind);
-
-f32 RR_circlePointSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, f32 rc);
-f32 RR_vec3SegmentDistance(Vec3f *a, Vec3f *b, Vec3f *p);
-f32 RR_circleSweepTime(Vec2f *a, Vec2f *b, f32 ra, Vec2f *c, Vec2f *d, f32 rc);
-s32 RR_solveQuadratic(f32 a, f32 b, f32 c, f32 *r1, f32 *r2);
-void RR_vec3Transform(Vec3f *v, Vec3f *a, Vec3f *b, Vec3f *c, Vec3f *out);
 
 void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out) {
     Vec3f t;

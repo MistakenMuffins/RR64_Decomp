@@ -1,15 +1,13 @@
 // Decals (0x80079950 - 0x80079D08): their pool and the list of those shown (decal.h).
 #include "common.h"
-#include "decal.h"
+#include "core/heap.h"
+#include "gfx/node.h"
+#include "world/decal.h"
+#include "world/link.h"
 
-extern u32 g_decal_pool_size;          // how many there are
-extern Decal *s_decal_pool;       // all of them
-extern s32 s_decal_used;          // in use
+extern Decal *s_decal_pool;     // all of them
+extern s32 s_decal_used;        // in use
 extern Decal *s_decal_free;
-
-void *RR_heapAlloc(s32 heap, u32 size);
-void RR_heapFree(s32 heap, void *ptr);
-void RR_nodeRemoveList(Node *n);
 
 void RR_decalPoolInit(void) {
     s16 i;

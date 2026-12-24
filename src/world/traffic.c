@@ -1,48 +1,24 @@
 // Things on the road that move by themselves (0x80074400 - 0x80077778, one original file): props
 // that stand, walk and get knocked over, and the vehicles.
 #include "common.h"
-#include "road.h"
-#include "race.h"
-#include "path.h"
-#include "sfx.h"
+#include "ultra.h"
+#include "ai/path.h"
+#include "ai/route.h"
+#include "audio/sfx.h"
+#include "core/atan.h"
+#include "core/bezier2.h"
+#include "core/quat.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/video.h"
+#include "physics/bike.h"
+#include "physics/body.h"
+#include "physics/contact.h"
+#include "world/obj.h"
+#include "world/road.h"
 
-extern f32 s_walk_speeds[];        // walking speed, by Prop.walk_kind
-extern f32 s_walk_anim_speeds[];        // animation speed, by Prop.walk_kind
-extern f32 g_class_top_speed[];
-extern s32 g_speed_class;
-
-f32 RR_maxF(f32 a, f32 b);
-f32 RR_minF(f32 a, f32 b);
-f32 RR_clampF(f32 x, f32 lo, f32 hi);
-f32 RR_randF(f32 max);
-s32 RR_randI(s32 n);
-f32 RR_atan2Fast(f32 y, f32 x);
-f32 RR_angleWrap(f32 a);
-void RR_vec2Copy(Vec2f *src, Vec2f *dst);
-void RR_vec4Copy(Vec4f *src, Vec4f *dst);
-void RR_vec3ToVec2(Vec3f *src, Vec2f *dst);
-void RR_vec3SetXy(Vec2f *src, Vec2f *dst);
-void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
-void RR_eulerToQuat(Vec3f *e, Vec4f *q);
-void RR_quatSlerp(f32 t, Vec4f *a, Vec4f *b, Vec4f *out);
-void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-void RR_bezier2Tangent(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-void RR_objInit(Obj *o);
-f32 RR_groundSpringForce(f32 x, Vec3f *v, f32 mass);
-f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind);
-s32 RR_bodyIntegrateLinear(Body *b);
-void RR_bodyIntegrateAngular(Body *b);
-s32 RR_bodyPredictLinear(Body *b);
-void RR_bodyPredictAngular(Body *b);
-void RR_bodyStepDelta(Body *b);
-void RR_bodyClearForces(Body *b);
-void RR_bodyClearImpulses(Body *b);
-s32 RR_pathNodesCrossAhead(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-s32 RR_pathNodesCrossBothWays(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-void RR_racerInfoPlaceAt(f32 dist, PathNode *nodes, RacerInfo *info, s32 *node, f32 *t);
-f32 RR_racerInfoMove(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
-void RR_racerInfoReset(RacerInfo *info);
+extern f32 s_walk_speeds[];         // walking speed, by Prop.walk_kind
+extern f32 s_walk_anim_speeds[];    // animation speed, by Prop.walk_kind
 
 void RR_propContactForces(Prop *p) {
     Body *b = &p->body;

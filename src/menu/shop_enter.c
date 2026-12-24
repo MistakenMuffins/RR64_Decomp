@@ -1,18 +1,13 @@
 // Going into the bike shop (0x80073930 - 0x80073A6C): GAME_STATE_GANG_SHOP and
 // GAME_STATE_BIKE_SHOP.
 #include "common.h"
-#include "race.h"
-#include "event.h"
-#include "state.h"
-
-extern s32 g_shop_cursor;          // bike shown, index in the level's list
-extern BikeForSale *g_shop_bikes[];   // the bikes for sale, per level
-extern u16 g_skin_picked[4];       // the skin was picked by hand
-extern s32 g_racer_skins[];
-extern u32 g_picked_skins[];        // skin per player
-extern s32 g_picked_bikes[];
-extern s32 g_racer_bikes[];
-
+#include "menu/menu.h"
+#include "menu/player.h"
+#include "menu/shop_enter.h"
+#include "physics/bike.h"
+#include "physics/rider.h"
+#include "race/race_end.h"
+#include "race/race_frame.h"
 
 void RR_gangShopPost(void) {
 }

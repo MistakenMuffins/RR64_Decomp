@@ -1,8 +1,9 @@
 // Table-based atan2, integer power and a guarded sqrtf (0x8001B280 - 0x8001B5F8).
 #include "common.h"
+#include "ultra.h"
+#include "core/atan.h"
 
 extern f32 atan_table[0x401];   // atan(i / 1024), i = 0..1024
-f32 atanf(f32);          // atan (calls atan2f(x, 1.0f))
 
 f64 RR_powInt(f64 x, s32 n) {
     f64 r = 1.0;

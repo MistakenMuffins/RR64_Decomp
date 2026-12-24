@@ -2,13 +2,16 @@
 // aren't played at all. The ones for later wait in g_sound_events, sorted by time; RR_gameFrame
 // runs the due ones through RR_soundEventsUpdate.
 #include "common.h"
-#include "sound.h"
-#include "state.h"
-
-s32 RR_soundStopEffects(s32 speed);
+#include "libmus.h"
+#include "audio/sfx.h"
+#include "audio/sound.h"
+#include "core/state.h"
 
 extern SoundEvent s_sound_event_pool[5];
 extern SoundEvent *s_sound_event_free;
+
+SoundEvent *RR_soundEventAlloc(void);
+SoundEvent *RR_soundEventInsert(SoundEvent *e, SoundEvent *list);
 
 s32 RR_soundPlay(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority) {
     if (18.0f < vol) {

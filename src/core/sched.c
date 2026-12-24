@@ -2,25 +2,13 @@
 // that wakes clients each vblank, an audio thread that yields the running gfx task, and a
 // gfx thread that runs gfx tasks, swaps the framebuffer and waits for the next retrace.
 #include "common.h"
-#include "pad.h"
-#include "sched.h"
-#include "video.h"
-
-void osSetEventMesg(s32 event, OSMesgQueue *mq, OSMesg msg);
-void osCreateViManager(s32 pri);
-void osViBlack(s32 active);
-void osViSetEvent(OSMesgQueue *mq, OSMesg msg, s32 retraceCount);
-void osViSwapBuffer(void *fb);
-void osCreateThread(OSThread *t, s32 id, void (*entry)(void *), void *arg, void *sp, s32 pri);
-void osStartThread(OSThread *t);
-void osSpTaskLoad(OSTask *task);
-void osSpTaskStartGo(OSTask *task);
-void osSpTaskYield(void);
-s32 osSpTaskYielded(OSTask *task);
-void RR_musicStop(void);
+#include "ultra.h"
+#include "audio/sound.h"
+#include "core/pad.h"
+#include "core/sched.h"
+#include "gfx/video.h"
 
 extern s32 s_retrace_count;
-extern s32 g_screen_mode;
 
 void RR_schedRetraceThread(void *arg);
 void RR_schedAudioThread(void *arg);

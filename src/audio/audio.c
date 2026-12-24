@@ -4,28 +4,24 @@
 // RR_audioRunTask) let the music library run its audio tasks
 // through our scheduler (g_sched).
 #include "common.h"
-#include "sched.h"
 #include "libmus.h"
-
-void osInvalDCache(void *p, s32 n);
-s32 osPiStartDma(OSIoMesg *io, s32 pri, s32 dir, u32 rom, void *ram, u32 size, OSMesgQueue *mq);
-void *RR_heapAlloc(s32 flags, u32 size);
-void RR_schedAddClient(Sched *sc, SchedClient *c, OSMesgQueue *mq);
-OSMesgQueue *RR_schedGetAudioQ(Sched *sc);
+#include "ultra.h"
+#include "audio/audio.h"
+#include "core/game_thread.h"
+#include "core/heap.h"
+#include "core/sched.h"
+#include "gfx/video.h"
 
 void RR_romDma(u32 rom, u8 *ram, s32 size);
 
-extern Sched g_sched;
-extern OSMesgQueue g_pi_dma_queue;  // PI DMA done
-extern u16 g_low_memory;
-extern MusSched s_audio_sched_hooks;     // scheduler hooks
-extern s32 s_audio_heap_used;          // what MusInitialize returned
-extern u8 *s_audio_heap;          // music heap
+extern MusSched s_audio_sched_hooks;    // scheduler hooks
+extern s32 s_audio_heap_used;           // what MusInitialize returned
+extern u8 *s_audio_heap;                // music heap
 extern s32 s_audio_heap_size;
 
 extern SchedClient s_audio_sched_client;
-extern OSMesgQueue s_audio_retrace_queue;  // retrace messages
-extern OSMesgQueue s_audio_done_queue;  // audio task done
+extern OSMesgQueue s_audio_retrace_queue;   // retrace messages
+extern OSMesgQueue s_audio_done_queue;      // audio task done
 extern OSMesg s_audio_retrace_msgs[];
 extern OSMesg s_audio_done_msgs[];
 
@@ -45,7 +41,7 @@ extern u8 s_sample_bank[];
 // code needs (it loads both addresses again instead of reusing one).
 extern u8 s_sample_bank_rom[];
 extern u8 s_sample_bank_rom_end[];
-extern u8 s_wave_bank_rom[];     // wave bank
+extern u8 s_wave_bank_rom[];    // wave bank
 extern u8 s_fx_bank_rom[];
 extern u8 s_fx_bank_rom_end[];
 extern u8 s_song1_rom[];

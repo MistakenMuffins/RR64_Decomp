@@ -1,7 +1,12 @@
 // Split-screen views and their cameras (0x80015C10 - 0x80017050).
 #include "common.h"
-#include "gfx.h"
-#include "view.h"
+#include "ultra.h"
+#include "core/game_thread.h"
+#include "core/quat.h"
+#include "core/state.h"
+#include "core/vec.h"
+#include "gfx/video.h"
+#include "gfx/view.h"
 
 typedef struct ViewCamera {
     Vec3f eye;
@@ -9,58 +14,26 @@ typedef struct ViewCamera {
     Vec3f up;
 } ViewCamera; // 0x24
 
-void RR_vec3Copy(Vec3f *src, Vec3f *dst);
-void RR_vec3Scale(Vec3f *v, Vec3f *out, f32 s);
-void RR_vec3Negate(Vec3f *v, Vec3f *out);
-void RR_vec3Add(Vec3f *a, Vec3f *b, Vec3f *out);
-void RR_vec3Zero(Vec3f *v);
-f32 RR_vec3Length(Vec3f *v);
-void RR_viewBasisSet(Vec3f *v, s32 i, f32 s);
-void RR_viewSelect(s32 i, s32 border, u16 clear);
-void RR_viewBuildMatrices(void);
-
-extern s32 g_view_layout;    // SPLIT_SCREEN_...; two views are two rows
-extern s32 g_view_current;
-extern s32 g_view_count;
-extern s32 g_view_cols[3]; // columns per layout
-extern s32 g_view_rows[3]; // rows per layout
 extern u16 s_view_dirty;    // set to force a re-layout
 extern s32 s_view_width;
 extern s32 s_view_height;
-extern f32 s_view_scale_x;     // x scale of the current view
+extern f32 s_view_scale_x;  // x scale of the current view
 extern f32 s_view_scale_y;
-extern s32 s_view_x;     // x offset
-extern s32 s_view_y;     // y offset
-extern s32 g_screen_width;
-extern s32 g_screen_height;
-extern f32 g_view_far_scales[];   // far-distance multipliers
+extern s32 s_view_x;        // x offset
+extern s32 s_view_y;        // y offset
 extern f32 s_view_near;
 extern f32 s_view_far;
 extern f32 s_view_aspect;
 extern ViewCamera s_view_cameras[];
 
-extern s32 g_gfx_buffer;
-extern s32 g_view_mtx_buffer;      // frame buffer the view matrices were built for
-extern s32 g_view_basis_loaded;      // basis whose matrices are loaded
 extern f32 s_persp_norm_scale;
-extern u16 g_persp_norms[][3][2];     // perspective normalisation: view, basis, buffer
-extern u32 g_mtx_count;      // matrices used this frame
-extern u32 s_mtx_count_max;      // most matrices used in any frame
+extern u32 s_mtx_count_max;     // most matrices used in any frame
 
-void _bcopy(void *src, void *dst, s32 size);
-void guMtxF2L(f32 mf[4][4], Mtx *m);
-void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 m[4][4]);
-
-extern u32 g_frame_count;
 extern f32 s_view_fov_scales[];
 extern u16 s_in_look_at;
 extern u16 s_in_perspective;
-extern s32 s_view_right;      // right edge of the current view
+extern s32 s_view_right;    // right edge of the current view
 extern s32 s_view_bottom;
-extern void *g_z_buffer;
-extern void *g_frame_buffers[2];
-void guPerspective(Mtx *m, u16 *norm, f32 fov, f32 aspect, f32 near, f32 far, f32 scale);
-void guLookAt(Mtx *m, f32, f32, f32, f32, f32, f32, f32, f32, f32);
 
 void RR_viewSetLayout(s32 layout) {
     s32 w;

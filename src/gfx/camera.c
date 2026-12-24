@@ -1,104 +1,46 @@
 // The race cameras, one per view, and the instances placed relative to them (0x8005C010 - 0x8005F414).
 #include "common.h"
-#include "bike.h"
-#include "pad.h"
-#include "race.h"
-#include "road.h"
-#include "link.h"
-#include "model.h"
-#include "sprite.h"
-#include "state.h"
-#include "view.h"
-#include "world.h"
-
-f32 RR_vec3LengthSq(Vec3f *v);
-void RR_vec3RotateAxis(Vec3f *v, Vec3f *out, Vec3f *axis, f32 angle);
-void RR_vec4Copy(Vec4f *src, Vec4f *dst);
-void RR_quatRotate(Vec4f *q, Vec3f *v, Vec3f *out);
-void RR_quatSlerp(f32 t, Vec4f *a, Vec4f *b, Vec4f *out);
-void RR_quatFromAxisAngle(Vec3f *axis, f32 angle, Vec4f *q);
-void RR_quatFromDir2(f32 x, f32 y, Vec4f *q);
-void RR_eulerToQuat(Vec3f *e, Vec4f *q);
-f32 RR_angleWrap(f32 a);
-f32 RR_atan2Fast(f32 y, f32 x);
-f32 RR_clampF(f32 x, f32 lo, f32 hi);
-f32 RR_maxF(f32 a, f32 b);
-void RR_objInit(Obj *o);
-void RR_instUpdateLod(Inst *p);
-void RR_viewUseCamera(s32 i);
-void RR_viewSetFov(f32 fov);
-void RR_viewSetNear(f32 near);
-void RR_viewSetFar(f32 far);
-void RR_viewSetAspect(f32 aspect);
-void RR_viewCameraSet(Vec3f *eye, Vec3f *at, Vec3f *up, s32 i);
-void RR_viewBasisFromCamera(s32 i);
-void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
-                   f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
-                   f32 arg15, u16 arg16, u16 arg17);
-
-extern u16 g_low_memory;
-extern s32 g_screen_width;
-extern s32 g_screen_height;
-extern s32 g_view_layout;
-extern s32 g_view_current;
-extern s32 g_view_cols[3];
-extern s32 g_view_rows[3];
-extern f32 g_view_far_scales[];
-extern SpriteBank *g_ui_sprites;
-extern u16 g_screen_full_height;
-extern s32 g_screen_mode;
-extern u32 g_resolution;
-extern u16 g_paused;
-extern f32 g_frame_time;
-extern s32 g_view_racer[];        // racer shown in each view
-extern Racer g_racers[];
-extern Node *g_bike_shadows[];
-extern Node *g_rider_shadows[];
+#include "ultra.h"
+#include "core/atan.h"
+#include "core/game.h"
+#include "core/game_thread.h"
+#include "core/pad.h"
+#include "core/quat.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "gfx/camera.h"
+#include "gfx/inst.h"
+#include "gfx/sprite.h"
+#include "gfx/video.h"
+#include "gfx/view.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
+#include "world/decal.h"
+#include "world/obj.h"
+#include "world/spawn.h"
+#include "world/world.h"
 
 typedef void (*CameraMode)(s32 view, Bike *k, Vec3f *at, Vec3f *eye);
 
-extern s32 g_split_screen;          // view layout (SPLIT_SCREEN_...)
-extern s32 g_camera_mode[];        // camera mode per view (index in s_camera_modes)
-extern Vec3f g_pack_center;
-extern s32 g_attract_camera;
 extern f32 s_camera_aspect;
 extern Vec3f s_world_up;
-extern Vec3f g_scene_origin;        // origin the scene is drawn from
-extern f32 g_draw_distance_min;
-extern f32 g_draw_distance;
 extern f32 s_camera_fov;
 extern f32 s_camera_near;
 extern f32 s_camera_far;
-extern Vec3f g_camera_turn;
-extern Vec3f g_camera_eye_dirs[];      // per view: direction to the eye
-extern Vec3f g_camera_look_dirs[];      // per view: direction looked in
-extern f32 g_camera_yaw_per_lean;
-extern f32 g_camera_pitch_per_slope;
-extern f32 g_camera_back_normal[4];       // distance behind: normal
-extern f32 g_camera_back[4];       // and now
-extern f32 g_camera_ahead_normal[4];       // how far ahead of the bike the camera looks: normal
-extern f32 g_camera_ahead[4];       // and now
-extern Vec4f g_camera_eye_rots[];
-extern Vec4f g_camera_look_rots[];
-extern f32 s_camera_pitch_changes[];        // pitch, from the normal one
-extern f32 g_camera_pitches[];
+extern f32 s_camera_pitch_changes[];    // pitch, from the normal one
 extern f32 s_camera_pitches_normal[];
 extern f32 s_camera_zooms[];
-extern f32 g_camera_follow_rates[];        // how fast the camera follows (0 - 1)
-extern u16 g_camera_adjusted[];
 extern CameraMode s_camera_modes[];
 extern f32 s_sky_y_per_pitch;
 extern f32 s_sky_y;
 extern f32 s_sky_z;
-extern f32 g_camera_raise[4];       // per view: raised to clear the ground
-extern f32 g_camera_back_scales[4];       // per view: pulled in to clear the ground (1: not)
 extern f32 s_camera_back_scale_min;
 extern f32 s_camera_pull_in_step;
 extern f32 s_camera_let_out_step;
 extern Vec3f s_bike_scene_pos[];
 extern Vec3f s_rider_scene_pos[];
-extern Vec3f s_camera_dir;        // at - eye
-extern Vec3f g_camera_at;        // looked at
+extern Vec3f s_camera_dir;              // at - eye
 extern Vec3f s_camera_up_leaning;
 extern Vec3f s_camera_up;
 extern Vec3f s_camera_eye;

@@ -1,13 +1,24 @@
 // Draws models straight from their node lists: textures, triangles and matrices (0x8000E640 - 0x80010634).
 // Instances normally have ready-made display lists instead (inst_draw.c).
 #include "common.h"
-#include "bike.h"
-#include "gfx.h"
-#include "link.h"
-#include "model.h"
-#include "road.h"
-#include "sprite.h"
-#include "view.h"
+#include "ultra.h"
+#include "core/game_thread.h"
+#include "core/load.h"
+#include "core/quat.h"
+#include "core/state.h"
+#include "gfx/camera.h"
+#include "gfx/color.h"
+#include "gfx/inst.h"
+#include "gfx/model.h"
+#include "gfx/node.h"
+#include "gfx/sprite.h"
+#include "gfx/video.h"
+#include "gfx/view.h"
+#include "physics/body.h"
+#include "race/race_frame.h"
+#include "world/decal.h"
+#include "world/spawn.h"
+#include "world/world.h"
 
 // Something in a list with a model to draw (what it is isn't known: nothing calls RR_modelListDraw).
 typedef struct ModelLink {
@@ -17,37 +28,12 @@ typedef struct ModelLink {
     struct ModelLink *next; // 0x44
 } ModelLink;
 
-void RR_loadAlloc(void *dst, s32 heap, s32 size, u32 rom);
-void guMtxF2L(f32 mf[4][4], Mtx *m);
-void guMtxIdent(Mtx *m);
-void guOrtho(Mtx *m, f32 l, f32 r, f32 b, f32 t, f32 n, f32 f, f32 scale);
-Node *RR_nodeFollow(Node *n, s16 link);
-s32 RR_posToScene(Vec3f *pos, Vec3f *out);
-void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 m[4][4]);
-void RR_envColorSet(u8 *c);
-void RR_envColorWhite(void);
-void RR_viewLoadMatrices(s32 i);
-void RR_mtxLoad(Mtx *m);
-void RR_mtxMulQuat(Vec4f *q, Vec3f *pos);
-void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
-                   f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
-                   f32 arg15, u16 arg16, u16 arg17);
-
-extern u32 g_frame_count;
-extern SpriteBank *g_ui_sprites;
-extern u16 g_untextured_hidden;
 extern f32 s_ortho_near;
 extern f32 s_ortho_far;
-extern f32 s_item_glow_red;          // colour of the pickups
+extern f32 s_item_glow_red;     // colour of the pickups
 extern f32 s_item_glow_green;
 extern f32 s_item_glow_blue;
-extern u16 g_item_sprites[];        // by item
-extern s32 g_split_screen;          // view layout (SPLIT_SCREEN_...)
-extern u16 g_use_inst_lists;          // set: they are drawn with their ready-made lists (RR_instDrawList)
-extern Mtx g_ortho_look_mtx;
-extern Mtx g_ortho_proj_mtx;
 extern u16 s_in_skin_mtx;
-extern s32 g_tris_drawn;
 extern u16 s_in_model_mtx;
 
 void RR_mtxF2L(f32 mf[4][4], Mtx *m) {
@@ -565,8 +551,6 @@ extern u16 s_in_bike_shadow_far;
 extern u16 s_in_rider_shadow_far;
 extern u16 s_in_bike_shadow;
 extern u16 s_in_rider_shadow;
-extern Node *g_bike_shadows[];
-extern Node *g_rider_shadows[];
 
 // Draws the shadows of each bike that is near and of its rider, but not on water. The second branch, for bikes with airborne_timer set, can never run: past base.z (400), the distance
 // is never below rider.x (25). Perhaps base.w (1600) was meant.

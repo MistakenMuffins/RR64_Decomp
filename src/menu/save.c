@@ -4,46 +4,39 @@
 // RR_pakScan reads every file of ours into s_save_slots and works out which slots are free;
 // RR_saveWrite and RR_saveRead use it. RR_pakNameFromAscii..RR_pakRepairId wrap the osPfs calls.
 #include "common.h"
-#include "pad.h"
-#include "race.h"
-#include "text.h"
+#include "ultra.h"
+#include "core/pad.h"
+#include "gfx/video.h"
+#include "menu/menu.h"
+#include "menu/save.h"
+#include "menu/text.h"
 
-extern void _bcopy(void *src, void *dst, s32 n);
-extern void _bzero(void *dst, s32 n);
-extern s32 sprintf(char *dst, const char *fmt, ...);
-
-void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba);
-
-extern s32 g_screen_width;
-extern s32 g_screen_height;
-extern u16 g_intro_skip;
 extern char s_str_pak_erase_note[];
 extern char s_str_pak_note_name[];
 extern char s_str_pak_not_found[];
-extern char s_str_pak_insert[];       // "Please insert Controller Pak"
+extern char s_str_pak_insert[];     // "Please insert Controller Pak"
 extern char s_str_pak_a_retry[];
 extern char s_str_pak_b_continue[];
 extern char s_str_pak_new_found[];
 extern char s_str_pak_is_corrupted[];
 extern char s_str_pak_a_repair[];
-extern s32 s_pak_repair_timer;          // frames left to show the repair's result
-extern s32 s_save_state[6];     // SAVE_SLOT_...
+extern s32 s_pak_repair_timer;      // frames left to show the repair's result
+extern s32 s_save_state[6];         // SAVE_SLOT_...
 extern s32 s_pak_menu_cursor;
-extern s32 s_pak_menu_deleting;          // delete prompt open (0x8000: A still held from opening it)
-extern u16 g_pak_pages_full;     // no free pages on the pak
+extern s32 s_pak_menu_deleting;     // delete prompt open (0x8000: A still held from opening it)
 extern s32 s_pak_menu_top;          // first line shown
 extern s32 s_pak_max_files;
-extern s32 s_pak_menu_wait;          // 1 until the menu has seen a frame without input
+extern s32 s_pak_menu_wait;         // 1 until the menu has seen a frame without input
 extern u8 s_pak_buffer[0x100];
 extern s32 s_pak_errs[16];
 extern s32 s_pak_file_count;
 extern s32 s_pak_free;
 extern s32 s_pak_our_files;
 extern PfsState s_pak_states[16];
-extern u16 s_pak_scanned;          // 1 once the pak's files have been read
-extern s32 s_pak_missing_timer;          // frames left to show "No Controller Pak Found" after a retry
+extern u16 s_pak_scanned;           // 1 once the pak's files have been read
+extern s32 s_pak_missing_timer;     // frames left to show "No Controller Pak Found" after a retry
 extern PlayerInfo s_save_slots[6];
-extern char s_str_pak_game_name[];       // "ROAD RASH 64"
+extern char s_str_pak_game_name[];  // "ROAD RASH 64"
 
 s32 RR_saveChecksum(PlayerInfo *s) {
     s32 *p = (s32 *)s;

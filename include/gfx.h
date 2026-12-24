@@ -30,12 +30,6 @@ typedef struct ViewportList {
     Gfx gfx[0];             // 0x140: the frame's display list
 } ViewportList;
 
-extern Gfx *g_gfx_head;     // next free command
-extern ViewportList *g_frame_gfx;
-extern Mtx g_view_proj_mtxs[][3][2];  // projection matrices: view, basis, buffer
-extern Mtx g_view_look_mtxs[][3][2];  // view matrices
-extern Mtx *g_mtx_pool[2];      // matrix pool per frame buffer
-
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SHIFTL(v, s, w) (((u32)(v) & ((1 << (w)) - 1)) << (s))

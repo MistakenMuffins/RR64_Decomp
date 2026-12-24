@@ -5,26 +5,16 @@
 // edges, vehicles and obstacles (RR_gapListCut), and RR_cpuPickGap picks a gap
 // and sets CpuState.steer_stiffness to match.
 #include "common.h"
-#include "bike.h"
-#include "race.h"
-#include "racer.h"
-#include "path.h"
-#include "road.h"
+#include "ai/cpu.h"
+#include "ai/fight.h"
+#include "ai/lane.h"
+#include "ai/path.h"
+#include "ai/racer.h"
+#include "ai/route.h"
+#include "core/bezier2.h"
+#include "core/state.h"
+#include "core/util.h"
 
-extern u32 g_frame_count;
-
-f32 RR_clampF(f32 x, f32 min, f32 max);
-s32 RR_clampI(s32 x, s32 lo, s32 hi);
-f32 RR_outsideRange(f32 x, f32 lo, f32 hi);
-f32 RR_randF(f32 max);
-void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-s32 RR_pathCross(Racer *r, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-f32 RR_racerGap(Racer *a, Racer *b);
-f32 RR_racerSideGap(Racer *a, Racer *b);
-f32 RR_bendSide(f32 x);
-void RR_pathPlaceAt(f32 dist, PathNode *nodes, s32 start, s32 *node, f32 *t);
-f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want);
 f32 RR_cpuMainTargetOffset(Racer *r, f32 d);
 f32 RR_cpuNearTargetOffset(Racer *r, f32 d);
 

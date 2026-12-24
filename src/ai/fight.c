@@ -6,24 +6,17 @@
 // RR_bendSide (called by lane.c only) may be a small file of its own: its code and its rodata
 // both start 16-aligned.
 #include "common.h"
-#include "bike.h"
-#include "race.h"
-#include "racer.h"
+#include "ai/fight.h"
+#include "ai/racer.h"
+#include "ai/route.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "core/vec.h"
+#include "physics/attack.h"
 
-extern f32 g_clock;
-extern u32 g_frame_count;
 extern s32 s_gang_relation[][9];
 extern f32 s_target_keep_gap;
 
-f32 RR_rand01(void);
-s32 RR_randI(s32 n);
-f32 RR_randF(f32 max);
-f32 RR_vec2DistanceSq(Vec2f *a, Vec2f *b);
-f32 RR_vec3Distance(Vec3f *a, Vec3f *b);
-f32 RR_vec3DistanceSq(Vec3f *a, Vec3f *b);
-void RR_vec3Transform(Vec3f *v, Vec3f *a, Vec3f *b, Vec3f *c, Vec3f *out);
-void RR_racerPredictPoint(Racer *r, Vec3f *in, f32 t, Vec3f *out);
-f32 RR_racerGap(Racer *a, Racer *b);
 void RR_cpuTaunt(Racer *r, u16 *held);
 void RR_cpuWinTaunt(Racer *r, u16 *held);
 void RR_attackPoint(Vec3f *out, Racer *r, s32 move);

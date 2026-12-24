@@ -2,22 +2,19 @@
 // built from it. A road is a run of nodes (g_road_nodes) between two ends (g_road_ends, two per road);
 // the node past each end is a junction with the roads that can follow.
 #include "common.h"
-#include "bike.h"
-#include "body.h"
-#include "load.h"
-#include "race.h"
-#include "racer.h"
-#include "path.h"
+#include "ultra.h"
+#include "ai/racer.h"
+#include "ai/route.h"
+#include "ai/track_roads.h"
+#include "core/bezier2.h"
+#include "core/heap.h"
+#include "core/load.h"
+#include "core/vec.h"
 
 extern TrackRoads *s_track_roads;
-extern u8 s_track_roads_rom;       // cartridge address of the road network (scalar u8: see -G1 in tools/egcs_cc.sh)
-
-void RR_heapFree(s32 heap, void *p);
-f32 RR_bezier2DistanceRough(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *p);
-void RR_bezier2Tangent(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-s32 RR_bezier2CrossLine(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *s);
-f32 RR_vec2Dot(Vec2f *a, Vec2f *b);
-void RR_vec2Add(Vec2f *a, Vec2f *b, Vec2f *out);
+extern u8 s_track_roads_rom;    // cartridge address of the road network (scalar u8: see -G1 in tools/egcs_cc.sh)
+extern s32 s_road_end_count;
+extern s32 s_road_node_count;
 
 // Loads the road network.
 void RR_trackRoadsLoad(void) {

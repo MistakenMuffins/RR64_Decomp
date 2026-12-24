@@ -1,7 +1,11 @@
 // The text queue (0x80079400 - 0x80079948): text drawn at the end of the frame (text.h).
 #include "common.h"
-#include "state.h"
-#include "text.h"
+#include "ultra.h"
+#include "core/state.h"
+#include "core/util.h"
+#include "gfx/video.h"
+#include "menu/font.h"
+#include "menu/text.h"
 
 typedef struct QueuedText {
     char str[64];
@@ -20,13 +24,6 @@ typedef char QueuedText_size_check[(sizeof(QueuedText) == 0x58) ? 1 : -1];
 extern s32 s_text_count;
 extern u32 s_text_highlight_color;
 extern QueuedText s_text_queue[64];
-extern f32 g_ui_scale_x;
-extern f32 g_ui_scale_y;
-
-char *RR_strCopyN(char *dst, char *src, s32 n);
-void RR_textSetColor(s16 r, s16 g, s16 b, s16 a);
-void RR_textSetBoxColor(s16 r, s16 g, s16 b, s16 a);
-void RR_textDrawString(char *str, s16 font, f32 x, f32 y, f32 scale, u16 box, u16 shadow);
 
 // Empties the queue and works out this frame's highlight colour, a pulsing yellow.
 void RR_textQueueReset(void) {

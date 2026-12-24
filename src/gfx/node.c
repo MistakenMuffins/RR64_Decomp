@@ -1,6 +1,9 @@
 // Node pool and the node list built from a model's object tree (0x8001A610 - 0x8001B278).
 #include "common.h"
-#include "model.h"
+#include "core/heap.h"
+#include "core/vec.h"
+#include "gfx/node.h"
+#include "world/link.h"
 
 typedef struct N64Shape {
     u32 type;
@@ -10,14 +13,6 @@ typedef struct N64Shape {
     ObjRef children[1];     // 0x38
 } N64Shape;
 
-void RR_heapFree(s32, void *);
-void *RR_heapAlloc(s32, u32);
-void RR_vec3Copy(Vec3f *src, Vec3f *dst);
-void RR_vec4Copy(Vec4f *src, Vec4f *dst);
-
-s16 RR_nodeLink(Node *from, Node *to);
-Node *RR_nodeFollow(Node *n, s16 link);
-void RR_nodeFree(Node *n);
 void RR_nodeAddObj(ModelObj *obj, s32 depth);
 s32 RR_nodeCountXforms(Node *n);
 void RR_xformBufInit(Xform *buf, s32 count);
@@ -27,7 +22,6 @@ void RR_nodeAssignXforms(Node *n, Xform *buf);
 extern Node *s_node_pool;
 extern s32 s_node_used;
 extern s32 s_xform_fill_count;
-extern u32 g_node_pool_size;
 extern Node *s_node_free;
 extern Node *s_node_list_last;
 extern Node *s_node_list_first;

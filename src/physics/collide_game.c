@@ -2,16 +2,28 @@
 // hit is filed into two sets of squares each frame (CollideNode); whatever shares a square is tested
 // by a handler for the two types, from the table s_collide_handlers[type][type].
 #include "common.h"
-#include "bike.h"
-#include "link.h"
-#include "model.h"
-#include "obj.h"
-#include "pad.h"
-#include "race.h"
-#include "racer.h"
-#include "road.h"
-#include "scenery.h"
-#include "sfx.h"
+#include "ai/draft.h"
+#include "ai/fight.h"
+#include "ai/route.h"
+#include "audio/sfx.h"
+#include "core/pad.h"
+#include "core/quat.h"
+#include "core/vec.h"
+#include "gfx/inst.h"
+#include "gfx/video.h"
+#include "menu/cheat.h"
+#include "menu/menu.h"
+#include "physics/attack.h"
+#include "physics/bike.h"
+#include "physics/body.h"
+#include "physics/collide.h"
+#include "physics/collide_game.h"
+#include "physics/rider.h"
+#include "race/race_event.h"
+#include "race/race_frame.h"
+#include "race/race_load.h"
+#include "world/spawn.h"
+#include "world/world.h"
 
 // A square of a grid and what is in it (0x10 bytes).
 typedef struct CollideCell {
@@ -39,12 +51,8 @@ typedef struct WallList {
     s16 lists[3];
 } WallList;
 
-extern Racer g_racers[];
-extern u16 g_damage_x2_all;
-extern u16 g_damage_x4_all;
-extern s32 g_cop_picture;      // which cop picture (1 or 2), 0 = pick one
-extern s32 s_moving_cell_count;      // squares used in s_moving_cells
-extern s32 s_static_cell_count;      // and in s_static_cells
+extern s32 s_moving_cell_count;     // squares used in s_moving_cells
+extern s32 s_static_cell_count;     // and in s_static_cells
 extern f32 s_jam_push_forward;
 extern f32 s_jam_push_up;
 extern f32 s_jam_pitch;
@@ -53,65 +61,12 @@ extern f32 s_attack_impulse_scale;
 extern void (*s_collide_handlers[][8])(void *a, void *b);
 extern CollideCell s_moving_cells[];
 extern CollideCell s_static_cells[];
-extern DfSub s_pickup_size;    // for the ones that set off a rider event: 4 across, 12 high
+extern DfSub s_pickup_size;         // for the ones that set off a rider event: 4 across, 12 high
 
-f32 RR_vec3Distance(Vec3f *a, Vec3f *b);
-void RR_quatRotate(Vec4f *q, Vec3f *v, Vec3f *out);
-void RR_instListFreeHead(Inst **list);
-void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
-s32 RR_riderAddWeapon(Rider *r, s32 n);
-void RR_riderImpulsesToBike(Rider *r, Bike *k);
-void RR_bikeWheelStartSlide(BikeWheel *p);
-s32 RR_bodyNearBody(Body *a, Body *b, f32 d);
-s32 RR_bikeNearBike(Body *a, Body *b, Vec3f *n, f32 d);
-s32 RR_bikeNearRider(Body *a, Body *b, Vec3f *n, f32 d);
-s32 RR_bikeNearProp(Body *a, Prop *p, Vec3f *n, f32 d);
-s32 RR_bodyFindHit(Body *a, Body *b, Hit *h);
-f32 RR_bodyHitBody(Body *a, Body *b);
-f32 RR_bikeHitProp(Bike *bk, Prop *p);
-f32 RR_bodyPairImpulse(Body *a, Body *b, Hit *h);
-f32 RR_bodyHitPost(Body *a, Vec3f *p, f32 r, f32 hgt, f32 k);
-f32 RR_bikeHitPost(Bike *bk, Vec3f *p, f32 r, f32 hgt, f32 k);
-s32 RR_riderTouchPickup(Rider *rd, Vec3f *p, f32 r, f32 h, s32 event);
-f32 RR_bodyHitWall(Body *a, Vec3f *v0, Vec3f *v1, f32 hgt);
-f32 RR_bikeHitWall(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt);
-f32 RR_bodyHitTri(Body *a, Vec3f *v0, Vec3f *v1, Vec3f *v2);
-f32 RR_bodyHitBox(Body *a, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k);
-f32 RR_bikeHitWallBox(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k);
-f32 RR_bikeHitBox(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k);
-f32 RR_bodyHitVehicle(Body *a, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k);
-f32 RR_bikeHitVehicle(Bike *bk, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k);
-f32 RR_bikeHitBody(Bike *bk, Body *b);
-void RR_grudgeBump(Racer *a, Racer *b);
-void RR_grudgeHit(Racer *a, Racer *b);
-void RR_grudgeKnockout(Racer *a, Racer *b);
-void RR_sfxWeaponGet(s32 kind, Rider *r);
-void RR_sfxRiderStruck(Rider *a, Rider *r);
-void RR_sfxPropStruck(Rider *r, Prop *p);
-s32 RR_sfxBikeStruck(Rider *r, Bike *k);
-void RR_sfxRiderImpact(Rider *r, f32 hit);
-void RR_sfxBikesBump(Bike *a, Bike *b, f32 hit);
-s32 RR_sfxWheelJam(Bike *a, Bike *b);
-void RR_sfxCowHit(Bike *k, f32 hit);
-void RR_sfxHorseHit(Bike *k, f32 hit);
-s32 RR_sfxCrashWall(Bike *k, f32 hit);
-s32 RR_sfxCrashScenery(Bike *k, f32 hit);
-s32 RR_sfxBikeHitProp(Bike *k, Prop *p, f32 hit);
-void RR_racerEventRaise(RacerEvents *e, s32 event, s32 n);
-void RR_racerEventAdd(RacerEvents *e, s32 event, char *name, s32 kind);
-void RR_scoreKnockout(Racer *a, Racer *b);
-void RR_tagPass(Racer *a, Racer *b);
-void RR_scorePedHit(Racer *r);
-f32 RR_attackPushBody(Rider *r, Body *a, Body *b, Hit *h);
-void RR_racersDraft(Racer *a, Racer *b, Vec3f *n, f32 d);
-void RR_racersRepel(Racer *a, Racer *b, Vec3f *n, f32 d);
-void RR_playersRepel(Racer *a, Racer *b, Vec3f *n, f32 d);
-void RR_racerRunOverProp(Racer *r, Prop *p);
 void RR_attackHitRacer(Racer *a, Racer *b, f32 hit);
 void RR_racerRamRider(Racer *a, Racer *b, f32 hit);
 void RR_racerNoteBump(Racer *a, Racer *b, f32 hit);
 void RR_racerNoteBikeBlow(Racer *a, Racer *b, f32 hit);
-void RR_collideStaticRun(void);
 
 void RR_collideNone(void *a, void *b) {
 }
