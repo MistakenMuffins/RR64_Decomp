@@ -54,10 +54,11 @@ typedef struct Traffic {
 
 // Something standing on the road, in a list sorted by distance (0x20 bytes, from a pool: pool.c).
 typedef struct Obstacle {
-    Vec2f pos;
-    f32 unk8;
+    Vec3f pos;
     f32 radius;
-    u8 pad10[8];
+    f32 height;
+    u16 kind;               // index into D_800DF210
+    u16 unk16;
     struct Obstacle *next;
     f32 dist;               // -1: free
 } Obstacle;

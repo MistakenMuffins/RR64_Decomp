@@ -76,8 +76,6 @@ extern s32 D_800A17F0;
 extern s32 D_800A17F4;
 extern s32 D_800A17F8;
 extern s32 D_800A17FC;
-extern SpawnPoint *D_800A1800;
-extern s32 D_800A1804;
 extern u32 D_800A6574;
 extern s32 D_800A7570;
 extern ModelObj *D_800B0AD0;

@@ -30,6 +30,8 @@ typedef struct SpawnList {
 
 extern TexHdr *D_800B1574;
 extern SpawnList *D_800B1308;
+extern SpawnPoint *D_800A1800;     // D_800B1308's points
+extern s32 D_800A1804;             // and how many
 
 void func_8000CAC4(void);
 // sprite.c passes 1 or 4 as the last argument, which look like LoadRequest flags; the function never reads it.

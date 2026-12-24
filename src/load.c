@@ -4,6 +4,7 @@
 #include "common.h"
 #include "font.h"
 #include "load.h"
+#include "path.h"
 #include "sched.h"
 
 #define LOAD_WAIT 1         // the caller waits for the load
@@ -39,7 +40,6 @@ extern OSMesgQueue D_800B1960;      // requests for the loader thread
 
 // Where the start-up files are kept.
 extern ModelObj *D_800B0AD0;
-extern void *D_800B12D8;
 extern ModelObj *D_800B14D8;
 extern ModelObj *D_800B14DC;
 extern ModelObj *D_800B1958;

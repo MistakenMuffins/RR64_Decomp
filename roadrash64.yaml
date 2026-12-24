@@ -165,7 +165,6 @@ segments:
       - [0x73E4, rodata]    # three stray words (0x96, 0x0D00F600, 0x24000000): end of the attack file's rodata
       - [0x73F0, rodata]
       - [0x7484, .rodata, route]    # its strings ("race0.nav" ..., used only from .data) are before it
-      - [0x755C, .rodata, route_b]
       - [0x7600, rodata]
       - [0x9230, asm]    # SN Systems' debug stub: C from another compiler, then hand-written exception code
       - [0xAB60, c, main]
@@ -272,7 +271,6 @@ segments:
       - [0x65070, c, attack]
       - [0x66C38, textbin]    # 8 bytes, "player\x0en": end of the attack file, not code
       - [0x66C40, c, route]
-      - [0x69698, c, route_b]    # rest of route.c, split off while func_80068314 (the last one of route.c) is asm
       - [0x6B1F4, textbin]    # 12 bytes ("4_NORMAL@", zeros): end of the route file, not code
       - [0x6B200, asm]
       - [0x9D740, data]

@@ -98,17 +98,17 @@ void RR_bikesAnimate(void) {
         }
         if (r->unk7F6 == 0) {
             dist = nearestView(p->lod_dist);
-            if (D_8009DC58.w < dist) {
+            if (D_8009DC58.base.w < dist) {
                 p = p->next;
                 continue;
             }
             if (p->lod == p->prev_lod) {
-                if (D_8009DC58.z < dist) {
+                if (D_8009DC58.base.z < dist) {
                     if ((p->unk40 + g_frame_count) & 3) {
                         p = p->next;
                         continue;
                     }
-                } else if (D_8009DC58.y < dist) {
+                } else if (D_8009DC58.base.y < dist) {
                     if ((p->unk40 + g_frame_count) & 1) {
                         p = p->next;
                         continue;
@@ -148,13 +148,13 @@ void RR_bikesAnimate(void) {
                 r->unk4A0 = r->unk4A0 * 0.6f + r->unk49C * 0.4f;
                 lean = -r->unk4A0 * 1.193f;
                 RR_animPose(n, D_800A4F30[kind].lean, 0x100, lean, 0.0f);
-                if (D_8009DC58.z < dist) {
+                if (D_8009DC58.base.z < dist) {
                     p = p->next;
                     continue;
                 }
                 RR_animPoseBlend(n, D_800A4F30[kind].unk14, 0x100, r->unk804, 0.0f,
                               (1.0f - fabsf(lean)) * r->unk804 * 0.5f);
-                if (D_8009DC58.z < dist) {
+                if (D_8009DC58.base.z < dist) {
                     p = p->next;
                     continue;
                 }

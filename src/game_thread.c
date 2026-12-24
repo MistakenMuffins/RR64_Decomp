@@ -5,6 +5,7 @@
 #include "load.h"
 #include "model.h"
 #include "pad.h"
+#include "path.h"
 #include "sched.h"
 #include "sound.h"
 #include "sprite.h"
@@ -17,7 +18,6 @@ extern OSMesg D_800AC660[1];
 extern f32 D_800A4FE8;
 extern f32 g_draw_distance;
 extern SpriteBank *g_ui_sprites;
-extern void *D_800B12D8;
 extern Music g_music;
 extern Song D_800A4840[];
 // ROM addresses of the UI sprite bank: header, then pixels and palettes.
@@ -35,7 +35,7 @@ void RR_spriteLoadsReset(void);
 SpriteBank *RR_spriteBankLoad(u32 start, u32 end, u32 data, u32 data_end, u16 streamed);
 void func_8007A3E8(void);
 void func_8007A930(void);
-void func_800698E4(void *p);
+void func_800698E4(RouteList *p);
 void RR_nodePoolInit(void);
 void func_80047EB8(void);
 void func_80079950(void);

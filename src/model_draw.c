@@ -1,7 +1,6 @@
 // Draws models straight from their node lists: textures, triangles and matrices (0x8000E640 - 0x80010634).
 // Instances normally have ready-made display lists instead (inst_draw.c).
 #include "common.h"
-#include "include_asm.h"
 #include "bike.h"
 #include "gfx.h"
 #include "link.h"
@@ -574,4 +573,60 @@ void func_800103DC(ModelLink *p) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/model_draw", RR_riderExtrasDraw);
+#define SURFACE_NONE 13     // Obj.surface: nothing to cast a shadow on
+
+extern u16 D_800B1A18;
+extern u16 D_800B1A1A;
+extern u16 D_800B1A28;
+extern u16 D_800B1A2E;
+extern Node *D_800DAC50[];
+extern Node *D_800DAC88[];
+
+// Draws the two extra models of each rider that is near (they look like the shadows of the rider and the
+// bike). The second branch, for riders with unk4D4 set, can never run: past base.z (400), the distance
+// is never below bike.x (25). Perhaps base.w (1600) was meant.
+void RR_riderExtrasDraw(void) {
+    Inst *inst = D_800A1450;
+    s32 i;
+
+    RR_envColorWhite();
+    for (; inst != NULL; inst = inst->next) {
+        if (inst->model->flags & 1) {
+            continue;
+        }
+        if (inst->lod_dist[D_8009DBA8] < D_8009DC58.base.z) {
+            i = inst->unk40;
+            D_800B1A28 = 1;
+            if (inst->owner.rider->obj[2].surface != SURFACE_NONE) {
+                RR_modelDraw(D_800DAC50[i], 0x1000000);
+            }
+            D_800B1A28 = 0;
+            D_800B1A2E = 1;
+            if (inst->owner.rider->unk7F8) {
+                if (inst->owner.rider->obj[2].surface != SURFACE_NONE) {
+                    RR_modelDraw(D_800DAC88[i], 0x1000000);
+                }
+            } else if (inst->owner.rider->bike->wheel[0].surface != SURFACE_NONE &&
+                       inst->owner.rider->bike->body.flags == 2) {
+                RR_modelDraw(D_800DAC88[i], 0x1000000);
+            }
+            D_800B1A2E = 0;
+        } else if (inst->lod_dist[D_8009DBA8] < D_8009DC58.bike.x && inst->owner.rider->unk4D4 > 0.0f) {
+            i = inst->unk40;
+            D_800B1A18 = 1;
+            if (inst->owner.rider->obj[2].surface != SURFACE_NONE) {
+                RR_modelDraw(D_800DAC50[i], 0x1000000);
+            }
+            D_800B1A18 = 0;
+            D_800B1A1A = 1;
+            if (inst->owner.rider->unk7F8) {
+                if (inst->owner.rider->obj[2].surface != SURFACE_NONE) {
+                    RR_modelDraw(D_800DAC88[i], 0x1000000);
+                }
+            } else if (inst->owner.rider->bike->wheel[0].surface != SURFACE_NONE) {
+                RR_modelDraw(D_800DAC88[i], 0x1000000);
+            }
+            D_800B1A1A = 0;
+        }
+    }
+}

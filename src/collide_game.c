@@ -10,6 +10,7 @@
 #include "race.h"
 #include "racer.h"
 #include "road.h"
+#include "scenery.h"
 #include "sfx.h"
 
 // A square of a grid and what is in it (0x10 bytes).
@@ -19,36 +20,6 @@ typedef struct CollideCell {
     s32 y;
     CollideNode *head;
 } CollideCell;
-
-// A roadside object that never moves (SceneryList).
-typedef struct SceneryItem {
-    Vec4f rot;
-    Vec3f pos;              // 0x10
-    f32 unk1C;
-    f32 height;             // 0x20
-    u8 pad24[4];
-    u16 kind;               // 0x28, index into D_800DF210
-} SceneryItem;
-
-// The scenery of one 8 x 8 sub-square. Each offset counts back from itself to a SceneryItem.
-typedef struct SceneryList {
-    u16 count;
-    u8 pad2[6];
-    u16 items[1];
-} SceneryList;
-
-typedef struct SceneryBlock {
-    u8 pad0[8];
-    u16 lists[8 * 8];       // offset from here to the SceneryList, 0 = none
-} SceneryBlock;
-
-// The scenery of a track cell, loaded when it is needed.
-typedef struct SceneryCell {
-    SceneryBlock *data;
-    void *rom;
-    s32 state;
-    s32 size;
-} SceneryCell;
 
 // A wall. The coordinates are in quarters, heights in eighths; their order depends on the kind.
 typedef struct Wall {
@@ -82,9 +53,7 @@ extern f32 D_800A5378;
 extern void (*D_800A537C[][8])(void *a, void *b);
 extern CollideCell D_800D6D80[];
 extern CollideCell D_800D6B40[];
-extern SceneryCell *D_800DDE98;
 extern DfSub D_800A547C;    // for the ones that set off a bike event: 4 across, 12 high
-extern s32 D_800A640C;      // how many of those are left
 
 f32 RR_vec3Distance(Vec3f *a, Vec3f *b);
 void RR_quatRotate(Vec4f *q, Vec3f *v, Vec3f *out);

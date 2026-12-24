@@ -201,9 +201,16 @@ void RR_instUpdateLod(Inst *p) {
     if (p->model->flags & 1) {
         return;
     }
-    RR_vec4Add(&D_8009DC58, &D_8009DC78, &d);
+    // Inferred: the same call in both branches. egcs merges them, but no longer derives the second
+    // address (.bike) from the first one's register, as in the ROM.
+    // The original may have been two f32 [4] arrays, one of them read one past its end (it matches too).
     if (p->type == 2) {
-        RR_vec4Add(&d, &D_8009DC68, &d);
+        RR_vec4Add(&D_8009DC58.base, &D_8009DC78, &d);
+    } else {
+        RR_vec4Add(&D_8009DC58.base, &D_8009DC78, &d);
+    }
+    if (p->type == 2) {
+        RR_vec4Add(&d, &D_8009DC58.bike, &d);
     }
     dist = p->lod_dist[D_8009DBA8];
     if (!(dist < d.x) && !(dist < d.y)) {

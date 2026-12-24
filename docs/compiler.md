@@ -170,6 +170,17 @@ What has moved registers or instructions so far, when the logic was already righ
   `a = b = c = 0.0f` or a local `f32 zero`; the store order follows the chain from the right.
 - **A shared tail of two branches** is merged by egcs itself: write the same statements in both.
 
+- **All register saves first, then one zeroed stack variable, then the other zeros:** a local array or struct with an
+  initialiser (`f32 side[2] = {-999.0f, -999.0f};`). Its place among the declarations decides which initialisations come
+  before and after it (`func_80068314`).
+- **One global object, but the ROM builds each member's address from scratch:** a join between the two uses stops egcs from
+  deriving one address from the other (`RR_instUpdateLod`). One base register for two "separate" globals means one object.
+- **A return value also stored to the stack and never read:** a member of a local struct (`st.unkC = f(); return st.unkC;`).
+- **An `||` whose halves lead to the same returning body:** two separate `if`s with the body repeated (`RR_obstacleAdd`).
+- **A saved register copied to a spill slot, where the ROM uses only the slot:** index with the newly computed value and keep
+  the "last" variable only for the comparison.
+- **`sltiu x,1` against `xori x,1`:** `ok = 1; if (x < 4) ok = 0;` gives the first, `ok = x >= 4` the second.
+
 - **A pointer from a base plus an offset field:** two statements,
   `e = (T *)((u8 *)bank + bank->entries); e += id;` (a one-liner changes register choice).
   For a table reached that way, put its base in a local first (fixes load order).

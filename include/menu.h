@@ -36,7 +36,10 @@ typedef struct CheatFlags {
     u16 unkC;
     u16 unkE;               // levels up to 4, and 6
     u16 unk10;              // levels up to 4, and 7; also more skins to choose from
-    u8 pad12[8];
+    u16 unk12;
+    u16 unk14;              // 14, 16: leave out some of the things to pick up on the road
+    u16 unk16;
+    u16 unk18;
     u16 unk1A;              // draws the profile graph and the debug bars
 } CheatFlags;
 

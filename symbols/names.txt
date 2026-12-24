@@ -691,3 +691,7 @@ RR_instListDraw = 0x80010120;        // (inst): a list with the instances' colou
 RR_riderExtrasDraw = 0x80010420;     // per rider, the models in D_800DAC50 and D_800DAC88
 g_combine_mode = 0x800B1A20;         // s32: combiner RR_textureSetCombine set last
 g_texture_loaded = 0x8009DB2C;       // void *: pixels RR_textureSet loaded last
+
+// ---- The route through the road network (src/route_b.c) ----------------------
+RR_obstacleRemoveRandom = 0x80069900; // (head, n): takes a random one (never the first) out of the list
+RR_obstacleAdd = 0x80069978;          // (scenery item, distance): files it into the sorted list D_800A6400

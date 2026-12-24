@@ -60,10 +60,19 @@ typedef struct Route {
     Vec3f finish;
 } Route;
 
+// All the races, as they are in the ROM.
+typedef struct RouteList {
+    s32 count;
+    Route routes[1];
+} RouteList;
+
 extern s32 D_800A21C4;      // segment count
 extern PathSeg *D_800A21C8;
 extern s32 D_800A6540;      // node count
 extern PathNode *D_800A6544;
+extern s32 D_800A6520;      // route count
+extern Route *D_800A6524;
+extern RouteList *D_800B12D8;
 extern s32 D_800A4F00;      // road end count
 extern s32 D_800A4F04;      // road node count
 extern s16 *D_800D6840;     // road ends

@@ -154,5 +154,6 @@ extern RaceState D_800D7620;
 extern Unk800D8510 D_800D8510;
 extern RaceSetup D_800D8520;
 extern PlayerInfo D_800D6A40;
+extern s32 D_800A6690;         // level
 
 #endif

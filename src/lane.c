@@ -313,7 +313,7 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
         } else if (D_800A21C8[seg].unk20 < t) {
             seg++;
         }
-        if (!RR_pathCross(r, &o->pos, &seg, &dist, &t, &out, &dir)) {
+        if (!RR_pathCross(r, (Vec2f *)&o->pos, &seg, &dist, &t, &out, &dir)) {
             dist = 0.0f;
         }
         k = 1.0f - RR_clampF((time - 0.75f) / 0.75f, 0.0f, 1.0f);

@@ -130,11 +130,9 @@ extern u16 D_800A5334[15]; // levels and race lists unlocked
 extern s32 D_800A64D8;     // track
 extern s32 D_800A64DC;
 extern char *D_800A64E8;   // its name
-extern Route *D_800A6524;
 extern u32 D_800A6570;     // cops
 extern f32 D_800A65F8;
 extern f32 D_800A6688;     // length of the track
-extern s32 D_800A6690;     // level
 extern s32 D_800A66B0;     // bike shown, index in the level's list
 extern s32 D_800A66B8[];   // bikes per level
 extern Unk800D8510 *D_800A6854[]; // the lists

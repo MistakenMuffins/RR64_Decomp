@@ -140,11 +140,16 @@ typedef struct Inst {
     Gfx *unk13C[3];         // per LOD: the display list's end command
 } Inst; // 0x148
 
+// Squared distances that pick the level of detail (inst.c).
+typedef struct LodDists {
+    Vec4f base;             // up to which distance each level is shown
+    Vec4f bike;             // 0x10, added to it for bikes
+} LodDists; // 0x20
+
 typedef char Node_size_check[(sizeof(Node) == 0x18) ? 1 : -1];
 typedef char Inst_size_check[(sizeof(Inst) == 0x148) ? 1 : -1];
 
-extern Vec4f D_8009DC58;        // up to which distance each level of detail is shown
-extern Vec4f D_8009DC68;        // added to it for bikes
+extern LodDists D_8009DC58;
 extern u8 *g_texture_loaded;    // texels loaded last
 extern s32 g_combine_mode;      // set last (0: none)
 extern Inst *D_800A1450;        // riders
