@@ -1,6 +1,6 @@
 // Race scenery instances (0x80046730 - 0x800483F4): loads model and texture data from ROM on
-// demand (D_800D3840 texture slots, D_800DACD8 model cache) and spawns instances of types 1-7
-// onto the race's instance lists (D_800A1450 ... D_800A1460).
+// demand (g_skin_textures texture slots, g_models model cache) and spawns instances of types 1-7
+// onto the race's instance lists (g_bike_insts ... g_object_insts).
 #include "common.h"
 #include "bike.h"
 #include "cheat.h"
@@ -37,139 +37,139 @@ void RR_heapFree(s32 heap, void *ptr);
 s32 RR_randI(s32 n);
 void RR_hudReset(void);
 void RR_instBuildLists(Inst *p, Inst *list);
-void func_800465A0(void);
-void func_80046670(void);
-u32 func_80046B28(u32 n, s32 slot);
-void func_80047E08(void);
-void func_80047E94(void);
-void func_80048254(void);
+void RR_emitterPoolInit(void);
+void RR_particlePoolInit(void);
+u32 RR_skinPickUnused(u32 n, s32 slot);
+void RR_shadowModelsInit(void);
+void RR_spawnPointsInit(void);
+void RR_skinFileInit(void);
 
-extern u8 D_B0F6C440;       // cartridge address of the texture file (scalar u8: see -G1 in tools/egcs_cc.sh)
+extern u8 g_skins_rom;       // cartridge address of the texture file (scalar u8: see -G1 in tools/egcs_cc.sh)
 extern u32 g_frame_count;
 
-extern u32 D_800A1464[];
-extern u32 D_800A148C[];
-extern u32 D_800A14B4[];
-extern u32 D_800A14DC[];
-extern u32 D_800A1504[];
-extern u32 D_800A1510[];
-extern u32 D_800A151C[];
-extern u32 D_800A1548[];
-extern u16 D_800A16DC[];
-extern s32 D_800A1738;
-extern s32 D_800A1740;
-extern s32 D_800A174C[];
-extern s16 D_800A17D0[4][4];
-extern s32 D_800A17F0;
-extern s32 D_800A17F4;
-extern s32 D_800A17F8;
-extern s32 D_800A17FC;
-extern u32 D_800A6574;
-extern ModelObj *D_800B0AD0;
-extern ModelObj *D_800B14D8;
-extern ModelObj *D_800B14DC;
-extern ModelObj *D_800B1958;
-extern Node *D_800D3800;
-extern ModelObj *D_800D3808[];
-extern TexEnt D_800D3840[];
-extern NodeSet D_800D40C0[];
-extern Node *D_800D4168;
-extern ModelObj *D_800D4170[];
-extern void *D_800D41A8[];
-extern ModelObj *D_800D41F0[];
-extern NodeSet D_800D4228[];
-extern ModelObj *D_800D42D0[];
-extern ModelObj *D_800D42D8;
-extern ModelObj *D_800D42E0[];
-extern ModelObj *D_800D4318[];
-extern NodeSet D_800D4340[];
-extern ModelObj *D_800D43E8[];
-extern TexHdr *D_800D4868;
-extern NodeSet D_800D4870[];
-extern Racer D_800D8570[];
-extern Node *D_800DAC50[];
-extern Node *D_800DAC88[];
+extern u32 g_sport_bike_roms[];
+extern u32 g_sport_bike_rom_ends[];
+extern u32 g_cop_bike_roms[];
+extern u32 g_cop_bike_rom_ends[];
+extern u32 g_special_bike_roms[];
+extern u32 g_special_bike_rom_ends[];
+extern u32 g_cruiser_bike_roms[];
+extern u32 g_cruiser_bike_rom_ends[];
+extern u16 g_skin_menu_models[];
+extern s32 g_decal_model_count;
+extern s32 g_weapon_model_count;
+extern s32 g_bike_model_index[];
+extern s16 g_menu_textures[4][4];
+extern s32 g_menu_texture_next;
+extern s32 g_skin_count;
+extern s32 g_menu_model_load_delay;
+extern s32 g_menu_model_free_delay;
+extern u32 g_noncop_count;
+extern ModelObj *g_weapon_anim_file;
+extern ModelObj *g_speedometer_file;
+extern ModelObj *g_rider_anim_file;
+extern ModelObj *g_weapon_model_file;
+extern Node *g_speedometer_dial;
+extern ModelObj *g_cruiser_bike_files[];
+extern TexEnt g_skin_textures[];
+extern NodeSet g_sport_bike_lods[];
+extern Node *g_speedometer_needle;
+extern ModelObj *g_cop_bike_files[];
+extern void *g_skin_models[];
+extern ModelObj *g_sport_bike_files[];
+extern NodeSet g_special_bike_lods[];
+extern ModelObj *g_speedometer_models[];
+extern ModelObj *g_decal_model_file;
+extern ModelObj *g_special_bike_files[];
+extern ModelObj *g_decal_models[];
+extern NodeSet g_cruiser_bike_lods[];
+extern ModelObj *g_weapon_models[];
+extern SkinFile *g_skin_file_hdr;
+extern NodeSet g_cop_bike_lods[];
+extern Racer g_racers[];
+extern Node *g_bike_shadows[];
+extern Node *g_rider_shadows[];
 
 void RR_mathInit(void) {
     RR_atanTableInit();
 }
 
-void func_8004674C(Bike *o, s32 arg1, u32 kind) {
+void RR_instAddBike(Bike *o, s32 arg1, u32 kind) {
     Inst *inst = NULL;
-    s32 m = D_800A174C[kind];
+    s32 m = g_bike_model_index[kind];
     s32 i;
 
     if (kind < 12) {
-        if (D_800D41F0[m] == NULL) {
-            func_8000CD34(&D_800D41F0[m], 0, D_800A148C[m] - D_800A1464[m], D_800A1464[m]);
-            RR_lodBundleLoad(D_800D41F0[m], NULL, 0, D_800D40C0[m].p);
+        if (g_sport_bike_files[m] == NULL) {
+            RR_loadAlloc(&g_sport_bike_files[m], 0, g_sport_bike_rom_ends[m] - g_sport_bike_roms[m], g_sport_bike_roms[m]);
+            RR_lodBundleLoad(g_sport_bike_files[m], NULL, 0, g_sport_bike_lods[m].p);
         }
         inst = RR_instAlloc();
         inst->type = 1;
         inst->owner.bike = o;
         for (i = 0; i < 3; i++) {
-            inst->lods[i] = RR_nodeListBuildB(D_800D40C0[m].p[i]);
+            inst->lods[i] = RR_nodeListBuildB(g_sport_bike_lods[m].p[i]);
         }
         inst->model = inst->lods[0];
-        inst->unk40 = arg1;
-        RR_instListAppend(&D_800A1450, inst);
+        inst->index = arg1;
+        RR_instListAppend(&g_bike_insts, inst);
     } else if (kind < 24) {
-        if (D_800D3808[m] == NULL) {
-            func_8000CD34(&D_800D3808[m], 0, D_800A1548[m] - D_800A151C[m], D_800A151C[m]);
-            RR_lodBundleLoad(D_800D3808[m], NULL, 0, D_800D4340[m].p);
+        if (g_cruiser_bike_files[m] == NULL) {
+            RR_loadAlloc(&g_cruiser_bike_files[m], 0, g_cruiser_bike_rom_ends[m] - g_cruiser_bike_roms[m], g_cruiser_bike_roms[m]);
+            RR_lodBundleLoad(g_cruiser_bike_files[m], NULL, 0, g_cruiser_bike_lods[m].p);
         }
         inst = RR_instAlloc();
         inst->type = 1;
         inst->owner.bike = o;
         for (i = 0; i < 3; i++) {
-            inst->lods[i] = RR_nodeListBuildB(D_800D4340[m].p[i]);
+            inst->lods[i] = RR_nodeListBuildB(g_cruiser_bike_lods[m].p[i]);
         }
         inst->model = inst->lods[0];
-        inst->unk40 = arg1;
-        RR_instListAppend(&D_800A1450, inst);
+        inst->index = arg1;
+        RR_instListAppend(&g_bike_insts, inst);
     } else if (kind < 27) {
-        if (D_800D42E0[m] == NULL) {
-            func_8000CD34(&D_800D42E0[m], 0, D_800A1510[m] - D_800A1504[m], D_800A1504[m]);
-            RR_lodBundleLoad(D_800D42E0[m], NULL, 0, D_800D4228[m].p);
+        if (g_special_bike_files[m] == NULL) {
+            RR_loadAlloc(&g_special_bike_files[m], 0, g_special_bike_rom_ends[m] - g_special_bike_roms[m], g_special_bike_roms[m]);
+            RR_lodBundleLoad(g_special_bike_files[m], NULL, 0, g_special_bike_lods[m].p);
         }
         inst = RR_instAlloc();
         inst->type = 1;
         inst->owner.bike = o;
         for (i = 0; i < 3; i++) {
-            inst->lods[i] = RR_nodeListBuildB(D_800D4228[m].p[i]);
+            inst->lods[i] = RR_nodeListBuildB(g_special_bike_lods[m].p[i]);
         }
         inst->model = inst->lods[0];
-        inst->unk40 = arg1;
-        RR_instListAppend(&D_800A1450, inst);
+        inst->index = arg1;
+        RR_instListAppend(&g_bike_insts, inst);
     } else if (kind < 37) {
-        if (D_800D4170[m] == NULL) {
-            func_8000CD34(&D_800D4170[m], 0, D_800A14DC[m] - D_800A14B4[m], D_800A14B4[m]);
-            RR_lodBundleLoad(D_800D4170[m], NULL, 0, D_800D4870[m].p);
+        if (g_cop_bike_files[m] == NULL) {
+            RR_loadAlloc(&g_cop_bike_files[m], 0, g_cop_bike_rom_ends[m] - g_cop_bike_roms[m], g_cop_bike_roms[m]);
+            RR_lodBundleLoad(g_cop_bike_files[m], NULL, 0, g_cop_bike_lods[m].p);
         }
         inst = RR_instAlloc();
         inst->type = 1;
         inst->owner.bike = o;
         for (i = 0; i < 3; i++) {
-            inst->lods[i] = RR_nodeListBuildB(D_800D4870[m].p[i]);
+            inst->lods[i] = RR_nodeListBuildB(g_cop_bike_lods[m].p[i]);
         }
         inst->model = inst->lods[0];
-        inst->unk40 = arg1;
-        RR_instListAppend(&D_800A1450, inst);
+        inst->index = arg1;
+        RR_instListAppend(&g_bike_insts, inst);
     }
     o->inst = inst;
-    RR_instBuildLists(inst, D_800A1450);
+    RR_instBuildLists(inst, g_bike_insts);
 }
 
-u32 func_80046B28(u32 n, s32 slot) {
+u32 RR_skinPickUnused(u32 n, s32 slot) {
     u32 mask = 0;
     u32 i;
     u32 start;
 
-    if (D_800D8570[slot].unk26 == 0) {
+    if (g_racers[slot].is_cpu == 0) {
         return n;
     }
-    for (i = 0; i < D_800A6574; i++) {
-        if (D_800D8570[i].unk26 == 0 && D_800D8570[i].unk1C == n) {
+    for (i = 0; i < g_noncop_count; i++) {
+        if (g_racers[i].is_cpu == 0 && g_racers[i].skin == n) {
             mask |= 1 << n;
         }
     }
@@ -195,7 +195,7 @@ u32 func_80046B28(u32 n, s32 slot) {
     return n;
 }
 
-void func_80046C24(Rider *o, s32 arg1, s32 a2, u32 kind) {
+void RR_instAddRider(Rider *o, s32 arg1, s32 a2, u32 kind) {
     Inst *inst;
     s32 i;
     s32 idx;
@@ -205,75 +205,75 @@ void func_80046C24(Rider *o, s32 arg1, s32 a2, u32 kind) {
     inst = RR_instAlloc();
     inst->type = 2;
     inst->owner.rider = o;
-    skin = func_80046B28(a2, arg1);
+    skin = RR_skinPickUnused(a2, arg1);
     for (i = 0; i < 3; i++) {
         if (kind < 12) {
             o->kind = 0;
-            if (D_800A1574[skin].unk0 == 0) {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[3 + i]);
+            if (g_skins[skin].is_male == 0) {
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[3 + i]);
             } else {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[i]);
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[i]);
             }
         } else if (kind < 24) {
             o->kind = 1;
-            if (D_800A1574[skin].unk0 == 0) {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[9 + i]);
+            if (g_skins[skin].is_male == 0) {
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[9 + i]);
             } else {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[6 + i]);
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[6 + i]);
             }
         } else if (kind < 27) {
             o->kind = 0;
-            if (D_800A1574[skin].unk0 == 0) {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[3 + i]);
+            if (g_skins[skin].is_male == 0) {
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[3 + i]);
             } else {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[i]);
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[i]);
             }
         } else if (kind < 28) {
             o->kind = 1;
-            if (D_800A1574[skin].unk0 == 0) {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[9 + i]);
+            if (g_skins[skin].is_male == 0) {
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[9 + i]);
             } else {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[6 + i]);
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[6 + i]);
             }
         } else if (kind < 30) {
             o->kind = 0;
-            if (D_800A1574[skin].unk0 == 0) {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[3 + i]);
+            if (g_skins[skin].is_male == 0) {
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[3 + i]);
             } else {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[i]);
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[i]);
             }
         } else if (kind < 31) {
             o->kind = 1;
-            if (D_800A1574[skin].unk0 == 0) {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[9 + i]);
+            if (g_skins[skin].is_male == 0) {
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[9 + i]);
             } else {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[6 + i]);
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[6 + i]);
             }
         } else {
             o->kind = 0;
-            if (D_800A1574[skin].unk0 == 0) {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[3 + i]);
+            if (g_skins[skin].is_male == 0) {
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[3 + i]);
             } else {
-                inst->lods[i] = RR_nodeListBuild(D_800D41A8[i]);
+                inst->lods[i] = RR_nodeListBuild(g_skin_models[i]);
             }
         }
         for (n = inst->lods[i]; n != NULL; n = RR_nodeFollow(n, n->next)) {
             if (i <= 0) {
                 if (n->next == 0) {
-                    idx = D_800A1574[skin].unk4 * 4 + 1;
+                    idx = g_skins[skin].texture_set * 4 + 1;
                 } else {
-                    idx = D_800A1574[skin].unk4 * 4;
+                    idx = g_skins[skin].texture_set * 4;
                 }
             } else if (i < 3) {
-                idx = D_800A1574[skin].unk4 * 4 + 2;
+                idx = g_skins[skin].texture_set * 4 + 2;
             } else {
-                idx = D_800A1574[skin].unk4 * 4 + 3;
+                idx = g_skins[skin].texture_set * 4 + 3;
             }
-            if (D_800D3840[idx].ptr == NULL) {
-                func_8000CD34(&D_800D3840[idx], 0, D_800D3840[idx].size * 8,
-                              D_800D3840[idx].off * 32 + (u32)&D_B0F6C440);
+            if (g_skin_textures[idx].ptr == NULL) {
+                RR_loadAlloc(&g_skin_textures[idx], 0, g_skin_textures[idx].size * 8,
+                              g_skin_textures[idx].off * 32 + (u32)&g_skins_rom);
             }
-            n->unk10 = D_800D3840[idx].ptr;
+            n->texture = g_skin_textures[idx].ptr;
         }
     }
     if (g_controller_buttons[0] & 0x10) {
@@ -281,20 +281,20 @@ void func_80046C24(Rider *o, s32 arg1, s32 a2, u32 kind) {
     } else {
         inst->model = inst->lods[0];
     }
-    inst->unk40 = arg1;
-    RR_instListAppend(&D_800A1454, inst);
+    inst->index = arg1;
+    RR_instListAppend(&g_rider_insts, inst);
     o->inst = inst;
-    RR_instBuildLists(inst, D_800A1454);
+    RR_instBuildLists(inst, g_rider_insts);
 }
 
-s32 func_80046F68(Bike *o, s32 arg1, u32 kind) {
+s32 RR_instAddMenuBike(Bike *o, s32 arg1, u32 kind) {
     s32 i;
     s32 v;
     s32 idx;
     Inst *inst;
 
     for (i = 0; i < 36; i++) {
-        v = D_800A174C[i];
+        v = g_bike_model_index[i];
         if (i < 12) {
         } else if (i < 24) {
             v += 10;
@@ -303,9 +303,9 @@ s32 func_80046F68(Bike *o, s32 arg1, u32 kind) {
         } else if (i < 37) {
             v += 23;
         }
-        func_8007B220(5, v + 45);
+        RR_modelIndex(5, v + 45);
     }
-    v = D_800A174C[kind];
+    v = g_bike_model_index[kind];
     if (kind < 12) {
     } else if (kind < 24) {
         v += 10;
@@ -314,22 +314,22 @@ s32 func_80046F68(Bike *o, s32 arg1, u32 kind) {
     } else if (kind < 37) {
         v += 23;
     }
-    idx = func_8007B220(5, v + 45);
-    if (D_800DACD8[idx].ptr == NULL) {
-        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+    idx = RR_modelIndex(5, v + 45);
+    if (g_models[idx].ptr == NULL) {
+        RR_loadAlloc(&g_models[idx], 5, g_models[idx].size, g_models[idx].rom);
     }
-    D_800DACD8[idx].time = g_frame_count + 4;
+    g_models[idx].time = g_frame_count + 4;
     inst = RR_instAlloc();
     inst->type = 1;
     inst->owner.bike = o;
     inst->model = inst->lods[0] =
-        RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
-    inst->unk40 = kind;
-    RR_instListAppend(&D_800A1450, inst);
+        RR_nodeListBuild((ModelObj *)((u8 *)g_models[idx].ptr + g_models[idx].ptr->tree * 8));
+    inst->index = kind;
+    RR_instListAppend(&g_bike_insts, inst);
     return 1;
 }
 
-void func_800470F0(Rider *o, s32 arg1, s32 skin, u32 kind) {
+void RR_instAddMenuRider(Rider *o, s32 arg1, s32 skin, u32 kind) {
     Inst *inst;
     Node *n;
     s32 idx;
@@ -343,128 +343,128 @@ void func_800470F0(Rider *o, s32 arg1, s32 skin, u32 kind) {
     inst->owner.rider = o;
     if (kind < 12) {
         o->kind = 0;
-        off = (D_800A1574[skin].unk0 == 0) * 2;
-        if (D_800A16DC[skin] == 0) {
+        off = (g_skins[skin].is_male == 0) * 2;
+        if (g_skin_menu_models[skin] == 0) {
             off++;
         }
     } else if (kind < 24) {
         o->kind = 1;
-        if (D_800A1574[skin].unk0 == 0) {
+        if (g_skins[skin].is_male == 0) {
             off = 5;
         } else {
             off = 4;
         }
     } else if (kind < 27) {
         o->kind = 0;
-        off = (D_800A1574[skin].unk0 == 0) * 2;
-        if (D_800A16DC[skin] == 0) {
+        off = (g_skins[skin].is_male == 0) * 2;
+        if (g_skin_menu_models[skin] == 0) {
             off++;
         }
     } else if (kind < 28) {
         o->kind = 1;
-        if (D_800A1574[skin].unk0 == 0) {
+        if (g_skins[skin].is_male == 0) {
             off = 5;
         } else {
             off = 4;
         }
     } else if (kind < 30) {
         o->kind = 0;
-        off = (D_800A1574[skin].unk0 == 0) * 2;
-        if (D_800A16DC[skin] == 0) {
+        off = (g_skins[skin].is_male == 0) * 2;
+        if (g_skin_menu_models[skin] == 0) {
             off++;
         }
     } else if (kind < 31) {
         o->kind = 1;
-        if (D_800A1574[skin].unk0 == 0) {
+        if (g_skins[skin].is_male == 0) {
             off = 5;
         } else {
             off = 4;
         }
     } else if (kind < 32) {
         o->kind = 0;
-        off = (D_800A1574[skin].unk0 == 0) * 2;
-        if (D_800A16DC[skin] == 0) {
+        off = (g_skins[skin].is_male == 0) * 2;
+        if (g_skin_menu_models[skin] == 0) {
             off++;
         }
     }
-    idx = func_8007B220(5, off + 0x49);
-    if (D_800DACD8[idx].ptr == NULL) {
-        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+    idx = RR_modelIndex(5, off + 0x49);
+    if (g_models[idx].ptr == NULL) {
+        RR_loadAlloc(&g_models[idx], 5, g_models[idx].size, g_models[idx].rom);
     }
     n = inst->lods[0] =
-        RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
+        RR_nodeListBuild((ModelObj *)((u8 *)g_models[idx].ptr + g_models[idx].ptr->tree * 8));
     for (; n != NULL; n = RR_nodeFollow(n, n->next)) {
         if (n->type == 0x10) {
             if (n->next == 0) {
-                idx = D_800A1574[skin].unk4 * 4 + 1;
+                idx = g_skins[skin].texture_set * 4 + 1;
             } else {
-                idx = D_800A1574[skin].unk4 * 4;
+                idx = g_skins[skin].texture_set * 4;
             }
-            if (D_800D3840[idx].ptr == NULL) {
-                func_8000CD34(&D_800D3840[idx], 0, D_800D3840[idx].size * 8,
-                              D_800D3840[idx].off * 32 + (u32)&D_B0F6C440);
-                D_800A17D0[arg1][D_800A17F0 % 4] = idx;
+            if (g_skin_textures[idx].ptr == NULL) {
+                RR_loadAlloc(&g_skin_textures[idx], 0, g_skin_textures[idx].size * 8,
+                              g_skin_textures[idx].off * 32 + (u32)&g_skins_rom);
+                g_menu_textures[arg1][g_menu_texture_next % 4] = idx;
                 for (i = 0; i < 4; i++) {
                     if (i != arg1) {
                         for (j = 0; j < 4; j++) {
-                            if (D_800A17D0[arg1][(D_800A17F0 + j) % 4] == D_800A17D0[i][(D_800A17F0 + j) % 4]) {
-                                D_800A17D0[arg1][(D_800A17F0 + j) % 4] = -1;
+                            if (g_menu_textures[arg1][(g_menu_texture_next + j) % 4] == g_menu_textures[i][(g_menu_texture_next + j) % 4]) {
+                                g_menu_textures[arg1][(g_menu_texture_next + j) % 4] = -1;
                             }
                         }
                     }
                 }
-                D_800A17F0++;
-                if (D_800A17D0[arg1][D_800A17F0 % 4] != -1) {
-                    if (D_800D3840[D_800A17D0[arg1][D_800A17F0 % 4]].ptr != NULL) {
-                        RR_heapFree(0, D_800D3840[D_800A17D0[arg1][D_800A17F0 % 4]].ptr);
-                        D_800D3840[D_800A17D0[arg1][D_800A17F0 % 4]].ptr = NULL;
+                g_menu_texture_next++;
+                if (g_menu_textures[arg1][g_menu_texture_next % 4] != -1) {
+                    if (g_skin_textures[g_menu_textures[arg1][g_menu_texture_next % 4]].ptr != NULL) {
+                        RR_heapFree(0, g_skin_textures[g_menu_textures[arg1][g_menu_texture_next % 4]].ptr);
+                        g_skin_textures[g_menu_textures[arg1][g_menu_texture_next % 4]].ptr = NULL;
                     }
-                    D_800A17D0[arg1][D_800A17F0 % 4] = -1;
+                    g_menu_textures[arg1][g_menu_texture_next % 4] = -1;
                 }
             }
-            n->unk10 = D_800D3840[idx].ptr;
+            n->texture = g_skin_textures[idx].ptr;
         }
     }
     inst->model = inst->lods[0];
-    inst->unk40 = arg1;
-    RR_instListAppend(&D_800A1454, inst);
+    inst->index = arg1;
+    RR_instListAppend(&g_rider_insts, inst);
 }
 
-void func_800474CC(Prop *o, s32 arg1) {
+void RR_instAddProp(Prop *o, s32 arg1) {
     s32 r;
     Inst *inst;
     Node *n;
     s32 idx;
 
-    r = RR_randI(D_800A17F4 - 47) + 47;
+    r = RR_randI(g_skin_count - 47) + 47;
     inst = RR_instAlloc();
     inst->type = 3;
     inst->owner.prop = o;
-    inst->lods[0] = RR_nodeListBuild(D_800D41A8[12]);
-    inst->lods[1] = RR_nodeListBuild(D_800D41A8[14]);
+    inst->lods[0] = RR_nodeListBuild(g_skin_models[12]);
+    inst->lods[1] = RR_nodeListBuild(g_skin_models[14]);
     for (n = inst->lods[0]; n != NULL; n = RR_nodeFollow(n, n->next)) {
         idx = r * 4 | 1;
-        if (D_800D3840[idx].ptr == NULL) {
-            func_8000CD34(&D_800D3840[idx], 0, D_800D3840[idx].size * 8,
-                          D_800D3840[idx].off * 32 + (u32)&D_B0F6C440);
+        if (g_skin_textures[idx].ptr == NULL) {
+            RR_loadAlloc(&g_skin_textures[idx], 0, g_skin_textures[idx].size * 8,
+                          g_skin_textures[idx].off * 32 + (u32)&g_skins_rom);
         }
-        n->unk10 = D_800D3840[idx].ptr;
+        n->texture = g_skin_textures[idx].ptr;
     }
     for (n = inst->lods[1]; n != NULL; n = RR_nodeFollow(n, n->next)) {
         idx = r * 4 | 2;
-        if (D_800D3840[idx].ptr == NULL) {
-            func_8000CD34(&D_800D3840[idx], 0, D_800D3840[idx].size * 8,
-                          D_800D3840[idx].off * 32 + (u32)&D_B0F6C440);
+        if (g_skin_textures[idx].ptr == NULL) {
+            RR_loadAlloc(&g_skin_textures[idx], 0, g_skin_textures[idx].size * 8,
+                          g_skin_textures[idx].off * 32 + (u32)&g_skins_rom);
         }
-        n->unk10 = D_800D3840[idx].ptr;
+        n->texture = g_skin_textures[idx].ptr;
     }
     inst->model = inst->lods[0];
-    inst->unk40 = o->unk4;
-    RR_instListAppend(&D_800A1458, inst);
-    RR_instBuildLists(inst, D_800A1458);
+    inst->index = o->number;
+    RR_instListAppend(&g_prop_insts, inst);
+    RR_instBuildLists(inst, g_prop_insts);
 }
 
-void func_80047668(Traffic *o, s32 arg1) {
+void RR_instAddTraffic(Traffic *o, s32 arg1) {
     u32 id;
     Inst *inst;
     DfEnt *d;
@@ -487,55 +487,55 @@ void func_80047668(Traffic *o, s32 arg1) {
         }
     }
     if (id < 226) {
-        o->unk0 = 1;
+        o->kind = 1;
     } else if (id < 228) {
-        o->unk0 = 2;
+        o->kind = 2;
     } else if (id < 235) {
-        o->unk0 = 1;
+        o->kind = 1;
     } else if (id < 238) {
-        o->unk0 = 2;
+        o->kind = 2;
     } else if (id < 245) {
-        o->unk0 = 1;
+        o->kind = 1;
     } else if (id < 246) {
-        o->unk0 = 4;
+        o->kind = 4;
     } else if (id < 247) {
-        o->unk0 = 2;
+        o->kind = 2;
     } else if (id < 249) {
         id = 247;
-        o->unk0 = 5;
+        o->kind = 5;
     } else if (id < 251) {
-        o->unk0 = 2;
+        o->kind = 2;
     } else if (id < 255) {
-        o->unk0 = 1;
+        o->kind = 1;
     } else if (id < 258) {
-        o->unk0 = 3;
+        o->kind = 3;
     } else {
-        o->unk0 = 1;
+        o->kind = 1;
     }
     inst = RR_instAlloc();
     inst->type = 4;
     inst->owner.traffic = o;
-    d = D_800DF210[id];
+    d = g_road_object_defs[id];
     s = &d->sub;
     k = 0.01f;
-    o->unk30 = s->unkA * k;
-    o->unk34 = s->unk8 * k;
-    z = s->unk6 * k;
-    o->unk38 = z;
-    o->unk2C = z * 0.666f;
-    idx = func_8007B220(d->unk4, d->unk3);
-    if (D_800DACD8[idx].ptr == NULL) {
-        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+    o->height = s->height * k;
+    o->width = s->depth * k;
+    z = s->width * k;
+    o->length = z;
+    o->wheelbase = z * 0.666f;
+    idx = RR_modelIndex(d->model_group, d->model);
+    if (g_models[idx].ptr == NULL) {
+        RR_loadAlloc(&g_models[idx], 5, g_models[idx].size, g_models[idx].rom);
     }
-    D_800DACD8[idx].time = g_frame_count + 400000000;
+    g_models[idx].time = g_frame_count + 400000000;
     inst->model = inst->lods[0] =
-        RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
-    inst->unk40 = idx;
-    RR_instListAppend(&D_800A145C, inst);
-    RR_instBuildLists(inst, D_800A145C);
+        RR_nodeListBuild((ModelObj *)((u8 *)g_models[idx].ptr + g_models[idx].ptr->tree * 8));
+    inst->index = idx;
+    RR_instListAppend(&g_traffic_insts, inst);
+    RR_instBuildLists(inst, g_traffic_insts);
 }
 
-void func_800478A4(Link *o, s32 arg1) {
+void RR_instAddSign(Link *o, s32 arg1) {
     Inst *inst;
     s32 id;
     DfEnt *d;
@@ -551,26 +551,26 @@ void func_800478A4(Link *o, s32 arg1) {
     } else {
         id = 0xC2;
     }
-    d = D_800DF210[id];
-    inst->unk40 = id;
-    idx = func_8007B220(d->unk4, d->unk3);
-    if (D_800DACD8[idx].ptr == NULL) {
-        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+    d = g_road_object_defs[id];
+    inst->index = id;
+    idx = RR_modelIndex(d->model_group, d->model);
+    if (g_models[idx].ptr == NULL) {
+        RR_loadAlloc(&g_models[idx], 5, g_models[idx].size, g_models[idx].rom);
     }
-    D_800DACD8[idx].time = g_frame_count + 400000000;
+    g_models[idx].time = g_frame_count + 400000000;
     inst->model = inst->lods[0] =
-        RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
-    RR_instListAppend(&D_800A1460, inst);
+        RR_nodeListBuild((ModelObj *)((u8 *)g_models[idx].ptr + g_models[idx].ptr->tree * 8));
+    RR_instListAppend(&g_object_insts, inst);
 }
 
-void func_800479B4(Link *o, SpawnPoint *p) {
+void RR_instAddPickup(Link *o, SpawnPoint *p) {
     Inst *inst;
     Node *n;
 
     inst = RR_instAlloc();
     inst->type = 7;
     inst->owner.link = o;
-    inst->unk40 = (u32)p->kind;
+    inst->index = (u32)p->kind;
     inst->owner.link->pos.x = p->pos.x;
     inst->owner.link->pos.y = p->pos.y;
     inst->owner.link->pos.z = p->pos.z;
@@ -579,237 +579,237 @@ void func_800479B4(Link *o, SpawnPoint *p) {
     n->type = 0x13;
     inst->lods[0]->xform = RR_heapAlloc(0, sizeof(Xform));
     inst->model = inst->lods[0];
-    RR_instListAppend(&D_800A1460, inst);
+    RR_instListAppend(&g_object_insts, inst);
 }
 
-void func_80047A9C(void) {
+void RR_instAddMenuMap(void) {
     s32 i;
     Inst *inst;
     s32 idx;
 
-    if (D_800A17F8 < 5) {
-        D_800A17F8++;
+    if (g_menu_model_load_delay < 5) {
+        g_menu_model_load_delay++;
     } else {
-        D_800A17F8 = 0;
+        g_menu_model_load_delay = 0;
         for (i = 0; i < 0x300; i++) {
-            if (D_800DACD8[i].ptr != NULL) {
-                RR_heapFree(5, D_800DACD8[i].ptr);
-                D_800DACD8[i].ptr = NULL;
+            if (g_models[i].ptr != NULL) {
+                RR_heapFree(5, g_models[i].ptr);
+                g_models[i].ptr = NULL;
             }
         }
         inst = RR_instAlloc();
         inst->type = 5;
         inst->owner.link = NULL;
-        idx = func_8007B220(5, 0x4F);
-        if (D_800DACD8[idx].ptr == NULL) {
-            func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+        idx = RR_modelIndex(5, 0x4F);
+        if (g_models[idx].ptr == NULL) {
+            RR_loadAlloc(&g_models[idx], 5, g_models[idx].size, g_models[idx].rom);
         }
-        D_800DACD8[idx].time = g_frame_count + 400000000;
+        g_models[idx].time = g_frame_count + 400000000;
         inst->model = inst->lods[0] =
-            RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
-        RR_instListAppend(&D_800A1460, inst);
+            RR_nodeListBuild((ModelObj *)((u8 *)g_models[idx].ptr + g_models[idx].ptr->tree * 8));
+        RR_instListAppend(&g_object_insts, inst);
     }
 }
 
-void func_80047BC0(void) {
+void RR_instAddTrophy(void) {
     Inst *inst;
     s32 idx;
 
     inst = RR_instAlloc();
     inst->type = 5;
     inst->owner.link = NULL;
-    idx = func_8007B220(5, 0x50);
-    if (D_800DACD8[idx].ptr == NULL) {
-        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+    idx = RR_modelIndex(5, 0x50);
+    if (g_models[idx].ptr == NULL) {
+        RR_loadAlloc(&g_models[idx], 5, g_models[idx].size, g_models[idx].rom);
     }
-    D_800DACD8[idx].time = g_frame_count + 400000000;
+    g_models[idx].time = g_frame_count + 400000000;
     inst->model = inst->lods[0] =
-        RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
-    RR_instListAppend(&D_800A1460, inst);
+        RR_nodeListBuild((ModelObj *)((u8 *)g_models[idx].ptr + g_models[idx].ptr->tree * 8));
+    RR_instListAppend(&g_object_insts, inst);
 }
 
-void func_80047C94(void) {
+void RR_instAddMoney(void) {
     Inst *inst;
     s32 idx;
 
     inst = RR_instAlloc();
     inst->type = 5;
     inst->owner.link = NULL;
-    idx = func_8007B220(5, 0x51);
-    if (D_800DACD8[idx].ptr == NULL) {
-        func_8000CD34(&D_800DACD8[idx], 5, D_800DACD8[idx].size, D_800DACD8[idx].rom);
+    idx = RR_modelIndex(5, 0x51);
+    if (g_models[idx].ptr == NULL) {
+        RR_loadAlloc(&g_models[idx], 5, g_models[idx].size, g_models[idx].rom);
     }
-    D_800DACD8[idx].time = g_frame_count + 400000000;
+    g_models[idx].time = g_frame_count + 400000000;
     inst->model = inst->lods[0] =
-        RR_nodeListBuild((ModelObj *)((u8 *)D_800DACD8[idx].ptr + D_800DACD8[idx].ptr->unkE * 8));
-    RR_instListAppend(&D_800A1460, inst);
+        RR_nodeListBuild((ModelObj *)((u8 *)g_models[idx].ptr + g_models[idx].ptr->tree * 8));
+    RR_instListAppend(&g_object_insts, inst);
 }
 
-s32 func_80047D68(void) {
+s32 RR_menuMapFree(void) {
     s32 idx;
     s32 n;
 
-    idx = func_8007B220(5, 0x4F);
-    if (D_800DACD8[idx].ptr != NULL) {
-        n = D_800A17FC;
+    idx = RR_modelIndex(5, 0x4F);
+    if (g_models[idx].ptr != NULL) {
+        n = g_menu_model_free_delay;
         if (n == 0) {
-            RR_heapFree(5, D_800DACD8[idx].ptr);
-            D_800DACD8[idx].ptr = NULL;
-            if (D_800A1460 != NULL) {
-                RR_instListFree(D_800A1460);
-                D_800A1460 = NULL;
+            RR_heapFree(5, g_models[idx].ptr);
+            g_models[idx].ptr = NULL;
+            if (g_object_insts != NULL) {
+                RR_instListFree(g_object_insts);
+                g_object_insts = NULL;
             }
             n = 10;
-            D_800A17FC = n;
+            g_menu_model_free_delay = n;
         } else {
-            D_800A17FC = n - 1;
+            g_menu_model_free_delay = n - 1;
             return 0;
         }
     }
     return 1;
 }
 
-void func_80047E08(void) {
+void RR_shadowModelsInit(void) {
     s32 i;
 
     for (i = 0; i < 14; i++) {
-        D_800DAC50[i] = RR_nodeListBuild(D_800D4318[1]);
+        g_bike_shadows[i] = RR_nodeListBuild(g_decal_models[1]);
     }
     for (i = 0; i < 14; i++) {
-        D_800DAC88[i] = RR_nodeListBuild(D_800D4318[2]);
+        g_rider_shadows[i] = RR_nodeListBuild(g_decal_models[2]);
     }
 }
 
-void func_80047E94(void) {
-    SpawnList *p = D_800B1308;
+void RR_spawnPointsInit(void) {
+    SpawnList *p = g_spawn_list;
     s32 *count = &p->count;
 
-    D_800A1804 = *count;
-    D_800A1800 = p->points;
+    g_spawn_point_count = *count;
+    g_spawn_points = p->points;
 }
 
-void func_80047EB8(void) {
+void RR_modelsInit(void) {
     s32 i;
 
-    RR_animBundleLoad(D_800B14DC, NULL, 0);
-    RR_boneAnimBundleLoad(D_800B0AD0, NULL, 0);
+    RR_animBundleLoad(g_rider_anim_file, NULL, 0);
+    RR_boneAnimBundleLoad(g_weapon_anim_file, NULL, 0);
     for (i = 0; i < 12; i++) {
-        D_800D41F0[i] = NULL;
+        g_sport_bike_files[i] = NULL;
     }
     for (i = 0; i < 12; i++) {
-        D_800D3808[i] = NULL;
+        g_cruiser_bike_files[i] = NULL;
     }
     for (i = 0; i < 10; i++) {
-        D_800D4170[i] = NULL;
+        g_cop_bike_files[i] = NULL;
     }
     for (i = 0; i < 3; i++) {
-        D_800D42E0[i] = NULL;
+        g_special_bike_files[i] = NULL;
     }
-    func_80048254();
-    RR_objectBundleLoad(D_800D42D8, NULL, 0, D_800D4318, &D_800A1738);
-    func_80047E08();
-    RR_objectBundleLoad(D_800B1958, NULL, 0, D_800D43E8, &D_800A1740);
-    RR_objectBundleLoad(D_800B14D8, NULL, 0, D_800D42D0, &D_800A1740);
-    D_800D3800 = RR_nodeListBuild(D_800D42D0[0]);
-    D_800D4168 = RR_nodeListBuild(D_800D42D0[1]);
-    func_8007D8D0();
-    func_80047E94();
+    RR_skinFileInit();
+    RR_objectBundleLoad(g_decal_model_file, NULL, 0, g_decal_models, &g_decal_model_count);
+    RR_shadowModelsInit();
+    RR_objectBundleLoad(g_weapon_model_file, NULL, 0, g_weapon_models, &g_weapon_model_count);
+    RR_objectBundleLoad(g_speedometer_file, NULL, 0, g_speedometer_models, &g_weapon_model_count);
+    g_speedometer_dial = RR_nodeListBuild(g_speedometer_models[0]);
+    g_speedometer_needle = RR_nodeListBuild(g_speedometer_models[1]);
+    RR_roadObjectDefsLoad();
+    RR_spawnPointsInit();
 }
 
-void func_80048034(void) {
+void RR_instsFreeAll(void) {
     Inst *p;
     s32 i;
     s32 j;
 
     RR_hudReset();
-    if (D_800A1454 != NULL) {
-        for (p = D_800A1454; p != NULL; p = p->next) {
-            if (p->owner.rider->unk5BC != NULL) {
-                RR_nodeRemoveList(p->owner.rider->unk5BC);
-                p->owner.rider->unk5BC = NULL;
+    if (g_rider_insts != NULL) {
+        for (p = g_rider_insts; p != NULL; p = p->next) {
+            if (p->owner.rider->weapon_node != NULL) {
+                RR_nodeRemoveList(p->owner.rider->weapon_node);
+                p->owner.rider->weapon_node = NULL;
             }
         }
-        RR_instListFree(D_800A1454);
-        D_800A1454 = NULL;
+        RR_instListFree(g_rider_insts);
+        g_rider_insts = NULL;
     }
-    if (D_800A1450 != NULL) {
-        RR_instListFree(D_800A1450);
-        D_800A1450 = NULL;
+    if (g_bike_insts != NULL) {
+        RR_instListFree(g_bike_insts);
+        g_bike_insts = NULL;
     }
-    if (D_800A1458 != NULL) {
-        RR_instListFree(D_800A1458);
-        D_800A1458 = NULL;
+    if (g_prop_insts != NULL) {
+        RR_instListFree(g_prop_insts);
+        g_prop_insts = NULL;
     }
-    if (D_800A145C != NULL) {
-        RR_instListFree(D_800A145C);
-        D_800A145C = NULL;
+    if (g_traffic_insts != NULL) {
+        RR_instListFree(g_traffic_insts);
+        g_traffic_insts = NULL;
     }
-    if (D_800A1460 != NULL) {
-        RR_instListFree(D_800A1460);
-        D_800A1460 = NULL;
+    if (g_object_insts != NULL) {
+        RR_instListFree(g_object_insts);
+        g_object_insts = NULL;
     }
-    func_80046670();
-    func_800465A0();
-    D_800A7570 = NULL;
+    RR_particlePoolInit();
+    RR_emitterPoolInit();
+    g_emitters = NULL;
     for (i = 0; i < 14; i++) {
-        if (D_800D41F0[i] != NULL) {
-            RR_heapFree(0, D_800D41F0[i]);
-            D_800D41F0[i] = NULL;
+        if (g_sport_bike_files[i] != NULL) {
+            RR_heapFree(0, g_sport_bike_files[i]);
+            g_sport_bike_files[i] = NULL;
         }
-        if (D_800D3808[i] != NULL) {
-            RR_heapFree(0, D_800D3808[i]);
-            D_800D3808[i] = NULL;
+        if (g_cruiser_bike_files[i] != NULL) {
+            RR_heapFree(0, g_cruiser_bike_files[i]);
+            g_cruiser_bike_files[i] = NULL;
         }
-        if (D_800D4170[i] != NULL) {
-            RR_heapFree(0, D_800D4170[i]);
-            D_800D4170[i] = NULL;
+        if (g_cop_bike_files[i] != NULL) {
+            RR_heapFree(0, g_cop_bike_files[i]);
+            g_cop_bike_files[i] = NULL;
         }
-        if (D_800D42E0[i] != NULL) {
-            RR_heapFree(0, D_800D42E0[i]);
-            D_800D42E0[i] = NULL;
+        if (g_special_bike_files[i] != NULL) {
+            RR_heapFree(0, g_special_bike_files[i]);
+            g_special_bike_files[i] = NULL;
         }
     }
     for (i = 0; i < 0x110; i++) {
-        if (D_800D3840[i].ptr != NULL) {
-            RR_heapFree(0, D_800D3840[i].ptr);
-            D_800D3840[i].ptr = NULL;
+        if (g_skin_textures[i].ptr != NULL) {
+            RR_heapFree(0, g_skin_textures[i].ptr);
+            g_skin_textures[i].ptr = NULL;
         }
     }
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 4; j++) {
-            D_800A17D0[i][j] = -1;
+            g_menu_textures[i][j] = -1;
         }
     }
 }
 
-void func_80048254(void) {
-    TexHdr *h;
+void RR_skinFileInit(void) {
+    SkinFile *h;
     s32 n;
     s32 m;
     s32 i;
     s32 size;
-    TexHdrEnt *e;
-    TexHdrEnt *f;
+    FileEntry *e;
+    FileEntry *f;
 
-    h = D_800B1574;
-    n = h->unkC;
-    D_800D4868 = h;
-    D_800A17F4 = n / 4;
-    m = h->unkE;
+    h = g_skin_file;
+    n = h->texture_count;
+    g_skin_file_hdr = h;
+    g_skin_count = n / 4;
+    m = h->model_count;
     size = (n + m) * 12 + 16;
-    RR_heapFree(0, D_800D4868);
-    func_8000CD34(&D_800B1574, 0, size, (u32)&D_B0F6C440);
-    D_800D4868 = D_800B1574;
-    e = D_800B1574->e;
+    RR_heapFree(0, g_skin_file_hdr);
+    RR_loadAlloc(&g_skin_file, 0, size, (u32)&g_skins_rom);
+    g_skin_file_hdr = g_skin_file;
+    e = g_skin_file->e;
     for (i = 0; i < n; i++) {
-        D_800D3840[i].ptr = NULL;
-        D_800D3840[i].off = ((u32)((u8 *)&e[i] - (u8 *)D_800D4868) + e[i].a) >> 5;
-        D_800D3840[i].size = D_800D4868->e[i].b >> 3;
+        g_skin_textures[i].ptr = NULL;
+        g_skin_textures[i].off = ((u32)((u8 *)&e[i] - (u8 *)g_skin_file_hdr) + e[i].offset) >> 5;
+        g_skin_textures[i].size = g_skin_file_hdr->e[i].size >> 3;
     }
     for (i = 0; i < m; i++) {
         f = &e[n + i];
-        func_8000CD34(&D_800D41A8[i], 0, f->b, (u32)((u8 *)f - (u8 *)D_800D4868) + f->a + (u32)&D_B0F6C440);
+        RR_loadAlloc(&g_skin_models[i], 0, f->size, (u32)((u8 *)f - (u8 *)g_skin_file_hdr) + f->offset + (u32)&g_skins_rom);
     }
-    RR_heapFree(0, D_800D4868);
+    RR_heapFree(0, g_skin_file_hdr);
 }
 

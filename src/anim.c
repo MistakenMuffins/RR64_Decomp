@@ -10,13 +10,13 @@
 #include "model.h"
 #include "anim.h"
 
-extern s32 D_8009DBF8;
-extern s32 D_8009DC00[11];     // each bone's mirror image
-extern s32 D_8009DC2C;
-extern AnimTrack D_800B74B0[][85][11];
-extern AnimTrack D_800BA088[][4];
-extern f32 D_8009DBF0;
-extern f32 D_8009DBF4;
+extern s32 g_anim_last;
+extern s32 g_mirror_bones[11];     // each bone's mirror image
+extern s32 g_anim_set;
+extern AnimTrack g_anims[][85][11];
+extern AnimTrack g_weapon_anims[][4];
+extern f32 g_anim_frame_ms;
+extern f32 g_anim_frame_ms_avg;
 
 Node *RR_nodeFollow(Node *n, s16 link);
 void RR_vec3Scale(Vec3f *v, Vec3f *out, f32 s);
@@ -29,29 +29,29 @@ void RR_quatMul(Vec4f *a, Vec4f *b, Vec4f *out);
 void RR_quatSlerp(f32 t, Vec4f *a, Vec4f *b, Vec4f *out);
 void RR_quatSlerpPacked(f32 t, Vec4c *a, Vec4c *b, Vec4f *out);
 
-void func_80018020(s32 x) {
-    D_8009DC2C = x;
+void RR_animSetSelect(s32 x) {
+    g_anim_set = x;
 }
 
-// Clears four fields of every object in the current set.
-void func_8001802C(void) {
+// Rewinds every animation of the current set.
+void RR_animCursorsReset(void) {
     s32 i;
     s32 j;
 
-    for (i = 0; i < D_8009DBF8; i++) {
+    for (i = 0; i < g_anim_last; i++) {
         for (j = 0; j < 11; j++) {
-            D_800B74B0[D_8009DC2C][i][j].cur->rot_key = 0;
-            D_800B74B0[D_8009DC2C][i][j].cur->pos_key = 0;
-            D_800B74B0[D_8009DC2C][i][j].cur->rot_time = 0.0f;
-            D_800B74B0[D_8009DC2C][i][j].cur->pos_time = 0.0f;
+            g_anims[g_anim_set][i][j].cur->rot_key = 0;
+            g_anims[g_anim_set][i][j].cur->pos_key = 0;
+            g_anims[g_anim_set][i][j].cur->rot_time = 0.0f;
+            g_anims[g_anim_set][i][j].cur->pos_time = 0.0f;
         }
     }
 }
 
-void func_800180C4(f32 x) {
+void RR_animFrameMsSet(f32 x) {
     if (x < 166.66666667) {
-        D_8009DBF0 = x;
-        D_8009DBF4 = D_8009DBF4 * 0.9f + x * 0.1f;
+        g_anim_frame_ms = x;
+        g_anim_frame_ms_avg = g_anim_frame_ms_avg * 0.9f + x * 0.1f;
     }
 }
 
@@ -84,9 +84,9 @@ void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
         case 0x12:
             bone++;
             if (flags & 4) {
-                track = &D_800B74B0[D_8009DC2C][anim][D_8009DC00[bone]];
+                track = &g_anims[g_anim_set][anim][g_mirror_bones[bone]];
             } else {
-                track = &D_800B74B0[D_8009DC2C][anim][bone];
+                track = &g_anims[g_anim_set][anim][bone];
             }
             if (track->cur->rot_count) {
                 f32 *cur_time = &track->cur->rot_time;
@@ -173,7 +173,7 @@ void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
             }
             break;
         }
-        node = RR_nodeFollow(node, node->unk2);
+        node = RR_nodeFollow(node, node->next_group);
     }
 }
 
@@ -206,9 +206,9 @@ void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 s
         case 0x12:
             bone++;
             if (flags & 4) {
-                track = &D_800B74B0[D_8009DC2C][anim][D_8009DC00[bone]];
+                track = &g_anims[g_anim_set][anim][g_mirror_bones[bone]];
             } else {
-                track = &D_800B74B0[D_8009DC2C][anim][bone];
+                track = &g_anims[g_anim_set][anim][bone];
             }
             if (track->cur->rot_count) {
                 f32 *cur_time = &track->cur->rot_time;
@@ -296,7 +296,7 @@ void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 s
             }
             break;
         }
-        node = RR_nodeFollow(node, node->unk2);
+        node = RR_nodeFollow(node, node->next_group);
     }
 }
 
@@ -331,9 +331,9 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
         case 0x12:
             bone++;
             if (flags & 4) {
-                track = &D_800B74B0[D_8009DC2C][anim][D_8009DC00[bone]];
+                track = &g_anims[g_anim_set][anim][g_mirror_bones[bone]];
             } else {
-                track = &D_800B74B0[D_8009DC2C][anim][bone];
+                track = &g_anims[g_anim_set][anim][bone];
             }
             if (track->cur->rot_count) {
                 f32 *cur_time = &track->cur->rot_time;
@@ -434,7 +434,7 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
             }
             break;
         }
-        node = RR_nodeFollow(node, node->unk2);
+        node = RR_nodeFollow(node, node->next_group);
     }
 }
 
@@ -469,9 +469,9 @@ void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
         case 0x12:
             bone++;
             if (flags & 4) {
-                track = &D_800B74B0[D_8009DC2C][anim][D_8009DC00[bone]];
+                track = &g_anims[g_anim_set][anim][g_mirror_bones[bone]];
             } else {
-                track = &D_800B74B0[D_8009DC2C][anim][bone];
+                track = &g_anims[g_anim_set][anim][bone];
             }
             if (track->cur->rot_count) {
                 f32 *cur_time = &track->cur->rot_time;
@@ -567,12 +567,12 @@ void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
             }
             break;
         }
-        node = RR_nodeFollow(node, node->unk2);
+        node = RR_nodeFollow(node, node->next_group);
     }
 }
 
-// RR_animPose for the animations of up to 4 bones in D_800BA088.
-void func_8001964C(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
+// RR_animPose for the animations of up to 4 bones in g_weapon_anims.
+void RR_weaponAnimPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
     AnimTrack *track;
     RotKey *rot = NULL;
     PosKey *pos;
@@ -600,9 +600,9 @@ void func_8001964C(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
         case 0x12:
             // Both branches are the same. Inferred: the ROM keeps the traces of a test here.
             if (flags & 4) {
-                track = &D_800BA088[anim][bone];
+                track = &g_weapon_anims[anim][bone];
             } else {
-                track = &D_800BA088[anim][bone];
+                track = &g_weapon_anims[anim][bone];
             }
             bone++;
             if (track->cur->rot_count) {
@@ -690,6 +690,6 @@ void func_8001964C(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
             }
             break;
         }
-        node = RR_nodeFollow(node, node->unk2);
+        node = RR_nodeFollow(node, node->next_group);
     }
 }

@@ -12,7 +12,7 @@ typedef struct Xform {
     s32 count;              // entries in the buffer this one belongs to
 } Xform; // 0x20
 
-// An object of a model file's tree; what follows depends on the type (Obj12 and Obj13 below, Obj11 in node.c).
+// An object of a model file's tree; what follows depends on the type (N64Group and N64Entity below, N64Shape in node.c).
 typedef struct ModelObj {
     u32 type;
 } ModelObj;
@@ -20,39 +20,39 @@ typedef struct ModelObj {
 // Relative link to a child object; resolved to a pointer while walking.
 typedef struct ObjRef {
     s32 offset;
-    s32 unk4;
+    s32 size;               // in bytes, never read
     void *ptr;
 } ObjRef;
 
 // A part of the model with its own transform.
-typedef struct Obj12 {
+typedef struct N64Group {
     u32 type;
     u8 pad4[0xC];
-    u16 count;      // 0x10
+    u16 count;              // 0x10
     u8 pad12[4];
-    u16 unk16;
+    u16 is_wheel;           // 1 for the wheels of the bikes' models, 0 for all else
     u16 unk18;
     u8 pad1A[6];
     u16 unk20;
     u8 pad22[6];
-    Vec4f rot;      // 0x28
-    Vec3f pos;      // 0x38
+    Vec4f rot;              // 0x28
+    Vec3f pos;              // 0x38
     u8 pad44[0x14];
-} Obj12;            // 0x58, followed by unk18 * 0x18 + unk20 * 0x10 bytes, then the children
+} N64Group;            // 0x58, followed by unk18 * 0x18 + unk20 * 0x10 bytes, then the children
 
 // The root of a model's tree.
-typedef struct Obj13 {
+typedef struct N64Entity {
     u32 type;
     u8 pad4[8];
-    s16 count;      // 0xC
+    s16 count;              // 0xC
     u8 padE[4];
-    u16 unk12;              // 0x12, index in g_view_far_scales
+    u16 basis;              // view basis it is drawn in, also its scale (g_view_far_scales)
     u8 pad14[4];
-    Vec4f rot;      // 0x18
-    Vec3f pos;      // 0x28
+    Vec4f rot;              // 0x18
+    Vec3f pos;              // 0x28
     u8 pad34[0xC];
     ObjRef children[1];     // 0x40
-} Obj13;
+} N64Entity;
 
 // A texture in a model file; the texels follow, then the palette.
 typedef struct Texture {
@@ -82,7 +82,7 @@ typedef struct SharedTexture {
 
 typedef struct ModelHdr {
     u8 pad0[0xE];
-    u16 unkE;               // offset of the object tree, in 8-byte units
+    u16 tree;               // offset of the object tree, in 8-byte units
 } ModelHdr;
 
 // Model cache entry: pointer, ROM address, size, frame it expires.
@@ -103,7 +103,7 @@ typedef struct Mesh {
 } Mesh;
 
 // A piece of a model with one texture (type 0x10): meshes, each with its vertices and triangles.
-typedef struct Obj10 {
+typedef struct N64Polyset {
     u32 type;
     u8 pad4[8];
     u16 count;              // 0xC, meshes
@@ -112,19 +112,19 @@ typedef struct Obj10 {
     u16 texture_slot;       // 0x12, index in the shared textures
     u8 pad14[0x14];
     Mesh meshes[1];         // 0x28
-} Obj10;
+} N64Polyset;
 
 // One entry of the node pool (node.c). Links are s16 offsets in 8-byte units.
 typedef struct Node {
-    s16 unk0;       // depth while building, then link to the next node of that depth
-    s16 unk2;       // link to the next type-0x12 node
+    s16 next_same_depth;    // depth while building, then link to the next node of that depth
+    s16 next_group;         // link to the next N64Group (RR_nodeListBuildB: to the next wheel)
     u16 type;
     s16 prev;
     s16 next;
-    u16 flags;      // bit 0 of a model's first node: hidden (not drawn, LOD not updated)
+    u16 flags;              // bit 0 of a model's first node: hidden (not drawn, LOD not updated)
     Xform *xform;
-    void *unk10;    // texture
-    ModelObj *data; // the object this node came from
+    void *texture;
+    ModelObj *data;         // the object this node came from
 } Node; // 0x18
 
 typedef struct InstBuf {
@@ -150,16 +150,16 @@ typedef struct Inst {
     Node *lods[3];          // 0x2C
     struct Inst *prev;      // 0x38
     struct Inst *next;      // 0x3C
-    s32 unk40;
+    s32 index;              // by type: 1, 2 racer, 3 prop, 4 model in g_models, 5 g_road_object_defs, 7 pickup's kind
     u16 lod;                // 0x44
     u16 prev_lod;           // 0x46
-    u16 shared;             // 0x48, set: unk50 isn't ours to free
-    s16 unk4A[3];           // per LOD: textures its display list uses
-    Gfx *unk50[3];          // per LOD: its display list
-    InstBuf unk5C[4];       // per view: its matrices
-    Texture *unk7C[3][8];   // per LOD: those textures
-    u8 *unkDC[3][8];        // and their texels
-    Gfx *unk13C[3];         // per LOD: the display list's end command
+    u16 shared;             // 0x48, set: list isn't ours to free
+    s16 tex_count[3];       // per LOD: textures its display list uses
+    Gfx *list[3];           // per LOD: its display list
+    InstBuf mtx_bufs[4];    // per view: its matrices
+    Texture *textures[3][8]; // per LOD: those textures
+    u8 *texels[3][8];       // and their texels
+    Gfx *list_end[3];       // per LOD: the display list's end command
 } Inst; // 0x148
 
 // Squared distances that pick the level of detail (inst.c).
@@ -171,16 +171,16 @@ typedef struct LodDists {
 typedef char Node_size_check[(sizeof(Node) == 0x18) ? 1 : -1];
 typedef char Inst_size_check[(sizeof(Inst) == 0x148) ? 1 : -1];
 
-extern LodDists D_8009DC58;
+extern LodDists g_lod_dists;
 extern u8 *g_texture_loaded;    // texels loaded last
 extern s32 g_combine_mode;      // set last (0: none)
-extern SharedTexture *D_800DEA84;
-extern CacheEnt D_800DACD8[];   // model cache
-extern Inst *D_800A1450;        // bikes
-extern Inst *D_800A1454;        // riders
-extern Inst *D_800A1458;        // props
-extern Inst *D_800A145C;        // vehicles
-extern Inst *D_800A1460;        // the rest
+extern SharedTexture *g_shared_textures;
+extern CacheEnt g_models[];
+extern Inst *g_bike_insts;
+extern Inst *g_rider_insts;
+extern Inst *g_prop_insts;
+extern Inst *g_traffic_insts;
+extern Inst *g_object_insts;        // everything else
 
 // Bundles: files with several models or animations (bundle.c).
 void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth);
@@ -190,13 +190,13 @@ void RR_objectBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **
 
 // Drawing (model_draw.c).
 void RR_mtxF2L(f32 mf[4][4], Mtx *m);
-void RR_textureSet(Obj10 *obj, u32 flags, Texture *tex);
+void RR_textureSet(N64Polyset *obj, u32 flags, Texture *tex);
 void RR_textureLoad(Texture *tex, u8 *texels, Gfx **gfx, s8 masks, s8 maskt);
-void func_80010FD0(Obj10 *obj, u32 flags, Texture *tex, Gfx **gfx, s16 *count);
-s32 RR_textureFind(Obj10 *obj, u32 flags, Texture *tex, Texture **out);
+void RR_textureSetMeasure(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, s16 *count);
+s32 RR_textureFind(N64Polyset *obj, u32 flags, Texture *tex, Texture **out);
 void RR_textureMasks(Texture *tex, s8 *masks, s8 *maskt);
 void RR_textureSetCombine(Texture *tex, Gfx **gfx, u32 flags);
-void RR_polysetAddTris(Obj10 *obj, Gfx **gfx);
+void RR_polysetAddTris(N64Polyset *obj, Gfx **gfx);
 void RR_modelDraw(Node *node, u32 flags);
 void RR_modelDrawSkin(Node *node, u32 flags);
 void RR_modelDrawOrtho(Node *node, u32 flags);

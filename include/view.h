@@ -18,7 +18,7 @@ typedef struct CullBox {
     f32 max_y;
 } CullBox; // 0x10
 
-extern s32 D_8009DBA8;
+extern s32 g_view_camera;
 extern f32 g_view_fov;     // field of view (degrees)
 extern ViewBasis g_view_bases[][3];
 

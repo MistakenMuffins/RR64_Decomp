@@ -6,10 +6,10 @@
 #include "path.h"
 #include "sfx.h"
 
-extern f32 D_800A7540[];        // walking speed, by Prop.unk304
-extern f32 D_800A7554[];        // animation speed, by Prop.unk304
-extern f32 D_800A6458[];        // top speed, by speed class
-extern s32 D_800A6418;          // speed class
+extern f32 g_walk_speeds[];        // walking speed, by Prop.walk_kind
+extern f32 g_walk_anim_speeds[];        // animation speed, by Prop.walk_kind
+extern f32 g_class_top_speed[];
+extern s32 g_speed_class;
 
 f32 RR_maxF(f32 a, f32 b);
 f32 RR_minF(f32 a, f32 b);
@@ -20,8 +20,8 @@ f32 RR_atan2Fast(f32 y, f32 x);
 f32 RR_angleWrap(f32 a);
 void RR_vec2Copy(Vec2f *src, Vec2f *dst);
 void RR_vec4Copy(Vec4f *src, Vec4f *dst);
-void func_80012A30(Vec3f *src, Vec2f *dst);
-void func_80012A44(Vec2f *src, Vec2f *dst);
+void RR_vec3ToVec2(Vec3f *src, Vec2f *dst);
+void RR_vec3SetXy(Vec2f *src, Vec2f *dst);
 void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
 void RR_eulerToQuat(Vec3f *e, Vec4f *q);
 void RR_quatSlerp(f32 t, Vec4f *a, Vec4f *b, Vec4f *out);
@@ -29,7 +29,7 @@ void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 void RR_bezier2Tangent(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 void RR_objInit(Obj *o);
-f32 func_800458F0(f32 x, Vec3f *v, f32 mass);
+f32 RR_groundSpringForce(f32 x, Vec3f *v, f32 mass);
 f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind);
 s32 RR_bodyIntegrateLinear(Body *b);
 void RR_bodyIntegrateAngular(Body *b);
@@ -38,11 +38,11 @@ void RR_bodyPredictAngular(Body *b);
 void RR_bodyStepDelta(Body *b);
 void RR_bodyClearForces(Body *b);
 void RR_bodyClearImpulses(Body *b);
-s32 func_80050990(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-s32 func_80050B70(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-void func_80067070(f32 dist, PathNode *nodes, RacerInfo *info, s32 *node, f32 *t);
-f32 func_8006736C(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
-void func_80068C70(RacerInfo *info);
+s32 RR_pathNodesCrossAhead(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
+s32 RR_pathNodesCrossBothWays(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
+void RR_racerInfoPlaceAt(f32 dist, PathNode *nodes, RacerInfo *info, s32 *node, f32 *t);
+f32 RR_racerInfoMove(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
+void RR_racerInfoReset(RacerInfo *info);
 
 void RR_propContactForces(Prop *p) {
     Body *b = &p->body;
@@ -66,16 +66,16 @@ void RR_propContactForces(Prop *p) {
     f32 fric;
     f32 d;
 
-    if (p->unk20C[0] > p->unk20C[1]) {
+    if (p->depth[0] > p->depth[1]) {
         RR_vec3Copy(&p->obj[0].normal, &n);
-        mu = g_surface_props[p->obj[0].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
+        mu = g_surface_props[p->obj[0].surface].friction[1] * g_physics.slide_friction[b->params.friction_kind];
         r.x = p->obj[0].x * 0.25f - b->pos_next.x;
         r.y = p->obj[0].y * 0.25f - b->pos_next.y;
         r.z = p->obj[0].z * 0.25f - b->pos_next.z;
         RR_vec3Copy(&p->body.vel_next, &v);
     } else {
         RR_vec3Copy(&p->obj[1].normal, &n);
-        mu = g_surface_props[p->obj[1].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
+        mu = g_surface_props[p->obj[1].surface].friction[1] * g_physics.slide_friction[b->params.friction_kind];
         r.x = p->obj[1].x * 0.25f - b->pos_next.x;
         r.y = p->obj[1].y * 0.25f - b->pos_next.y;
         r.z = p->obj[1].z * 0.25f - b->pos_next.z;
@@ -125,14 +125,14 @@ void RR_propContactForces(Prop *p) {
     b->torque.x += drag_torque.x;
     b->torque.y += drag_torque.y;
     b->torque.z += drag_torque.z;
-    if (p->unk20C[0] > -0.3f) {
-        if (p->unk20C[0] > 0.15f) {
-            p->unk20C[0] = 0.15f;
+    if (p->depth[0] > -0.3f) {
+        if (p->depth[0] > 0.15f) {
+            p->depth[0] = 0.15f;
         }
         r.x = p->obj[0].x * 0.25f - p->body.pos_next.x;
         r.y = p->obj[0].y * 0.25f - p->body.pos_next.y;
         r.z = p->obj[0].z * 0.25f - p->body.pos_next.z;
-        f = func_800458F0(p->unk20C[0], &p->obj[0].normal, b->params.mass);
+        f = RR_groundSpringForce(p->depth[0], &p->obj[0].normal, b->params.mass);
         RR_vec3Scale(&p->obj[0].normal, &push, f);
         RR_vec3Cross(&r, &push, &push_torque);
         RR_vec3Add(&b->force, &push, &b->force);
@@ -149,21 +149,21 @@ void RR_propContactForces(Prop *p) {
             v.y -= d * n.y;
             v.z -= d * n.z;
             RR_vec3Normalize(&v);
-            fric = g_surface_props[p->obj[0].surface].unk0[1] * D_8009F260.unk30[b->params.unk24] * f;
+            fric = g_surface_props[p->obj[0].surface].friction[1] * g_physics.slide_friction[b->params.friction_kind] * f;
             RR_vec3Scale(&v, &drag, -fric);
             RR_vec3Add(&b->force, &drag, &b->force);
             RR_vec3Cross(&r, &drag, &drag_torque);
             RR_vec3Add(&b->torque, &drag_torque, &b->torque);
         }
     }
-    if (p->unk20C[1] > -0.3f) {
-        if (p->unk20C[1] > 0.15f) {
-            p->unk20C[1] = 0.15f;
+    if (p->depth[1] > -0.3f) {
+        if (p->depth[1] > 0.15f) {
+            p->depth[1] = 0.15f;
         }
         r.x = p->obj[1].x * 0.25f - p->body.pos_next.x;
         r.y = p->obj[1].y * 0.25f - p->body.pos_next.y;
         r.z = p->obj[1].z * 0.25f - p->body.pos_next.z;
-        f = func_800458F0(p->unk20C[1], &p->obj[1].normal, b->params.mass);
+        f = RR_groundSpringForce(p->depth[1], &p->obj[1].normal, b->params.mass);
         RR_vec3Scale(&p->obj[1].normal, &push, f);
         RR_vec3Cross(&r, &push, &push_torque);
         RR_vec3Add(&b->force, &push, &b->force);
@@ -181,7 +181,7 @@ void RR_propContactForces(Prop *p) {
             v.y -= d * n.y;
             v.z -= d * n.z;
             RR_vec3Normalize(&v);
-            fric = g_surface_props[p->obj[1].surface].unk0[1] * D_8009F260.unk30[b->params.unk24] * f;
+            fric = g_surface_props[p->obj[1].surface].friction[1] * g_physics.slide_friction[b->params.friction_kind] * f;
             RR_vec3Scale(&v, &drag, -fric);
             RR_vec3Add(&b->force, &drag, &b->force);
             RR_vec3Cross(&r, &drag, &drag_torque);
@@ -197,20 +197,20 @@ void RR_propForces(Prop *p) {
     f32 len;
     f32 f;
 
-    if (p->unkC == 4) {
-        b->force.z -= p->body.params.mass * D_8009F260.unk0[1];
+    if (p->state == 4) {
+        b->force.z -= p->body.params.mass * g_physics.air_gravity;
     } else {
-        b->force.z -= p->body.params.mass * D_8009F260.unk0[0];
+        b->force.z -= p->body.params.mass * g_physics.gravity;
     }
-    if (p->unkC == 1 || p->unkC == 3 || p->unkC == 4) {
+    if (p->state == 1 || p->state == 3 || p->state == 4) {
         return;
     }
     v.x = b->vel_next.x;
     v.y = b->vel_next.y;
     v.z = b->vel_next.z;
     len = RR_vec3Normalize(&v);
-    f = D_8009F260.unk0[2] * len + D_8009F260.unk0[3] * len * len;
-    f *= b->params.unk28;
+    f = g_physics.drag * len + g_physics.drag_sq * len * len;
+    f *= b->params.drag_scale;
     b->force.x -= f * v.x;
     b->force.y -= f * v.y;
     b->force.z -= f * v.z;
@@ -218,12 +218,12 @@ void RR_propForces(Prop *p) {
     v.y = b->ang_vel_next.y;
     v.z = b->ang_vel_next.z;
     len = RR_vec3Normalize(&v);
-    f = D_8009F260.unk0[2] * len + D_8009F260.unk0[3] * len * len;
-    f *= b->params.unk28;
+    f = g_physics.drag * len + g_physics.drag_sq * len * len;
+    f *= b->params.drag_scale;
     b->torque.x -= f * v.x;
     b->torque.y -= f * v.y;
     b->torque.z -= f * v.z;
-    if (p->unkC != 4) {
+    if (p->state != 4) {
         RR_propContactForces(p);
     }
 }
@@ -241,30 +241,30 @@ void RR_propKeepOnGround(Prop *p) {
     f32 h0;
     f32 h1;
     f32 depth;
-    u16 was = p->unk318;
+    u16 was = p->off_world;
 
-    p->unk318 = 0;
+    p->off_world = 0;
     RR_vec3Copy(&b->pos, &a);
     a.x += b->axis_z.x * -0.6f;
     a.y += b->axis_z.y * -0.6f;
     a.z += b->axis_z.z * -0.6f;
     p->obj[0].x = a.x * 4.0f;
     p->obj[0].y = a.y * 4.0f;
-    p->obj[0].z = (a.z + b->params.unk8) * 4.0f;
+    p->obj[0].z = (a.z + b->params.max_radius) * 4.0f;
     if (RR_objUpdateGround(&p->obj[0])) {
         h0 = p->obj[0].z * 0.25f - (a.z - 0.3f);
     } else {
-        p->unk318 = 1;
+        p->off_world = 1;
         h0 = 0.0f - a.z;
     }
-    if (p->unkC == 1 || p->unkC == 3) {
-        if (p->unk318 != was) {
+    if (p->state == 1 || p->state == 3) {
+        if (p->off_world != was) {
             b->pos.z += h0;
         } else {
             if (h0 < -0.3f) {
                 h0 = 0.0f;
-                p->unk10 = 4;
-                p->unk320 = 0.0f;
+                p->new_state = 4;
+                p->health = 0.0f;
             }
             if (h0 > 0.15f) {
                 f32 imp;
@@ -288,11 +288,11 @@ void RR_propKeepOnGround(Prop *p) {
     q.z += b->axis_z.z * 0.6f;
     p->obj[1].x = q.x * 4.0f;
     p->obj[1].y = q.y * 4.0f;
-    p->obj[1].z = (q.z + b->params.unk8) * 4.0f;
+    p->obj[1].z = (q.z + b->params.max_radius) * 4.0f;
     if (RR_objUpdateGround(&p->obj[1])) {
         h1 = p->obj[1].z * 0.25f - (q.z - 0.3f);
     } else {
-        p->unk318 = 1;
+        p->off_world = 1;
         h1 = 0.0f - q.z;
     }
     if (h0 > 0.15f) {
@@ -321,12 +321,12 @@ void RR_propKeepOnGround(Prop *p) {
     }
     depth = (h0 > h1) ? h0 : h1;
     if (depth < -0.3f) {
-        p->unk320 = 0.0f;
-        depth = p->unk320;
-        p->unk10 = 4;
-    } else if (p->unkC == 4 && depth > 0.0f) {
-        p->unk10 = 2;
-        p->unk320 = 0.0f;
+        p->health = 0.0f;
+        depth = p->health;
+        p->new_state = 4;
+    } else if (p->state == 4 && depth > 0.0f) {
+        p->new_state = 2;
+        p->health = 0.0f;
     }
     if (depth < 0.15f) {
         depth *= 0.5f;
@@ -350,11 +350,11 @@ void RR_propFindGround(Prop *p) {
     a.z += b->axis_z_next.z * -0.6f;
     p->obj[0].x = a.x * 4.0f;
     p->obj[0].y = a.y * 4.0f;
-    p->obj[0].z = (a.z + b->params.unk8) * 4.0f;
+    p->obj[0].z = (a.z + b->params.max_radius) * 4.0f;
     RR_objUpdateGround(&p->obj[0]);
-    p->unk20C[0] = p->obj[0].z * 0.25f - (a.z - 0.3f);
-    if (p->unkC == 1 || p->unkC == 3) {
-        p->unk20C[1] = 0.0f;
+    p->depth[0] = p->obj[0].z * 0.25f - (a.z - 0.3f);
+    if (p->state == 1 || p->state == 3) {
+        p->depth[1] = 0.0f;
         RR_objInit(&p->obj[1]);
     } else {
         RR_vec3Copy(&p->body.pos_next, &q);
@@ -363,14 +363,14 @@ void RR_propFindGround(Prop *p) {
         q.z += b->axis_z_next.z * 0.6f;
         p->obj[1].x = q.x * 4.0f;
         p->obj[1].y = q.y * 4.0f;
-        p->obj[1].z = (q.z + b->params.unk8) * 4.0f;
+        p->obj[1].z = (q.z + b->params.max_radius) * 4.0f;
         RR_objUpdateGround(&p->obj[1]);
-        p->unk20C[1] = p->obj[1].z * 0.25f - (q.z - 0.3f);
+        p->depth[1] = p->obj[1].z * 0.25f - (q.z - 0.3f);
     }
     for (i = 0; i < 2; i++) {
-        if (fabsf(p->unk20C[i]) > 4.0f) {
-            p->unk20C[i] = 0.0f;
-            p->obj[i].unk18 = 0;
+        if (fabsf(p->depth[i]) > 4.0f) {
+            p->depth[i] = 0.0f;
+            p->obj[i].same_cell = 0;
             p->obj[i].prev_tri[0] = NULL;
         }
     }
@@ -385,22 +385,22 @@ void RR_propStandUpright(Prop *p) {
     f32 f;
     f32 m;
 
-    if (p->unkC == 1 || p->unkC == 3) {
+    if (p->state == 1 || p->state == 3) {
         RR_vec3Scale(&p->obj[0].normal, &a, RR_vec3Dot(&b->impulse, &p->obj[0].normal));
         RR_vec3Sub(&b->impulse, &a, &v);
         f = RR_vec3Normalize(&v);
-        m = p->body.params.mass * 0.25f * p->unk324 * p->unk324 * b->params.inv_inertia.z;
+        m = p->body.params.mass * 0.25f * p->height * p->height * b->params.inv_inertia.z;
         f = -f * 0.15f / (m + 1.0f);
         RR_vec3Scale(&v, &v, f);
         RR_vec3AddMaxLength(&b->impulse, &v, &b->impulse);
         RR_vec3Cross(&v, &b->axis_z, &c);
-        RR_vec3Scale(&c, &c, p->unk324 * 0.5f);
+        RR_vec3Scale(&c, &c, p->height * 0.5f);
         RR_vec3AddMaxLength(&b->ang_impulse, &c, &b->ang_impulse);
     }
 }
 
 // One step of a prop: standing or walking about until it is knocked over, then as a rigid body.
-void func_800756B8(Prop *p) {
+void RR_propUpdate(Prop *p) {
     Body *b = &p->body;
     Vec3f c;
     f32 d;
@@ -408,68 +408,68 @@ void func_800756B8(Prop *p) {
 
     RR_propForces(p);
     RR_propStandUpright(p);
-    if (p->unkC == 3) {
-        p->unk308 += g_frame_dt;
-        p->unk310 += g_frame_dt * D_800A7554[p->unk304];
-        if (p->unk310 > 1.0f) {
-            p->unk310 -= 1.0f;
+    if (p->state == 3) {
+        p->walk_timer += g_frame_dt;
+        p->anim_time += g_frame_dt * g_walk_anim_speeds[p->walk_kind];
+        if (p->anim_time > 1.0f) {
+            p->anim_time -= 1.0f;
         }
-        b->vel.x = b->axis_x.x * D_800A7540[p->unk304];
-        b->vel.y = b->axis_x.y * D_800A7540[p->unk304];
-        b->vel.z = b->axis_x.z * D_800A7540[p->unk304];
+        b->vel.x = b->axis_x.x * g_walk_speeds[p->walk_kind];
+        b->vel.y = b->axis_x.y * g_walk_speeds[p->walk_kind];
+        b->vel.z = b->axis_x.z * g_walk_speeds[p->walk_kind];
         RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.5f);
         RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.5f);
         b->euler.x *= 0.5f;
         b->euler.y *= 0.5f;
         RR_eulerToQuat(&b->euler, &b->quat);
-        if (p->unk308 > p->unk314) {
+        if (p->walk_timer > p->state_time) {
             RR_vec3Scale(&b->vel, &b->vel, 0.25f);
-            p->unk310 = 0.0f;
-            p->unk10 = 1;
-            p->unk314 = RR_randF(2.0f) + 2.0f;
+            p->anim_time = 0.0f;
+            p->new_state = 1;
+            p->state_time = RR_randF(2.0f) + 2.0f;
             b->flags |= 1;
         }
     } else {
-        p->unk308 = 0.0f;
+        p->walk_timer = 0.0f;
     }
-    if (p->unkC == 1) {
-        p->unk30C += g_frame_dt;
-        p->unk310 += g_frame_dt * 0.4f;
-        if (p->unk310 > 1.0f) {
-            p->unk310 -= 1.0f;
+    if (p->state == 1) {
+        p->stand_timer += g_frame_dt;
+        p->anim_time += g_frame_dt * 0.4f;
+        if (p->anim_time > 1.0f) {
+            p->anim_time -= 1.0f;
         }
         RR_vec3Scale(&b->vel, &b->vel, 0.5f);
         RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.5f);
         RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.5f);
-        if (p->unk30C > p->unk314) {
+        if (p->stand_timer > p->state_time) {
             if (RR_randI(50) < 3) {
-                p->unk304 = 1;
+                p->walk_kind = 1;
             } else {
-                p->unk304 = 2;
+                p->walk_kind = 2;
             }
             b->flags &= ~1;
-            p->unk10 = 3;
-            p->unk310 = 0.0f;
+            p->new_state = 3;
+            p->anim_time = 0.0f;
             b->euler.x *= 0.5f;
             b->euler.y *= 0.5f;
-            if (p->unk14 == 3) {
-                p->unk314 = RR_randF(1.0f) + 2.0f;
+            if (p->start_state == 3) {
+                p->state_time = RR_randF(1.0f) + 2.0f;
                 b->euler.z = RR_angleWrap(b->euler.z + 3.1415927f);
             } else {
-                p->unk314 = RR_randF(2.0f) + 2.0f;
+                p->state_time = RR_randF(2.0f) + 2.0f;
                 b->euler.z = RR_randF(6.2831855f);
             }
             RR_eulerToQuat(&b->euler, &b->quat);
         }
     } else {
-        p->unk30C = 0.0f;
+        p->stand_timer = 0.0f;
     }
     RR_bodyIntegrateLinear(b);
     RR_bodyIntegrateAngular(b);
-    if (p->unkC != 4) {
+    if (p->state != 4) {
         RR_vec3Scale(&b->vel, &b->vel, 0.99f);
     }
-    state = p->unkC;
+    state = p->state;
     if (state == 4) {
         RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.99f);
         RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.99f);
@@ -486,10 +486,10 @@ void func_800756B8(Prop *p) {
         RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.25f);
     }
     RR_propKeepOnGround(p);
-    p->unkC = p->unk10;
-    if (p->unkC == 3) {
+    p->state = p->new_state;
+    if (p->state == 3) {
         b->flags &= ~1;
-    } else if (p->unkC == 1) {
+    } else if (p->state == 1) {
         b->flags |= 1;
     }
     RR_bodyPredictLinear(b);
@@ -497,7 +497,7 @@ void func_800756B8(Prop *p) {
     RR_bodyStepDelta(b);
     RR_bodyClearForces(b);
     RR_propFindGround(p);
-    if (p->unkC == 2) {
+    if (p->state == 2) {
         d = RR_vec3Dot(&p->obj[1].normal, &b->axis_x_next);
         if (d > 0.0f) {
             if (d < 0.985f) {
@@ -515,24 +515,24 @@ void func_800756B8(Prop *p) {
             RR_vec3Add(&b->torque, &c, &b->torque);
         }
     }
-    if (p->unk318) {
-        p->unk8 = 0;
+    if (p->off_world) {
+        p->can_be_hit = 0;
     }
 }
 
 // Sets up a prop's rigid body, at rest at the origin.
 void RR_propBodyInit(Body *b) {
     b->params.mass = 50.0f;
-    b->params.unk4 = 0.3f;
-    b->params.unk8 = 0.9f;
+    b->params.radius = 0.3f;
+    b->params.max_radius = 0.9f;
     b->params.inertia.x = 28.0f;
     b->params.inertia.y = 28.0f;
     b->params.inertia.z = 7.0f;
     b->params.inv_inertia.x = 0.035714287f;
     b->params.inv_inertia.y = 0.035714287f;
     b->params.inv_inertia.z = 0.14285715f;
-    b->params.unk24 = 1;
-    b->params.unk28 = 0.25f;
+    b->params.friction_kind = 1;
+    b->params.drag_scale = 0.25f;
     b->params.spheres.count = 3;
     b->params.spheres.p[0].x = 0.0f;
     b->params.spheres.p[0].y = 0.0f;
@@ -590,32 +590,32 @@ void RR_propBodyInit(Body *b) {
     RR_vec3Zero(&b->torque);
     RR_vec3Zero(&b->ang_impulse);
     RR_vec3Zero(&b->step);
-    b->unk188 = 0;
+    b->spheres_ready = 0;
 }
 
 // Sets up a prop, standing at the origin.
-void func_80075DE0(Prop *p, s32 arg1, s32 arg2) {
-    p->unk0 = arg2;
-    p->unk4 = arg1;
-    p->unkC = 1;
-    p->unk10 = 1;
-    p->unk14 = 1;
+void RR_propInit(Prop *p, s32 arg1, s32 arg2) {
+    p->kind = arg2;
+    p->number = arg1;
+    p->state = 1;
+    p->new_state = 1;
+    p->start_state = 1;
     RR_propBodyInit(&p->body);
-    p->unk20C[0] = 0.0f;
-    p->unk20C[1] = 0.0f;
+    p->depth[0] = 0.0f;
+    p->depth[1] = 0.0f;
     RR_objInit(&p->obj[0]);
     RR_objInit(&p->obj[1]);
-    RR_vec3Zero(&p->unk2EC);
-    RR_vec3Zero(&p->unk2F8);
-    p->unk304 = 0;
-    p->unk308 = 0.0f;
-    p->unk30C = 0.0f;
-    p->unk310 = 0.0f;
-    p->unk314 = 1.0f;
-    p->unk318 = 0;
-    p->unk31C = 100.0f;
-    p->unk320 = 100.0f;
-    p->unk324 = 1.8f;
+    RR_vec3Zero(&p->home_pos);
+    RR_vec3Zero(&p->road_dir);
+    p->walk_kind = 0;
+    p->walk_timer = 0.0f;
+    p->stand_timer = 0.0f;
+    p->anim_time = 0.0f;
+    p->state_time = 1.0f;
+    p->off_world = 0;
+    p->max_health = 100.0f;
+    p->health = 100.0f;
+    p->height = 1.8f;
     p->link[0].type = 3;
     p->link[0].owner = p;
     p->link[0].next = NULL;
@@ -636,27 +636,27 @@ void RR_trafficFollowGround(Traffic *v) {
     f32 h1;
     f32 nz;
 
-    v->unk336 = 0;
+    v->off_world = 0;
     RR_vec3Copy(&v->body.pos_next, &a);
-    a.x += v->unk2C * 0.5f * b->axis_x_next.x;
-    a.y += v->unk2C * 0.5f * b->axis_x_next.y;
-    a.z += v->unk2C * 0.5f * b->axis_x_next.z;
+    a.x += v->wheelbase * 0.5f * b->axis_x_next.x;
+    a.y += v->wheelbase * 0.5f * b->axis_x_next.y;
+    a.z += v->wheelbase * 0.5f * b->axis_x_next.z;
     RR_vec3Copy(&v->body.pos_next, &q);
-    q.x += v->unk2C * -0.5f * b->axis_x_next.x;
-    q.y += v->unk2C * -0.5f * b->axis_x_next.y;
-    q.z += v->unk2C * -0.5f * b->axis_x_next.z;
+    q.x += v->wheelbase * -0.5f * b->axis_x_next.x;
+    q.y += v->wheelbase * -0.5f * b->axis_x_next.y;
+    q.z += v->wheelbase * -0.5f * b->axis_x_next.z;
     v->obj[0].x = a.x * 4.0f;
     v->obj[0].y = a.y * 4.0f;
-    v->obj[0].z = (b->pos_next.z + b->params.unk8) * 4.0f;
+    v->obj[0].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
     if (RR_objUpdateGround(&v->obj[0])) {
         h0 = v->obj[0].z * 0.25f;
         d.x = h0 - a.z;
     } else {
         h0 = 0.0f;
         d.x = h0 - a.z;
-        v->unk336 = 1;
+        v->off_world = 1;
     }
-    if (v->unk336) {
+    if (v->off_world) {
         v->obj[1].prev_tri[0] = NULL;
     } else {
         v->obj[1].prev_block = v->obj[0].block;
@@ -671,8 +671,8 @@ void RR_trafficFollowGround(Traffic *v) {
     }
     v->obj[1].x = q.x * 4.0f;
     v->obj[1].y = q.y * 4.0f;
-    v->obj[1].z = (b->pos_next.z + b->params.unk8) * 4.0f;
-    if (!v->unk336 && RR_objUpdateGround(&v->obj[1])) {
+    v->obj[1].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
+    if (!v->off_world && RR_objUpdateGround(&v->obj[1])) {
         h1 = v->obj[1].z * 0.25f;
         d.y = h1 - q.z;
     } else {
@@ -680,7 +680,7 @@ void RR_trafficFollowGround(Traffic *v) {
         h1 = 0.0f;
         d.y = h1 - q.z;
         d.x = h0 - a.z;
-        v->unk336 = 1;
+        v->off_world = 1;
     }
     b->euler_next.y = -RR_angleWrap(RR_atan2Fast(h0 - h1, sqrtf((a.x - q.x) * (a.x - q.x) + (a.y - q.y) * (a.y - q.y))));
     d.z = RR_maxF(d.x, d.y);
@@ -700,8 +700,8 @@ void RR_trafficFollowGround(Traffic *v) {
     n.z = v->obj[0].normal.z + v->obj[1].normal.z;
     RR_vec3Normalize(&n);
     nz = n.z;
-    b->euler_next.x = -RR_angleWrap(RR_atan2Fast(RR_vec3Dot(&n, &v->unk31C), nz));
-    RR_vec3Copy(&n, &v->unk310);
+    b->euler_next.x = -RR_angleWrap(RR_atan2Fast(RR_vec3Dot(&n, &v->level_side), nz));
+    RR_vec3Copy(&n, &v->ground_normal);
     RR_eulerToQuat(&b->euler_next, &rot);
     RR_quatSlerp(0.2f, &b->quat, &rot, &b->quat_next);
     RR_quatToAxes(&b->quat_next, &b->axis_x_next, &b->axis_y_next, &b->axis_z_next);
@@ -709,7 +709,7 @@ void RR_trafficFollowGround(Traffic *v) {
 
 // One step of a vehicle: keeps its distance to those ahead of it, drives along the path in its lane
 // and turns its body to the road. The police car speeds up to the leader while it is chasing.
-void func_80076290(Traffic *v) {
+void RR_trafficUpdate(Traffic *v) {
     Body *b = &v->body;
     RacerInfo info;
     Vec3f pos;
@@ -740,7 +740,7 @@ void func_80076290(Traffic *v) {
     s32 lanes_right;
     left = -8.0f;
     right = 8.0f;
-    if (!v->unk334) {
+    if (!v->is_driving) {
         return;
     }
     RR_vec3Copy(&v->body.pos_next, &v->body.pos);
@@ -752,45 +752,45 @@ void func_80076290(Traffic *v) {
     RR_vec3Scale(&v->body.axis_x, &v->body.vel, b->speed);
     RR_vec3Copy(&v->body.vel, &v->body.vel_next);
     b->speed_next = b->speed;
-    v->unk3C = v->unk40;
-    func_80068C70(&info);
-    info.unk0 = v->unk14;
-    info.unk8 = v->unk18;
-    info.unkC = v->unk1C;
-    info.unk20 = v->unk20;
-    switch (v->unk3C) {
+    v->drive_mode = v->new_drive_mode;
+    RR_racerInfoReset(&info);
+    info.node = v->node;
+    info.t = v->t;
+    info.node_length = v->node_length;
+    info.node_dist = v->node_dist;
+    switch (v->drive_mode) {
         case 4:
-            v->unk328 = 15.0f;
+            v->target_speed = 15.0f;
             break;
         case 2:
-            v->unk328 = 50.0f;
+            v->target_speed = 50.0f;
             break;
         case 1:
         default:
-            v->unk328 = 30.0f;
+            v->target_speed = 30.0f;
             break;
     }
-    if (v->unk328 > b->speed) {
-        brake = v->unk328 * 0.65f * v->unk328 / v->unk32C;
+    if (v->target_speed > b->speed) {
+        brake = v->target_speed * 0.65f * v->target_speed / v->accel;
     } else {
-        brake = b->speed * 0.65f * b->speed / v->unk32C;
+        brake = b->speed * 0.65f * b->speed / v->accel;
     }
-    if (v->unkC > 0.0f) {
+    if (v->dir > 0.0f) {
         left = -5.5f;
         right = 5.5f;
-        for (i = v->unk28 - 1; i >= 0; i--) {
-            o = D_800D76E0[i];
+        for (i = v->index - 1; i >= 0; i--) {
+            o = g_traffic_order[i];
             o_dist = o->dist;
             x = o_dist - v->dist;
-            if (x < 2.0f * brake + v->unk38 * 0.5f + o->unk38 * 0.5f + 3.0f) {
-                if (x < brake + v->unk38 * 0.5f + o->unk38 * 0.5f + 2.0f) {
-                    if (v->unk3C == 2 && o->unk3C == 2) {
-                        v->unk328 = o->body.speed * 0.5f;
-                        if (x < v->unk38 * 0.5f + o->unk38 * 0.5f + 10.0f) {
-                            f32 d = v->body.speed - o->unkC * o->body.speed;
+            if (x < 2.0f * brake + v->length * 0.5f + o->length * 0.5f + 3.0f) {
+                if (x < brake + v->length * 0.5f + o->length * 0.5f + 2.0f) {
+                    if (v->drive_mode == 2 && o->drive_mode == 2) {
+                        v->target_speed = o->body.speed * 0.5f;
+                        if (x < v->length * 0.5f + o->length * 0.5f + 10.0f) {
+                            f32 d = v->body.speed - o->dir * o->body.speed;
 
                             if (d > 0.0f) {
-                                o->body.speed += o->unkC * 0.5f * d;
+                                o->body.speed += o->dir * 0.5f * d;
                                 v->body.speed -= d * 0.5f;
                                 if (o->body.speed < 0.0f) {
                                     o->body.speed = 0.0f;
@@ -799,8 +799,8 @@ void func_80076290(Traffic *v) {
                                     v->body.speed = 0.0f;
                                 }
                             } else {
-                                o->body.speed += g_frame_dt * o->unkC * o->unk32C;
-                                v->body.speed -= g_frame_dt * v->unk32C;
+                                o->body.speed += g_frame_dt * o->dir * o->accel;
+                                v->body.speed -= g_frame_dt * v->accel;
                                 if (o->body.speed < 0.0f) {
                                     o->body.speed = 0.0f;
                                 }
@@ -810,14 +810,14 @@ void func_80076290(Traffic *v) {
                             }
                         }
                     }
-                    if (!(o->unk8 + o->unk34 * 0.5f < v->unk8 - (v->unk34 * 0.5f + 0.5f))
-                        && !(o->unk8 - o->unk34 * 0.5f > v->unk8 + (v->unk34 * 0.5f + 0.5f))) {
-                        v->unk328 = 0.0f;
-                        if (x < v->unk38 * 0.5f + o->unk38 * 0.5f + 1.0f) {
-                            f32 d = v->body.speed - o->unkC * o->body.speed;
+                    if (!(o->offset + o->width * 0.5f < v->offset - (v->width * 0.5f + 0.5f))
+                        && !(o->offset - o->width * 0.5f > v->offset + (v->width * 0.5f + 0.5f))) {
+                        v->target_speed = 0.0f;
+                        if (x < v->length * 0.5f + o->length * 0.5f + 1.0f) {
+                            f32 d = v->body.speed - o->dir * o->body.speed;
 
                             if (d > 0.0f) {
-                                o->body.speed += o->unkC * 0.5f * d;
+                                o->body.speed += o->dir * 0.5f * d;
                                 v->body.speed -= d * 0.5f;
                                 if (o->body.speed < 0.0f) {
                                     o->body.speed = 0.0f;
@@ -826,8 +826,8 @@ void func_80076290(Traffic *v) {
                                     v->body.speed = 0.0f;
                                 }
                             } else {
-                                o->body.speed += g_frame_dt * o->unkC * o->unk32C;
-                                v->body.speed -= g_frame_dt * v->unk32C;
+                                o->body.speed += g_frame_dt * o->dir * o->accel;
+                                v->body.speed -= g_frame_dt * v->accel;
                                 if (o->body.speed < 0.0f) {
                                     o->body.speed = 0.0f;
                                 }
@@ -838,53 +838,53 @@ void func_80076290(Traffic *v) {
                         }
                     }
                 }
-                if (v->unk3C == 2 && (o->unk0 != 4 || !(o->unkC > 0.0f))) {
-                    o->unk40 = 4;
+                if (v->drive_mode == 2 && (o->kind != 4 || !(o->dir > 0.0f))) {
+                    o->new_drive_mode = 4;
                 }
-                if (o->unk8 < v->unk8) {
-                    left = RR_maxF(left, o->unk8 + 1.0f + (v->unk34 + o->unk34) * 0.5f);
+                if (o->offset < v->offset) {
+                    left = RR_maxF(left, o->offset + 1.0f + (v->width + o->width) * 0.5f);
                 }
-                if (v->unk8 < o->unk8) {
-                    right = RR_minF(right, o->unk8 - ((v->unk34 + o->unk34) * 0.5f + 1.0f));
+                if (v->offset < o->offset) {
+                    right = RR_minF(right, o->offset - ((v->width + o->width) * 0.5f + 1.0f));
                 }
             }
         }
-        if (v->unk0 == 4 && v->unk330 > 0.0f) {
-            if (v->dist - 10.0f < D_800D77A0[D_800D7620.unk44].dist) {
-                if (v->unk40 != 2) {
-                    v->unk40 = 2;
+        if (v->kind == 4 && v->chase_time > 0.0f) {
+            if (v->dist - 10.0f < g_race_order[g_race.front].dist) {
+                if (v->new_drive_mode != 2) {
+                    v->new_drive_mode = 2;
                 }
-            } else if (D_800D77A0[D_800D7620.unk44].dist < v->dist - 30.0f) {
-                v->unk40 = 1;
+            } else if (g_race_order[g_race.front].dist < v->dist - 30.0f) {
+                v->new_drive_mode = 1;
             }
-            if (v->unk40 == 2) {
-                v->unk328 = D_800D77A0[D_800D7620.unk44].unk0->bike->body.speed + 5.0f;
-                if (v->unk328 > D_800A6458[D_800A6418] + 10.0f) {
-                    v->unk328 = D_800A6458[D_800A6418] + 10.0f;
+            if (v->new_drive_mode == 2) {
+                v->target_speed = g_race_order[g_race.front].racer->bike->body.speed + 5.0f;
+                if (v->target_speed > g_class_top_speed[g_speed_class] + 10.0f) {
+                    v->target_speed = g_class_top_speed[g_speed_class] + 10.0f;
                 }
-                if (v->unk328 < 30.0f) {
-                    v->unk328 = 30.0f;
+                if (v->target_speed < 30.0f) {
+                    v->target_speed = 30.0f;
                 }
-                v->unk330 -= g_frame_dt;
-                if (v->unk330 < 0.0f) {
-                    v->unk330 = 0.0f;
+                v->chase_time -= g_frame_dt;
+                if (v->chase_time < 0.0f) {
+                    v->chase_time = 0.0f;
                 }
             }
         }
     } else {
-        for (i = v->unk28 + 1; i <= D_800A6528 - 1; i++) {
-            o = D_800D76E0[i];
+        for (i = v->index + 1; i <= g_traffic_count - 1; i++) {
+            o = g_traffic_order[i];
             o_dist = o->dist;
             x = v->dist - o_dist;
-            if (x < brake + v->unk38 * 0.5f + o->unk38 * 0.5f + 2.0f) {
-                if (!(o->unk8 + (o->unk34 * 0.5f + 0.5f) < v->unk8 - (v->unk34 * 0.5f + 0.5f))
-                    && !(o->unk8 - (o->unk34 * 0.5f + 0.5f) > v->unk8 + (v->unk34 * 0.5f + 0.5f))) {
-                    v->unk328 = 0.0f;
-                    if (x < v->unk38 * 0.5f + o->unk38 * 0.5f + 1.0f) {
-                        f32 d = v->body.speed + o->unkC * o->body.speed;
+            if (x < brake + v->length * 0.5f + o->length * 0.5f + 2.0f) {
+                if (!(o->offset + (o->width * 0.5f + 0.5f) < v->offset - (v->width * 0.5f + 0.5f))
+                    && !(o->offset - (o->width * 0.5f + 0.5f) > v->offset + (v->width * 0.5f + 0.5f))) {
+                    v->target_speed = 0.0f;
+                    if (x < v->length * 0.5f + o->length * 0.5f + 1.0f) {
+                        f32 d = v->body.speed + o->dir * o->body.speed;
 
                         if (d > 0.0f) {
-                            o->body.speed -= o->unkC * 0.5f * d;
+                            o->body.speed -= o->dir * 0.5f * d;
                             v->body.speed -= d * 0.5f;
                             if (o->body.speed < 0.0f) {
                                 o->body.speed = 0.0f;
@@ -893,11 +893,11 @@ void func_80076290(Traffic *v) {
                                 v->body.speed = 0.0f;
                             }
                         } else {
-                            o->body.speed -= g_frame_dt * o->unkC * o->unk32C;
+                            o->body.speed -= g_frame_dt * o->dir * o->accel;
                             if (o->body.speed < 0.0f) {
                                 o->body.speed = 0.0f;
                             }
-                            v->body.speed -= g_frame_dt * v->unk32C;
+                            v->body.speed -= g_frame_dt * v->accel;
                             if (o->body.speed < 0.0f) {
                                 o->body.speed = 0.0f;
                             }
@@ -910,38 +910,38 @@ void func_80076290(Traffic *v) {
             }
         }
     }
-    if (v->unkC > 0.0f) {
-        if (D_800A6544[info.unk0].type != 1) {
-            if (v->unk3C == 2) {
-                v->unk328 = 30.0f;
+    if (v->dir > 0.0f) {
+        if (g_path_nodes[info.node].type != 1) {
+            if (v->drive_mode == 2) {
+                v->target_speed = 30.0f;
             } else {
-                v->unk328 = 0.0f;
+                v->target_speed = 0.0f;
             }
         }
     } else {
-        if (D_800A6544[info.unk0].type != 1 && D_800A6544[info.unk0 + 2].type != 1) {
-            v->unk328 = 0.0f;
+        if (g_path_nodes[info.node].type != 1 && g_path_nodes[info.node + 2].type != 1) {
+            v->target_speed = 0.0f;
         }
     }
-    if (info.unk0 < 3) {
-        v->unk328 = 0.0f;
+    if (info.node < 3) {
+        v->target_speed = 0.0f;
     }
-    if (info.unk0 >= D_800A6540 - 5) {
-        v->unk328 = 0.0f;
-        if (info.unk0 >= D_800A6540 - 3) {
-            v->unk328 = 0.0f;
+    if (info.node >= g_path_node_count - 5) {
+        v->target_speed = 0.0f;
+        if (info.node >= g_path_node_count - 3) {
+            v->target_speed = 0.0f;
             b->speed = 0.0f;
         }
     }
-    if (b->speed < v->unk328) {
-        b->speed += g_frame_dt * 0.25f * v->unk32C;
-        if (b->speed > v->unk328) {
-            b->speed = v->unk328;
+    if (b->speed < v->target_speed) {
+        b->speed += g_frame_dt * 0.25f * v->accel;
+        if (b->speed > v->target_speed) {
+            b->speed = v->target_speed;
         }
-    } else if (b->speed > v->unk328) {
-        b->speed -= g_frame_dt * v->unk32C;
-        if (b->speed < v->unk328) {
-            b->speed = v->unk328;
+    } else if (b->speed > v->target_speed) {
+        b->speed -= g_frame_dt * v->accel;
+        if (b->speed < v->target_speed) {
+            b->speed = v->target_speed;
         }
     }
     if (b->speed < 0.0f) {
@@ -951,77 +951,77 @@ void func_80076290(Traffic *v) {
         pos.x = v->body.pos.x + g_frame_dt * v->body.vel.x;
         pos.y = v->body.pos.y + g_frame_dt * v->body.vel.y;
         pos.z = v->body.pos.z + g_frame_dt * v->body.vel.z;
-        func_80012A30(&v->unk31C, &side);
-        if (v->unkC < 0.0f) {
+        RR_vec3ToVec2(&v->level_side, &side);
+        if (v->dir < 0.0f) {
             side.x = -side.x;
             side.y = -side.y;
         }
-        node = v->unk14;
-        dist = v->unk8;
-        t = v->unk18;
-        if (v->unkC > 0.0f) {
-            if (func_80050990((Vec2f *)&pos, &node, &dist, &t, &out, &side)) {
-                func_8006736C(D_800A6544, &info, node, t);
+        node = v->node;
+        dist = v->offset;
+        t = v->t;
+        if (v->dir > 0.0f) {
+            if (RR_pathNodesCrossAhead((Vec2f *)&pos, &node, &dist, &t, &out, &side)) {
+                RR_racerInfoMove(g_path_nodes, &info, node, t);
             } else {
-                func_80067070(info.unk8 * info.unkC + g_frame_dt * b->speed * v->unkC, D_800A6544, &info, &node, &t);
-                dist = v->unk8;
+                RR_racerInfoPlaceAt(info.t * info.node_length + g_frame_dt * b->speed * v->dir, g_path_nodes, &info, &node, &t);
+                dist = v->offset;
             }
         } else {
-            if (func_80050B70((Vec2f *)&pos, &node, &dist, &t, &out, &side)) {
-                func_8006736C(D_800A6544, &info, node, t);
+            if (RR_pathNodesCrossBothWays((Vec2f *)&pos, &node, &dist, &t, &out, &side)) {
+                RR_racerInfoMove(g_path_nodes, &info, node, t);
             } else {
-                func_80067070(info.unk8 * info.unkC + g_frame_dt * b->speed * v->unkC, D_800A6544, &info, &node, &t);
-                dist = v->unk8;
+                RR_racerInfoPlaceAt(info.t * info.node_length + g_frame_dt * b->speed * v->dir, g_path_nodes, &info, &node, &t);
+                dist = v->offset;
             }
         }
-        v->unk14 = info.unk0;
-        v->unk18 = info.unk8;
-        v->unk1C = info.unkC;
-        v->unk20 = info.unk20;
-        v->dist = v->unk20 + RR_clampF(v->unk18, 0.0f, 1.0f) * v->unk1C;
-        RR_vec2Copy(&D_800A6544[node].pos, &p0);
-        RR_vec2Copy(&D_800A6544[node + 1].pos, &p1);
-        RR_vec2Copy(&D_800A6544[node + 2].pos, &p2);
+        v->node = info.node;
+        v->t = info.t;
+        v->node_length = info.node_length;
+        v->node_dist = info.node_dist;
+        v->dist = v->node_dist + RR_clampF(v->t, 0.0f, 1.0f) * v->node_length;
+        RR_vec2Copy(&g_path_nodes[node].pos, &p0);
+        RR_vec2Copy(&g_path_nodes[node + 1].pos, &p1);
+        RR_vec2Copy(&g_path_nodes[node + 2].pos, &p2);
         RR_bezier2Point(&p0, &p2, &p1, &point, t);
         RR_bezier2Normal(&p0, &p2, &p1, &normal, t);
-        lanes_left = (D_800A6544[node].unk1 >> 3) & 7;
-        lanes_right = (D_800A6544[node].unk1 & 7) + 2;
+        lanes_left = (g_path_nodes[node].lanes >> 3) & 7;
+        lanes_right = (g_path_nodes[node].lanes & 7) + 2;
         lanes = lanes_left + lanes_right;
-        if (D_800A6544[node].unk1 & 0x80) {
+        if (g_path_nodes[node].lanes & 0x80) {
             lanes++;
         }
-        wl = D_800A6544[node].unk4 * 0.15f;
-        wr = D_800A6544[node].unk5 * 0.15f;
+        wl = g_path_nodes[node].left_width * 0.15f;
+        wr = g_path_nodes[node].right_width * 0.15f;
         lane = wl + wr;
         lane /= lanes;
-        if (v->unk3C == 1) {
-            if (v->unkC > 0.0f) {
-                v->unk10 = 1.0f;
+        if (v->drive_mode == 1) {
+            if (v->dir > 0.0f) {
+                v->lane_side = 1.0f;
             } else {
-                v->unk10 = -1.0f;
+                v->lane_side = -1.0f;
             }
-            x = lane * v->unk10;
-            if (D_800A6544[node].unk1 & 0x80) {
-                x += lane * 0.5f * v->unkC;
+            x = lane * v->lane_side;
+            if (g_path_nodes[node].lanes & 0x80) {
+                x += lane * 0.5f * v->dir;
             }
-            x -= lane * 0.5f * v->unkC;
-        } else if (v->unk3C == 2) {
-            x = (left + right - 1.5f + (v->unk4 % 3) * 1.5f) * 0.1f + dist * 0.5f;
-            if (x > wr - (v->unk34 * 0.5f + 0.5f)) {
-                x = wr - (v->unk34 * 0.5f + 0.5f);
-            } else if (x < -wl + (v->unk34 * 0.5f + 0.5f)) {
-                x = -wl + (v->unk34 * 0.5f + 0.5f);
+            x -= lane * 0.5f * v->dir;
+        } else if (v->drive_mode == 2) {
+            x = (left + right - 1.5f + (v->number % 3) * 1.5f) * 0.1f + dist * 0.5f;
+            if (x > wr - (v->width * 0.5f + 0.5f)) {
+                x = wr - (v->width * 0.5f + 0.5f);
+            } else if (x < -wl + (v->width * 0.5f + 0.5f)) {
+                x = -wl + (v->width * 0.5f + 0.5f);
             }
-        } else if (v->unk3C == 3) {
+        } else if (v->drive_mode == 3) {
             x = 0.0f;
-        } else if (v->unk3C == 4) {
-            if (v->unkC > 0.0f) {
-                x = wr - (v->unk34 * 0.5f + 0.5f);
+        } else if (v->drive_mode == 4) {
+            if (v->dir > 0.0f) {
+                x = wr - (v->width * 0.5f + 0.5f);
             } else {
-                x = -wl + (v->unk34 * 0.5f + 0.5f);
+                x = -wl + (v->width * 0.5f + 0.5f);
             }
         } else {
-            x = v->unk8;
+            x = v->offset;
         }
         if (x > dist) {
             turn = x - dist;
@@ -1040,18 +1040,18 @@ void func_80076290(Traffic *v) {
                 turn = -0.16f;
             }
         } else {
-            v->unk8 = x;
+            v->offset = x;
         }
         if (v->body.speed > 0.0f) {
-            v->unk8 = dist * 0.97f + x * 0.03f;
+            v->offset = dist * 0.97f + x * 0.03f;
         } else {
-            v->unk8 = dist;
+            v->offset = dist;
         }
-        b->pos_next.x = point.x - v->unk8 * normal.x;
-        b->pos_next.y = point.y - v->unk8 * normal.y;
+        b->pos_next.x = point.x - v->offset * normal.x;
+        b->pos_next.y = point.y - v->offset * normal.y;
         RR_bezier2Tangent(&p0, &p2, &p1, &tangent, t);
-        tangent.x *= v->unkC;
-        tangent.y *= v->unkC;
+        tangent.x *= v->dir;
+        tangent.y *= v->dir;
         tangent.x -= normal.x * turn * 0.36f;
         tangent.y -= normal.y * turn * 0.36f;
         b->euler_next.x = 0.0f;
@@ -1061,34 +1061,34 @@ void func_80076290(Traffic *v) {
     RR_trafficFollowGround(v);
     RR_bodyStepDelta(b);
     RR_bodyClearForces(b);
-    RR_vec3Copy(&v->body.axis_y, &v->unk31C);
-    v->unk31C.z = 0.0f;
-    RR_vec3Normalize(&v->unk31C);
+    RR_vec3Copy(&v->body.axis_y, &v->level_side);
+    v->level_side.z = 0.0f;
+    RR_vec3Normalize(&v->level_side);
     RR_sfxTraffic(v);
-    if (v->unk336) {
-        if (v->unk334 && v->unk0 == 4) {
-            D_800A652C--;
-            if (D_800A652C < 0) {
-                D_800A652C = 0;
+    if (v->off_world) {
+        if (v->is_driving && v->kind == 4) {
+            g_police_car_count--;
+            if (g_police_car_count < 0) {
+                g_police_car_count = 0;
             }
         }
-        v->unk334 = 0;
+        v->is_driving = 0;
     }
 }
 
 // Sets up a vehicle's rigid body, at rest at the origin.
 void RR_trafficBodyInit(Body *b) {
     b->params.mass = 2000.0f;
-    b->params.unk4 = 1.0f;
-    b->params.unk8 = 4.0f;
+    b->params.radius = 1.0f;
+    b->params.max_radius = 4.0f;
     b->params.inertia.x = 1400.0f;
     b->params.inertia.y = 1400.0f;
     b->params.inertia.z = 1400.0f;
     b->params.inv_inertia.x = 0.0007142857f;
     b->params.inv_inertia.y = 0.0007142857f;
     b->params.inv_inertia.z = 0.0007142857f;
-    b->params.unk24 = 7;
-    b->params.unk28 = 5.0f;
+    b->params.friction_kind = 7;
+    b->params.drag_scale = 5.0f;
     b->params.spheres.count = 0;
     b->flags = 0;
     RR_vec3Zero(&b->pos);
@@ -1134,45 +1134,45 @@ void RR_trafficBodyInit(Body *b) {
     RR_vec3Zero(&b->torque);
     RR_vec3Zero(&b->ang_impulse);
     RR_vec3Zero(&b->step);
-    b->unk188 = 0;
+    b->spheres_ready = 0;
 }
 
 // Sets up a vehicle of a kind.
-void func_80077498(Traffic *v, s32 arg1, s32 kind) {
+void RR_trafficInit(Traffic *v, s32 arg1, s32 kind) {
     f32 d;
 
-    v->unk0 = kind;
-    v->unk4 = arg1;
-    v->unk8 = 0.0f;
-    v->unkC = 1.0f;
-    v->unk10 = 0.0f;
-    v->unk14 = 0;
-    v->unk18 = 0.0f;
-    v->unk1C = 0.0f;
-    v->unk20 = 0.0f;
+    v->kind = kind;
+    v->number = arg1;
+    v->offset = 0.0f;
+    v->dir = 1.0f;
+    v->lane_side = 0.0f;
+    v->node = 0;
+    v->t = 0.0f;
+    v->node_length = 0.0f;
+    v->node_dist = 0.0f;
     v->dist = 0.0f;
-    v->unk28 = 0;
-    v->unk2C = 3.0f;
-    v->unk30 = 1.0f;
-    v->unk34 = 3.0f;
-    v->unk38 = 6.0f;
-    v->unk3C = 1;
-    v->unk40 = 1;
+    v->index = 0;
+    v->wheelbase = 3.0f;
+    v->height = 1.0f;
+    v->width = 3.0f;
+    v->length = 6.0f;
+    v->drive_mode = 1;
+    v->new_drive_mode = 1;
     RR_trafficBodyInit(&v->body);
-    v->unk310.x = 0.0f;
-    v->unk310.y = 0.0f;
-    v->unk310.z = 1.0f;
-    v->unk31C.x = 0.0f;
-    v->unk31C.y = 1.0f;
-    v->unk31C.z = 0.0f;
-    v->unk328 = 0.0f;
-    v->unk32C = 0.0f;
+    v->ground_normal.x = 0.0f;
+    v->ground_normal.y = 0.0f;
+    v->ground_normal.z = 1.0f;
+    v->level_side.x = 0.0f;
+    v->level_side.y = 1.0f;
+    v->level_side.z = 0.0f;
+    v->target_speed = 0.0f;
+    v->accel = 0.0f;
     if (kind == 4) {
-        v->unk330 = 60.0f;
+        v->chase_time = 60.0f;
     } else {
-        v->unk330 = 0.0f;
+        v->chase_time = 0.0f;
     }
-    v->unk336 = 0;
+    v->off_world = 0;
     RR_objInit(&v->obj[0]);
     RR_objInit(&v->obj[1]);
     v->link[0].type = 4;
@@ -1181,42 +1181,42 @@ void func_80077498(Traffic *v, s32 arg1, s32 kind) {
     v->link[1].type = 4;
     v->link[1].owner = v;
     v->link[1].next = NULL;
-    v->unk350 = -1;
-    v->unk354 = -1;
+    v->engine_sound = -1;
+    v->engine_sound_id = -1;
     if (RR_randI(100) < 30) {
         d = RR_randF(100.0f);
-        v->unk358 = d * d;
+        v->pass_dist_sq = d * d;
     } else {
-        v->unk358 = -100.0f;
+        v->pass_dist_sq = -100.0f;
     }
 }
 
 // Puts a vehicle on the road at pos, driving along dir.
-void func_800775E8(Traffic *v, Vec2f *pos, Vec2f *dir) {
+void RR_trafficPlaceAt(Traffic *v, Vec2f *pos, Vec2f *dir) {
     Body *b = &v->body;
 
-    v->unk3C = 1;
-    v->unk40 = 1;
+    v->drive_mode = 1;
+    v->new_drive_mode = 1;
     b->speed = 30.0f;
     b->speed_next = 30.0f;
     b->vel.x = dir->x * 30.0f;
     b->vel.y = dir->y * 30.0f;
     b->vel.z = 0.0f;
     RR_vec3Copy(&v->body.vel, &v->body.vel_next);
-    func_80012A44(pos, (Vec2f *)&v->body.pos);
+    RR_vec3SetXy(pos, (Vec2f *)&v->body.pos);
     b->pos.z = 0.0f;
-    func_80012A44(pos, (Vec2f *)&v->body.pos_next);
+    RR_vec3SetXy(pos, (Vec2f *)&v->body.pos_next);
     b->pos_next.z = 0.0f;
-    v->unk10 = v->unkC;
-    v->unk8 = v->unkC * 2.75f;
-    v->unk31C.x = -dir->y;
-    v->unk31C.y = dir->x;
-    v->unk31C.z = 0.0f;
+    v->lane_side = v->dir;
+    v->offset = v->dir * 2.75f;
+    v->level_side.x = -dir->y;
+    v->level_side.y = dir->x;
+    v->level_side.z = 0.0f;
     b->axis_x.x = dir->x;
     b->axis_x.y = dir->y;
     b->axis_x.z = 0.0f;
-    RR_vec3Copy(&v->unk31C, &v->body.axis_y);
-    RR_vec3Copy(&v->unk310, &v->body.axis_z);
+    RR_vec3Copy(&v->level_side, &v->body.axis_y);
+    RR_vec3Copy(&v->ground_normal, &v->body.axis_z);
     RR_vec3Copy(&v->body.axis_x, &v->body.axis_x_next);
     RR_vec3Copy(&v->body.axis_y, &v->body.axis_y_next);
     RR_vec3Copy(&v->body.axis_z, &v->body.axis_z_next);
@@ -1226,5 +1226,5 @@ void func_800775E8(Traffic *v, Vec2f *pos, Vec2f *dir) {
     RR_vec3Copy(&v->body.euler, &v->body.euler_next);
     RR_eulerToQuat(&v->body.euler, &v->body.quat);
     RR_eulerToQuat(&v->body.euler_next, &v->body.quat_next);
-    v->unk32C = D_8009F260.unk0[0];
+    v->accel = g_physics.gravity;
 }

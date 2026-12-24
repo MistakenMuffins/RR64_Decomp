@@ -16,15 +16,15 @@ typedef struct SphereSet {
     Vec3f p[4];
 } SphereSet;
 
-// The part of a body that is loaded from data (D_800A1404[], by kind).
+// The part of a body that is loaded from data (g_body_params[], by kind).
 typedef struct BodyParams {
     f32 mass;
-    f32 unk4;
-    f32 unk8;
+    f32 radius;
+    f32 max_radius;         // from the middle to its farthest point
     Vec3f inertia;          // diagonal, body space
     Vec3f inv_inertia;      // diagonal, body space
-    s32 unk24;
-    f32 unk28;
+    s32 friction_kind;      // index in PhysTune.slide_friction
+    f32 drag_scale;
     BodySpheres spheres;
 } BodyParams; // 0x60
 
@@ -58,7 +58,7 @@ typedef struct Body {
     Vec3f torque;
     Vec3f ang_impulse;
     Vec3f step;             // pos_next - pos
-    u16 unk188;             // prev and cur are up to date
+    u16 spheres_ready;      // prev and cur are up to date
     SphereSet prev;         // the spheres at pos, world space
     SphereSet cur;          // the spheres at pos_next, world space
 } Body;
@@ -87,12 +87,16 @@ typedef char Body_size_check[(sizeof(Body) == 0x1F4) ? 1 : -1];
 
 // Physics tuning values.
 typedef struct PhysTune {
-    f32 unk0[12];           // 0: gravity, 1: gravity in the air, 2, 3: drag; 4..: BikeWheel.unk1C by unk14
-    f32 unk30[8];           // BikeWheel.unk18 by unk14
+    f32 gravity;
+    f32 air_gravity;        // for a body in the air
+    f32 drag;               // times the speed
+    f32 drag_sq;            // times the speed squared
+    f32 grip_friction[8];   // by BikeWheel.tire_kind
+    f32 slide_friction[8];  // by BodyParams.friction_kind or BikeWheel.tire_kind
 } PhysTune;
 
-extern PhysTune D_8009F260;
-extern BodyParams *D_800A1404;     // by kind
+extern PhysTune g_physics;
+extern BodyParams *g_body_params;     // by kind
 extern f32 g_frame_dt;
 extern f32 g_frame_dt_sq;   // g_frame_dt squared
 extern f32 g_frame_rate;    // 1 / g_frame_dt

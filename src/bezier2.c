@@ -200,7 +200,7 @@ s32 RR_bezier2CrossLine(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *
 
 // Like RR_bezier2CrossLine, but prefers the crossing whose t is on the curve (0 to 1), or nearest to it; the
 // smaller |s| decides only when both are on it.
-s32 func_80017888(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *s) {
+s32 RR_bezier2CrossLineOnCurve(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *s) {
     f32 dx = p1->x - p0->x;
     f32 dy = p1->y - p0->y;
     f32 ix = 1.0f / dx;

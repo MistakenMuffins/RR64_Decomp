@@ -4,18 +4,18 @@
 // The ROM loader (load.c) and the types of the files it loads at start-up.
 #include "common.h"
 
-typedef struct TexHdrEnt {
-    s32 a;
-    s32 b;
+typedef struct FileEntry {
+    s32 offset;             // from this entry
+    s32 size;               // in bytes
     s32 c;
-} TexHdrEnt;
+} FileEntry;
 
-typedef struct TexHdr {
+typedef struct SkinFile {
     u8 pad0[0xC];
-    u16 unkC;
-    u16 unkE;
-    TexHdrEnt e[1];
-} TexHdr;
+    u16 texture_count;
+    u16 model_count;        // their entries follow the textures'
+    FileEntry e[1];
+} SkinFile;
 
 // Where something is placed on the track.
 typedef struct SpawnPoint {
@@ -28,15 +28,15 @@ typedef struct SpawnList {
     SpawnPoint points[1];
 } SpawnList;
 
-extern TexHdr *D_800B1574;
-extern SpawnList *D_800B1308;
-extern SpawnPoint *D_800A1800;     // D_800B1308's points
-extern s32 D_800A1804;             // and how many
+extern SkinFile *g_skin_file;
+extern SpawnList *g_spawn_list;
+extern SpawnPoint *g_spawn_points;     // g_spawn_list's points
+extern s32 g_spawn_point_count;             // and how many
 
-void func_8000CAC4(void);
+void RR_loadInit(void);
 // sprite.c passes 1 or 4 as the last argument, which look like LoadRequest flags; the function never reads it.
-void func_8000CC70(void *dst, s32 size, u32 rom, u16 *done, u16 done_value, s32 unused);
-void func_8000CD34(void *dst, s32 heap, s32 size, u32 rom);
-void func_8000CEE0(void);
+void RR_loadRomNotify(void *dst, s32 size, u32 rom, u16 *done, u16 done_value, s32 unused);
+void RR_loadAlloc(void *dst, s32 heap, s32 size, u32 rom);
+void RR_loadStartupFiles(void);
 
 #endif

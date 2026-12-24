@@ -2,10 +2,10 @@
 #include "common.h"
 #include "race.h"
 
-extern u16 D_800A5334[15];      // set: can be chosen
+extern u16 g_levels_unlocked[15];      // set: can be chosen
 
-// Unlocks entry n of D_800A5334, or all up to n, and the matching ones in the second half.
-void func_8005F420(s32 n, u16 all) {
+// Unlocks entry n of g_levels_unlocked, or all up to n, and the matching ones in the second half.
+void RR_levelUnlock(s32 n, u16 all) {
     s32 i = n;
     s32 first = n;
 
@@ -13,9 +13,9 @@ void func_8005F420(s32 n, u16 all) {
         first = 0;
     }
     do {
-        D_800A5334[i] = 1;
+        g_levels_unlocked[i] = 1;
         if (i + 8 < 15) {
-            D_800A5334[i + 8] = 1;
+            g_levels_unlocked[i + 8] = 1;
         }
         i--;
     } while (i >= first);
@@ -30,12 +30,12 @@ void RR_playerInfoReset(PlayerInfo *p) {
     p->skin = 0;
     p->gang = 0;
     p->first_gang = 0;
-    p->unk24 = 1;
+    p->weapon = 1;
     p->money = 0;
     p->level = 0;
-    p->unk28 = 0;
-    p->unk30 = 0;
-    p->unk2C = 0;
+    p->races_finished = 0;
+    p->times_wrecked = 0;
+    p->times_busted = 0;
     for (i = 0; i < 5; i++) {
         p->wins[i] = 0;
         for (j = 0; j < 45; j++) {
@@ -43,10 +43,10 @@ void RR_playerInfoReset(PlayerInfo *p) {
         }
     }
     for (i = 0; i < 21; i++) {
-        p->unk72[i] = 0;
+        p->consolation_prizes[i] = 0;
     }
     for (i = 0; i < 15; i++) {
-        p->unk54[i] = 0;
+        p->weapon_count[i] = 0;
     }
 }
 

@@ -2,8 +2,8 @@
 // part) and w (the scalar). The file starts after the stray words at 0x80015034.
 #include "common.h"
 
-void func_80012DA0(Vec3f *src, Vec3f *dst);
-void func_8001344C(Vec3f *src, Vec3f *dst);
+void RR_vec3ToVec4(Vec3f *src, Vec3f *dst);
+void RR_vec4ToVec3(Vec3f *src, Vec3f *dst);
 f32 RR_vec3Normalize(Vec3f *v);
 void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out);
 f32 RR_vec3Dot(Vec3f *a, Vec3f *b);
@@ -11,8 +11,8 @@ void RR_vec4cToVec4f(Vec4c *in, Vec4f *out);
 f32 RR_angleWrap(f32 a);
 f32 RR_atan2Fast(f32 y, f32 x);
 f32 RR_sqrtfSafe(f32 x);
-f32 func_8009C9F0(f32 x);
-f32 func_8009CAA0(f32 x);
+f32 acosf(f32 x);
+f32 asinf(f32 x);
 
 f32 RR_quatLength(Vec4f *q);
 f32 RR_quatLengthSq(Vec4f *q);
@@ -52,8 +52,8 @@ void RR_quatMul(Vec4f *a, Vec4f *b, Vec4f *out) {
     Vec3f vb;
     Vec3f c;
 
-    func_8001344C((Vec3f *)a, &va);
-    func_8001344C((Vec3f *)b, &vb);
+    RR_vec4ToVec3((Vec3f *)a, &va);
+    RR_vec4ToVec3((Vec3f *)b, &vb);
     RR_vec3Cross(&va, &vb, &c);
     out->x = c.x + a->w * vb.x + b->w * va.x;
     out->y = c.y + a->w * vb.y + b->w * va.y;
@@ -86,11 +86,11 @@ void RR_quatRotate(Vec4f *q, Vec3f *v, Vec3f *out) {
     Vec4f t;
 
     RR_quatConjugate(q, &conj);
-    func_80012DA0(v, (Vec3f *)&p);
+    RR_vec3ToVec4(v, (Vec3f *)&p);
     p.w = 0.0f;
     RR_quatMul(q, &p, &t);
     RR_quatMul(&t, &conj, &r);
-    func_8001344C((Vec3f *)&r, out);
+    RR_vec4ToVec3((Vec3f *)&r, out);
 }
 
 // The three axes (rows of the rotation matrix) of q, each normalised.
@@ -113,13 +113,13 @@ void RR_quatToAxes(Vec4f *q, Vec3f *x, Vec3f *y, Vec3f *z) {
 void RR_axesToEuler(Vec3f *x, Vec3f *y, Vec3f *z, Vec3f *out) {
     f32 c;
 
-    out->y = -func_8009CAA0(x->z);
+    out->y = -asinf(x->z);
     c = RR_sqrtfSafe(1.0f - -x->z * -x->z);
     if (c != 0.0f) {
         f32 a;
 
         out->z = RR_angleWrap(RR_atan2Fast(x->y, x->x));
-        out->x = a = func_8009C9F0(z->z / c);
+        out->x = a = acosf(z->z / c);
         if (y->z < 0.0f) {
             out->x = -a;
         }
@@ -148,7 +148,7 @@ void RR_quatSlerp(f32 t, Vec4f *a, Vec4f *b, Vec4f *out) {
         s0 = 1.0f - t;
         t = t * sign;
     } else {
-        omega = func_8009C9F0(cosom);
+        omega = acosf(cosom);
         sinom = __sinf(omega);
         s0 = __sinf((1.0f - t) * omega) / sinom;
         t = sign * __sinf(t * omega) / sinom;

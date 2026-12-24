@@ -16,49 +16,49 @@ void RR_vec3Add(Vec3f *a, Vec3f *b, Vec3f *out);
 void RR_vec3Zero(Vec3f *v);
 f32 RR_vec3Length(Vec3f *v);
 void RR_viewBasisSet(Vec3f *v, s32 i, f32 s);
-void func_80015CFC(s32 i, s32 border, u16 clear);
+void RR_viewSelect(s32 i, s32 border, u16 clear);
 void RR_viewBuildMatrices(void);
 
 extern s32 g_view_layout;    // 0: 1x1, 1: 1x2 (two rows), 2: 2x2
-extern s32 g_view_current;    // current view
-extern s32 g_view_count;    // view count
+extern s32 g_view_current;
+extern s32 g_view_count;
 extern s32 g_view_cols[3]; // columns per layout
 extern s32 g_view_rows[3]; // rows per layout
 extern u16 g_view_dirty;    // set to force a re-layout
-extern s32 g_view_width;    // view width
-extern s32 g_view_height;    // view height
+extern s32 g_view_width;
+extern s32 g_view_height;
 extern f32 g_view_scale_x;     // x scale of the current view
-extern f32 g_view_scale_y;     // y scale
+extern f32 g_view_scale_y;
 extern s32 g_view_x;     // x offset
 extern s32 g_view_y;     // y offset
 extern s32 g_screen_width;
 extern s32 g_screen_height;
 extern f32 g_view_far_scales[];   // far-distance multipliers
-extern f32 g_view_near;     // near distance
-extern f32 g_view_far;     // far distance
-extern f32 g_view_aspect;     // aspect ratio
+extern f32 g_view_near;
+extern f32 g_view_far;
+extern f32 g_view_aspect;
 extern ViewCamera g_view_cameras[];
 
 extern s32 g_gfx_buffer;
-extern s32 D_8009DBD4;      // frame buffer the view matrices were built for
-extern s32 D_8009DBEC;      // basis whose matrices are loaded
-extern f32 D_8009DBE4;
-extern u16 D_800B73E8[][3][2];     // perspective normalisation: view, basis, buffer
-extern u32 D_800B0810;      // matrices used this frame
-extern u32 D_8009DBE8;      // most matrices used in any frame
+extern s32 g_view_mtx_buffer;      // frame buffer the view matrices were built for
+extern s32 g_view_basis_loaded;      // basis whose matrices are loaded
+extern f32 g_persp_norm_scale;
+extern u16 g_persp_norms[][3][2];     // perspective normalisation: view, basis, buffer
+extern u32 g_mtx_count;      // matrices used this frame
+extern u32 g_mtx_count_max;      // most matrices used in any frame
 
 void _bcopy(void *src, void *dst, s32 size);
 void guMtxF2L(f32 mf[4][4], Mtx *m);
 void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 m[4][4]);
 
 extern u32 g_frame_count;
-extern f32 D_8009DBD8[];
-extern u16 D_800B6DD8;
-extern u16 D_800B6DDA;
-extern s32 D_800B6DDC;      // right edge of the current view
-extern s32 D_800B6DE0;      // bottom edge
-extern void *D_800D6860;    // z buffer
-extern void *D_800D6868[2]; // frame buffers
+extern f32 g_view_fov_scales[];
+extern u16 g_in_look_at;
+extern u16 g_in_perspective;
+extern s32 g_view_right;      // right edge of the current view
+extern s32 g_view_bottom;
+extern void *g_z_buffer;
+extern void *g_frame_buffers[2];
 void guPerspective(Mtx *m, u16 *norm, f32 fov, f32 aspect, f32 near, f32 far, f32 scale);
 void guLookAt(Mtx *m, f32, f32, f32, f32, f32, f32, f32, f32, f32);
 
@@ -81,7 +81,7 @@ void RR_viewSetLayout(s32 layout) {
 
 // Makes view i current: its scale, offset and edges (shrunk by border), the viewport and the
 // scissor. With clear, also fills the view's part of the z buffer and the frame buffer.
-void func_80015CFC(s32 i, s32 border, u16 clear) {
+void RR_viewSelect(s32 i, s32 border, u16 clear) {
     Gfx *gfx = g_gfx_head;
     s32 row;
     s32 col;
@@ -98,13 +98,13 @@ void func_80015CFC(s32 i, s32 border, u16 clear) {
         g_view_scale_y = 1.0f / g_view_rows[g_view_layout];
         g_view_x = col * g_view_width;
         g_view_y = row * g_view_height;
-        D_800B6DDC = g_view_x + g_view_width;
-        D_800B6DE0 = g_view_y + g_view_height;
+        g_view_right = g_view_x + g_view_width;
+        g_view_bottom = g_view_y + g_view_height;
         if (border) {
             g_view_x += border;
             g_view_y += border;
-            D_800B6DDC -= border;
-            D_800B6DE0 -= border;
+            g_view_right -= border;
+            g_view_bottom -= border;
         }
     } else {
         row = i / g_view_cols[g_view_layout];
@@ -112,7 +112,7 @@ void func_80015CFC(s32 i, s32 border, u16 clear) {
     }
     sx = g_screen_width * 2 * g_view_scale_x;
     sy = g_screen_height * 2 * g_view_scale_y;
-    l = D_8009CB90;
+    l = g_frame_gfx;
     l->vp[g_view_current].vp.vscale[0] = sx;
     l->vp[g_view_current].vp.vscale[1] = sy;
     l->vp[g_view_current].vp.vscale[2] = 0x1FF;
@@ -121,23 +121,23 @@ void func_80015CFC(s32 i, s32 border, u16 clear) {
     l->vp[g_view_current].vp.vtrans[1] = sy + g_screen_height * row * 4 * g_view_scale_y;
     l->vp[g_view_current].vp.vtrans[2] = 0x1FF;
     l->vp[g_view_current].vp.vtrans[3] = 0;
-    gSPViewport(gfx++, &D_8009CB90->vp[g_view_current]);
+    gSPViewport(gfx++, &g_frame_gfx->vp[g_view_current]);
     gDPSetScissor(gfx++, 0, 0, g_screen_width, g_screen_height);
     if (clear) {
         gDPSetScissor(gfx++, 0, 0, g_screen_width, g_screen_height);
         gCmd(gfx++, 0xE200001C, 0x0F0A4000);
         gCmd(gfx++, 0xE3000A01, 0x300000);
-        gDPSetColorImage(gfx++, g_screen_width, D_800D6860);
+        gDPSetColorImage(gfx++, g_screen_width, g_z_buffer);
         gCmd(gfx++, 0xF7000000, 0xFFFCFFFC);
-        gDPFillRectangle(gfx++, g_view_x - border, g_view_y - border, D_800B6DDC + border,
-                         D_800B6DE0 + border);
-        gDPSetColorImage(gfx++, g_screen_width, D_800D6868[g_gfx_buffer]);
+        gDPFillRectangle(gfx++, g_view_x - border, g_view_y - border, g_view_right + border,
+                         g_view_bottom + border);
+        gDPSetColorImage(gfx++, g_screen_width, g_frame_buffers[g_gfx_buffer]);
         gCmd(gfx++, 0xF7000000, 0x84218421);
-        gDPFillRectangle(gfx++, g_view_x - border, g_view_y - border, D_800B6DDC + border,
-                         D_800B6DE0 + border);
+        gDPFillRectangle(gfx++, g_view_x - border, g_view_y - border, g_view_right + border,
+                         g_view_bottom + border);
         gCmd(gfx++, 0xE3000A01, 0);
     }
-    gDPSetScissor(gfx++, g_view_x, g_view_y, D_800B6DDC, D_800B6DE0);
+    gDPSetScissor(gfx++, g_view_x, g_view_y, g_view_right, g_view_bottom);
     g_gfx_head = gfx;
 }
 
@@ -168,8 +168,8 @@ void RR_viewCameraSetUp(Vec3f *up, s32 i) {
     RR_vec3Copy(up, &g_view_cameras[i].up);
 }
 
-void func_80016374(s32 x) {
-    D_8009DBA8 = x;
+void RR_viewUseCamera(s32 x) {
+    g_view_camera = x;
 }
 
 // Stores v[0..2] scaled (the last by 1) as basis i of the current view.
@@ -253,35 +253,35 @@ void RR_viewBuildMatrices(void) {
             if (far > 32767.0f) {
                 far = 32767.0f;
             }
-            D_800B6DDA = 1;
-            guPerspective(&D_800B6568[g_view_current][i][buf], &D_800B73E8[g_view_current][i][buf],
-                          g_view_fov * D_8009DBD8[i], g_view_aspect, near, far, 1.0f);
-            D_800B6DDA = 0;
-            D_800B6DD8 = 1;
-            guLookAt(&D_800B6DE8[g_view_current][i][buf],
+            g_in_perspective = 1;
+            guPerspective(&g_view_proj_mtxs[g_view_current][i][buf], &g_persp_norms[g_view_current][i][buf],
+                          g_view_fov * g_view_fov_scales[i], g_view_aspect, near, far, 1.0f);
+            g_in_perspective = 0;
+            g_in_look_at = 1;
+            guLookAt(&g_view_look_mtxs[g_view_current][i][buf],
                      g_view_bases[g_view_current][i].v[0].x, g_view_bases[g_view_current][i].v[0].y,
                      g_view_bases[g_view_current][i].v[0].z, g_view_bases[g_view_current][i].v[1].x,
                      g_view_bases[g_view_current][i].v[1].y, g_view_bases[g_view_current][i].v[1].z,
                      g_view_bases[g_view_current][i].v[2].x, g_view_bases[g_view_current][i].v[2].y,
                      g_view_bases[g_view_current][i].v[2].z);
-            D_800B6DD8 = 0;
+            g_in_look_at = 0;
         }
     }
-    D_8009DBD4 = buf;
+    g_view_mtx_buffer = buf;
 }
 
 // Loads basis i's matrices (this frame's buffer) into the display list.
 void RR_viewLoadMatrices(s32 i) {
     Gfx *gfx = g_gfx_head;
 
-    if (i != D_8009DBEC) {
-        D_8009DBEC = i;
-        gSPPerspNormalize(gfx++, (u32)(D_800B73E8[g_view_current][i][D_8009DBD4] * D_8009DBE4));
-        gSPMatrix(gfx++, &D_800B6568[g_view_current][i][D_8009DBD4], 7);
-        gSPMatrix(gfx++, &D_800B6DE8[g_view_current][i][D_8009DBD4], 5);
+    if (i != g_view_basis_loaded) {
+        g_view_basis_loaded = i;
+        gSPPerspNormalize(gfx++, (u32)(g_persp_norms[g_view_current][i][g_view_mtx_buffer] * g_persp_norm_scale));
+        gSPMatrix(gfx++, &g_view_proj_mtxs[g_view_current][i][g_view_mtx_buffer], 7);
+        gSPMatrix(gfx++, &g_view_look_mtxs[g_view_current][i][g_view_mtx_buffer], 5);
         g_gfx_head = gfx;
-        if (D_800B0810 > D_8009DBE8) {
-            D_8009DBE8 = D_800B0810;
+        if (g_mtx_count > g_mtx_count_max) {
+            g_mtx_count_max = g_mtx_count;
         }
     }
 }
@@ -289,82 +289,82 @@ void RR_viewLoadMatrices(s32 i) {
 void RR_mtxLoad(Mtx *m) {
     Gfx *gfx = g_gfx_head;
 
-    _bcopy(m, D_800B6550[g_gfx_buffer] + D_800B0810, sizeof(Mtx));
-    gSPMatrix(gfx++, D_800B6550[g_gfx_buffer] + D_800B0810++, 3);
+    _bcopy(m, g_mtx_pool[g_gfx_buffer] + g_mtx_count, sizeof(Mtx));
+    gSPMatrix(gfx++, g_mtx_pool[g_gfx_buffer] + g_mtx_count++, 3);
     g_gfx_head = gfx;
-    if (D_8009DBE8 < D_800B0810) {
-        D_8009DBE8 = D_800B0810;
+    if (g_mtx_count_max < g_mtx_count) {
+        g_mtx_count_max = g_mtx_count;
     }
 }
 
 void RR_mtxLoadQuat(Vec4f *q, Vec3f *pos) {
     Gfx *gfx = g_gfx_head;
     f32 mf[4][4];
-    Mtx *m = D_800B6550[g_gfx_buffer] + D_800B0810;
+    Mtx *m = g_mtx_pool[g_gfx_buffer] + g_mtx_count;
 
     RR_quatToMatrix(q, pos, mf);
     guMtxF2L(mf, m);
     gSPMatrix(gfx++, m, 3);
     g_gfx_head = gfx;
-    D_800B0810++;
-    if (D_8009DBE8 < D_800B0810) {
-        D_8009DBE8 = D_800B0810;
+    g_mtx_count++;
+    if (g_mtx_count_max < g_mtx_count) {
+        g_mtx_count_max = g_mtx_count;
     }
 }
 
 void RR_mtxMul(Mtx *m) {
     Gfx *gfx = g_gfx_head;
 
-    _bcopy(m, D_800B6550[g_gfx_buffer] + D_800B0810, sizeof(Mtx));
-    gSPMatrix(gfx++, D_800B6550[g_gfx_buffer] + D_800B0810++, 0);
+    _bcopy(m, g_mtx_pool[g_gfx_buffer] + g_mtx_count, sizeof(Mtx));
+    gSPMatrix(gfx++, g_mtx_pool[g_gfx_buffer] + g_mtx_count++, 0);
     g_gfx_head = gfx;
-    if (D_8009DBE8 < D_800B0810) {
-        D_8009DBE8 = D_800B0810;
+    if (g_mtx_count_max < g_mtx_count) {
+        g_mtx_count_max = g_mtx_count;
     }
 }
 
 // Multiplies the current matrix by one built from a quaternion and a position.
-void func_80016DE8(Vec4f *q, Vec3f *pos) {
+void RR_mtxMulQuat(Vec4f *q, Vec3f *pos) {
     Gfx *gfx = g_gfx_head;
     f32 mf[4][4];
-    Mtx *m = D_800B6550[g_gfx_buffer] + D_800B0810;
+    Mtx *m = g_mtx_pool[g_gfx_buffer] + g_mtx_count;
 
     RR_quatToMatrix(q, pos, mf);
     guMtxF2L(mf, m);
     gSPMatrix(gfx++, m, 0);
     g_gfx_head = gfx;
-    D_800B0810++;
-    if (D_8009DBE8 < D_800B0810) {
-        D_8009DBE8 = D_800B0810;
+    g_mtx_count++;
+    if (g_mtx_count_max < g_mtx_count) {
+        g_mtx_count_max = g_mtx_count;
     }
 }
 
 // Copies m into the matrix pool without loading it.
-void func_80016EA4(Mtx *m) {
-    _bcopy(m, D_800B6550[g_gfx_buffer] + D_800B0810++, sizeof(Mtx));
+void RR_mtxPoolAdd(Mtx *m) {
+    _bcopy(m, g_mtx_pool[g_gfx_buffer] + g_mtx_count++, sizeof(Mtx));
 }
 
 // Loads pool matrix i.
-void func_80016EF4(s32 i) {
+void RR_mtxPoolLoad(s32 i) {
     Gfx *gfx = g_gfx_head;
 
-    gSPMatrix(gfx++, D_800B6550[g_gfx_buffer] + i, 3);
+    gSPMatrix(gfx++, g_mtx_pool[g_gfx_buffer] + i, 3);
     g_gfx_head = gfx;
 }
 
 // Multiplies by pool matrix i.
-void func_80016F48(s32 i) {
+void RR_mtxPoolMul(s32 i) {
     Gfx *gfx = g_gfx_head;
 
-    gSPMatrix(gfx++, D_800B6550[g_gfx_buffer] + i, 0);
+    gSPMatrix(gfx++, g_mtx_pool[g_gfx_buffer] + i, 0);
     g_gfx_head = gfx;
 }
 
 // One full-screen view with camera 0 looking from eye to at. near is unused.
 void RR_viewInit(Vec3f *eye, Vec3f *at, Vec3f *up, f32 aspect, f32 near, f32 far, f32 fov) {
     RR_viewSetLayout(0);
-    func_80015CFC(0, 0, 0);
-    func_80016374(0);
+    RR_viewSelect(0, 0, 0);
+    RR_viewUseCamera(0);
     RR_viewSetFov(fov);
     RR_viewSetFar(far);
     RR_viewSetAspect(aspect);

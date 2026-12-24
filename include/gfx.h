@@ -31,10 +31,10 @@ typedef struct ViewportList {
 } ViewportList;
 
 extern Gfx *g_gfx_head;     // next free command
-extern ViewportList *D_8009CB90;
-extern Mtx D_800B6568[][3][2];  // projection matrices: view, basis, buffer
-extern Mtx D_800B6DE8[][3][2];  // view matrices
-extern Mtx *D_800B6550[2];      // matrix pool per frame buffer
+extern ViewportList *g_frame_gfx;
+extern Mtx g_view_proj_mtxs[][3][2];  // projection matrices: view, basis, buffer
+extern Mtx g_view_look_mtxs[][3][2];  // view matrices
+extern Mtx *g_mtx_pool[2];      // matrix pool per frame buffer
 
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define MIN(a, b) ((a) < (b) ? (a) : (b))

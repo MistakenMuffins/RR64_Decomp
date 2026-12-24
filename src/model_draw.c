@@ -9,7 +9,7 @@
 #include "sprite.h"
 #include "view.h"
 
-// Something in a list with a model to draw (what it is isn't known: nothing calls func_800103DC).
+// Something in a list with a model to draw (what it is isn't known: nothing calls RR_modelListDraw).
 typedef struct ModelLink {
     u8 pad0[0x1C];
     Node *model;            // 0x1C
@@ -17,7 +17,7 @@ typedef struct ModelLink {
     struct ModelLink *next; // 0x44
 } ModelLink;
 
-void func_8000CD34(void *dst, s32 heap, s32 size, u32 rom);
+void RR_loadAlloc(void *dst, s32 heap, s32 size, u32 rom);
 void guMtxF2L(f32 mf[4][4], Mtx *m);
 void guMtxIdent(Mtx *m);
 void guOrtho(Mtx *m, f32 l, f32 r, f32 b, f32 t, f32 n, f32 f, f32 scale);
@@ -28,27 +28,27 @@ void RR_envColorSet(u8 *c);
 void RR_envColorWhite(void);
 void RR_viewLoadMatrices(s32 i);
 void RR_mtxLoad(Mtx *m);
-void func_80016DE8(Vec4f *q, Vec3f *pos);
+void RR_mtxMulQuat(Vec4f *q, Vec3f *pos);
 void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
                    f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
                    f32 arg15, u16 arg16, u16 arg17);
 
 extern u32 g_frame_count;
 extern SpriteBank *g_ui_sprites;
-extern u16 D_8009DB20;
-extern f32 D_8009DB30;          // near
-extern f32 D_8009DB34;          // far
-extern f32 D_8009DB38;          // colour of the type 7 sprites
-extern f32 D_8009DB3C;
-extern f32 D_8009DB40;
-extern u16 D_8009F3DC[];        // sprite by item
-extern s32 D_800A4F24;          // view layout (0: one view, 1: two, 2: four)
-extern u16 D_800A65C4;          // set: no riders
-extern Mtx D_800B1990;
-extern Mtx D_800B19D0;
-extern u16 D_800B1A10;
-extern s32 D_800B1A1C;          // triangles drawn
-extern u16 D_800B1A2A;
+extern u16 g_untextured_hidden;
+extern f32 g_ortho_near;
+extern f32 g_ortho_far;
+extern f32 g_item_glow_red;          // colour of the type 7 sprites
+extern f32 g_item_glow_green;
+extern f32 g_item_glow_blue;
+extern u16 g_item_sprites[];        // by item
+extern s32 g_split_screen;          // view layout (0: one view, 1: two, 2: four)
+extern u16 g_use_inst_lists;          // set: they are drawn with their ready-made lists (RR_instDrawList)
+extern Mtx g_ortho_look_mtx;
+extern Mtx g_ortho_proj_mtx;
+extern u16 g_in_skin_mtx;
+extern s32 g_tris_drawn;
+extern u16 g_in_model_mtx;
 
 void RR_mtxF2L(f32 mf[4][4], Mtx *m) {
     guMtxF2L(mf, m);
@@ -56,7 +56,7 @@ void RR_mtxF2L(f32 mf[4][4], Mtx *m) {
 
 // Finds the object's texture: from its own file, a shared one (flag 0x40000000) or tex (0x80000000).
 // Returns 0 if it has none.
-s32 RR_textureFind(Obj10 *obj, u32 flags, Texture *tex, Texture **out) {
+s32 RR_textureFind(N64Polyset *obj, u32 flags, Texture *tex, Texture **out) {
     u16 id;
     u16 slot;
 
@@ -72,14 +72,14 @@ s32 RR_textureFind(Obj10 *obj, u32 flags, Texture *tex, Texture **out) {
             *out = (Texture *)((u8 *)obj - obj->texture * 8);
         } else if (flags & 0x40000000) {
             slot = obj->texture_slot;
-            if ((*out = D_800DEA84[slot].ptr) != NULL) {
-                D_800DEA84[slot].time = g_frame_count;
-                D_800DEA84[slot].state = 5;
-            } else if (D_800DEA84[slot].state == 1) {
-                func_8000CD34(&D_800DEA84[slot], 3, D_800DEA84[slot].size * 8,
-                              D_800DEA84[slot].rom);
-                D_800DEA84[slot].state = 5;
-                *out = D_800DEA84[slot].ptr;
+            if ((*out = g_shared_textures[slot].ptr) != NULL) {
+                g_shared_textures[slot].time = g_frame_count;
+                g_shared_textures[slot].state = 5;
+            } else if (g_shared_textures[slot].state == 1) {
+                RR_loadAlloc(&g_shared_textures[slot], 3, g_shared_textures[slot].size * 8,
+                              g_shared_textures[slot].rom);
+                g_shared_textures[slot].state = 5;
+                *out = g_shared_textures[slot].ptr;
             }
         } else if (flags & 0x80000000) {
             *out = tex;
@@ -210,7 +210,7 @@ void RR_textureLoad(Texture *tex, u8 *texels, Gfx **gfx, s8 masks, s8 maskt) {
 }
 
 // Sets up the object's texture (or none) in the display list; an animated one moves on.
-void RR_textureSet(Obj10 *obj, u32 flags, Texture *tex) {
+void RR_textureSet(N64Polyset *obj, u32 flags, Texture *tex) {
     s8 masks;
     s8 maskt;
     Texture *t;
@@ -240,7 +240,7 @@ void RR_textureSet(Obj10 *obj, u32 flags, Texture *tex) {
         }
     } else {
         gSPTexture(gfx++, 0, 0, 0);
-        if (D_8009DB20) {
+        if (g_untextured_hidden) {
             if (g_combine_mode != 1) {
                 gDPPipeSync(gfx++);
                 gCmd(gfx++, 0xFC5FDFFF, 0xFFFFFE38);
@@ -258,7 +258,7 @@ void RR_textureSet(Obj10 *obj, u32 flags, Texture *tex) {
 }
 
 // Adds the commands for the object's vertices and triangles.
-void RR_polysetAddTris(Obj10 *obj, Gfx **gfx) {
+void RR_polysetAddTris(N64Polyset *obj, Gfx **gfx) {
     Mesh *mesh = obj->meshes;
     s32 i;
     s32 n;
@@ -269,7 +269,7 @@ void RR_polysetAddTris(Obj10 *obj, Gfx **gfx) {
         tri = (u16 *)((Mesh *)((u8 *)mesh + mesh->vtx_size))->vtx;
         gSPVertex((*gfx)++, mesh->vtx, mesh->vtx_count, 0);
         n = mesh->tri_count;
-        D_800B1A1C += n;
+        g_tris_drawn += n;
         if (n & 1) {
             (*gfx)->w0 = TRI(0x05000000, *tri);
             n--;
@@ -287,7 +287,7 @@ void RR_polysetAddTris(Obj10 *obj, Gfx **gfx) {
     }
 }
 
-void RR_polysetDrawTextured(Obj10 *obj, u32 flags) {
+void RR_polysetDrawTextured(N64Polyset *obj, u32 flags) {
     Gfx *gfx;
 
     RR_textureSet(obj, flags | 0x20000000, NULL);
@@ -296,7 +296,7 @@ void RR_polysetDrawTextured(Obj10 *obj, u32 flags) {
     g_gfx_head = gfx;
 }
 
-void RR_polysetDraw(Obj10 *obj, u32 flags) {
+void RR_polysetDraw(N64Polyset *obj, u32 flags) {
     Gfx *gfx = g_gfx_head;
 
     RR_polysetAddTris(obj, &gfx);
@@ -307,30 +307,30 @@ void RR_polysetDraw(Obj10 *obj, u32 flags) {
 void RR_modelDraw(Node *node, u32 flags) {
     f32 mf[4][4];
     Mtx mtx;
-    Obj13 *obj;
+    N64Entity *obj;
 
     while (node != NULL) {
         switch (node->type) {
             case 0x13:
-                obj = (Obj13 *)node->data;
+                obj = (N64Entity *)node->data;
                 if (node->flags & 1) {
                     return;
                 }
-                RR_viewLoadMatrices(obj->unk12);
+                RR_viewLoadMatrices(obj->basis);
                 RR_quatToMatrix(&node->xform->rot, &node->xform->pos, mf);
-                if (obj->unk12 == 0) {
+                if (obj->basis == 0) {
                     mf[2][0] *= 0.5f;
                     mf[2][1] *= 0.5f;
                     mf[2][2] *= 0.5f;
                     mf[2][3] *= 0.5f;
                 }
-                D_800B1A2A = 1;
+                g_in_model_mtx = 1;
                 RR_mtxF2L(mf, &mtx);
-                D_800B1A2A = 0;
+                g_in_model_mtx = 0;
                 RR_mtxLoad(&mtx);
                 break;
             case 0x12:
-                func_80016DE8(&node->xform->rot, &node->xform->pos);
+                RR_mtxMulQuat(&node->xform->rot, &node->xform->pos);
                 if (node->flags & 0x4000) {
                     gSPPopMatrix(g_gfx_head++);
                 }
@@ -341,7 +341,7 @@ void RR_modelDraw(Node *node, u32 flags) {
                 }
                 break;
             case 0x10:
-                RR_polysetDrawTextured((Obj10 *)node->data, flags);
+                RR_polysetDrawTextured((N64Polyset *)node->data, flags);
                 if (node->flags & 0x4000) {
                     gSPPopMatrix(g_gfx_head++);
                 }
@@ -353,8 +353,8 @@ void RR_modelDraw(Node *node, u32 flags) {
 
 // Sets up the matrices of the two functions below: a screen of 640 x 480, times scale.
 void RR_orthoInit(f32 scale) {
-    guOrtho(&D_800B19D0, 0.0f, scale * 640.0f, scale * 480.0f, 0.0f, D_8009DB30, D_8009DB34, 1.0f);
-    guMtxIdent(&D_800B1990);
+    guOrtho(&g_ortho_proj_mtx, 0.0f, scale * 640.0f, scale * 480.0f, 0.0f, g_ortho_near, g_ortho_far, 1.0f);
+    guMtxIdent(&g_ortho_look_mtx);
 }
 
 // As RR_modelDraw, flat on the screen.
@@ -368,16 +368,16 @@ void RR_modelDrawOrtho(Node *node, u32 flags) {
                 if (node->flags & 1) {
                     return;
                 }
-                gSPMatrix(g_gfx_head++, &D_800B19D0, 7);
-                gSPMatrix(g_gfx_head++, &D_800B1990, 5);
+                gSPMatrix(g_gfx_head++, &g_ortho_proj_mtx, 7);
+                gSPMatrix(g_gfx_head++, &g_ortho_look_mtx, 5);
                 RR_quatToMatrix(&node->xform->rot, &node->xform->pos, mf);
-                D_800B1A2A = 1;
+                g_in_model_mtx = 1;
                 RR_mtxF2L(mf, &mtx);
-                D_800B1A2A = 0;
+                g_in_model_mtx = 0;
                 RR_mtxLoad(&mtx);
                 break;
             case 0x12:
-                func_80016DE8(&node->xform->rot, &node->xform->pos);
+                RR_mtxMulQuat(&node->xform->rot, &node->xform->pos);
                 if (node->flags & 0x4000) {
                     gSPPopMatrix(g_gfx_head++);
                 }
@@ -388,7 +388,7 @@ void RR_modelDrawOrtho(Node *node, u32 flags) {
                 }
                 break;
             case 0x10:
-                RR_polysetDrawTextured((Obj10 *)node->data, flags);
+                RR_polysetDrawTextured((N64Polyset *)node->data, flags);
                 if (node->flags & 0x4000) {
                     gSPPopMatrix(g_gfx_head++);
                 }
@@ -402,7 +402,7 @@ void RR_modelDrawOrtho(Node *node, u32 flags) {
 void RR_modelDrawOrthoSkin(Node *node, u32 flags) {
     f32 mf[4][4];
     Mtx mtx;
-    Obj10 *obj;
+    N64Polyset *obj;
 
     while (node != NULL) {
         switch (node->type) {
@@ -410,16 +410,16 @@ void RR_modelDrawOrthoSkin(Node *node, u32 flags) {
                 if (node->flags & 1) {
                     return;
                 }
-                gSPMatrix(g_gfx_head++, &D_800B19D0, 7);
-                gSPMatrix(g_gfx_head++, &D_800B1990, 5);
+                gSPMatrix(g_gfx_head++, &g_ortho_proj_mtx, 7);
+                gSPMatrix(g_gfx_head++, &g_ortho_look_mtx, 5);
                 RR_quatToMatrix(&node->xform->rot, &node->xform->pos, mf);
-                D_800B1A2A = 1;
+                g_in_model_mtx = 1;
                 RR_mtxF2L(mf, &mtx);
-                D_800B1A2A = 0;
+                g_in_model_mtx = 0;
                 RR_mtxLoad(&mtx);
                 break;
             case 0x12:
-                func_80016DE8(&node->xform->rot, &node->xform->pos);
+                RR_mtxMulQuat(&node->xform->rot, &node->xform->pos);
                 if (node->flags & 0x4000) {
                     gSPPopMatrix(g_gfx_head++);
                 }
@@ -430,8 +430,8 @@ void RR_modelDrawOrthoSkin(Node *node, u32 flags) {
                 }
                 break;
             case 0x10:
-                obj = (Obj10 *)node->data;
-                RR_textureSet(NULL, 0x80000000, node->unk10);
+                obj = (N64Polyset *)node->data;
+                RR_textureSet(NULL, 0x80000000, node->texture);
                 RR_polysetDraw(obj, flags);
                 if (node->flags & 0x4000) {
                     gSPPopMatrix(g_gfx_head++);
@@ -446,31 +446,31 @@ void RR_modelDrawOrthoSkin(Node *node, u32 flags) {
 void RR_modelDrawSkin(Node *node, u32 flags) {
     f32 mf[4][4];
     Mtx mtx;
-    Obj13 *root;
-    Obj10 *obj;
+    N64Entity *root;
+    N64Polyset *obj;
 
     while (node != NULL) {
         switch (node->type) {
             case 0x13:
-                root = (Obj13 *)node->data;
+                root = (N64Entity *)node->data;
                 if (node->flags & 1) {
                     return;
                 }
-                RR_viewLoadMatrices(root->unk12);
+                RR_viewLoadMatrices(root->basis);
                 RR_quatToMatrix(&node->xform->rot, &node->xform->pos, mf);
-                if (root->unk12 == 0) {
+                if (root->basis == 0) {
                     mf[2][0] *= 0.5f;
                     mf[2][1] *= 0.5f;
                     mf[2][2] *= 0.5f;
                     mf[2][3] *= 0.5f;
                 }
-                D_800B1A10 = 1;
+                g_in_skin_mtx = 1;
                 RR_mtxF2L(mf, &mtx);
-                D_800B1A10 = 0;
+                g_in_skin_mtx = 0;
                 RR_mtxLoad(&mtx);
                 break;
             case 0x12:
-                func_80016DE8(&node->xform->rot, &node->xform->pos);
+                RR_mtxMulQuat(&node->xform->rot, &node->xform->pos);
                 if (node->flags & 0x4000) {
                     gSPPopMatrix(g_gfx_head++);
                 }
@@ -481,8 +481,8 @@ void RR_modelDrawSkin(Node *node, u32 flags) {
                 }
                 break;
             case 0x10:
-                obj = (Obj10 *)node->data;
-                RR_textureSet(NULL, 0x80000000, node->unk10);
+                obj = (N64Polyset *)node->data;
+                RR_textureSet(NULL, 0x80000000, node->texture);
                 RR_polysetDraw(obj, flags);
                 if (node->flags & 0x4000) {
                     gSPPopMatrix(g_gfx_head++);
@@ -497,24 +497,24 @@ void RR_modelDrawSkin(Node *node, u32 flags) {
 void RR_instListDraw(Inst *inst) {
     Vec3f pos;
 
-    D_8009DB38 += 0.05f;
-    if (D_8009DB38 > 1.0f) {
-        D_8009DB38 = 0.0f;
+    g_item_glow_red += 0.05f;
+    if (g_item_glow_red > 1.0f) {
+        g_item_glow_red = 0.0f;
     }
-    D_8009DB3C += 0.01f;
-    if (D_8009DB3C > 1.0f) {
-        D_8009DB3C = 0.0f;
+    g_item_glow_green += 0.01f;
+    if (g_item_glow_green > 1.0f) {
+        g_item_glow_green = 0.0f;
     }
-    D_8009DB40 += 0.1f;
-    if (D_8009DB40 > 1.0f) {
-        D_8009DB40 = 0.0f;
+    g_item_glow_blue += 0.1f;
+    if (g_item_glow_blue > 1.0f) {
+        g_item_glow_blue = 0.0f;
     }
     while (inst != NULL) {
         if (inst->type == 7) {
             if (RR_posToScene(&inst->owner.link->pos, &pos)) {
-                RR_spriteDraw(g_ui_sprites, D_8009F3DC[inst->unk40], pos.x, pos.y, pos.z, 0, 0, 4.0f, 4.0f, 1.0f,
-                              1.0f, 0.0f, 0.0f, D_8009DB38, D_8009DB3C, D_8009DB40, 0x101C,
-                              (u16)(D_8009DBA8 - 1) + (1 << D_800A4F24));
+                RR_spriteDraw(g_ui_sprites, g_item_sprites[inst->index], pos.x, pos.y, pos.z, 0, 0, 4.0f, 4.0f, 1.0f,
+                              1.0f, 0.0f, 0.0f, g_item_glow_red, g_item_glow_green, g_item_glow_blue, 0x101C,
+                              (u16)(g_view_camera - 1) + (1 << g_split_screen));
             }
             inst = inst->next;
             continue;
@@ -527,16 +527,16 @@ void RR_instListDraw(Inst *inst) {
             RR_envColorSet(inst->owner.bike->obj[0].color);
             RR_modelDraw(inst->model, 0);
         } else if (inst->type == 2) {
-            if (!D_800A65C4) {
-                if (inst->owner.rider->unk57C) {
+            if (!g_use_inst_lists) {
+                if (inst->owner.rider->on_bike) {
                     RR_envColorSet(inst->owner.rider->bike->obj[0].color);
                 } else {
                     RR_envColorSet(inst->owner.rider->obj[0].color);
                 }
                 RR_modelDrawSkin(inst->model, 0);
-                if (inst->owner.rider->unk5BC != NULL &&
-                    (inst->owner.rider->unk5B6 & inst->owner.rider->unk5B4)) {
-                    RR_modelDraw(inst->owner.rider->unk5BC, 0);
+                if (inst->owner.rider->weapon_node != NULL &&
+                    (inst->owner.rider->weapon_posed & inst->owner.rider->show_weapon)) {
+                    RR_modelDraw(inst->owner.rider->weapon_node, 0);
                 }
             }
         } else if (inst->type == 3) {
@@ -553,7 +553,7 @@ void RR_instListDraw(Inst *inst) {
     }
 }
 
-void func_800103DC(ModelLink *p) {
+void RR_modelListDraw(ModelLink *p) {
     RR_envColorWhite();
     for (; p != NULL; p = p->next) {
         RR_modelDraw(p->model, 0);
@@ -562,18 +562,17 @@ void func_800103DC(ModelLink *p) {
 
 #define SURFACE_NONE 13     // Obj.surface: nothing to cast a shadow on
 
-extern u16 D_800B1A18;
-extern u16 D_800B1A1A;
-extern u16 D_800B1A28;
-extern u16 D_800B1A2E;
-extern Node *D_800DAC50[];
-extern Node *D_800DAC88[];
+extern u16 g_in_bike_shadow_far;
+extern u16 g_in_rider_shadow_far;
+extern u16 g_in_bike_shadow;
+extern u16 g_in_rider_shadow;
+extern Node *g_bike_shadows[];
+extern Node *g_rider_shadows[];
 
-// Draws the two extra models of each bike that is near (they look like the shadows of the bike and its
-// rider). The second branch, for bikes with unk4D4 set, can never run: past base.z (400), the distance
+// Draws the shadows of each bike that is near and of its rider. The second branch, for bikes with airborne_timer set, can never run: past base.z (400), the distance
 // is never below rider.x (25). Perhaps base.w (1600) was meant.
-void RR_bikeExtrasDraw(void) {
-    Inst *inst = D_800A1450;
+void RR_shadowsDraw(void) {
+    Inst *inst = g_bike_insts;
     s32 i;
 
     RR_envColorWhite();
@@ -581,39 +580,39 @@ void RR_bikeExtrasDraw(void) {
         if (inst->model->flags & 1) {
             continue;
         }
-        if (inst->lod_dist[D_8009DBA8] < D_8009DC58.base.z) {
-            i = inst->unk40;
-            D_800B1A28 = 1;
+        if (inst->lod_dist[g_view_camera] < g_lod_dists.base.z) {
+            i = inst->index;
+            g_in_bike_shadow = 1;
             if (inst->owner.bike->obj[2].surface != SURFACE_NONE) {
-                RR_modelDraw(D_800DAC50[i], 0x1000000);
+                RR_modelDraw(g_bike_shadows[i], 0x1000000);
             }
-            D_800B1A28 = 0;
-            D_800B1A2E = 1;
-            if (inst->owner.bike->unk7F8) {
+            g_in_bike_shadow = 0;
+            g_in_rider_shadow = 1;
+            if (inst->owner.bike->rider_on) {
                 if (inst->owner.bike->obj[2].surface != SURFACE_NONE) {
-                    RR_modelDraw(D_800DAC88[i], 0x1000000);
+                    RR_modelDraw(g_rider_shadows[i], 0x1000000);
                 }
             } else if (inst->owner.bike->rider->obj[0].surface != SURFACE_NONE &&
                        inst->owner.bike->rider->body.flags == 2) {
-                RR_modelDraw(D_800DAC88[i], 0x1000000);
+                RR_modelDraw(g_rider_shadows[i], 0x1000000);
             }
-            D_800B1A2E = 0;
-        } else if (inst->lod_dist[D_8009DBA8] < D_8009DC58.rider.x && inst->owner.bike->unk4D4 > 0.0f) {
-            i = inst->unk40;
-            D_800B1A18 = 1;
+            g_in_rider_shadow = 0;
+        } else if (inst->lod_dist[g_view_camera] < g_lod_dists.rider.x && inst->owner.bike->airborne_timer > 0.0f) {
+            i = inst->index;
+            g_in_bike_shadow_far = 1;
             if (inst->owner.bike->obj[2].surface != SURFACE_NONE) {
-                RR_modelDraw(D_800DAC50[i], 0x1000000);
+                RR_modelDraw(g_bike_shadows[i], 0x1000000);
             }
-            D_800B1A18 = 0;
-            D_800B1A1A = 1;
-            if (inst->owner.bike->unk7F8) {
+            g_in_bike_shadow_far = 0;
+            g_in_rider_shadow_far = 1;
+            if (inst->owner.bike->rider_on) {
                 if (inst->owner.bike->obj[2].surface != SURFACE_NONE) {
-                    RR_modelDraw(D_800DAC88[i], 0x1000000);
+                    RR_modelDraw(g_rider_shadows[i], 0x1000000);
                 }
             } else if (inst->owner.bike->rider->obj[0].surface != SURFACE_NONE) {
-                RR_modelDraw(D_800DAC88[i], 0x1000000);
+                RR_modelDraw(g_rider_shadows[i], 0x1000000);
             }
-            D_800B1A1A = 0;
+            g_in_rider_shadow_far = 0;
         }
     }
 }

@@ -14,13 +14,13 @@ typedef struct SpriteLoad {
 
 typedef struct SpriteArgs {
     f32 x, y, z;
-    f32 unkC, unk10;
-    f32 unk14[7];
+    f32 scale_x, scale_y;
+    f32 colors[7];          // 0 alpha, 1-3 colour, 4-6 second colour; 0 - 1 each
     void *palette;          // these three only with flag 0x100
     void *pixels;
     SpriteEntry *entry;
-    u16 unk3C;
-    u16 unk3E;
+    u16 flags;              // see RR_spriteRender
+    u16 screen_part;        // to clip to: 0 all, 1 top, 2 bottom, 3-6 quarters
 } SpriteArgs;
 
 typedef struct SpriteQueued {
@@ -29,12 +29,12 @@ typedef struct SpriteQueued {
     void *pixels;
     SpriteEntry *entry;
     u16 id;
-    u16 unk12;
+    u16 flags;
     f32 x, y, z;
-    f32 unk20, unk24;
-    f32 unk28[7];
-    s16 unk44, unk46;
-    u16 unk48;
+    f32 scale_x, scale_y;
+    f32 colors[7];          // as in SpriteArgs
+    s16 offset_x, offset_y;    // in pixels, added after the projection
+    u16 screen_part;
 } SpriteQueued; // 0x4C
 
 extern void *RR_heapAlloc(s32 heap, u32 size);
@@ -46,46 +46,46 @@ void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry 
 void RR_spriteStreamIn(SpriteBank *bank, u16 id, u16 flags);
 
 extern s32 g_view_current;
-extern s32 D_8009DBD4;          // matrix buffer
+extern s32 g_view_mtx_buffer;          // matrix buffer
 extern s32 g_gfx_buffer;
-extern f32 D_800BC9D8[][4][4];  // view * projection per view
+extern f32 g_sprite_view_mtxs[][4][4];  // view * projection per view
 extern u16 g_sprite_counts[2];
 extern SpriteQueued g_sprite_queue[2][96];
 extern f32 g_sprite_viewport[4];
 extern SpriteLoad *g_sprite_loads;   // pending streamed loads
 extern s32 g_screen_width;
 extern s32 g_screen_height;
-extern u16 D_8009DCB0;          // RR_spriteRender's current render state
-extern u16 D_8009DCB2;
-extern s32 D_8009DCB4;
-extern s32 D_8009DCB8;
-extern s16 D_8009DCBC;
-extern f32 D_8009DCC0;          // depth scale of 3D sprites
-extern f32 D_8009DCC4;          // how fast sprites with flag 0x1000 shrink with depth
-extern u16 D_800C03D8[4];       // which of D_800BC9D8 are set up this frame
+extern u16 g_sprite_screen_part;          // RR_spriteRender's current render state
+extern u16 g_sprite_state_set;
+extern s32 g_sprite_render_mode;
+extern s32 g_sprite_combine_mode;
+extern s16 g_sprite_zbuffer;
+extern f32 g_sprite_depth_scale;          // depth scale of 3D sprites
+extern f32 g_sprite_shrink_rate;          // how fast sprites with flag 0x1000 shrink with depth
+extern u16 g_sprite_mtx_ready[4];       // which of g_sprite_view_mtxs are set up this frame
 
 // The current view's viewport (scale x/y, translation x/y) in pixels.
 void RR_spriteLoadViewport(void) {
-    g_sprite_viewport[0] = D_8009CB90->vp[g_view_current].vp.vscale[0] * 0.25f;
-    g_sprite_viewport[1] = D_8009CB90->vp[g_view_current].vp.vscale[1] * 0.25f;
-    g_sprite_viewport[2] = D_8009CB90->vp[g_view_current].vp.vtrans[0] * 0.25f;
-    g_sprite_viewport[3] = D_8009CB90->vp[g_view_current].vp.vtrans[1] * 0.25f;
+    g_sprite_viewport[0] = g_frame_gfx->vp[g_view_current].vp.vscale[0] * 0.25f;
+    g_sprite_viewport[1] = g_frame_gfx->vp[g_view_current].vp.vscale[1] * 0.25f;
+    g_sprite_viewport[2] = g_frame_gfx->vp[g_view_current].vp.vtrans[0] * 0.25f;
+    g_sprite_viewport[3] = g_frame_gfx->vp[g_view_current].vp.vtrans[1] * 0.25f;
 }
 
-// D_800BC9D8[view] = look-at * perspective of the view's camera i.
+// g_sprite_view_mtxs[view] = look-at * perspective of the view's camera i.
 void RR_spriteViewMatrix(s32 view, s32 i) {
     f32 a[4][4];
     f32 b[4][4];
 
-    guMtxL2F(a, &D_800B6DE8[view][i][D_8009DBD4]);
-    guMtxL2F(b, &D_800B6568[view][i][D_8009DBD4]);
-    guMtxCatF(a, b, D_800BC9D8[view]);
+    guMtxL2F(a, &g_view_look_mtxs[view][i][g_view_mtx_buffer]);
+    guMtxL2F(b, &g_view_proj_mtxs[view][i][g_view_mtx_buffer]);
+    guMtxCatF(a, b, g_sprite_view_mtxs[view]);
 }
 
 // Draws one sprite as texture rectangles, in tiles of 64x64 (4-bit) or 64x32 pixels if it's too
 // big for texture memory (flag 2). Render state is only set when it changes.
-// a->unk3C: 4 add the second colour, 0x10 use the depth, 0x20 x/y is the corner (not the centre),
-// 0x40 mirror in x, 0x80 mirror in y. a->unk3E: which part of a split screen to clip to.
+// a->flags: 4 add the second colour, 0x10 use the depth, 0x20 x/y is the corner (not the centre),
+// 0x40 mirror in x, 0x80 mirror in y. a->screen_part: which part of a split screen to clip to.
 void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry *e, SpriteArgs *a) {
     Gfx *gfx = g_gfx_head;
     u32 *tiles = NULL;
@@ -103,7 +103,7 @@ void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry 
     f32 fw, fh;
 
     gDPPipeSync(gfx++);
-    if (D_8009DCB2 == 0) {
+    if (g_sprite_state_set == 0) {
         gCmd(gfx++, 0xF9000000, 0xFFFFFF00);
         gCmd(gfx++, 0xE3000A01, 0);
         gCmd(gfx++, 0xE3001001, 0);
@@ -111,110 +111,110 @@ void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry 
         gCmd(gfx++, 0xE3000C00, 0);
         gCmd(gfx++, 0xE2001E01, 1);
         gCmd(gfx++, 0xE3001201, 0x2000);
-        D_8009DCB2 = 1;
+        g_sprite_state_set = 1;
     }
 
-    if (a->unk3C & 0x10) {
-        if (D_8009DCBC != 1) {
+    if (a->flags & 0x10) {
+        if (g_sprite_zbuffer != 1) {
             gCmd(gfx++, 0xD9FFFFFF, 1);
-            D_8009DCBC = 1;
+            g_sprite_zbuffer = 1;
         }
-        if (a->unk14[0] == 1.0f) {
+        if (a->colors[0] == 1.0f) {
             if (e->flags & 5) {
-                if (D_8009DCB4 != 1) {
+                if (g_sprite_render_mode != 1) {
                     gCmd(gfx++, 0xE200001C, 0x553078);
-                    D_8009DCB4 = 1;
+                    g_sprite_render_mode = 1;
                 }
             } else {
-                if (D_8009DCB4 != 2) {
+                if (g_sprite_render_mode != 2) {
                     gCmd(gfx++, 0xE200001C, 0x552230);
-                    D_8009DCB4 = 2;
+                    g_sprite_render_mode = 2;
                 }
             }
         } else {
-            if (D_8009DCB4 != 3) {
+            if (g_sprite_render_mode != 3) {
                 gCmd(gfx++, 0xE200001C, 0x5049D8);
-                D_8009DCB4 = 3;
+                g_sprite_render_mode = 3;
             }
         }
         gCmd(gfx++, 0xE2001D00, 4);
         gCmd(gfx++, 0xEE000000, SHIFTL((s32)a->z, 16, 16));
     } else {
-        if (a->unk14[0] == 1.0f) {
-            if (D_8009DCB4 != 4) {
+        if (a->colors[0] == 1.0f) {
+            if (g_sprite_render_mode != 4) {
                 gCmd(gfx++, 0xE200001C, 0x553048);
-                D_8009DCB4 = 4;
+                g_sprite_render_mode = 4;
             }
         } else {
-            if (D_8009DCB4 != 5) {
+            if (g_sprite_render_mode != 5) {
                 gCmd(gfx++, 0xE200001C, 0x5041C8);
-                D_8009DCB4 = 5;
+                g_sprite_render_mode = 5;
             }
         }
-        if (D_8009DCBC != 0) {
+        if (g_sprite_zbuffer != 0) {
             gCmd(gfx++, 0xD9FFFFFE, 0);
-            D_8009DCBC = 0;
+            g_sprite_zbuffer = 0;
         }
     }
 
-    if (a->unk14[0] == 1.0f) {
+    if (a->colors[0] == 1.0f) {
         if (!(e->flags & 1)) {
-            if (D_8009DCB8 != 1) {
+            if (g_sprite_combine_mode != 1) {
                 gCmd(gfx++, 0xFCFFFFFF, 0xFFFCF279);
-                D_8009DCB8 = 1;
+                g_sprite_combine_mode = 1;
             }
         } else {
-            if (a->unk3C & 4) {
-                if (D_8009DCB8 != 2) {
+            if (a->flags & 4) {
+                if (g_sprite_combine_mode != 2) {
                     gCmd(gfx++, 0xFC30FE61, 0x55FEF379);
-                    D_8009DCB8 = 2;
+                    g_sprite_combine_mode = 2;
                 }
-                gDPSetEnvColor(gfx++, a->unk14[4] * 255.0f, a->unk14[5] * 255.0f, a->unk14[6] * 255.0f, 255);
+                gDPSetEnvColor(gfx++, a->colors[4] * 255.0f, a->colors[5] * 255.0f, a->colors[6] * 255.0f, 255);
             } else {
-                if (D_8009DCB8 != 3) {
+                if (g_sprite_combine_mode != 3) {
                     gCmd(gfx++, 0xFC11FE23, 0xFFFFF3F9);
-                    D_8009DCB8 = 3;
+                    g_sprite_combine_mode = 3;
                 }
             }
-            gDPSetPrimColor(gfx++, a->unk14[1] * 255.0f, a->unk14[2] * 255.0f, a->unk14[3] * 255.0f, 255);
+            gDPSetPrimColor(gfx++, a->colors[1] * 255.0f, a->colors[2] * 255.0f, a->colors[3] * 255.0f, 255);
         }
     } else {
         if (e->flags & 1) {
-            if (a->unk3C & 4) {
-                gDPSetEnvColor(gfx++, a->unk14[4] * 255.0f, a->unk14[5] * 255.0f, a->unk14[6] * 255.0f, 255);
-                if (D_8009DCB8 != 4) {
+            if (a->flags & 4) {
+                gDPSetEnvColor(gfx++, a->colors[4] * 255.0f, a->colors[5] * 255.0f, a->colors[6] * 255.0f, 255);
+                if (g_sprite_combine_mode != 4) {
                     gCmd(gfx++, 0xFC30B261, 0x5566FF7F);
-                    D_8009DCB8 = 4;
+                    g_sprite_combine_mode = 4;
                 }
             } else {
-                if (D_8009DCB8 != 5) {
+                if (g_sprite_combine_mode != 5) {
                     gCmd(gfx++, 0xFC119623, 0xFF2FFFFF);
-                    D_8009DCB8 = 5;
+                    g_sprite_combine_mode = 5;
                 }
             }
-            gDPSetPrimColor(gfx++, a->unk14[1] * 255.0f, a->unk14[2] * 255.0f, a->unk14[3] * 255.0f,
-                            a->unk14[0] * 255.0f);
+            gDPSetPrimColor(gfx++, a->colors[1] * 255.0f, a->colors[2] * 255.0f, a->colors[3] * 255.0f,
+                            a->colors[0] * 255.0f);
         } else {
-            if (D_8009DCB8 != 6) {
+            if (g_sprite_combine_mode != 6) {
                 gCmd(gfx++, 0xFCFF97FF, 0xFF2CFE7F);
-                D_8009DCB8 = 6;
+                g_sprite_combine_mode = 6;
             }
-            gDPSetPrimColor(gfx++, 255, 255, 255, a->unk14[0] * 255.0f);
+            gDPSetPrimColor(gfx++, 255, 255, 255, a->colors[0] * 255.0f);
         }
     }
 
     if (e->flags & 2) {
-        tiles = (u32 *)((u8 *)bank + e->unk4);
+        tiles = (u32 *)((u8 *)bank + e->tiles);
         if (e->fmt == 4) {
             tile_h = 64;
-            fh = (s16)(a->unk10 * 64.0f * 4.0f);
+            fh = (s16)(a->scale_y * 64.0f * 4.0f);
         } else {
             tile_h = 32;
-            fh = a->unk10 * 32.0f * 4.0f;
+            fh = a->scale_y * 32.0f * 4.0f;
         }
     } else {
-        tile_h = e->width;
-        fh = a->unk10 * tile_h * 4.0f;
+        tile_h = e->height;
+        fh = a->scale_y * tile_h * 4.0f;
     }
 
     if (!(e->flags & 1)) {
@@ -231,52 +231,52 @@ void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry 
 
     x = a->x * 4.0f;
     y = a->y * 4.0f;
-    if (!(a->unk3C & 0x20)) {
-        x -= (s32)((e->unkA & ~1) * 2 * a->unkC);
-        y -= (s32)((e->width & ~1) * 2 * a->unk10);
+    if (!(a->flags & 0x20)) {
+        x -= (s32)((e->width & ~1) * 2 * a->scale_x);
+        y -= (s32)((e->height & ~1) * 2 * a->scale_y);
     }
     tile = 0;
-    dsdx = 1024.0f / a->unkC;
-    dtdy = 1024.0f / a->unk10;
-    rows = e->width;
-    if (a->unk3C & 0x80) {
-        y += (s32)(rows * a->unk10 * 4.0f);
+    dsdx = 1024.0f / a->scale_x;
+    dtdy = 1024.0f / a->scale_y;
+    rows = e->height;
+    if (a->flags & 0x80) {
+        y += (s32)(rows * a->scale_y * 4.0f);
     }
 
     while (rows != 0) {
         h = tile_h;
         if (rows < h) {
             h = rows;
-            fh = a->unk10 * rows * 4.0f;
+            fh = a->scale_y * rows * 4.0f;
         }
-        cols = e->height;
-        if (a->unk3C & 0x80) {
+        cols = e->row_width;
+        if (a->flags & 0x80) {
             y -= (s32)fh;
         }
         y1 = y + fh;
         x0 = x;
-        if (a->unk3C & 0x40) {
-            x0 += (s32)(e->unkA * a->unkC * 4.0f);
+        if (a->flags & 0x40) {
+            x0 += (s32)(e->width * a->scale_x * 4.0f);
         }
-        fw = a->unkC * 64.0f * 4.0f;
+        fw = a->scale_x * 64.0f * 4.0f;
         while (cols != 0) {
             if (e->flags & 2) {
                 w = 64;
                 draw_w = 64;
                 if (w >= cols) {
                     w = cols;
-                    draw_w = e->unkA & 0x3F;
+                    draw_w = e->width & 0x3F;
                     if (draw_w == 0) {
                         draw_w = cols;
                     }
-                    fw = a->unkC * draw_w * 4.0f;
+                    fw = a->scale_x * draw_w * 4.0f;
                 }
             } else {
-                w = e->height;
-                draw_w = e->unkA;
-                fw = a->unkC * draw_w * 4.0f;
+                w = e->row_width;
+                draw_w = e->width;
+                fw = a->scale_x * draw_w * 4.0f;
             }
-            if (a->unk3C & 0x40) {
+            if (a->flags & 0x40) {
                 x0 -= (s32)fw;
             }
             x1 = x0 + fw;
@@ -306,18 +306,18 @@ void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry 
             t = (h - 1) << 5;
             ds = dsdx;
             dt = -dtdy;
-            if (a->unk3C & 0x40) {
+            if (a->flags & 0x40) {
                 ds = -ds;
                 s = (draw_w - 1) << 5;
             }
-            if (a->unk3C & 0x80) {
+            if (a->flags & 0x80) {
                 dt = -dt;
                 t = 0;
             }
 
-            if (D_8009DCB0 != a->unk3E) {
-                D_8009DCB0 = a->unk3E;
-                switch (D_8009DCB0) {
+            if (g_sprite_screen_part != a->screen_part) {
+                g_sprite_screen_part = a->screen_part;
+                switch (g_sprite_screen_part) {
                 case 0:
                     gDPSetScissor(gfx++, 0, 0, g_screen_width, g_screen_height);
                     break;
@@ -344,12 +344,12 @@ void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry 
             }
             gSPScisTextureRectangle(gfx++, x0, y, x1, y1, s, t, ds, dt);
             cols -= w;
-            if (!(a->unk3C & 0x40)) {
+            if (!(a->flags & 0x40)) {
                 x0 += (s32)fw;
             }
         }
         rows -= h;
-        if (!(a->unk3C & 0x80)) {
+        if (!(a->flags & 0x80)) {
             y += (s32)fh;
         }
     }
@@ -396,7 +396,7 @@ void RR_spriteStreamIn(SpriteBank *bank, u16 id, u16 flags) {
             return;
         }
         bank->slots[e->slot].flags = 2;
-        size = e->height * e->width;
+        size = e->row_width * e->height;
         pal_size = 0x200;
         if (e->fmt == 4) {
             size >>= 1;
@@ -415,9 +415,9 @@ void RR_spriteStreamIn(SpriteBank *bank, u16 id, u16 flags) {
         if (!(e->flags & 1)) {
             u32 *pals = (u32 *)((u8 *)bank + bank->palettes);
 
-            func_8000CC70(bank->slots[e->slot].palette, pal_size, bank->rom + pals[e->palette], NULL, 0, n);
+            RR_loadRomNotify(bank->slots[e->slot].palette, pal_size, bank->rom + pals[e->palette], NULL, 0, n);
         }
-        func_8000CC70(bank->slots[e->slot].pixels, size, bank->rom + e->offset,
+        RR_loadRomNotify(bank->slots[e->slot].pixels, size, bank->rom + e->offset,
                       &bank->slots[e->slot].flags, 1, n);
         load = RR_heapAlloc(0, sizeof(SpriteLoad));
         if (g_sprite_loads != NULL) {
@@ -432,33 +432,33 @@ void RR_spriteStreamIn(SpriteBank *bank, u16 id, u16 flags) {
 }
 
 // Queues sprite id for this frame.
-void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
-                 f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
-                 f32 arg15, u16 arg16, u16 arg17) {
+void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 offset_x, s16 offset_y, f32 scale_x,
+                 f32 scale_y, f32 alpha, f32 red, f32 green, f32 blue, f32 red2, f32 green2,
+                 f32 blue2, u16 flags, u16 screen_part) {
     SpriteQueued *q;
 
     if (g_sprite_counts[g_gfx_buffer] < 96) {
         q = &g_sprite_queue[g_gfx_buffer][g_sprite_counts[g_gfx_buffer]++];
         q->bank = bank;
         q->id = id;
-        q->unk12 = arg16;
+        q->flags = flags;
         q->x = x;
         q->y = y;
         q->z = z;
-        q->unk44 = arg5;
-        q->unk46 = arg6;
-        q->unk28[0] = arg9;
-        q->unk28[1] = arg10;
-        q->unk28[2] = arg11;
-        q->unk28[3] = arg12;
-        q->unk28[4] = arg13;
-        q->unk28[5] = arg14;
-        q->unk28[6] = arg15;
-        q->unk20 = arg7;
-        q->unk24 = arg8;
-        q->unk48 = arg17;
+        q->offset_x = offset_x;
+        q->offset_y = offset_y;
+        q->colors[0] = alpha;
+        q->colors[1] = red;
+        q->colors[2] = green;
+        q->colors[3] = blue;
+        q->colors[4] = red2;
+        q->colors[5] = green2;
+        q->colors[6] = blue2;
+        q->scale_x = scale_x;
+        q->scale_y = scale_y;
+        q->screen_part = screen_part;
         if (bank->streamed) {
-            RR_spriteStreamIn(bank, id, arg16);
+            RR_spriteStreamIn(bank, id, flags);
         }
     }
 }
@@ -471,27 +471,27 @@ void RR_spriteDrawArgs(SpriteBank *bank, u16 id, SpriteArgs *a) {
         q = &g_sprite_queue[g_gfx_buffer][g_sprite_counts[g_gfx_buffer]++];
         q->bank = bank;
         q->id = id;
-        q->unk12 = a->unk3C;
+        q->flags = a->flags;
         q->x = a->x;
         q->y = a->y;
         q->z = a->z;
-        q->unk44 = 0;
-        q->unk46 = 0;
-        q->unk28[0] = a->unk14[0];
-        q->unk28[1] = a->unk14[1];
-        q->unk28[2] = a->unk14[2];
-        q->unk28[3] = a->unk14[3];
-        q->unk28[4] = a->unk14[4];
-        q->unk28[5] = a->unk14[5];
-        q->unk28[6] = a->unk14[6];
+        q->offset_x = 0;
+        q->offset_y = 0;
+        q->colors[0] = a->colors[0];
+        q->colors[1] = a->colors[1];
+        q->colors[2] = a->colors[2];
+        q->colors[3] = a->colors[3];
+        q->colors[4] = a->colors[4];
+        q->colors[5] = a->colors[5];
+        q->colors[6] = a->colors[6];
         q->pixels = a->pixels;
         q->palette = a->palette;
         q->entry = a->entry;
-        q->unk20 = a->unkC;
-        q->unk24 = a->unk10;
-        q->unk48 = a->unk3E;
+        q->scale_x = a->scale_x;
+        q->scale_y = a->scale_y;
+        q->screen_part = a->screen_part;
         if (bank->streamed) {
-            RR_spriteStreamIn(bank, id, a->unk3C);
+            RR_spriteStreamIn(bank, id, a->flags);
         }
     }
 }
@@ -508,7 +508,7 @@ SpriteBank *RR_spriteBankLoad(u32 start, u32 end, u32 data, u32 data_end, u16 st
     SpriteBank *b;
     u16 i;
 
-    func_8000CD34(&bank, 0, end - start, start);
+    RR_loadAlloc(&bank, 0, end - start, start);
     if (streamed) {
         b = bank;
         b->rom = data;
@@ -518,7 +518,7 @@ SpriteBank *RR_spriteBankLoad(u32 start, u32 end, u32 data, u32 data_end, u16 st
             bank->slots[i].flags = 0;
         }
     } else {
-        func_8000CD34(&bank->data, 0, data_end - data, data);
+        RR_loadAlloc(&bank->data, 0, data_end - data, data);
         bank->rom = data;
         bank->streamed = 0;
         bank->slots = NULL;
@@ -553,7 +553,7 @@ SpriteEntry *RR_spriteEntry(SpriteBank *bank, u16 id) {
 
 // Draws the frame's queued sprites and empties the queue, then frees streamed sprites that
 // haven't been drawn for 3 frames. Sprites with flag 8 have a world position, projected here
-// with the view matrix that unk48 picks; the others are already in screen coordinates.
+// with the view matrix that screen_part picks; the others are already in screen coordinates.
 void RR_spriteRenderQueue(void) {
     u16 i;
     s32 view;
@@ -565,69 +565,69 @@ void RR_spriteRenderQueue(void) {
     SpriteSlot *slot;
     f32 x, y, z;
 
-    D_8009DCB2 = 0;
-    D_8009DCB4 = 0;
-    D_8009DCB8 = 0;
-    D_8009DCBC = -1;
-    D_8009DCB0 = 0;
+    g_sprite_state_set = 0;
+    g_sprite_render_mode = 0;
+    g_sprite_combine_mode = 0;
+    g_sprite_zbuffer = -1;
+    g_sprite_screen_part = 0;
     gCmd(g_gfx_head++, 0xED000000,
          SHIFTL((s32)(g_screen_width * 4.0f), 12, 12) | SHIFTL((s32)(g_screen_height * 4.0f), 0, 12));
     RR_spriteLoadViewport();
-    D_800C03D8[0] = D_800C03D8[1] = D_800C03D8[2] = D_800C03D8[3] = 0;
+    g_sprite_mtx_ready[0] = g_sprite_mtx_ready[1] = g_sprite_mtx_ready[2] = g_sprite_mtx_ready[3] = 0;
 
     for (i = 0; i < g_sprite_counts[g_gfx_buffer]; i++) {
         q = &g_sprite_queue[g_gfx_buffer][i];
-        if (q->unk48 < 2 || q->unk48 == 3) {
+        if (q->screen_part < 2 || q->screen_part == 3) {
             view = 0;
-            if (!D_800C03D8[0]) {
+            if (!g_sprite_mtx_ready[0]) {
                 RR_spriteViewMatrix(0, 2);
-                D_800C03D8[0] = 1;
+                g_sprite_mtx_ready[0] = 1;
             }
-        } else if (q->unk48 == 2 || q->unk48 == 4) {
+        } else if (q->screen_part == 2 || q->screen_part == 4) {
             view = 1;
-            if (!D_800C03D8[1]) {
+            if (!g_sprite_mtx_ready[1]) {
                 RR_spriteViewMatrix(1, 2);
-                D_800C03D8[1] = 1;
+                g_sprite_mtx_ready[1] = 1;
             }
-        } else if (q->unk48 == 5) {
+        } else if (q->screen_part == 5) {
             view = 2;
-            if (!D_800C03D8[2]) {
+            if (!g_sprite_mtx_ready[2]) {
                 RR_spriteViewMatrix(2, 2);
-                D_800C03D8[2] = 1;
+                g_sprite_mtx_ready[2] = 1;
             }
         } else {
             view = 3;
-            if (!D_800C03D8[3]) {
+            if (!g_sprite_mtx_ready[3]) {
                 RR_spriteViewMatrix(3, 2);
-                D_800C03D8[3] = 1;
+                g_sprite_mtx_ready[3] = 1;
             }
         }
 
-        if (q->unk12 & 8) {
+        if (q->flags & 8) {
             f32 w, sx, sy, sz;
 
             x = q->x;
             y = q->y;
             z = q->z;
-            w = D_800BC9D8[view][0][3] * x + D_800BC9D8[view][1][3] * y + D_800BC9D8[view][2][3] * z +
-                D_800BC9D8[view][3][3];
+            w = g_sprite_view_mtxs[view][0][3] * x + g_sprite_view_mtxs[view][1][3] * y + g_sprite_view_mtxs[view][2][3] * z +
+                g_sprite_view_mtxs[view][3][3];
             if (w <= 0.0f) {
                 continue;
             }
             w = 1.0f / w;
-            sz = (D_800BC9D8[view][0][2] * x + D_800BC9D8[view][1][2] * y + D_800BC9D8[view][2][2] * z +
-                  D_800BC9D8[view][3][2]) * w;
+            sz = (g_sprite_view_mtxs[view][0][2] * x + g_sprite_view_mtxs[view][1][2] * y + g_sprite_view_mtxs[view][2][2] * z +
+                  g_sprite_view_mtxs[view][3][2]) * w;
             if (sz <= 0.0f) {
                 continue;
             }
             if (sz > 1.0f) {
                 continue;
             }
-            sx = (D_800BC9D8[view][0][0] * x + D_800BC9D8[view][1][0] * y + D_800BC9D8[view][2][0] * z +
-                  D_800BC9D8[view][3][0]) * w;
-            sy = (D_800BC9D8[view][0][1] * x + D_800BC9D8[view][1][1] * y + D_800BC9D8[view][2][1] * z +
-                  D_800BC9D8[view][3][1]) * w;
-            switch (q->unk48) {
+            sx = (g_sprite_view_mtxs[view][0][0] * x + g_sprite_view_mtxs[view][1][0] * y + g_sprite_view_mtxs[view][2][0] * z +
+                  g_sprite_view_mtxs[view][3][0]) * w;
+            sy = (g_sprite_view_mtxs[view][0][1] * x + g_sprite_view_mtxs[view][1][1] * y + g_sprite_view_mtxs[view][2][1] * z +
+                  g_sprite_view_mtxs[view][3][1]) * w;
+            switch (q->screen_part) {
             case 3:
                 x = sx * g_sprite_viewport[0] + g_sprite_viewport[2] - (g_screen_width >> 1);
                 y = g_screen_height - (sy * g_sprite_viewport[1] + g_sprite_viewport[3]);
@@ -657,41 +657,41 @@ void RR_spriteRenderQueue(void) {
             if (x < -20.0f || x > g_screen_width + 20.0f || y < -20.0f || y > g_screen_height + 20.0f) {
                 continue;
             }
-            z = sz * 32767.0f * D_8009DCC0;
-            if (q->unk12 & 0x1000) {
-                f32 s = 1.0f - sz * D_8009DCC4;
+            z = sz * 32767.0f * g_sprite_depth_scale;
+            if (q->flags & 0x1000) {
+                f32 s = 1.0f - sz * g_sprite_shrink_rate;
 
                 if (s < 0.001f) {
                     continue;
                 }
-                q->unk20 *= s;
-                q->unk24 *= s;
+                q->scale_x *= s;
+                q->scale_y *= s;
             }
         } else {
             x = q->x;
             y = q->y;
-            if (q->unk12 & 0x800) {
+            if (q->flags & 0x800) {
                 z = 32767.0f;
             } else {
                 z = q->z / RR_viewGetFarScaled(0) * 32767.0f;
             }
         }
 
-        a.x = x + q->unk44;
-        a.y = y + q->unk46;
+        a.x = x + q->offset_x;
+        a.y = y + q->offset_y;
         a.z = z;
-        a.unkC = q->unk20;
-        a.unk10 = q->unk24;
-        a.unk14[0] = q->unk28[0];
-        a.unk14[1] = q->unk28[1];
-        a.unk14[2] = q->unk28[2];
-        a.unk14[3] = q->unk28[3];
-        a.unk14[4] = q->unk28[4];
-        a.unk14[5] = q->unk28[5];
-        a.unk14[6] = q->unk28[6];
-        a.unk3C = q->unk12;
-        a.unk3E = q->unk48;
-        if (a.unk3C & 0x100) {
+        a.scale_x = q->scale_x;
+        a.scale_y = q->scale_y;
+        a.colors[0] = q->colors[0];
+        a.colors[1] = q->colors[1];
+        a.colors[2] = q->colors[2];
+        a.colors[3] = q->colors[3];
+        a.colors[4] = q->colors[4];
+        a.colors[5] = q->colors[5];
+        a.colors[6] = q->colors[6];
+        a.flags = q->flags;
+        a.screen_part = q->screen_part;
+        if (a.flags & 0x100) {
             RR_spriteRender(q->bank, q->pixels, q->palette, q->entry, &a);
         } else {
             RR_spriteDrawNow(q->bank, q->id, &a);

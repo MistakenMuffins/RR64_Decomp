@@ -20,8 +20,10 @@ with `python -I tools/progress.py`.
   libraries are C in `src/` that compiles to the retail ROM, byte for byte.
 - **98.97% of the code is C**, not counting Nintendo's N64 OS library (libultra),
   which stays assembly. The other 1.03% is SN Systems' debugger stub.
-- **Next:** names. Many functions, variables and struct members still go by
-  their address or offset (`func_80012890`, `unk4F8`).
+- **Names:** functions, variables and struct members have names. The few that still
+  go by their address or offset (`func_800580FC`, `unk114`) are never used or their
+  meaning isn't known.
+- **Next:** constants. Modes, states, weapons and flags are still plain numbers.
 
 ## Setup
 

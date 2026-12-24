@@ -4,41 +4,41 @@
 #include "event.h"
 #include "state.h"
 
-extern s32 D_800A66B0;          // bike shown, index in the level's list
-extern Unk800D8510 *D_800A6854[];   // the bikes for sale, per level
-extern u16 D_8009EAE8[4];       // the skin was picked by hand
-extern s32 D_8009F400[];
-extern u32 D_8009F670[];        // skin per player
-extern s32 D_8009F660[];
-extern s32 D_8009F5D8[];
+extern s32 g_shop_cursor;          // bike shown, index in the level's list
+extern BikeForSale *g_shop_bikes[];   // the bikes for sale, per level
+extern u16 g_skin_picked[4];       // the skin was picked by hand
+extern s32 g_racer_skins[];
+extern u32 g_picked_skins[];        // skin per player
+extern s32 g_picked_bikes[];
+extern s32 g_racer_bikes[];
 
 
-void func_80073930(void) {
+void RR_gangShopPost(void) {
 }
 
-void func_80073938(void) {
+void RR_bikeShopPost(void) {
 }
 
 // The next level's bikes, with the player's own skin.
-void func_80073940(void) {
+void RR_bikeShopEnter(void) {
     s32 on;
 
     RR_screenReset();
     on = 1;
-    D_800A66B0 = 0;
+    g_shop_cursor = 0;
     D_800A66B4 = 0;
-    D_800A65A8 = on;
-    D_800D8510 = *D_800A6854[D_800D6A40.level + 1];
-    D_8009EAE8[0] = on;
-    D_8009F400[0] = D_8009F670[0] = D_800D6A40.skin;
-    D_8009F5D8[0] = D_8009F660[0] = D_800D8510.bike;
+    g_menu_up = on;
+    g_shop_bike = *g_shop_bikes[g_player_info.level + 1];
+    g_skin_picked[0] = on;
+    g_racer_skins[0] = g_picked_skins[0] = g_player_info.skin;
+    g_racer_bikes[0] = g_picked_bikes[0] = g_shop_bike.bike;
 }
 
-void func_800739E8(void) {
+void RR_gangShopEnter(void) {
     RR_screenReset();
-    D_800A66B0 = 0;
+    g_shop_cursor = 0;
     D_800A66B4 = 0;
-    D_800A65A8 = 1;
-    D_800D8510 = *D_800A6854[D_800D6A40.level];
-    D_8009F5D8[0] = D_8009F660[0] = D_800D8510.bike;
+    g_menu_up = 1;
+    g_shop_bike = *g_shop_bikes[g_player_info.level];
+    g_racer_bikes[0] = g_picked_bikes[0] = g_shop_bike.bike;
 }

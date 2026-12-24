@@ -14,8 +14,8 @@ typedef struct FontImage {
 extern FontImage *g_font_image_medium;
 extern FontImage *g_font_image_small;
 extern FontImage *g_font_image_large;
-extern FontImage *D_800B14EC;       // the large font's second and third image
-extern FontImage *D_800B14F0;
+extern FontImage *g_font_image_large_2;       // the large font's second and third image
+extern FontImage *g_font_image_large_3;
 
 void RR_fontLoadSmall(void);
 

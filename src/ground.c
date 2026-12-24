@@ -1,4 +1,4 @@
-// Bit interleaving, object setup and grid lookup (0x80014480 - 0x80014DE4).
+// Finding the ground: bit interleaving, object setup and grid lookup (0x80014480 - 0x80014DE4).
 #include "obj.h"
 
 // Gathers the even bits of x (0, 2, 4 ... 14) into one byte.
@@ -45,7 +45,7 @@ void RR_bitsSplit(u16 x, u8 *even, u8 *odd) {
 
 void RR_objReset(Obj *o) {
     o->prev_key = 0xDEAD;
-    o->unk18 = 0;
+    o->same_cell = 0;
     o->unk1A = 0;
     o->prev_item = NULL;
     o->prev_block = NULL;
@@ -90,8 +90,8 @@ void RR_objCopy(Obj *src, Obj *dst) {
 // Finds the grid cell under the object. Returns 0 if it is outside the grid
 // or the cell has no data.
 s32 RR_objFindCell(Obj *o) {
-    s32 width = D_800DEA8C;
-    s32 size = D_800DACD0;
+    s32 width = g_grid_width;
+    s32 size = g_cell_size;
     f32 half = (width * size) >> 1;
     u8 cx = (s32)((o->x + half) / size);
     u8 cy = (s32)((o->y + half) / size);
@@ -104,18 +104,18 @@ s32 RR_objFindCell(Obj *o) {
     if (cy >= width) {
         return 0;
     }
-    c = &D_800DDEA4[cx * width + cy];
+    c = &g_grid_cells[cx * width + cy];
     if (c->type != 5) {
         return 0;
     }
     data = c->data;
     if (data != NULL) {
         if (data == o->cell && cx == o->cell_x && cy == o->cell_y) {
-            o->unk18 = 1;
+            o->same_cell = 1;
         } else {
             o->cell_x = cx;
             o->cell_y = cy;
-            o->unk18 = 0;
+            o->same_cell = 0;
             o->unk1A = 0;
             o->cell = data;
         }
@@ -141,19 +141,19 @@ s32 RR_objFindItem(Obj *o) {
     if ((u16)b->count == 0) {
         return 0;
     }
-    x = (s32)(o->x + (D_800DF080 >> 1)) % D_800DACD0;
-    y = (s32)(o->y + (D_800DF080 >> 1)) % D_800DACD0;
-    sub = D_800DACD0 >> D_800DEA88;
+    x = (s32)(o->x + (g_world_size >> 1)) % g_cell_size;
+    y = (s32)(o->y + (g_world_size >> 1)) % g_cell_size;
+    sub = g_cell_size >> g_grid_sub_shift;
     lo = -1;
     hi = (s16)b->count;
     o->sub_x = x / sub;
     o->sub_y = y / sub;
     key = RR_bitsInterleave(o->sub_x, o->sub_y);
-    if (o->unk18 != 0 && key == o->key && o->item != NULL) {
+    if (o->same_cell != 0 && key == o->key && o->item != NULL) {
         return 1;
     }
     o->unk1A = 0;
-    if (o->unk18 != 0 && key == o->prev_key && o->prev_item != NULL) {
+    if (o->same_cell != 0 && key == o->prev_key && o->prev_item != NULL) {
         o->key = o->prev_key;
         o->item = o->prev_item;
         return 1;

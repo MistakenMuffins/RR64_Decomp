@@ -1,6 +1,6 @@
 // Helpers for the game's sounds (0x80059010 - 0x800599AC): random picks from lists of sound
 // numbers, a sound's volume from its distance to player 1, and the last sounds each racer made
-// (D_800D5C70).
+// (g_sfx_slots).
 #include "common.h"
 #include "bike.h"
 #include "road.h"
@@ -12,177 +12,177 @@ s32 RR_randI(s32 n);
 f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
 f32 RR_clampF(f32 x, f32 min, f32 max);
 
-extern Racer D_800D8570[];
+extern Racer g_racers[];
 // Sound numbers.
-extern s16 D_800A4CB0[6];
-extern s16 D_800A4CBC[4];
-extern s16 D_800A4CC4[5];
-extern s16 D_800A4CD0[4];
-extern s16 D_800A4E4C[5];
-extern s16 D_800A4E58[15];
-extern s16 D_800A4E78[4];
-extern s16 D_800A4E80[4];
-extern s16 D_800A4E88[4];
-extern s16 D_800A4E90[5];
-extern s16 D_800A4E9C[7];
-extern VoiceSounds *D_800A4D98[];
+extern s16 g_busted_sounds[6];
+extern s16 g_busted_cop1_sounds[4];
+extern s16 g_busted_cop2_sounds[5];
+extern s16 g_wrecked_sounds[4];
+extern s16 g_blow_sounds[5];
+extern s16 g_smack_sounds[15];
+extern s16 g_spray_sounds[4];
+extern s16 g_zap_sounds[4];
+extern s16 g_swing_sounds[4];
+extern s16 g_land_sounds[5];
+extern s16 g_crash_sounds[7];
+extern VoiceSounds *g_voice_sounds[];
 
-s32 func_80059010(void) {
+s32 RR_sfxPickLand(void) {
     s32 i = RR_randI(5);
 
-    return D_800A4E90[i];
+    return g_land_sounds[i];
 }
 
-s32 func_80059040(void) {
+s32 RR_sfxPickCrash(void) {
     s32 i = RR_randI(7);
 
-    return D_800A4E9C[i];
+    return g_crash_sounds[i];
 }
 
-s32 func_80059070(s32 voice) {
-    VoiceSounds *v = D_800A4D98[voice];
+s32 RR_sfxPickCopShout(s32 voice) {
+    VoiceSounds *v = g_voice_sounds[voice];
 
-    if (v->count3 > 0) {
-        return v->sounds3[RR_randI(v->count3)];
+    if (v->num_shouts > 0) {
+        return v->shouts[RR_randI(v->num_shouts)];
     }
     return -1;
 }
 
-s32 func_800590C4(s32 kind) {
+s32 RR_sfxPickBusted(s32 kind) {
     s32 i;
     s32 v;
 
     if (kind == 0) {
         i = RR_randI(6);
-        v = D_800A4CB0[i];
+        v = g_busted_sounds[i];
     } else if (kind == 1) {
         i = RR_randI(4);
-        v = D_800A4CBC[i];
+        v = g_busted_cop1_sounds[i];
     } else {
         i = RR_randI(5);
-        v = D_800A4CC4[i];
+        v = g_busted_cop2_sounds[i];
     }
     return v;
 }
 
-s32 func_8005912C(void) {
+s32 RR_sfxPickWrecked(void) {
     s32 i = RR_randI(4);
 
-    return D_800A4CD0[i];
+    return g_wrecked_sounds[i];
 }
 
-s32 func_8005915C(void) {
+s32 RR_sfxPickBlow(void) {
     s32 i = RR_randI(5);
 
-    return D_800A4E4C[i];
+    return g_blow_sounds[i];
 }
 
-s32 func_8005918C(void) {
+s32 RR_sfxPickSmack(void) {
     s32 i = RR_randI(15);
 
-    return D_800A4E58[i];
+    return g_smack_sounds[i];
 }
 
-s32 func_800591BC(void) {
+s32 RR_sfxPickSpray(void) {
     s32 i = RR_randI(4);
 
-    return D_800A4E78[i];
+    return g_spray_sounds[i];
 }
 
-s32 func_800591EC(void) {
+s32 RR_sfxPickZap(void) {
     s32 i = RR_randI(4);
 
-    return D_800A4E80[i];
+    return g_zap_sounds[i];
 }
 
-s32 func_8005921C(void) {
+s32 RR_sfxPickSwing(void) {
     s32 i = RR_randI(4);
 
-    return D_800A4E88[i];
+    return g_swing_sounds[i];
 }
 
-s32 func_8005924C(s32 voice) {
-    VoiceSounds *v = D_800A4D98[voice];
+s32 RR_sfxPickCryLight(s32 voice) {
+    VoiceSounds *v = g_voice_sounds[voice];
 
-    return v->sounds0[RR_randI(v->count0)];
+    return v->light[RR_randI(v->num_light)];
 }
 
-s32 func_80059294(s32 voice) {
-    VoiceSounds *v = D_800A4D98[voice];
+s32 RR_sfxPickCryHard(s32 voice) {
+    VoiceSounds *v = g_voice_sounds[voice];
 
-    return v->sounds1[RR_randI(v->count1)];
+    return v->hard[RR_randI(v->num_hard)];
 }
 
-s32 func_800592DC(s32 voice) {
-    VoiceSounds *v = D_800A4D98[voice];
+s32 RR_sfxPickCryKo(s32 voice) {
+    VoiceSounds *v = g_voice_sounds[voice];
 
-    return v->sounds2[RR_randI(v->count2)];
+    return v->ko[RR_randI(v->num_ko)];
 }
 
 // Volume, pan and priority for a sound. One made by a human player is always at full volume;
 // others get quieter with the distance to player 1 (nothing is left at 130).
-void func_80059324(Rider *a, Rider *b, f32 *vol, f32 *pan, s32 *priority) {
-    if (a->racer->unk8 >= 0 || b->racer->unk8 >= 0) {
+void RR_riderRiderSoundVolume(Rider *a, Rider *b, f32 *vol, f32 *pan, s32 *priority) {
+    if (a->racer->view >= 0 || b->racer->view >= 0) {
         *vol = 140.8f;
         *pan = 128.0f;
         *priority = -1;
     } else {
-        *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&D_800D8570[0].rider->body.pos, (Vec2f *)&a->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
+        *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&g_racers[0].rider->body.pos, (Vec2f *)&a->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
         *pan = 128.0f;
         *priority = 50;
     }
 }
 
-void func_800593F0(Rider *a, Bike *b, f32 *vol, f32 *pan, s32 *priority) {
-    if (a->racer->unk8 >= 0 || b->racer->unk8 >= 0) {
+void RR_riderBikeSoundVolume(Rider *a, Bike *b, f32 *vol, f32 *pan, s32 *priority) {
+    if (a->racer->view >= 0 || b->racer->view >= 0) {
         *vol = 140.8f;
         *pan = 128.0f;
         *priority = -1;
     } else {
-        *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&D_800D8570[0].rider->body.pos, (Vec2f *)&a->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
+        *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&g_racers[0].rider->body.pos, (Vec2f *)&a->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
         *pan = 128.0f;
         *priority = 50;
     }
 }
 
-void func_800594BC(Bike *a, Bike *b, f32 *vol, f32 *pan, s32 *priority) {
-    if (a->racer->unk8 >= 0 || b->racer->unk8 >= 0) {
+void RR_bikeBikeSoundVolume(Bike *a, Bike *b, f32 *vol, f32 *pan, s32 *priority) {
+    if (a->racer->view >= 0 || b->racer->view >= 0) {
         *vol = 140.8f;
         *pan = 128.0f;
         *priority = -1;
     } else {
-        *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&D_800D8570[0].rider->body.pos, (Vec2f *)&a->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
+        *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&g_racers[0].rider->body.pos, (Vec2f *)&a->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
         *pan = 128.0f;
         *priority = 50;
     }
 }
 
 void RR_riderSoundVolume(Rider *r, f32 *vol, f32 *pan, s32 *priority) {
-    if (r->racer->unk8 >= 0) {
+    if (r->racer->view >= 0) {
         *vol = 140.8f;
         *pan = 128.0f;
         *priority = -1;
     } else {
-        *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&D_800D8570[0].rider->body.pos, (Vec2f *)&r->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
+        *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&g_racers[0].rider->body.pos, (Vec2f *)&r->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
         *pan = 128.0f;
         *priority = 50;
     }
 }
 
 void RR_bikeSoundVolume(Bike *k, f32 *vol, f32 *pan, s32 *priority) {
-    if (k->racer->unk8 >= 0) {
+    if (k->racer->view >= 0) {
         *vol = 140.8f;
         *pan = 128.0f;
         *priority = -1;
     } else {
-        *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&D_800D8570[0].rider->body.pos, (Vec2f *)&k->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
+        *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&g_racers[0].rider->body.pos, (Vec2f *)&k->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
         *pan = 128.0f;
         *priority = 50;
     }
 }
 
 void RR_trafficSoundVolume(Traffic *v, f32 *vol, f32 *pan, s32 *priority) {
-    *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&D_800D8570[0].rider->body.pos, (Vec2f *)&v->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
+    *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&g_racers[0].rider->body.pos, (Vec2f *)&v->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
     *pan = 128.0f;
     *priority = -1;
 }
@@ -192,7 +192,7 @@ void RR_bikeSoundsReset(Bike *k) {
     SfxSlot *s;
 
     for (i = 0; i < 13; i++) {
-        s = &D_800D5C70[k->racer->unk0][i];
+        s = &g_sfx_slots[k->racer->id][i];
         s->handle = -1;
         s->id = -1;
         s->time = -1.0f;
@@ -208,15 +208,15 @@ void RR_bikeSoundsUpdate(Bike *k) {
     RR_sfxRoll(k);
     RR_sfxSkid(k);
     RR_sfxSiren(k);
-    func_80057860(k);
-    if (k->racer->unk8 >= 0) {
+    RR_sfxCopShout(k);
+    if (k->racer->view >= 0) {
         RR_sfxEngine(k);
     }
     for (i = 0; i < 5; i++) {
-        s = &D_800D5C70[k->racer->unk0][i];
+        s = &g_sfx_slots[k->racer->id][i];
         if (s->handle != -1 && s->frame < g_frame_count - 1) {
-            if (func_80080768(s->handle) > 0) {
-                func_800806B4(s->handle, 0);
+            if (MusHandleAsk(s->handle) > 0) {
+                MusHandleStop(s->handle, 0);
             }
             s->handle = -1;
             s->id = -1;
@@ -228,7 +228,7 @@ void RR_bikeSoundsUpdate(Bike *k) {
 
 // 1 if the slot's last sound is more than gap seconds old (or g_clock wrapped); stamps it then.
 s32 RR_racerSoundReady(s32 racer, s32 slot, f32 gap) {
-    SfxSlot *s = &D_800D5C70[racer][slot];
+    SfxSlot *s = &g_sfx_slots[racer][slot];
     f32 dt = g_clock - s->time;
 
     if (gap < dt || dt < -80000.0f) {

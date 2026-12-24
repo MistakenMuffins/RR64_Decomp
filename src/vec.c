@@ -61,12 +61,12 @@ void RR_vec2Copy(Vec2f *src, Vec2f *dst) {
 }
 
 // The x and y of a 3D vector.
-void func_80012A30(Vec3f *src, Vec2f *dst) {
+void RR_vec3ToVec2(Vec3f *src, Vec2f *dst) {
     dst->x = src->x;
     dst->y = src->y;
 }
 
-void func_80012A44(Vec2f *src, Vec2f *dst) {
+void RR_vec3SetXy(Vec2f *src, Vec2f *dst) {
     dst->x = src->x;
     dst->y = src->y;
 }
@@ -151,7 +151,7 @@ void RR_vec3sToVec3f(Vec3s *in, Vec3f *out) {
 }
 
 // Same code as RR_vec3Copy.
-void func_80012DA0(Vec3f *src, Vec3f *dst) {
+void RR_vec3ToVec4(Vec3f *src, Vec3f *dst) {
     dst->x = src->x;
     dst->y = src->y;
     dst->z = src->z;
@@ -268,7 +268,7 @@ void RR_vec3sLerp(Vec3s *a, Vec3s *b, Vec3f *out, f32 t) {
 }
 
 // Same code as RR_vec3Normalize.
-f32 func_80013324(Vec3f *v) {
+f32 RR_vec3Normalize2(Vec3f *v) {
     f32 len = sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
 
     if (len != 0.0f) {
@@ -281,7 +281,7 @@ f32 func_80013324(Vec3f *v) {
 }
 
 // Same code as RR_vec3Length.
-f32 func_800133C8(Vec3f *v) {
+f32 RR_vec3Length2(Vec3f *v) {
     return sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
 }
 
@@ -295,7 +295,7 @@ void RR_vec4Zero(Vec4f *q) {
 }
 
 // Same code as RR_vec3Copy.
-void func_8001344C(Vec3f *src, Vec3f *dst) {
+void RR_vec4ToVec3(Vec3f *src, Vec3f *dst) {
     dst->x = src->x;
     dst->y = src->y;
     dst->z = src->z;
@@ -401,7 +401,7 @@ f32 RR_vec2SegmentDistance(Vec2f *a, Vec2f *b, Vec2f *p) {
 }
 
 // Same code as RR_vec3Dot.
-f32 func_80013830(Vec3f *a, Vec3f *b) {
+f32 RR_vec3Dot2(Vec3f *a, Vec3f *b) {
     return a->x * b->x + a->y * b->y + a->z * b->z;
 }
 
@@ -416,7 +416,7 @@ void RR_vec3sToVec3fRaw(Vec3s *in, Vec3f *out) {
 }
 
 // Same code as RR_vec3sToVec3fRaw.
-void func_800138FC(Vec3s *in, Vec3f *out) {
+void RR_vec3sToVec3fRaw2(Vec3s *in, Vec3f *out) {
     out->x = in->x;
     out->y = in->y;
     out->z = in->z;
@@ -429,7 +429,7 @@ void RR_vec3fToVec3s(Vec3f *in, Vec3s *out) {
 }
 
 // Same code as RR_vec3fToVec3s.
-void func_80013964(Vec3f *in, Vec3s *out) {
+void RR_vec3fToVec3s2(Vec3f *in, Vec3s *out) {
     out->x = in->x;
     out->y = in->y;
     out->z = in->z;
@@ -609,7 +609,7 @@ s32 RR_vec2InTriangleUv(Vec2f *p, Vec2f *o, Vec2f *q, Vec2f *pt) {
 }
 
 // Distance of v from a plane (normal x, y, z and offset w); 0 within 1 of it.
-f32 func_80014254(Vec4f *p, Vec3f *v) {
+f32 RR_planeDistance(Vec4f *p, Vec3f *v) {
     f32 d = p->x * v->x + p->y * v->y + p->z * v->z + p->w;
 
     if (d < 1.0f && d > -1.0f) {
@@ -619,7 +619,7 @@ f32 func_80014254(Vec4f *p, Vec3f *v) {
 }
 
 // The same code again.
-f32 func_800142C4(Vec4f *p, Vec3f *v) {
+f32 RR_planeDistance2(Vec4f *p, Vec3f *v) {
     f32 d = p->x * v->x + p->y * v->y + p->z * v->z + p->w;
 
     if (d < 1.0f && d > -1.0f) {
@@ -629,7 +629,7 @@ f32 func_800142C4(Vec4f *p, Vec3f *v) {
 }
 
 // The same for a point in whole numbers.
-f32 func_80014334(Vec4f *p, Vec3s *v) {
+f32 RR_planeDistanceVec3s(Vec4f *p, Vec3s *v) {
     f32 d = p->x * v->x + p->y * v->y + p->z * v->z + p->w;
 
     if (d < 1.0f && d > -1.0f) {
@@ -639,7 +639,7 @@ f32 func_80014334(Vec4f *p, Vec3s *v) {
 }
 
 // 1 if v is in front of the plane, or less than 1 behind it.
-s32 func_800143BC(Vec4f *p, Vec3s *v) {
+s32 RR_planeInFrontVec3s(Vec4f *p, Vec3s *v) {
     f32 d = p->x * v->x + p->y * v->y + p->z * v->z + p->w;
 
     if (d > -1.0f) {
@@ -649,7 +649,7 @@ s32 func_800143BC(Vec4f *p, Vec3s *v) {
 }
 
 // 1 if a and b point away from each other (dot product -0.01 or less).
-s32 func_8001442C(Vec3f *a, Vec3f *b) {
+s32 RR_vec3Opposed(Vec3f *a, Vec3f *b) {
     f32 d = a->x * b->x + a->y * b->y + a->z * b->z;
 
     if (d > -0.01f) {

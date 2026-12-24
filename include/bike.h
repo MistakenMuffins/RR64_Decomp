@@ -11,415 +11,414 @@ struct Node;
 struct Bike;
 struct Traffic;
 struct Rider;
-struct PoolF;
+struct Emitter;
 struct RacerInfo;
-struct RacerEC;
-struct Racer104;
-struct RacerF4;
-struct RacerF8;
-struct RacerFC;
-struct Racer100;
+struct RacerStatus;
+struct CpuState;
+struct RacerProfile;
+struct DriveStyle;
+struct FightStyle;
+struct PaceStyle;
 
-// Where a racer is on the track path (Racer.unkF0; see path.c).
-typedef struct RacerF0 {
-    f32 unk0;               // < 0: not on the path
-    f32 unk4;
+// Where a racer is on the track path (Racer.path; see path.c).
+typedef struct PathPos {
+    f32 off_since;          // race time when it left the path (< 0: on it)
+    f32 off_ridden;         // Bike.odometer (distance ridden) at that time
     s32 seg;                // path segment
-    f32 dist;
+    f32 offset;             // how far to the right of the path
     f32 t;
-    Vec2f dir;
-    Vec2f unk1C;
-    u16 unk24;
-} RacerF0;
+    Vec2f normal;           // across the path, to the left
+    Vec2f normal_ahead;     // the same where it will be in a moment
+    u16 at_end;             // on the last segment: no more bends to brake for
+} PathPos;
 
-// Something func_80063E88 draws over the view when unk0 is set: two pairs of coordinates,
-// shown while unk4C / unk50 are above a threshold.
-typedef struct RacerUnk88 {
-    u16 unk0;
-    s16 unk2;
-    s16 unk4;
-    s16 unk6;
-    s16 unk8;
-    char unkA[0x20];
-    char unk2A[0x20];
-    f32 unk4C;
-    f32 unk50;
+// The two message lines RR_eventMessageDraw draws over a view, each while its alpha is high enough.
+typedef struct EventMessage {
+    u16 is_on;              // messages are shown (only the first two racers')
+    s16 top_x;              // top line's place, on a 320 x 240 screen
+    s16 top_y;
+    s16 bottom_x;
+    s16 bottom_y;
+    char top_text[0x20];    // mostly what the racer did to others
+    char bottom_text[0x20]; // mostly what happened to the racer
+    f32 top_alpha;          // 255 when new, falls until it is too faint to show
+    f32 bottom_alpha;
     u8 pad54[4];
-} RacerUnk88;
+} EventMessage;
 
 // What has happened to a racer (0xB4 bytes): how often, by event number, and the message about the last one.
 typedef struct RacerEvents {
     u16 count[45];
-    RacerUnk88 msg;
+    EventMessage msg;
 } RacerEvents;
 
-// One attack move (0x4C bytes, D_800A5584[rider kind][move]).
+// One attack move (0x4C bytes, g_attack_moves[rider kind][move]).
 typedef struct AttackMove {
     s32 id;
-    s32 unk4;
-    f32 unk8;               // speed of the animation
-    f32 unkC;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
-    s32 unk1C;
-    u16 unk20;
+    s32 anim;
+    f32 speed;
+    f32 windup_end;         // the times are parts of the animation (0..1)
+    f32 next_from;          // another move may start after this
+    f32 hit_start;
+    f32 hit_end;
+    s32 combo_move;         // the move that may follow
+    u16 can_hold;           // waits at the windup while the button is held
     u8 pad22[2];
     Vec3f reach;            // where the blow lands, in the rider's axes
-    f32 unk30;
-    f32 unk34;
-    f32 unk38;              // radius of the blow
-    s16 unk3C;              // animation of the weapon's model
-    u16 unk3E;
-    u16 unk40;
+    f32 angle_start;
+    f32 angle_end;
+    f32 radius;
+    s16 weapon_anim;
+    u16 jams_wheel;
+    u16 hits_rider;
     u16 unk42;
-    f32 unk44;
-    u16 unk48;
-    u16 unk4A;
+    f32 hold_time;
+    u16 stuns;              // event 0x24, "Stunned by"
+    u16 blinds;             // event 0x25, "Blinded by"
 } AttackMove;
 
-// A racer's looks, by Racer.unk1C.
+// A racer's looks, by Racer.skin.
 typedef struct SkinRef {
-    u16 unk0;               // which of two builds
-    s32 unk4;
+    u16 is_male;            // which of two builds
+    s32 texture_set;        // four textures each in g_skin_textures
 } SkinRef;
 
-extern SkinRef D_800A1574[];
+extern SkinRef g_skins[];
 
-// A racer (0x118 bytes, D_800D8570[]): the rider, the bike and the controls (who drives it).
+// A racer (0x118 bytes, g_racers[]): the rider, the bike and the controls (who drives it).
 typedef struct Racer {
-    s32 unk0;
+    s32 id;                 // its place in g_racers
     s32 port;               // controller
-    s32 unk8;
+    s32 view;               // its view on a split screen (-1: none)
     char name[0xC];
-    s32 unk18;
-    s32 unk1C;
-    s32 unk20;              // gang (D_800A222C's rows, RacerF4.unk9)
-    u16 unk24;              // set for a slot in use
-    u16 unk26;
-    s32 unk28;
+    s32 bike_kind;
+    s32 skin;
+    s32 gang;               // 1 - 6, 7: the cops, 8: a player without one
+    u16 active;             // 0: the slot isn't used, or a cop who isn't out yet
+    u16 is_cpu;
+    s32 race_time;          // hundredths of a second until it finished or was out
     RacerEvents events;
     struct Bike *bike;
     struct Rider *rider;
     struct RacerInfo *info;
-    struct RacerEC *unkEC;
-    RacerF0 *unkF0;
-    struct RacerF4 *unkF4;
-    struct RacerF8 *unkF8;
-    struct RacerFC *unkFC;
-    struct Racer100 *unk100;
-    struct Racer104 *unk104;
-    void (*unk108)(struct Racer *r);    // moves the racer along the path (RR_cpuFollowPath, func_8004EB6C and others)
-    // Control hooks: unk10C reads the controls (NULL: none), unk110 applies them.
-    void (*unk10C)(struct Racer *r, u16 *a, u16 *b, f32 *c, f32 *d, Vec3f *v);
-    void (*unk110)(struct Racer *r, u16 a, u16 b, f32 c, f32 d, Vec3f *v);
+    struct RacerStatus *status;
+    PathPos *path;
+    struct RacerProfile *profile;
+    struct DriveStyle *drive_style;
+    struct FightStyle *fight_style;
+    struct PaceStyle *pace_style;
+    struct CpuState *cpu;
+    void (*update)(struct Racer *r); // every step: finds its place on the path; a computer rider is driven too
+    // Control hooks: filter_controls changes the controls (NULL: none) before apply_controls uses them.
+    void (*filter_controls)(struct Racer *r, u16 *a, u16 *b, f32 *c, f32 *d, Vec3f *v);
+    void (*apply_controls)(struct Racer *r, u16 a, u16 b, f32 c, f32 d, Vec3f *v);
     s32 unk114;
 } Racer;
 
-// A racer and a timer; all cleared when the timer runs out (func_80063668).
+// Who is to blame for a hit or a crash, for a while: all cleared when the timer runs out (RR_hitInfoTick).
 typedef struct HitInfo {
-    Racer *unk0;            // who hit last
+    Racer *last_hitter;
     Racer *racer;
     f32 time;
-    s32 unkC;
+    s32 chain;              // how many racers in between
 } HitInfo;
 
 // The attack a rider is making (0x210 bytes).
 typedef struct RiderAttack {
-    u32 move;               // in D_800A5584[rider kind]
+    u32 move;               // in g_attack_moves[rider kind]
     Body weapon;            // the weapon held, for its collisions
     Vec3f prev_pos;         // the weapon's pos of the last step
     s16 model;              // < 0: no weapon model shown
     u8 pad206[2];
-    f32 damage;             // damage of a blow
+    f32 damage;
     f32 push;               // the most it can push a body with
 } RiderAttack;
 
 typedef struct Rider {
-    s32 unk0;
+    s32 character;
     Racer *racer;
     struct Inst *inst;
     s32 kind;
-    HitInfo unk10;
-    s32 unk20;
-    u32 unk24;
+    HitInfo blame;
+    s32 state;              // 2 on the ground, 3 in the air
+    u32 new_state;
     Body body;
-    Vec3f unk21C;
-    f32 unk228[2];          // how far his feet and head are into the ground (< 0: above it)
+    Vec3f ground_normal;
+    f32 depth[2];           // how far his feet and head are into the ground (< 0: above it)
     Obj obj[2];             // ground under his feet, his head
-    u16 unk308;
+    u16 off_world;          // no ground found
     u8 pad30A[2];
-    f32 unk30C;
-    f32 unk310;
-    Racer *unk314;          // nearest racer to hit
-    f32 unk318;             // and how far
-    Racer *unk31C;          // the next nearest
-    f32 unk320;
+    f32 max_health;
+    f32 health;
+    Racer *nearest;
+    f32 nearest_dist;
+    Racer *next_nearest;
+    f32 next_nearest_dist;
     RiderAttack attack;
-    u16 unk534;
+    u16 weapon_placed;
     u8 pad536[2];
-    struct PoolF *unk538;   // the particles of the weapon's effect (NULL: none)
-    Vec3f unk53C;
-    f32 unk548;
-    f32 unk54C;
-    f32 unk550;
-    f32 unk554;
-    f32 unk558;
-    f32 unk55C;
-    u16 unk560;
+    struct Emitter *weapon_effect; // the particles of the weapon's effect (NULL: none)
+    Vec3f blow_dir;
+    f32 blow_speed;
+    f32 attack_side;        // 1 or -1
+    f32 hold_from;          // set while the button is held
+    f32 attack_timer;
+    f32 attack_time;        // 0..1
+    f32 attack_anim_time;
+    u16 attack_button;
     u8 pad562[2];
-    s32 unk564;             // weapon held
-    AttackMove *unk568;     // current move
-    f32 unk56C;
-    u16 unk570;
-    u16 unk572;
-    u16 unk574;
-    u16 unk576;
-    u16 unk578;
-    u16 unk57A;
-    u16 unk57C;
-    u16 unk57E;
-    u16 unk580;
+    s32 weapon;             // weapon held
+    AttackMove *move;       // current move
+    f32 combo_window;
+    u16 attacking;
+    u16 can_attack;
+    u16 blow_released;
+    u16 blow_live;
+    u16 blow_done;
+    u16 has_hit;
+    u16 on_bike;
+    u16 launch_me;          // set: he comes off his bike
+    u16 lying;
     u8 pad582[2];
     struct Bike *bike;
     u8 pad588[0x10];
     CollideNode link[2];    // in the moving grid, in the static grid
-    s32 unk5B0;
-    u16 unk5B4;
-    u16 unk5B6;
-    s32 unk5B8;
-    struct Node *unk5BC;
+    s32 weapon_selected;
+    u16 show_weapon;
+    u16 weapon_posed;
+    s32 weapon_model;
+    struct Node *weapon_node;
     struct Rider *next;     // in the free list (pool.c)
-    f32 unk5C4;
-    f32 unk5C8;
-    f32 unk5CC;
-    s32 unk5D0;
-    s32 unk5D4;
-    f32 unk5D8;
-    Vec3f unk5DC;
+    f32 daze_timer;         // runs while stunned or blinded
+    f32 blind_time;         // how long he is blinded
+    f32 stun_time;          // how long he is stunned
+    s32 fall_pose;          // 0 flying or rolling, 1-3 sliding, 4 at rest
+    s32 power_up;           // 1 double damage, 2 four times
+    f32 power_up_time;
+    Vec3f draw_pos;
     u8 pad5E8[8];
 } Rider; // 0x5F0
 
 // A wheel of the bike and where it touches the ground (0xC8 bytes).
 typedef struct BikeWheel {
-    u16 unk0;
+    u16 is_front;
     u8 pad2[2];
-    f32 unk4;
-    f32 unk8;
-    f32 unkC;
-    f32 unk10;
-    s32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    u32 unk20;
-    u32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    f32 unk30;
-    Vec3f unk34;            // unk40 of the last step
-    Vec3f unk40;
-    Vec3f unk4C;
-    Vec3f unk58;
-    Vec3f unk64;
-    Vec3f unk70;
-    Vec3f unk7C;
-    f32 unk88;
-    Vec3f unk8C;
-    Vec3f unk98;
-    Vec3f unkA4;
-    f32 unkB0;
-    f32 unkB4;
-    f32 unkB8;
-    f32 unkBC;
-    f32 unkC0;
-    u16 unkC4;
+    f32 radius;
+    f32 hit_radius;         // also its height above the ground
+    f32 moment;
+    f32 max_sin_slip_angle;
+    s32 tire_kind;
+    f32 slide_friction;
+    f32 grip_friction;
+    u32 state;              // 1 stopped, 2 rolling, 3 sliding, 4 in the air
+    u32 new_state;
+    f32 omega;
+    f32 theta;
+    f32 torque;
+    Vec3f prev_pos;         // pos of the last step
+    Vec3f pos;
+    Vec3f pos_next;
+    Vec3f arm;              // from the body's pos
+    Vec3f arm_next;
+    Vec3f vel;
+    Vec3f vel_next;
+    f32 speed_next;
+    Vec3f force;            // x forward, y sideways, z along the ground's normal
+    Vec3f normal_axis;
+    Vec3f side_axis;
+    f32 sliding_fract;
+    f32 slide_timer;
+    f32 slide_side_drag;
+    f32 grip_side_drag;
+    f32 jam_timer;
+    u16 jammed;
     u8 padC6[2];
 } BikeWheel;
 
-// What a bike starts from, one entry per kind (D_800A0800[Bike.unk0]).
+// What a bike starts from, one entry per kind (g_bike_params[Bike.kind]).
 typedef struct BikeParams {
-    f32 unk0;
-    f32 unk4;
-    f32 unk8;
-    f32 unkC;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    f32 unk30;
-    f32 unk34;
+    f32 max_rpm;
+    f32 peak_rpm;           // where the torque is highest
+    f32 max_torque;
+    f32 idle_torque;        // at 1000 rpm
+    f32 redline_torque;     // at max_rpm
+    f32 max_braking_torque;
+    f32 max_braking_time;   // seconds until the brake is fully on
+    f32 cg_height;
+    f32 nose_height;
+    f32 tail_height;
+    f32 nose_radius;
+    f32 tail_radius;
+    f32 wheelbase;
+    f32 rider_x;            // where the rider sits, used by the menus only
     u8 pad38[4];
-    f32 unk3C;
-    f32 unk40;
-    s32 unk44;
-    s32 unk48;
-    f32 unk4C[6];
+    f32 rider_height;
+    f32 reduction;          // engine turns per wheel turn, before the gear's ratio
+    s32 min_gear;
+    s32 max_gear;
+    f32 gear_ratio[6];
     u8 pad64[4];
-    f32 unk68;
-    f32 unk6C;
-    f32 unk70;
-    f32 unk74;
-    f32 unk78;
-    f32 unk7C;
-    f32 unk80;
+    f32 wheelie_spring;     // times the angle still to go: the torque that lifts the front
+    f32 wheelie_angle;
+    f32 stoppie_spring;     // the same for the rear, back down to stoppie_angle
+    f32 stoppie_angle;
+    f32 air_roll_spring;    // turns the bike to where the stick wants it in the air
+    f32 air_pitch_spring;
+    f32 air_yaw_spring;
     u8 pad84[4];
-    f32 unk88;
+    f32 max_slide_time;     // limit of the wheels' slide_timer
 } BikeParams; // 0x8C
 
 typedef struct Bike {
-    s32 unk0;
+    s32 kind;
     Racer *racer;
     struct Inst *inst;
     BikeParams params;
-    f32 unk98;
-    f32 unk9C;
-    f32 unkA0;
-    f32 unkA4;
-    HitInfo unkA8;
-    Vec3f unkB8;
-    Vec3f unkC4;
-    Vec3f unkD0;
-    Vec3f unkDC;
-    Vec3f unkE8;
-    Vec3f unkF4;
-    s32 unk100;
-    s32 unk104;
+    f32 speed_scale;        // 1, or more to catch up
+    f32 gravity_scale;
+    f32 air_gravity_scale;
+    f32 grip;               // the lower grip_friction of the two wheels
+    HitInfo blame;
+    Vec3f forward_axis;
+    Vec3f normal_axis;
+    Vec3f side_axis;
+    Vec3f level_side;
+    Vec3f wheel_force;
+    Vec3f hit_impulse;      // summed up but never read
+    s32 state;              // 1 stopped, 2 riding, 3 rear slides, 4 front slides, 5 both slide, 6 burnout, 8 airborne, 9 wheelie, 10 stoppie, 11 wheelie sliding, 12 stoppie sliding, 13-15 down
+    s32 new_state;          // the same for the next step
     Body body;
     BikeWheel wheel[2];
-    s16 unk48C;
+    s16 gear;
     u8 pad48E[2];
-    f32 unk490;
-    f32 unk494;
-    f32 unk498;
-    f32 unk49C;
-    f32 unk4A0;
-    f32 unk4A4;
-    f32 unk4A8;
-    f32 unk4AC;
-    f32 unk4B0;
-    f32 unk4B4;
-    f32 unk4B8;
-    f32 unk4BC;
-    f32 unk4C0;
-    u16 unk4C4;
+    f32 rpm;
+    f32 desired_rpm;
+    f32 avg_rpm;            // smoothed, the one shown and heard
+    f32 desired_roll;
+    f32 anim_lean;
+    f32 safe_angle;         // how far it can lean to either side of safe_center
+    f32 safe_center;
+    f32 terrain_pitch;
+    f32 sin_slip_angle;
+    f32 cos_slip_angle;
+    f32 bank_angle;
+    f32 sin_bank_angle;
+    f32 cos_bank_angle;
+    u16 extend_crash;       // button 0x20 held
     u8 pad4C6[2];
-    f32 unk4C8;
-    f32 unk4CC;
-    f32 unk4D0;
-    f32 unk4D4;
-    f32 unk4D8;
-    f32 unk4DC;
-    s32 unk4E0;
-    f32 unk4E4;
-    Vec3f unk4E8;
-    f32 unk4F4;
-    f32 unk4F8;
-    f32 unk4FC;
-    f32 unk500;
-    f32 unk504;
-    f32 unk508;
-    Vec3f unk50C;
-    Vec3f unk518;
-    Vec3f unk524;
-    Vec3f unk530;
-    Vec3f unk53C;
-    f32 unk548;
-    f32 unk54C;
-    f32 unk550;
-    f32 unk554;
-    f32 unk558;
-    f32 unk55C;
-    f32 unk560;
-    // The vehicle whose box each body sphere is inside of (func_8004DBCC): sphere 1, 2, 0, 1, 2.
-    struct Traffic *unk564[5];
-    u16 unk578[5];
+    f32 wheelie_timer;
+    f32 crash_timer;
+    f32 crash_anim_timer;
+    f32 airborne_timer;
+    f32 ground_timer;
+    f32 slide_timer;
+    s32 slide_anim;         // 0 or 1
+    f32 lean_spring_fract;  // falls in the air, back to 1 on the ground
+    Vec3f spin_angles;      // turned so far about each axis, for the stunt messages
+    f32 brake_timer;
+    f32 health;
+    f32 max_health;
+    f32 max_turn_angle;
+    f32 turn_angle;
+    f32 drag_factor;
+    Vec3f front_arm;
+    Vec3f rear_arm;
+    Vec3f front_pos;
+    Vec3f rear_pos;
+    Vec3f draw_rear_pos;
+    f32 rear_dx;
+    f32 rear_dz;
+    f32 rear_ground_z;
+    f32 front_reach;
+    f32 rear_reach;
+    f32 front_sus_travel;
+    f32 rear_sus_travel;
+    // The vehicle whose box each body sphere is inside of (RR_bikeHitVehicle): sphere 1, 2, 0, 1, 2.
+    struct Traffic *vehicle_under[5];
+    u16 on_top[5];
     u8 pad582[2];
-    f32 unk584;
-    f32 unk588;
-    f32 unk58C;
-    f32 unk590;
-    f32 unk594;
-    f32 unk598[5];          // how far each of obj[] is into the ground (< 0: above it)
-    f32 unk5AC[5];          // the obj[]s' surfaces in the last step
+    f32 front_wheel_top;
+    f32 rear_wheel_top;
+    f32 body_top;
+    f32 front_top;
+    f32 rear_top;
+    f32 depth[5];           // how far each of obj[] is into the ground (< 0: above it)
+    f32 prev_surface[5];    // the obj[]s' surfaces in the last step
     Obj obj[5];
-    Vec3f unk7DC;
-    f32 unk7E8;
-    f32 unk7EC;
-    f32 unk7F0;
-    u16 unk7F4;
-    u16 unk7F6;
-    u16 unk7F8;
-    u16 unk7FA;
-    u16 unk7FC;
+    Vec3f draw_pos;
+    f32 speedometer;
+    f32 odometer;
+    f32 speed_factor;
+    u16 auto_shift;
+    u16 tumbling;           // crashed
+    u16 rider_on;
+    u16 off_world;          // no ground found
+    u16 on_side;
     u8 pad7FE[2];
     Rider *rider;
-    f32 unk804;
+    f32 stick_pitch;        // the stick's y as 0..1
     u8 pad808[0x10];
-    u16 unk818;
-    u16 unk81A;
-    u16 unk81C;
+    u16 hop_step;           // 1 just thrown over something, then 2, 3, 0
+    u16 hit_hard;
+    u16 engine_off;
     u8 pad81E[2];
     CollideNode link[2];    // in the moving grid, in the static grid
-    s16 unk838[16];
-    f32 unk858;
-    f32 unk85C;
+    s16 weapon_count[16];   // by weapon
+    f32 water_depth;        // grows with the time spent in water
+    f32 start_timer;
     struct Bike *next;      // in the free list (pool.c)
     s32 unk864;
 } Bike; // 0x868
 
 // Compile-time offset checks.
 #define BIKE_ASSERT_OFFSET(T, f, o) typedef char T##_##f##_check[((u32)&((T *)0)->f == (o)) ? 1 : -1]
-BIKE_ASSERT_OFFSET(Rider, unk228, 0x228);
+BIKE_ASSERT_OFFSET(Rider, depth, 0x228);
 BIKE_ASSERT_OFFSET(Rider, obj, 0x230);
-BIKE_ASSERT_OFFSET(AttackMove, unk4A, 0x4A);
-BIKE_ASSERT_OFFSET(BikeWheel, unkC4, 0xC4);
-BIKE_ASSERT_OFFSET(Bike, unk98, 0x98);
+BIKE_ASSERT_OFFSET(AttackMove, blinds, 0x4A);
+BIKE_ASSERT_OFFSET(BikeWheel, jammed, 0xC4);
+BIKE_ASSERT_OFFSET(Bike, speed_scale, 0x98);
 BIKE_ASSERT_OFFSET(Bike, body, 0x108);
 BIKE_ASSERT_OFFSET(Bike, wheel, 0x2FC);
-BIKE_ASSERT_OFFSET(Bike, unk48C, 0x48C);
-BIKE_ASSERT_OFFSET(Bike, unk4F8, 0x4F8);
-BIKE_ASSERT_OFFSET(Bike, unk54C, 0x54C);
+BIKE_ASSERT_OFFSET(Bike, gear, 0x48C);
+BIKE_ASSERT_OFFSET(Bike, health, 0x4F8);
+BIKE_ASSERT_OFFSET(Bike, rear_dz, 0x54C);
 BIKE_ASSERT_OFFSET(Bike, obj, 0x5C0);
-BIKE_ASSERT_OFFSET(Bike, unk7F0, 0x7F0);
-BIKE_ASSERT_OFFSET(Bike, unk7FC, 0x7FC);
+BIKE_ASSERT_OFFSET(Bike, speed_factor, 0x7F0);
+BIKE_ASSERT_OFFSET(Bike, on_side, 0x7FC);
 BIKE_ASSERT_OFFSET(Bike, rider, 0x800);
-BIKE_ASSERT_OFFSET(Bike, unk85C, 0x85C);
-BIKE_ASSERT_OFFSET(Bike, unk4D4, 0x4D4);
-BIKE_ASSERT_OFFSET(Bike, unk4DC, 0x4DC);
-BIKE_ASSERT_OFFSET(Bike, unk4F4, 0x4F4);
-BIKE_ASSERT_OFFSET(Bike, unk508, 0x508);
-BIKE_ASSERT_OFFSET(Bike, unk564, 0x564);
-BIKE_ASSERT_OFFSET(Bike, unk578, 0x578);
-BIKE_ASSERT_OFFSET(Bike, unk584, 0x584);
-BIKE_ASSERT_OFFSET(Bike, unk598, 0x598);
+BIKE_ASSERT_OFFSET(Bike, start_timer, 0x85C);
+BIKE_ASSERT_OFFSET(Bike, airborne_timer, 0x4D4);
+BIKE_ASSERT_OFFSET(Bike, slide_timer, 0x4DC);
+BIKE_ASSERT_OFFSET(Bike, brake_timer, 0x4F4);
+BIKE_ASSERT_OFFSET(Bike, drag_factor, 0x508);
+BIKE_ASSERT_OFFSET(Bike, vehicle_under, 0x564);
+BIKE_ASSERT_OFFSET(Bike, on_top, 0x578);
+BIKE_ASSERT_OFFSET(Bike, front_wheel_top, 0x584);
+BIKE_ASSERT_OFFSET(Bike, depth, 0x598);
 BIKE_ASSERT_OFFSET(Bike, params, 0xC);
-BIKE_ASSERT_OFFSET(Bike, unk838, 0x838);
-BIKE_ASSERT_OFFSET(Bike, unk4A4, 0x4A4);
-BIKE_ASSERT_OFFSET(Bike, unk7EC, 0x7EC);
+BIKE_ASSERT_OFFSET(Bike, weapon_count, 0x838);
+BIKE_ASSERT_OFFSET(Bike, safe_angle, 0x4A4);
+BIKE_ASSERT_OFFSET(Bike, odometer, 0x7EC);
 BIKE_ASSERT_OFFSET(Bike, link, 0x820);
-BIKE_ASSERT_OFFSET(Bike, unkA0, 0xA0);
-BIKE_ASSERT_OFFSET(Bike, unk858, 0x858);
-BIKE_ASSERT_OFFSET(BikeWheel, unk18, 0x18);
-BIKE_ASSERT_OFFSET(Bike, unk500, 0x500);
-BIKE_ASSERT_OFFSET(Bike, unk804, 0x804);
+BIKE_ASSERT_OFFSET(Bike, air_gravity_scale, 0xA0);
+BIKE_ASSERT_OFFSET(Bike, water_depth, 0x858);
+BIKE_ASSERT_OFFSET(BikeWheel, slide_friction, 0x18);
+BIKE_ASSERT_OFFSET(Bike, max_turn_angle, 0x500);
+BIKE_ASSERT_OFFSET(Bike, stick_pitch, 0x804);
 BIKE_ASSERT_OFFSET(Racer, events, 0x2C);
 BIKE_ASSERT_OFFSET(RacerEvents, msg, 0x5C);
 BIKE_ASSERT_OFFSET(Rider, attack, 0x324);
 BIKE_ASSERT_OFFSET(RiderAttack, damage, 0x208);
-BIKE_ASSERT_OFFSET(Rider, unk534, 0x534);
+BIKE_ASSERT_OFFSET(Rider, weapon_placed, 0x534);
 BIKE_ASSERT_OFFSET(Racer, bike, 0xE0);
-BIKE_ASSERT_OFFSET(Racer, unk10C, 0x10C);
-BIKE_ASSERT_OFFSET(Racer, unk104, 0x104);
-extern AttackMove D_800A5584[][24];
+BIKE_ASSERT_OFFSET(Racer, filter_controls, 0x10C);
+BIKE_ASSERT_OFFSET(Racer, cpu, 0x104);
+extern AttackMove g_attack_moves[][24];
 
-BIKE_ASSERT_OFFSET(Rider, unk568, 0x568);
+BIKE_ASSERT_OFFSET(Rider, move, 0x568);
 BIKE_ASSERT_OFFSET(Rider, link, 0x598);
 BIKE_ASSERT_OFFSET(Rider, next, 0x5C0);
-BIKE_ASSERT_OFFSET(Rider, unk5C4, 0x5C4);
+BIKE_ASSERT_OFFSET(Rider, daze_timer, 0x5C4);
 BIKE_ASSERT_OFFSET(Bike, next, 0x860);
 typedef char AttackMove_size_check[(sizeof(AttackMove) == 0x4C) ? 1 : -1];
 typedef char Rider_size_check[(sizeof(Rider) == 0x5F0) ? 1 : -1];
@@ -427,6 +426,7 @@ typedef char BikeParams_size_check[(sizeof(BikeParams) == 0x8C) ? 1 : -1];
 typedef char Bike_size_check[(sizeof(Bike) == 0x868) ? 1 : -1];
 typedef char Racer_size_check[(sizeof(Racer) == 0x118) ? 1 : -1];
 
-extern BikeParams *D_800A0800;   // by Bike.unk0
+extern BikeParams g_bike_param_table[];
+extern BikeParams *g_bike_params;   // g_bike_param_table
 
 #endif

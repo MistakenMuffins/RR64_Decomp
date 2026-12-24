@@ -15,41 +15,41 @@ extern void RR_heapFree(s32 heap, void *ptr);
 extern void RR_poolsAlloc(void);
 void RR_linkFree(Link *p);
 
-extern Link *D_8009DCA0;           // the pool
-extern s32 D_8009DCA4;             // links in use
-extern Link *D_800BC990;           // free list
-extern u32 D_800BC9A0;
-extern u32 D_800BC9A4;             // pool size
+extern Link *g_link_pool;
+extern s32 g_link_used;
+extern Link *g_link_free;
+extern u32 g_gfx_list_size;
+extern u32 g_link_pool_size;
 extern u32 D_800BC9A8;
-extern u32 D_800BC9AC;
-extern u32 D_800BC9B0;
-extern u32 g_inst_count;
-extern u32 D_800BC9B8;
-extern u32 D_800BC9BC;
-extern u32 D_800BC9C0;
-extern u32 D_800BC9C4;
-extern u32 D_800BC9C8;
-extern u32 D_800BC9CC;
-extern void *D_800D6850;
-extern void *D_800D6854;
-extern u8 *D_800D6858;
-extern void *D_800D6860;
-extern void *D_800D6868[2];
-extern void *D_800AC658[2];
+extern u32 g_decal_pool_size;
+extern u32 g_mtx_pool_size;
+extern u32 g_inst_pool_size;
+extern u32 g_prop_pool_size;
+extern u32 g_node_pool_size;
+extern u32 g_bike_pool_size;
+extern u32 g_screen_width_max;
+extern u32 g_traffic_pool_size;
+extern u32 g_screen_height_max;
+extern void *g_rsp_output_end;
+extern void *g_rsp_stack;
+extern u8 *g_rsp_output;
+extern void *g_z_buffer;
+extern void *g_frame_buffers[2];
+extern void *g_gfx_lists[2];
 
-// Allocates the pool (D_800BC9A4 links) and chains them all into the free list.
+// Allocates the pool (g_link_pool_size links) and chains them all into the free list.
 void RR_linkPoolInit(void) {
     s16 i;
     Link *p;
 
-    D_8009DCA4 = 0;
-    if (D_8009DCA0 != NULL) {
-        RR_heapFree(0, D_8009DCA0);
+    g_link_used = 0;
+    if (g_link_pool != NULL) {
+        RR_heapFree(0, g_link_pool);
     }
-    p = RR_heapAlloc(0, D_800BC9A4 * sizeof(Link));
-    D_8009DCA0 = p;
-    D_800BC990 = p;
-    for (i = 0; i < D_800BC9A4 - 1; i++) {
+    p = RR_heapAlloc(0, g_link_pool_size * sizeof(Link));
+    g_link_pool = p;
+    g_link_free = p;
+    for (i = 0; i < g_link_pool_size - 1; i++) {
         p[i].unk0 = NULL;
         p[i].unk4 = NULL;
         p[i].rot.x = p[i].rot.y = p[i].rot.z = p[i].pos.x = p[i].pos.y = p[i].pos.z = 0.0f;
@@ -59,16 +59,16 @@ void RR_linkPoolInit(void) {
         p[i].prev = NULL;
         p[i].next = &p[i + 1];
     }
-    D_8009DCA0[D_800BC9A4 - 1].unk0 = NULL;
-    D_8009DCA0[D_800BC9A4 - 1].unk4 = NULL;
-    D_8009DCA0[D_800BC9A4 - 1].rot.x = D_8009DCA0[D_800BC9A4 - 1].rot.y =
-        D_8009DCA0[D_800BC9A4 - 1].rot.z = D_8009DCA0[D_800BC9A4 - 1].pos.x = D_8009DCA0[D_800BC9A4 - 1].pos.y =
-        D_8009DCA0[D_800BC9A4 - 1].pos.z = 0.0f;
-    D_8009DCA0[D_800BC9A4 - 1].rot.w = 1.0f;
-    D_8009DCA0[D_800BC9A4 - 1].unk24 = -1;
-    D_8009DCA0[D_800BC9A4 - 1].unk26 = 0;
-    D_8009DCA0[D_800BC9A4 - 1].prev = NULL;
-    D_8009DCA0[D_800BC9A4 - 1].next = NULL;
+    g_link_pool[g_link_pool_size - 1].unk0 = NULL;
+    g_link_pool[g_link_pool_size - 1].unk4 = NULL;
+    g_link_pool[g_link_pool_size - 1].rot.x = g_link_pool[g_link_pool_size - 1].rot.y =
+        g_link_pool[g_link_pool_size - 1].rot.z = g_link_pool[g_link_pool_size - 1].pos.x = g_link_pool[g_link_pool_size - 1].pos.y =
+        g_link_pool[g_link_pool_size - 1].pos.z = 0.0f;
+    g_link_pool[g_link_pool_size - 1].rot.w = 1.0f;
+    g_link_pool[g_link_pool_size - 1].unk24 = -1;
+    g_link_pool[g_link_pool_size - 1].unk26 = 0;
+    g_link_pool[g_link_pool_size - 1].prev = NULL;
+    g_link_pool[g_link_pool_size - 1].next = NULL;
 }
 
 // Clears a link and puts it back on the free list.
@@ -77,17 +77,17 @@ void RR_linkFree(Link *p) {
     f32 zero;
     f32 one;
 
-    D_8009DCA4--;
+    g_link_used--;
     if (p != NULL && p->unk0 != NULL) {
         zero = 0.0f;
         one = 1.0f;
-        next = D_800BC990;
+        next = g_link_free;
         p->unk0 = NULL;
         p->unk4 = NULL;
         p->unk24 = -1;
         p->unk26 = 0;
         p->prev = NULL;
-        D_800BC990 = p;
+        g_link_free = p;
         p->pos.z = zero;
         p->pos.y = zero;
         p->pos.x = zero;
@@ -103,10 +103,10 @@ void RR_linkFree(Link *p) {
 Link *RR_linkAlloc(void) {
     Link *p;
 
-    D_8009DCA4++;
-    p = D_800BC990;
+    g_link_used++;
+    p = g_link_free;
     if (p != NULL) {
-        D_800BC990 = p->next;
+        g_link_free = p->next;
         p->next = NULL;
     }
     return p;
@@ -154,50 +154,50 @@ void RR_linkRemove(LinkList *list) {
 // addresses in the expansion pak.
 void RR_memLayoutInit(u16 hires) {
     if (hires) {
-        D_800BC9CC = 240;
-        D_800BC9C4 = 640;
-        D_800BC9BC = 2500;
-        g_inst_count = 125;
-        D_800BC9A4 = 128;
-        D_800BC9AC = 32;
-        D_800BC9C8 = 20;
-        D_800BC9B8 = 20;
-        D_800BC9C0 = 14;
-        D_800D6868[0] = RR_heapAllocAt(0, 0x4B000, (u8 *)0x804C0000);
-        D_800D6868[1] = RR_heapAllocAt(0, D_800BC9CC * D_800BC9C4 * 2, (u8 *)0x80400000);
-        D_800D6860 = RR_heapAllocAt(0, D_800BC9CC * D_800BC9C4 * 2, (u8 *)0x80300000);
-        D_800D6854 = RR_heapAllocAt(0, 0x400, (u8 *)0x80280000);
-        D_800D6858 = RR_heapAllocAt(0, 0x10000, (u8 *)0x80210000);
-        D_800D6850 = D_800D6858 + 0x10000;
-        D_800BC9A0 = 18000;
-        D_800AC658[0] = RR_heapAlloc(0, D_800BC9A0 * 8 + 0x140);
-        D_800AC658[1] = RR_heapAlloc(0, D_800BC9A0 * 8 + 0x140);
-        D_800BC9B0 = 650;
-        D_800B6550[0] = RR_heapAlloc(0, D_800BC9B0 * 64);
-        D_800B6550[1] = RR_heapAlloc(0, D_800BC9B0 * 64);
+        g_screen_height_max = 240;
+        g_screen_width_max = 640;
+        g_node_pool_size = 2500;
+        g_inst_pool_size = 125;
+        g_link_pool_size = 128;
+        g_decal_pool_size = 32;
+        g_traffic_pool_size = 20;
+        g_prop_pool_size = 20;
+        g_bike_pool_size = 14;
+        g_frame_buffers[0] = RR_heapAllocAt(0, 0x4B000, (u8 *)0x804C0000);
+        g_frame_buffers[1] = RR_heapAllocAt(0, g_screen_height_max * g_screen_width_max * 2, (u8 *)0x80400000);
+        g_z_buffer = RR_heapAllocAt(0, g_screen_height_max * g_screen_width_max * 2, (u8 *)0x80300000);
+        g_rsp_stack = RR_heapAllocAt(0, 0x400, (u8 *)0x80280000);
+        g_rsp_output = RR_heapAllocAt(0, 0x10000, (u8 *)0x80210000);
+        g_rsp_output_end = g_rsp_output + 0x10000;
+        g_gfx_list_size = 18000;
+        g_gfx_lists[0] = RR_heapAlloc(0, g_gfx_list_size * 8 + 0x140);
+        g_gfx_lists[1] = RR_heapAlloc(0, g_gfx_list_size * 8 + 0x140);
+        g_mtx_pool_size = 650;
+        g_mtx_pool[0] = RR_heapAlloc(0, g_mtx_pool_size * 64);
+        g_mtx_pool[1] = RR_heapAlloc(0, g_mtx_pool_size * 64);
     } else {
-        D_800BC9CC = 240;
-        D_800BC9C4 = 320;
-        g_inst_count = 100;
-        D_800BC9BC = 1500;
-        D_800BC9A4 = 96;
+        g_screen_height_max = 240;
+        g_screen_width_max = 320;
+        g_inst_pool_size = 100;
+        g_node_pool_size = 1500;
+        g_link_pool_size = 96;
         D_800BC9A8 = 0;
-        D_800BC9AC = 20;
-        D_800BC9C8 = 8;
-        D_800BC9B8 = 8;
-        D_800BC9C0 = 14;
-        D_800D6868[0] = RR_heapAlloc(0, 0x25800);
-        D_800D6868[1] = RR_heapAlloc(0, D_800BC9CC * D_800BC9C4 * 2);
-        D_800D6860 = RR_heapAlloc(0, D_800BC9CC * D_800BC9C4 * 2);
-        D_800D6854 = RR_heapAlloc(0, 0x400);
-        D_800D6858 = RR_heapAlloc(0, 0x2000);
-        D_800D6850 = D_800D6858 + 0x2000;
-        D_800BC9A0 = 14000;
-        D_800AC658[0] = RR_heapAlloc(0, D_800BC9A0 * 8 + 0x140);
-        D_800AC658[1] = RR_heapAlloc(0, D_800BC9A0 * 8 + 0x140);
-        D_800BC9B0 = 410;
-        D_800B6550[0] = RR_heapAlloc(0, D_800BC9B0 * 64);
-        D_800B6550[1] = RR_heapAlloc(0, D_800BC9B0 * 64);
+        g_decal_pool_size = 20;
+        g_traffic_pool_size = 8;
+        g_prop_pool_size = 8;
+        g_bike_pool_size = 14;
+        g_frame_buffers[0] = RR_heapAlloc(0, 0x25800);
+        g_frame_buffers[1] = RR_heapAlloc(0, g_screen_height_max * g_screen_width_max * 2);
+        g_z_buffer = RR_heapAlloc(0, g_screen_height_max * g_screen_width_max * 2);
+        g_rsp_stack = RR_heapAlloc(0, 0x400);
+        g_rsp_output = RR_heapAlloc(0, 0x2000);
+        g_rsp_output_end = g_rsp_output + 0x2000;
+        g_gfx_list_size = 14000;
+        g_gfx_lists[0] = RR_heapAlloc(0, g_gfx_list_size * 8 + 0x140);
+        g_gfx_lists[1] = RR_heapAlloc(0, g_gfx_list_size * 8 + 0x140);
+        g_mtx_pool_size = 410;
+        g_mtx_pool[0] = RR_heapAlloc(0, g_mtx_pool_size * 64);
+        g_mtx_pool[1] = RR_heapAlloc(0, g_mtx_pool_size * 64);
     }
     RR_poolsAlloc();
 }

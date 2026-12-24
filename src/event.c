@@ -2,37 +2,37 @@
 #include "common.h"
 #include "event.h"
 
-extern Event D_800D94C0[20];
-extern Event *D_800A7690;       // free list
+extern Event g_event_pool[20];
+extern Event *g_event_free;
 
-void func_80079130(void) {
+void RR_eventPoolReset(void) {
     s32 i;
 
     for (i = 0; i < 20; i++) {
-        D_800D94C0[i].kind = 0;
+        g_event_pool[i].kind = 0;
         if (i != 19) {
-            D_800D94C0[i].next = &D_800D94C0[i + 1];
+            g_event_pool[i].next = &g_event_pool[i + 1];
         } else {
-            D_800D94C0[19].next = NULL;
+            g_event_pool[19].next = NULL;
         }
     }
-    D_800A7690 = D_800D94C0;
+    g_event_free = g_event_pool;
 }
 
 Event *RR_eventListInit(void) {
     return NULL;
 }
 
-Event *func_80079190(void) {
-    Event *e = D_800A7690;
+Event *RR_eventAlloc(void) {
+    Event *e = g_event_free;
 
     if (e != NULL) {
-        D_800A7690 = e->next;
+        g_event_free = e->next;
     }
     return e;
 }
 
-Event *func_800791B0(Event *e, Event *list) {
+Event *RR_eventInsert(Event *e, Event *list) {
     Event *head = list;
     Event *next;
 
@@ -52,9 +52,9 @@ Event *func_800791B0(Event *e, Event *list) {
 }
 
 void RR_eventFree(Event *e) {
-    Event *old = D_800A7690;
+    Event *old = g_event_free;
 
-    D_800A7690 = e;
+    g_event_free = e;
     e->kind = 0;
     e->next = old;
 }
@@ -81,7 +81,7 @@ void RR_eventFire(Event *e) {
     }
 }
 
-Event *func_800792C4(f32 now, Event *list) {
+Event *RR_eventsRun(f32 now, Event *list) {
     Event *e = list;
     Event *next;
 
@@ -97,7 +97,7 @@ Event *func_800792C4(f32 now, Event *list) {
     return list;
 }
 
-void func_80079334(RepeatEvent *e, f32 now) {
+void RR_eventRepeat(RepeatEvent *e, f32 now) {
     s32 n = 0;
     f32 arg;
 

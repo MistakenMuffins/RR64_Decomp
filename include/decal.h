@@ -10,7 +10,7 @@ typedef struct Decal {
     Vec3f pos;
     Vec4f rot;
     Node *model;            // 0x20
-    s32 unk24;
+    s32 frames_left;        // removed when it gets to 0; always -1: for ever
     s32 unk28;
     struct Decal *next;     // 0x2C
     struct Decal *prev;
@@ -18,11 +18,11 @@ typedef struct Decal {
 
 typedef char Decal_size_check[(sizeof(Decal) == 0x34) ? 1 : -1];
 
-extern Decal *D_800A76B0;   // the list, newest first
-extern Decal *D_800DACC0;   // its oldest entry
+extern Decal *g_decals;   // the list, newest first
+extern Decal *g_decal_oldest;   // its oldest entry
 
-Decal *func_80079BB4(void);                     // takes one off the free list (NULL: none left)
-void func_80079BE4(Decal **p);                  // unlinks *p and frees it
-void func_80079CCC(Decal **list, Decal *p);     // puts p at the list's head
+Decal *RR_decalAlloc(void);                     // takes one off the free list (NULL: none left)
+void RR_decalRemove(Decal **p);                  // unlinks *p and frees it
+void RR_decalPush(Decal **list, Decal *p);     // puts p at the list's head
 
 #endif

@@ -46,7 +46,7 @@ Windows host; WSL Ubuntu runs the toolchain. main segment vram = rom + 0x7FFFF40
 - Free-list pop/push: count into a local before the stores. Early `return NULL` laid out inline: `if (p != NULL) { ...; return p; } return NULL;`.
 - `ori` in an index = `tbl[r * 4 | 1]`. Several return blocks: early `return n;`. Cartridge addresses (D_B0...): keep extern symbols. sncmp inflates counts when sizes differ: use an objdump `diff -y`.
 - Check every 4-byte "function" splat makes: it is often the stray file-end word.
-- ROM keeps `&b->count` in a register: `s32 *n = &b->unk2C;` and loop on `*n`. Local struct reached through a saved register: `T *hp = &h;`. Float compare load order: `a->z >= p.z` loads a->z first.
+- ROM keeps `&b->count` in a register: `s32 *n = &b->num;` and loop on `*n`. Local struct reached through a saved register: `T *hp = &h;`. Float compare load order: `a->z >= p.z` loads a->z first.
 - Float constant reused from a saved register: write the literal at each use. Float literals must round exactly (only the full build checks them).
 - A flag cleared in an outer loop's delay slot: make it the loop's first statement; `if (n) {...} n++;` not `if (n++)`. A load before a run of zero stores goes first in the source.
 - Field reloaded instead of kept in a register: a store to an address-taken local comes between (swap the two statements). Load before a branch both sides use: `rel = speed; if (c) rel -= x; else rel += x;`. Global array walked twice: pointer local initialised in the declarations. Two parameters with swapped saved registers: write the final store in both branches. `blez` to a final return block: `if (n <= 0) { ...; return a; } return b;`.

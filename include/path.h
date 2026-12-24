@@ -10,28 +10,28 @@ typedef struct PathSeg {
     Vec2f c;
     Vec2f b;
     s32 node;               // track node the segment starts at
-    f32 unk1C;              // lowest t
-    f32 unk20;              // highest t
-    f32 unk24;              // t of the turning point
-    f32 unk28;              // curvature
-    Vec2f mid;              // point at unk24
+    f32 t_min;
+    f32 t_max;
+    f32 bend_t;             // t of the turning point
+    f32 radius;             // of the bend there; the sign says which way
+    Vec2f mid;              // point at bend_t
     Vec3f normal;           // ground normal there
-    f32 unk40;              // slope along the path: cosine
-    f32 unk44;              // slope across it: sine
-    f32 unk48;              // and cosine
-    s32 flags;              // 1: sharp bend, 2/4: gentle run, by side
+    f32 slope_cos;          // slope along the path: cosine
+    f32 bank_sin;           // slope across it: sine
+    f32 bank_cos;           // and cosine
+    s32 flags;              // 1: nearly straight, 2, 4: in a bend (which side the chord is on)
 } PathSeg;
 
 // A track node (0x10 bytes): widths left and right of the path (4, 5: units of 0.15; 6, 7: two
 // outer bands, 5 bits in units of 0.3 and 3 bits in units of 1).
 typedef struct PathNode {
     u8 type;                // 1, 4: road; 2, 3: a road's first and last node; 5: junction (Junction)
-    u8 unk1;
+    u8 lanes;               // lanes beyond the first each way: bits 0 - 2 right, 3 - 5 left; 0x80: one more
     u16 flags;
-    u8 unk4;
-    u8 unk5;
-    u8 unk6;
-    u8 unk7;
+    u8 left_width;
+    u8 right_width;
+    u8 left_shoulder;
+    u8 right_shoulder;
     Vec2f pos;
 } PathNode;
 
@@ -39,7 +39,7 @@ typedef struct PathNode {
 typedef struct Junction {
     u8 type;
     u8 unk1;
-    s16 road[4];            // indices in D_800D6840 (-1: none)
+    s16 road[4];            // indices in g_road_ends (-1: none)
     u8 padA[6];
 } Junction;
 
@@ -55,7 +55,7 @@ typedef struct TrackRoads {
 typedef struct Route {
     char name[0x18];
     u8 pad18[4];
-    u8 road[24];            // road ends (D_800D6840) in the order they are ridden to, ended by 0xFF
+    u8 road[24];            // road ends (g_road_ends) in the order they are ridden to, ended by 0xFF
     Vec3f start;            // x, y and heading
     Vec3f finish;
 } Route;
@@ -66,17 +66,17 @@ typedef struct RouteList {
     Route routes[1];
 } RouteList;
 
-extern s32 D_800A21C4;      // segment count
-extern PathSeg *D_800A21C8;
-extern s32 D_800A6540;      // node count
-extern PathNode *D_800A6544;
-extern s32 D_800A6520;      // route count
-extern Route *D_800A6524;
-extern RouteList *D_800B12D8;
-extern s32 D_800A4F00;      // road end count
-extern s32 D_800A4F04;      // road node count
-extern s16 *D_800D6840;     // road ends
-extern PathNode *D_800D6844;    // road nodes
+extern s32 g_path_seg_count;
+extern PathSeg *g_path_segs;
+extern s32 g_path_node_count;
+extern PathNode *g_path_nodes;
+extern s32 g_route_count;
+extern Route *g_routes;
+extern RouteList *g_route_list;
+extern s32 g_road_end_count;
+extern s32 g_road_node_count;
+extern s16 *g_road_ends;
+extern PathNode *g_road_nodes;
 
 typedef char PathSeg_size_check[(sizeof(PathSeg) == 0x50) ? 1 : -1];
 typedef char PathNode_size_check[(sizeof(PathNode) == 0x10) ? 1 : -1];

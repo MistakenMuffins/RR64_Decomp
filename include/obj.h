@@ -7,7 +7,6 @@
 #include "model.h"
 #include "view.h"
 
-// One entry in a grid block's sorted list.
 // One entry in a grid block's sorted list, followed by its triangle groups.
 typedef struct GridItem {
     u16 key;
@@ -24,9 +23,9 @@ typedef struct TriGroup {
 } TriGroup;
 
 typedef struct SurfaceInfo {
-    f32 unk0[3];
+    f32 friction[3];        // 0 gripping, 1 sliding, 2 rolling drag
     f32 height;
-    f32 unk10;
+    f32 bounce;             // 1 or more also makes sparks
 } SurfaceInfo;
 
 // List of items in one cell, sorted by key; offsets are from the block start.
@@ -54,7 +53,7 @@ typedef struct GridCellData {
     ObjRef parts[1];        // 0xF0, GridParts
 } GridCellData;
 
-// The triangles of a cell that share a texture; as Obj10, but with a shorter header.
+// The triangles of a cell that share a texture; as N64Polyset, but with a shorter header.
 typedef struct GridPart {
     u32 type;
     u8 pad4[0xA];
@@ -70,7 +69,7 @@ typedef struct GridCell {
     u32 rom;
     u32 time;               // frame it was last wanted in
     u8 type;                // 1: may be loaded, 2: empty, 3: wanted, 4: loading, 5: loaded
-    s8 list;                // 0xD, index in D_800DDD00 (-1: none)
+    s8 list;                // 0xD, index in g_cell_lists (-1: none)
     u16 size;               // in 8-byte units
 } GridCell;
 
@@ -85,7 +84,7 @@ typedef struct Obj {
     u8 sub_y;
     u16 key;
     u16 prev_key;
-    u16 unk18;
+    u16 same_cell;          // 1: in the cell of the last lookup, so what was found then can be used
     u16 unk1A;
     GridBlock *block;
     GridBlock *prev_block;
@@ -103,11 +102,11 @@ typedef struct Obj {
 } Obj;
 
 extern SurfaceInfo g_surface_props[];  // per surface type. RR_propContactForces only matches with a name like this (docs/compiler.md)
-extern s32 D_800DACD0;          // cell size
-extern GridCell *D_800DDEA4;    // cell table, D_800DEA8C x D_800DEA8C
-extern s32 D_800DEA88;          // sub-cell shift
-extern s32 D_800DEA8C;          // grid width in cells
-extern s32 D_800DF080;          // world width
+extern s32 g_cell_size;
+extern GridCell *g_grid_cells;    // cell table, g_grid_width x g_grid_width
+extern s32 g_grid_sub_shift;
+extern s32 g_grid_width;          // in cells
+extern s32 g_world_size;          // world width
 
 u16 RR_bitsInterleave(u8 a, u8 b);
 s32 RR_vtxTriangleSample(Vtx *p, Vtx *o, Vtx *q, f32 x, f32 y, f32 *height, u8 *color);

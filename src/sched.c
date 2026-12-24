@@ -19,8 +19,8 @@ void osSpTaskYield(void);
 s32 osSpTaskYielded(OSTask *task);
 void RR_musicStop(void);
 
-extern s32 D_800BBD80;      // retrace count
-extern s32 D_8009CC50;
+extern s32 g_retrace_count;
+extern s32 g_screen_mode;
 
 void RR_schedRetraceThread(void *arg);
 void RR_schedAudioThread(void *arg);
@@ -43,7 +43,7 @@ s32 RR_schedInit(Sched *sc, s32 unused, u16 numGfxMsgs) {
     osCreateMesgQueue(&sc->audioDoneQ, sc->audioDoneBuf, 1);
     osCreateMesgQueue(&sc->vsyncQ, sc->vsyncBuf, 1);
     osCreateViManager(0xFE);
-    osViSetMode(&D_800A8880[2]);
+    osViSetMode(&osViModeTable[2]);
     osViBlack(1);
     osViSetEvent(&sc->retraceQ, (OSMesg)0x4004, 1);
     osSetEventMesg(4, &sc->spQ, (OSMesg)0x4001);
@@ -64,19 +64,19 @@ void RR_schedRetraceThread(void *arg) {
     Sched *sc = arg;
 
     osRecvMesg(&sc->retraceQ, &msg, 1);
-    D_800BBD80 = 0;
+    g_retrace_count = 0;
     for (;;) {
         osRecvMesg(&sc->retraceQ, &msg, 1);
         switch ((s32)msg) {
             case 0x4004:
-                D_800BBD80++;
+                g_retrace_count++;
                 RR_schedNotifyClients(sc);
                 break;
             case 4:
                 osViBlack(1);
                 RR_musicStop();
-                D_8009CC50 = 0;
-                func_8000B2D0();
+                g_screen_mode = 0;
+                RR_rumbleStopAll();
                 for (;;) {
                 }
         }

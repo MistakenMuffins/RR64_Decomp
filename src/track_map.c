@@ -8,27 +8,27 @@
 #include "sprite.h"
 #include "world.h"
 
-extern s32 D_800A4EB0;      // dots on the whole map
-extern s32 D_800A4EB4;      // dots so far
-extern f32 (*D_800A4EB8)[3];    // the dots
-extern Vec3f D_800A4EBC;    // start
-extern Vec3f D_800A4EC8;    // finish
-extern f32 D_800A4ED4;      // how much of the model's position is added
-extern f32 D_800A4ED8;      // track units per map unit, x and y
-extern f32 D_800A4EDC;      // and height
-extern Vec3f D_800A4EE0;    // offset before turning
-extern Vec3f D_800A4EEC;    // offset after turning
-extern f32 D_800A4EF8;      // heading that turns the middle of the route to a fixed side
-extern RacerInfo D_800D67D0;    // walks along the path
+extern s32 g_map_dot_total;      // dots on the whole map
+extern s32 g_map_dot_count;
+extern f32 (*g_map_dots)[3];
+extern Vec3f g_map_start;
+extern Vec3f g_map_finish;
+extern f32 g_map_pos_scale;      // how much of the model's position is added
+extern f32 g_map_units_xy;      // track units per map unit, x and y
+extern f32 g_map_units_z;      // and height
+extern Vec3f g_map_offset;    // offset before turning
+extern Vec3f g_map_offset_turned;    // offset after turning
+extern f32 g_track_map_angle_goal;      // heading that turns the middle of the route to a fixed side
+extern RacerInfo g_map_walker;    // walks along the path
 extern SpriteBank *g_ui_sprites;
 
 extern void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
                    f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
                    f32 arg15, u16 arg16, u16 arg17);
-void func_80066040(void);
-void func_80067070(f32 dist, PathNode *nodes, RacerInfo *info, s32 *node, f32 *t);
-f32 func_8006736C(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
-void func_80068C70(RacerInfo *info);
+void RR_pathNodesBuild(void);
+void RR_racerInfoPlaceAt(f32 dist, PathNode *nodes, RacerInfo *info, s32 *node, f32 *t);
+f32 RR_racerInfoMove(PathNode *nodes, RacerInfo *info, s32 node, f32 t);
+void RR_racerInfoReset(RacerInfo *info);
 void RR_objInit(Obj *o);
 void RR_heapFree(s32 heap, void *p);
 void *RR_heapAlloc(s32 heap, u32 size);
@@ -50,56 +50,56 @@ void RR_trackMapBuild(void) {
     f32 t;
     s32 i;
 
-    func_80066040();
-    func_80068C70(&D_800D67D0);
-    func_80067070(0.0f, D_800A6544, &D_800D67D0, &node, &t);
-    func_8006736C(D_800A6544, &D_800D67D0, node, t);
-    D_800A4EB0 = D_800D7620.unkC / 500.0f;
-    if (D_800A4EB8 != NULL) {
-        RR_heapFree(0, D_800A4EB8);
-        D_800A4EB8 = NULL;
+    RR_pathNodesBuild();
+    RR_racerInfoReset(&g_map_walker);
+    RR_racerInfoPlaceAt(0.0f, g_path_nodes, &g_map_walker, &node, &t);
+    RR_racerInfoMove(g_path_nodes, &g_map_walker, node, t);
+    g_map_dot_total = g_race.path_length / 500.0f;
+    if (g_map_dots != NULL) {
+        RR_heapFree(0, g_map_dots);
+        g_map_dots = NULL;
     }
-    D_800A4EB8 = RR_heapAlloc(0, D_800A4EB0 * sizeof(Vec3f));
-    D_800A4EB4 = 1;
-    for (i = 0; i < D_800A4EB4; i++) {
-        func_80067070(D_800D67D0.unk8 * D_800D67D0.unkC + 500.0f, D_800A6544, &D_800D67D0, &node, &t);
-        func_8006736C(D_800A6544, &D_800D67D0, node, t);
-        RR_vec2Copy(&D_800A6544[node].pos, &a);
-        RR_vec2Copy(&D_800A6544[node + 1].pos, &c);
-        RR_vec2Copy(&D_800A6544[node + 2].pos, &b);
+    g_map_dots = RR_heapAlloc(0, g_map_dot_total * sizeof(Vec3f));
+    g_map_dot_count = 1;
+    for (i = 0; i < g_map_dot_count; i++) {
+        RR_racerInfoPlaceAt(g_map_walker.t * g_map_walker.node_length + 500.0f, g_path_nodes, &g_map_walker, &node, &t);
+        RR_racerInfoMove(g_path_nodes, &g_map_walker, node, t);
+        RR_vec2Copy(&g_path_nodes[node].pos, &a);
+        RR_vec2Copy(&g_path_nodes[node + 1].pos, &c);
+        RR_vec2Copy(&g_path_nodes[node + 2].pos, &b);
         RR_bezier2Point(&a, &b, &c, &p, t);
         RR_objInit(&obj);
         obj.x = p.x * 4.0f;
         obj.y = p.y * 4.0f;
         obj.z = -1000.0f;
-        func_8007C0F8(0, p.x, p.y, 0, 0);
+        RR_worldLoadAround(0, p.x, p.y, 0, 0);
         RR_objUpdateGround(&obj);
-        func_8007AB74(0);
-        D_800A4EB8[i][0] = obj.x / D_800A4ED8;
-        D_800A4EB8[i][1] = obj.y / D_800A4ED8;
-        D_800A4EB8[i][2] = obj.z / D_800A4EDC;
+        RR_worldReset(0);
+        g_map_dots[i][0] = obj.x / g_map_units_xy;
+        g_map_dots[i][1] = obj.y / g_map_units_xy;
+        g_map_dots[i][2] = obj.z / g_map_units_z;
     }
-    obj.x = D_800A6544[0].pos.x * 4.0f;
-    obj.y = D_800A6544[0].pos.y * 4.0f;
+    obj.x = g_path_nodes[0].pos.x * 4.0f;
+    obj.y = g_path_nodes[0].pos.y * 4.0f;
     obj.z = -1000.0f;
-    func_8007C0F8(0, D_800A6544[0].pos.x, D_800A6544[0].pos.y, 0, 0);
+    RR_worldLoadAround(0, g_path_nodes[0].pos.x, g_path_nodes[0].pos.y, 0, 0);
     RR_objUpdateGround(&obj);
-    func_8007AB74(0);
-    D_800A4EBC.x = obj.x / D_800A4ED8;
-    D_800A4EBC.y = obj.y / D_800A4ED8;
-    D_800A4EBC.z = obj.z / D_800A4EDC;
-    obj.x = D_800A6544[D_800A6540 - 3].pos.x * 4.0f;
-    obj.y = D_800A6544[D_800A6540 - 3].pos.y * 4.0f;
+    RR_worldReset(0);
+    g_map_start.x = obj.x / g_map_units_xy;
+    g_map_start.y = obj.y / g_map_units_xy;
+    g_map_start.z = obj.z / g_map_units_z;
+    obj.x = g_path_nodes[g_path_node_count - 3].pos.x * 4.0f;
+    obj.y = g_path_nodes[g_path_node_count - 3].pos.y * 4.0f;
     obj.z = -1000.0f;
-    func_8007C0F8(0, D_800A6544[D_800A6540 - 3].pos.x, D_800A6544[D_800A6540 - 3].pos.y, 0, 0);
+    RR_worldLoadAround(0, g_path_nodes[g_path_node_count - 3].pos.x, g_path_nodes[g_path_node_count - 3].pos.y, 0, 0);
     RR_objUpdateGround(&obj);
-    func_8007AB74(0);
-    D_800A4EC8.x = obj.x / D_800A4ED8;
-    D_800A4EC8.y = obj.y / D_800A4ED8;
-    D_800A4EC8.z = obj.z / D_800A4EDC;
-    mid.x = (D_800A6544[D_800A6540 - 3].pos.x + D_800A6544[0].pos.x) * 0.5f;
-    mid.y = (D_800A6544[D_800A6540 - 3].pos.y + D_800A6544[0].pos.y) * 0.5f;
-    D_800A4EF8 = -RR_angleWrap(RR_atan2Fast(mid.y, mid.x));
+    RR_worldReset(0);
+    g_map_finish.x = obj.x / g_map_units_xy;
+    g_map_finish.y = obj.y / g_map_units_xy;
+    g_map_finish.z = obj.z / g_map_units_z;
+    mid.x = (g_path_nodes[g_path_node_count - 3].pos.x + g_path_nodes[0].pos.x) * 0.5f;
+    mid.y = (g_path_nodes[g_path_node_count - 3].pos.y + g_path_nodes[0].pos.y) * 0.5f;
+    g_track_map_angle_goal = -RR_angleWrap(RR_atan2Fast(mid.y, mid.x));
 }
 
 // Adds the next dot (frees the path after the last one), then draws the map turned like the
@@ -115,60 +115,60 @@ void RR_trackMapDraw(Vec3f *pos, Vec4f *q) {
     f32 t;
     s32 i;
 
-    if (D_800A4EB4 != D_800A4EB0) {
-        for (i = D_800A4EB4; i < D_800A4EB4 + 1; i++) {
-            func_80067070(D_800D67D0.unk8 * D_800D67D0.unkC + 500.0f, D_800A6544, &D_800D67D0, &node, &t);
-            func_8006736C(D_800A6544, &D_800D67D0, node, t);
-            RR_vec2Copy(&D_800A6544[node].pos, &a);
-            RR_vec2Copy(&D_800A6544[node + 1].pos, &c);
-            RR_vec2Copy(&D_800A6544[node + 2].pos, &b);
+    if (g_map_dot_count != g_map_dot_total) {
+        for (i = g_map_dot_count; i < g_map_dot_count + 1; i++) {
+            RR_racerInfoPlaceAt(g_map_walker.t * g_map_walker.node_length + 500.0f, g_path_nodes, &g_map_walker, &node, &t);
+            RR_racerInfoMove(g_path_nodes, &g_map_walker, node, t);
+            RR_vec2Copy(&g_path_nodes[node].pos, &a);
+            RR_vec2Copy(&g_path_nodes[node + 1].pos, &c);
+            RR_vec2Copy(&g_path_nodes[node + 2].pos, &b);
             RR_bezier2Point(&a, &b, &c, &p, t);
             RR_objInit(&obj);
             obj.x = p.x * 4.0f;
             obj.y = p.y * 4.0f;
             obj.z = -1000.0f;
-            func_8007C0F8(0, p.x, p.y, 0, 0);
+            RR_worldLoadAround(0, p.x, p.y, 0, 0);
             RR_objUpdateGround(&obj);
-            func_8007AB74(0);
-            D_800A4EB8[i][0] = obj.x / D_800A4ED8;
-            D_800A4EB8[i][1] = obj.y / D_800A4ED8;
-            D_800A4EB8[i][2] = obj.z / D_800A4EDC;
+            RR_worldReset(0);
+            g_map_dots[i][0] = obj.x / g_map_units_xy;
+            g_map_dots[i][1] = obj.y / g_map_units_xy;
+            g_map_dots[i][2] = obj.z / g_map_units_z;
         }
-        D_800A4EB4++;
-    } else if (D_800A6544 != NULL) {
-        RR_heapFree(0, D_800A6544);
-        D_800A6544 = NULL;
+        g_map_dot_count++;
+    } else if (g_path_nodes != NULL) {
+        RR_heapFree(0, g_path_nodes);
+        g_path_nodes = NULL;
     }
-    for (i = 0; i < D_800A4EB4; i++) {
-        RR_vec3Copy((Vec3f *)D_800A4EB8[i], &v);
-        RR_vec3Add(&v, &D_800A4EE0, &v);
+    for (i = 0; i < g_map_dot_count; i++) {
+        RR_vec3Copy((Vec3f *)g_map_dots[i], &v);
+        RR_vec3Add(&v, &g_map_offset, &v);
         RR_quatRotate(q, &v, &v);
-        RR_vec3Add(&v, &D_800A4EEC, &v);
-        v.x += D_800A4ED4 * pos->x;
-        v.y += D_800A4ED4 * pos->y;
-        v.z += D_800A4ED4 * pos->z;
+        RR_vec3Add(&v, &g_map_offset_turned, &v);
+        v.x += g_map_pos_scale * pos->x;
+        v.y += g_map_pos_scale * pos->y;
+        v.z += g_map_pos_scale * pos->z;
         RR_spriteDraw(g_ui_sprites, 0xC2, v.x, v.y, v.z, 0, 0, 0.36f, 0.36f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
                       1.0f, 0x18, 0);
     }
-    RR_vec3Copy(&D_800A4EBC, &v);
-    RR_vec3Add(&v, &D_800A4EE0, &v);
+    RR_vec3Copy(&g_map_start, &v);
+    RR_vec3Add(&v, &g_map_offset, &v);
     RR_quatRotate(q, &v, &v);
-    RR_vec3Add(&v, &D_800A4EEC, &v);
+    RR_vec3Add(&v, &g_map_offset_turned, &v);
     v.z += 0.5f;
-    v.x += D_800A4ED4 * pos->x;
-    v.y += D_800A4ED4 * pos->y;
-    v.z += D_800A4ED4 * pos->z;
+    v.x += g_map_pos_scale * pos->x;
+    v.y += g_map_pos_scale * pos->y;
+    v.z += g_map_pos_scale * pos->z;
     RR_spriteDraw(g_ui_sprites, 0xC4, v.x, v.y, v.z, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
                   0x18, 0);
-    if (D_800A4EB4 == D_800A4EB0) {
-        RR_vec3Copy(&D_800A4EC8, &v);
-        RR_vec3Add(&v, &D_800A4EE0, &v);
+    if (g_map_dot_count == g_map_dot_total) {
+        RR_vec3Copy(&g_map_finish, &v);
+        RR_vec3Add(&v, &g_map_offset, &v);
         RR_quatRotate(q, &v, &v);
-        RR_vec3Add(&v, &D_800A4EEC, &v);
+        RR_vec3Add(&v, &g_map_offset_turned, &v);
         v.z += 0.5f;
-        v.x += D_800A4ED4 * pos->x;
-        v.y += D_800A4ED4 * pos->y;
-        v.z += D_800A4ED4 * pos->z;
+        v.x += g_map_pos_scale * pos->x;
+        v.y += g_map_pos_scale * pos->y;
+        v.z += g_map_pos_scale * pos->z;
         RR_spriteDraw(g_ui_sprites, 0xC3, v.x, v.y, v.z, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
                       1.0f, 0x18, 0);
     }

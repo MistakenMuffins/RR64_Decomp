@@ -1,5 +1,5 @@
 // The track's road network (0x8005A360 - 0x8005ABF4): loaded from the ROM while a race's path is
-// built from it. A road is a run of nodes (D_800D6844) between two ends (D_800D6840, two per road);
+// built from it. A road is a run of nodes (g_road_nodes) between two ends (g_road_ends, two per road);
 // the node past each end is a junction with the roads that can follow.
 #include "common.h"
 #include "bike.h"
@@ -9,8 +9,8 @@
 #include "racer.h"
 #include "path.h"
 
-extern TrackRoads *D_800B12E0;
-extern u8 D_B00AA4C0;       // cartridge address of the road network (scalar u8: see -G1 in tools/egcs_cc.sh)
+extern TrackRoads *g_track_roads;
+extern u8 g_track_roads_rom;       // cartridge address of the road network (scalar u8: see -G1 in tools/egcs_cc.sh)
 
 void RR_heapFree(s32 heap, void *p);
 f32 RR_bezier2DistanceRough(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *p);
@@ -24,36 +24,36 @@ void RR_trackRoadsLoad(void) {
     TrackRoads *r;
     s32 *count;             // stepped past each count: only matches that way
 
-    if (D_800B12E0 == NULL) {
-        func_8000CD34(&D_800B12E0, 3, 0x10400, (u32)&D_B00AA4C0);
+    if (g_track_roads == NULL) {
+        RR_loadAlloc(&g_track_roads, 3, 0x10400, (u32)&g_track_roads_rom);
     }
-    r = D_800B12E0;
+    r = g_track_roads;
     count = &r->end_count;
-    D_800A4F00 = *count++;
-    D_800D6840 = r->ends;
+    g_road_end_count = *count++;
+    g_road_ends = r->ends;
     count = &r->node_count;
-    D_800A4F04 = *count++;
-    D_800D6844 = r->nodes;
+    g_road_node_count = *count++;
+    g_road_nodes = r->nodes;
 }
 
 // Frees the road network.
 void RR_trackRoadsFree(void) {
-    if (D_800B12E0 != NULL) {
-        RR_heapFree(3, D_800B12E0);
-        D_800B12E0 = NULL;
+    if (g_track_roads != NULL) {
+        RR_heapFree(3, g_track_roads);
+        g_track_roads = NULL;
     }
-    D_800A4F00 = 0;
-    D_800D6840 = NULL;
-    D_800A4F04 = 0;
-    D_800D6844 = NULL;
+    g_road_end_count = 0;
+    g_road_ends = NULL;
+    g_road_node_count = 0;
+    g_road_nodes = NULL;
 }
 
 // The road a node is on (its first end), or -1.
 s32 RR_roadOfNode(s32 node) {
     s32 i;
 
-    for (i = 0; i < D_800A4F00; i += 2) {
-        if (node >= D_800D6840[i] - 1 && node <= D_800D6840[i + 1] + 1) {
+    for (i = 0; i < g_road_end_count; i += 2) {
+        if (node >= g_road_ends[i] - 1 && node <= g_road_ends[i + 1] + 1) {
             return i;
         }
     }
@@ -73,14 +73,14 @@ s32 RR_roadNodeNearest(Vec3f *p, s32 *dir) {
 
     head.x = __cosf(p->z);
     head.y = __sinf(p->z);
-    for (i = 1; i < D_800A4F04; i++) {
-        if (D_800D6844[i].type == 1 || D_800D6844[i].type == 2) {
-            d = RR_bezier2DistanceRough(&D_800D6844[i].pos, &D_800D6844[i + 2].pos, &D_800D6844[i + 1].pos,
+    for (i = 1; i < g_road_node_count; i++) {
+        if (g_road_nodes[i].type == 1 || g_road_nodes[i].type == 2) {
+            d = RR_bezier2DistanceRough(&g_road_nodes[i].pos, &g_road_nodes[i + 2].pos, &g_road_nodes[i + 1].pos,
                                         (Vec2f *)p);
             if (d < best || !found) {
                 best = d;
                 found = 1;
-                RR_bezier2Tangent(&D_800D6844[i].pos, &D_800D6844[i + 2].pos, &D_800D6844[i + 1].pos, &tan, 0.5f);
+                RR_bezier2Tangent(&g_road_nodes[i].pos, &g_road_nodes[i + 2].pos, &g_road_nodes[i + 1].pos, &tan, 0.5f);
                 if (RR_vec2Dot(&tan, &head) < 0.0f) {
                     *dir = -1;
                     node = i + 2;
@@ -105,7 +105,7 @@ f32 RR_roadNodeT(Vec3f *p, s32 node, s32 dir) {
     q.x = __sinf(p->z);
     q.y = -__cosf(p->z);
     RR_vec2Add(&q, (Vec2f *)p, &q);
-    if (!RR_bezier2CrossLine(&D_800D6844[node].pos, &D_800D6844[node + dir * 2].pos, &D_800D6844[node + dir].pos,
+    if (!RR_bezier2CrossLine(&g_road_nodes[node].pos, &g_road_nodes[node + dir * 2].pos, &g_road_nodes[node + dir].pos,
                              &t, (Vec2f *)p, &q, &out, &dist)) {
         return 1.0f;
     }
@@ -128,7 +128,7 @@ f32 RR_pathNodeT(Vec3f *p, s32 node) {
     q.x = __sinf(p->z);
     q.y = -__cosf(p->z);
     RR_vec2Add(&q, (Vec2f *)p, &q);
-    if (!RR_bezier2CrossLine(&D_800A6544[node].pos, &D_800A6544[node + 2].pos, &D_800A6544[node + 1].pos, &t,
+    if (!RR_bezier2CrossLine(&g_path_nodes[node].pos, &g_path_nodes[node + 2].pos, &g_path_nodes[node + 1].pos, &t,
                              (Vec2f *)p, &q, &out, &dist)) {
         return 1.0f;
     }
@@ -145,15 +145,15 @@ f32 RR_pathNodeT(Vec3f *p, s32 node) {
 s32 RR_roadDirAt(s32 node, Vec3f *v) {
     Vec3f d;
 
-    PathNode *n = &D_800D6844[node];
+    PathNode *n = &g_road_nodes[node];
 
-    if (D_800D6844[node].type == 1) {
-        d.x = D_800D6844[node + 1].pos.x - D_800D6844[node - 1].pos.x;
-        d.y = D_800D6844[node + 1].pos.y - D_800D6844[node - 1].pos.y;
+    if (g_road_nodes[node].type == 1) {
+        d.x = g_road_nodes[node + 1].pos.x - g_road_nodes[node - 1].pos.x;
+        d.y = g_road_nodes[node + 1].pos.y - g_road_nodes[node - 1].pos.y;
         d.z = 0.0f;
-    } else if (D_800D6844[node].type == 2) {
+    } else if (g_road_nodes[node].type == 2) {
         return 1;
-    } else if (D_800D6844[node].type == 3) {
+    } else if (g_road_nodes[node].type == 3) {
         return -1;
     }
     if (RR_vec3Dot(&d, v) < 0.0f) {
@@ -212,13 +212,13 @@ s32 RR_junctionNextReverse(Route *r, s32 end, Junction *j) {
 }
 
 // Finds the path node nearest to a racer's rider again, from its last node on, and puts it in
-// RacerEC.unk0. -1 if there is none within 80 or he faces the other way.
+// RacerStatus.node. -1 if there is none within 80 or he faces the other way.
 s32 RR_racerFindNode(Racer *r) {
     Vec3f pos;
     Vec2f dir;
     Vec2f off;
-    RacerEC *ec = r->unkEC;
-    s32 start = r->info->unk0;
+    RacerStatus *status = r->status;
+    s32 start = r->info->node;
     s32 near = -1;
     s32 found = 0;
     s32 i;
@@ -231,16 +231,16 @@ s32 RR_racerFindNode(Racer *r) {
     if (i < 2) {
         i = 2;
     }
-    if (D_800D7620.unk5A) {
-        end = D_800D7620.end;
+    if (g_race.is_circuit) {
+        end = g_race.end;
         if (i + 4 < end) {
             end = i + 4;
         }
     } else {
-        end = D_800D7620.end;
+        end = g_race.end;
     }
     for (; i <= end; i += 2) {
-        d = RR_bezier2DistanceRough(&D_800A6544[i].pos, &D_800A6544[i + 2].pos, &D_800A6544[i + 1].pos,
+        d = RR_bezier2DistanceRough(&g_path_nodes[i].pos, &g_path_nodes[i + 2].pos, &g_path_nodes[i + 1].pos,
                                     (Vec2f *)&pos);
         if (d < best) {
             best = d;
@@ -249,10 +249,10 @@ s32 RR_racerFindNode(Racer *r) {
         }
     }
     if (found) {
-        dir.x = D_800A6544[near + 1].pos.x - D_800A6544[near - 1].pos.x;
-        dir.y = D_800A6544[near + 1].pos.y - D_800A6544[near - 1].pos.y;
-        off.x = pos.x - D_800A6544[near].pos.x;
-        off.y = pos.y - D_800A6544[near].pos.y;
+        dir.x = g_path_nodes[near + 1].pos.x - g_path_nodes[near - 1].pos.x;
+        dir.y = g_path_nodes[near + 1].pos.y - g_path_nodes[near - 1].pos.y;
+        off.x = pos.x - g_path_nodes[near].pos.x;
+        off.y = pos.y - g_path_nodes[near].pos.y;
         if (RR_vec2Dot(&dir, &off) < 0.0f) {
             near -= 2;
         }
@@ -262,7 +262,7 @@ s32 RR_racerFindNode(Racer *r) {
         if (dir.x * r->rider->body.axis_x.x + dir.y * r->rider->body.axis_x.y < -0.15f) {
             return -1;
         }
-        ec->unk0 = near;
+        status->node = near;
         return near;
     }
     return -1;

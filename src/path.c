@@ -1,5 +1,5 @@
 // Track path as a chain of 2D quadratic Bezier segments (0x8004F650 - 0x80051148). The segments
-// (0x50 bytes each, D_800A21C8) are built from the track nodes (D_800A6544) by RR_pathBuild;
+// (0x50 bytes each, g_path_segs) are built from the track nodes (g_path_nodes) by RR_pathBuild;
 // the rest find where a line from a point crosses the path, and nudge the control points.
 #include "common.h"
 #include "bike.h"
@@ -7,17 +7,17 @@
 #include "path.h"
 #include "world.h"
 
-extern s32 D_800A21C0;      // start segment
-extern f32 D_800A21CC;      // t where the joins start
-extern f32 D_800A21D0;      // curvature limit
-extern f32 D_800A21D4;      // how far to move the control points
+extern s32 g_path_start_seg;      // start segment
+extern f32 g_path_join_t;      // t where the joins start
+extern f32 g_path_bend_radius;      // a wider bend counts as straight
+extern f32 g_path_nudge_max;      // how far to move the control points
 
 void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 f32 RR_bezier2ExtremeT(Vec2f *a, Vec2f *b, Vec2f *c);
 f32 RR_bezier2Radius(Vec2f *a, Vec2f *b, Vec2f *c, f32 t);
 void RR_bezier2Tangent(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
-s32 func_80017888(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *dist);
+s32 RR_bezier2CrossLineOnCurve(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, Vec2f *p1, Vec2f *out, f32 *dist);
 f32 RR_clampF(f32 x, f32 min, f32 max);
 f32 RR_approxHypot(f32 x, f32 y);
 void RR_vec2Copy(Vec2f *src, Vec2f *dst);
@@ -30,14 +30,14 @@ void RR_objInit(Obj *o);
 void osSyncPrintf(const char *fmt, ...);
 void RR_heapFree(s32 heap, void *p);
 void *RR_heapAlloc(s32 heap, u32 size);
-s32 func_80066D70(s32 node);
-s32 func_80066DA0(s32 node);
-void func_8004F9C0(void);
-void func_8004FF40(s32 pass);
+s32 RR_pathNodeNext(s32 node);
+s32 RR_pathNodePrev(s32 node);
+void RR_pathCutCorners(void);
+void RR_pathSmoothJoins(s32 pass);
 f32 RR_vec2SegmentNearest(Vec2f *a, Vec2f *b, Vec2f *p, Vec2f *out, f32 *side);
 
-s32 func_8004F650(Racer *r, s32 seg) {
-    return seg;
+s32 RR_pathSegOfNode(Racer *r, s32 node) {
+    return node;
 }
 
 s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
@@ -53,9 +53,9 @@ s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *ou
         found = 0;
         tries = 0;
         do {
-            if (!func_80017888(&D_800A21C8[i].a, &D_800A21C8[i].b, &D_800A21C8[i].c, t, p, &q, out, dist)) {
+            if (!RR_bezier2CrossLineOnCurve(&g_path_segs[i].a, &g_path_segs[i].b, &g_path_segs[i].c, t, p, &q, out, dist)) {
                 i++;
-                if (i == D_800A21C0) {
+                if (i == g_path_start_seg) {
                     i = 0;
                 }
                 tries++;
@@ -66,16 +66,16 @@ s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *ou
                 if (*t < -2.0f) {
                     return 0;
                 }
-                if (D_800A21C8[i].unk20 < *t) {
+                if (g_path_segs[i].t_max < *t) {
                     i++;
-                    if (i == D_800A21C0) {
+                    if (i == g_path_start_seg) {
                         i = 0;
                     } else {
                         tries++;
                         if (tries >= 5) {
                             return 0;
                         }
-                        if (i >= D_800A21C4) {
+                        if (i >= g_path_seg_count) {
                             return 0;
                         }
                     }
@@ -83,7 +83,7 @@ s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *ou
                     f32 v;
 
                     found = 1;
-                    v = RR_clampF(*t, D_800A21C8[i].unk1C, 1.0f);
+                    v = RR_clampF(*t, g_path_segs[i].t_min, 1.0f);
                     *t = v;
                     if (v != v) {
                         n = 1;
@@ -91,7 +91,7 @@ s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *ou
                 }
             }
         } while (!found);
-        RR_bezier2Normal(&D_800A21C8[i].a, &D_800A21C8[i].b, &D_800A21C8[i].c, dir, *t);
+        RR_bezier2Normal(&g_path_segs[i].a, &g_path_segs[i].b, &g_path_segs[i].c, dir, *t);
         if (n) {
             q.x = p->x + dir->x;
             q.y = p->y + dir->y;
@@ -106,29 +106,29 @@ s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *ou
 }
 
 // Moves segment i's control point (or, for odd i, the shared end points) along its normal.
-void func_8004F8A8(s32 i, f32 k) {
+void RR_pathNudge(s32 i, f32 k) {
     Vec2f n;
 
-    RR_bezier2Normal(&D_800A21C8[i].a, &D_800A21C8[i].b, &D_800A21C8[i].c, &n, 0.5f);
+    RR_bezier2Normal(&g_path_segs[i].a, &g_path_segs[i].b, &g_path_segs[i].c, &n, 0.5f);
     n.x *= k;
     n.y *= k;
     if (!(i & 1)) {
-        D_800A21C8[i].c.x += n.x;
-        D_800A21C8[i].c.y += n.y;
+        g_path_segs[i].c.x += n.x;
+        g_path_segs[i].c.y += n.y;
     } else {
-        D_800A21C8[i - 1].b.x += n.x;
-        D_800A21C8[i - 1].b.y += n.y;
-        if (i + 1 < D_800A21C4) {
-            D_800A21C8[i + 1].a.x += n.x;
-            D_800A21C8[i + 1].a.y += n.y;
+        g_path_segs[i - 1].b.x += n.x;
+        g_path_segs[i - 1].b.y += n.y;
+        if (i + 1 < g_path_seg_count) {
+            g_path_segs[i + 1].a.x += n.x;
+            g_path_segs[i + 1].a.y += n.y;
         }
     }
 }
 
-// Nudges control points along the path. A run of gentle segments bending the same way moves only if it
-// strays more than twice D_800A21D4 from its chord; inside a sharp run each segment moves by its
-// distance from the chord, at most D_800A21D4.
-void func_8004F9C0(void) {
+// Nudges control points along the path. A run of segments that bend the same way moves only if it strays
+// more than twice g_path_nudge_max from its chord; inside a nearly straight run each segment moves by its
+// distance from the chord, at most g_path_nudge_max.
+void RR_pathCutCorners(void) {
     Vec2f p0;
     Vec2f p1;
     Vec2f q;
@@ -143,98 +143,98 @@ void func_8004F9C0(void) {
     f32 max;
     f32 d;
 
-    for (i = 0; i < D_800A21C4; i = j + 1) {
-        if (fabsf(D_800A21C8[i].unk28) <= D_800A21D0) {
-            if (D_800A21C8[i].unk28 >= 0.0f) {
+    for (i = 0; i < g_path_seg_count; i = j + 1) {
+        if (fabsf(g_path_segs[i].radius) <= g_path_bend_radius) {
+            if (g_path_segs[i].radius >= 0.0f) {
                 side = 1.0f;
             } else {
                 side = -1.0f;
             }
             best = i;
-            low = fabsf(D_800A21C8[i].unk28);
+            low = fabsf(g_path_segs[i].radius);
             j = i + 1;
             dir = side;
-            while (j < D_800A21C4 &&
-                   (fabsf(D_800A21C8[j].unk28) < D_800A21D0 ||
-                    ((j & 1) && (D_800A21C8[j].unk28 >= 0.0f ? dir == 1.0f : dir == -1.0f))) &&
-                   (D_800A21C8[j].unk28 >= 0.0f ? dir == 1.0f : dir == -1.0f)) {
-                if (fabsf(D_800A21C8[j].unk28) < low) {
+            while (j < g_path_seg_count &&
+                   (fabsf(g_path_segs[j].radius) < g_path_bend_radius ||
+                    ((j & 1) && (g_path_segs[j].radius >= 0.0f ? dir == 1.0f : dir == -1.0f))) &&
+                   (g_path_segs[j].radius >= 0.0f ? dir == 1.0f : dir == -1.0f)) {
+                if (fabsf(g_path_segs[j].radius) < low) {
                     best = j;
-                    low = fabsf(D_800A21C8[j].unk28);
+                    low = fabsf(g_path_segs[j].radius);
                 }
                 j++;
             }
             j--;
             max = 0.0f;
-            RR_vec2Copy(&D_800A21C8[i].a, &p0);
-            RR_vec2Copy(&D_800A21C8[j].b, &p1);
+            RR_vec2Copy(&g_path_segs[i].a, &p0);
+            RR_vec2Copy(&g_path_segs[j].b, &p1);
             for (n = i; n <= j; n++) {
-                RR_bezier2Point(&D_800A21C8[n].a, &D_800A21C8[n].b, &D_800A21C8[n].c, &q, 0.5f);
+                RR_bezier2Point(&g_path_segs[n].a, &g_path_segs[n].b, &g_path_segs[n].c, &q, 0.5f);
                 d = RR_vec2SegmentNearest(&p0, &p1, &q, &out, &side);
                 if (max < d) {
                     max = d;
                 }
                 if (n != j) {
                     // the same point again
-                    RR_bezier2Point(&D_800A21C8[n].a, &D_800A21C8[n].b, &D_800A21C8[n].c, &q, 0.5f);
+                    RR_bezier2Point(&g_path_segs[n].a, &g_path_segs[n].b, &g_path_segs[n].c, &q, 0.5f);
                     d = RR_vec2SegmentNearest(&p0, &p1, &q, &out, &side);
                     if (max < d) {
                         max = d;
                     }
                 }
-                D_800A21C8[n].flags |= side > 0.0f ? 2 : 4;
+                g_path_segs[n].flags |= side > 0.0f ? 2 : 4;
             }
-            if (max > 2.0f * D_800A21D4) {
-                // ramp up to the straightest segment, then back down
+            if (max > 2.0f * g_path_nudge_max) {
+                // ramp up to the sharpest segment, then back down
                 if (best - i > 0) {
                     f32 k = 0.0f;
-                    f32 step = D_800A21D4 / (best - i);
+                    f32 step = g_path_nudge_max / (best - i);
 
                     for (n = i; n <= best; n++) {
-                        func_8004F8A8(n, k * side);
+                        RR_pathNudge(n, k * side);
                         k += step;
                     }
                 } else {
-                    func_8004F8A8(i, D_800A21D4 * side);
+                    RR_pathNudge(i, g_path_nudge_max * side);
                 }
                 if (j - best > 0) {
-                    f32 step = D_800A21D4 / (j - best);
-                    f32 k = D_800A21D4;
+                    f32 step = g_path_nudge_max / (j - best);
+                    f32 k = g_path_nudge_max;
 
                     for (n = best + 1; n <= j; n++) {
                         k -= step;
-                        func_8004F8A8(n, k * side);
+                        RR_pathNudge(n, k * side);
                     }
                 }
             }
         } else {
-            for (j = i; j < D_800A21C4; j++) {
-                if (!(fabsf(D_800A21C8[j].unk28) > D_800A21D0)) {
+            for (j = i; j < g_path_seg_count; j++) {
+                if (!(fabsf(g_path_segs[j].radius) > g_path_bend_radius)) {
                     break;
                 }
             }
             j--;
-            RR_vec2Copy(&D_800A21C8[i].a, &p0);
-            RR_vec2Copy(&D_800A21C8[j].b, &p1);
+            RR_vec2Copy(&g_path_segs[i].a, &p0);
+            RR_vec2Copy(&g_path_segs[j].b, &p1);
             for (n = i + 1; n <= j - 1; n++) {
-                RR_bezier2Point(&D_800A21C8[n].a, &D_800A21C8[n].b, &D_800A21C8[n].c, &q, 0.5f);
+                RR_bezier2Point(&g_path_segs[n].a, &g_path_segs[n].b, &g_path_segs[n].c, &q, 0.5f);
                 d = RR_vec2SegmentNearest(&p0, &p1, &q, &out, &side);
-                if (d > D_800A21D4) {
-                    func_8004F8A8(n, D_800A21D4 * side);
+                if (d > g_path_nudge_max) {
+                    RR_pathNudge(n, g_path_nudge_max * side);
                 } else {
-                    func_8004F8A8(n, d * side);
+                    RR_pathNudge(n, d * side);
                 }
-                D_800A21C8[n].flags |= 1;
+                g_path_segs[n].flags |= 1;
             }
         }
     }
 }
 
 // Smooths the joins between segments. Every odd segment is rebuilt to start and end on its neighbours,
-// D_800A21CC of the way in (less on the longer side), with the shared corner as control point; the
+// g_path_join_t of the way in (less on the longer side), with the shared corner as control point; the
 // neighbours' t ranges stop where it takes over. Then the turning point and radius of each segment are
 // found and, in the final pass, the slope of the ground there. The last segment runs straight on.
-void func_8004FF40(s32 pass) {
+void RR_pathSmoothJoins(s32 pass) {
     Vec2f p0;
     Vec2f p1;
     Vec3f dir;
@@ -251,26 +251,26 @@ void func_8004FF40(s32 pass) {
     f32 d1;
     f32 d;
 
-    D_800A21C8[0].unk1C = 0.0f;
-    for (i = 2; i < D_800A21C4; i += 2) {
-        seg[0] = &D_800A21C8[i - 2];
-        seg[1] = &D_800A21C8[i - 1];
-        seg[2] = &D_800A21C8[i];
-        t0 = 1.0f - D_800A21CC;
+    g_path_segs[0].t_min = 0.0f;
+    for (i = 2; i < g_path_seg_count; i += 2) {
+        seg[0] = &g_path_segs[i - 2];
+        seg[1] = &g_path_segs[i - 1];
+        seg[2] = &g_path_segs[i];
+        t0 = 1.0f - g_path_join_t;
         RR_bezier2Point(&seg[0]->a, &seg[0]->b, &seg[0]->c, &p0, t0);
         RR_vec2Copy(&p0, &seg[1]->a);
-        t1 = D_800A21CC;
+        t1 = g_path_join_t;
         RR_bezier2Point(&seg[2]->a, &seg[2]->b, &seg[2]->c, &p1, t1);
         RR_vec2Copy(&p1, &seg[1]->b);
         RR_vec2Copy(&seg[0]->b, &seg[1]->c);
         d0 = RR_vec2Distance(&p0, &seg[1]->c);
         d1 = RR_vec2Distance(&p1, &seg[1]->c);
         if (d1 < d0) {
-            t0 = 1.0f - D_800A21CC * d1 / d0;
+            t0 = 1.0f - g_path_join_t * d1 / d0;
             RR_bezier2Point(&seg[0]->a, &seg[0]->b, &seg[0]->c, &p0, t0);
             RR_vec2Copy(&p0, &seg[1]->a);
         } else {
-            t1 = D_800A21CC * d0 / d1;
+            t1 = g_path_join_t * d0 / d1;
             RR_bezier2Point(&seg[2]->a, &seg[2]->b, &seg[2]->c, &p1, t1);
             RR_vec2Copy(&p1, &seg[1]->b);
         }
@@ -279,16 +279,16 @@ void func_8004FF40(s32 pass) {
             osSyncPrintf("(%f, %f) -- ", seg[1]->c.x, seg[1]->c.y);
             osSyncPrintf("(%f, %f)\n", seg[1]->b.x, seg[1]->b.y);
         }
-        seg[0]->unk20 = t0;
-        seg[2]->unk1C = t1;
-        seg[1]->unk1C = 0.0f;
-        seg[1]->unk20 = 1.0f;
+        seg[0]->t_max = t0;
+        seg[2]->t_min = t1;
+        seg[1]->t_min = 0.0f;
+        seg[1]->t_max = 1.0f;
         for (j = 0; j < 2; j++) {
-            seg[j]->unk24 = RR_bezier2ExtremeT(&seg[j]->a, &seg[j]->b, &seg[j]->c);
-            seg[j]->unk24 = RR_clampF(seg[j]->unk24, seg[j]->unk1C, seg[j]->unk20);
-            seg[j]->unk28 = RR_bezier2Radius(&seg[j]->a, &seg[j]->b, &seg[j]->c, seg[j]->unk24);
+            seg[j]->bend_t = RR_bezier2ExtremeT(&seg[j]->a, &seg[j]->b, &seg[j]->c);
+            seg[j]->bend_t = RR_clampF(seg[j]->bend_t, seg[j]->t_min, seg[j]->t_max);
+            seg[j]->radius = RR_bezier2Radius(&seg[j]->a, &seg[j]->b, &seg[j]->c, seg[j]->bend_t);
             n = 0;
-            RR_bezier2Point(&seg[j]->a, &seg[j]->b, &seg[j]->c, &seg[j]->mid, seg[j]->unk24);
+            RR_bezier2Point(&seg[j]->a, &seg[j]->b, &seg[j]->c, &seg[j]->mid, seg[j]->bend_t);
             if (pass) {
                 RR_objInit(&obj);
                 obj.x = seg[j]->mid.x * 4.0f;
@@ -296,8 +296,8 @@ void func_8004FF40(s32 pass) {
                 obj.z = -1000.0f;
                 while (!RR_objUpdateGround(&obj) && n < 3) {
                     n++;
-                    func_8007AB74(0);
-                    func_8007C0F8(0, seg[j]->mid.x, seg[j]->mid.y, 0, 0);
+                    RR_worldReset(0);
+                    RR_worldLoadAround(0, seg[j]->mid.x, seg[j]->mid.y, 0, 0);
                 }
                 if (n >= 4) {
                     obj.normal.x = 0.0f;
@@ -305,34 +305,34 @@ void func_8004FF40(s32 pass) {
                     obj.normal.z = 1.0f;
                 }
                 RR_vec3Copy(&obj.normal, &seg[j]->normal);
-                RR_bezier2Tangent(&seg[j]->a, &seg[j]->b, &seg[j]->c, (Vec2f *)&dir, seg[j]->unk24);
+                RR_bezier2Tangent(&seg[j]->a, &seg[j]->b, &seg[j]->c, (Vec2f *)&dir, seg[j]->bend_t);
                 dir.z = 0.0f;
                 side.y = dir.x;
                 side.x = -dir.y;
                 side.z = 0.0f;
                 d = RR_vec3Dot(&dir, &seg[j]->normal);
-                seg[j]->unk40 = RR_sqrtfSafe(1.0f - d * d);
-                seg[j]->unk44 = RR_vec3Dot(&side, &seg[j]->normal);
-                seg[j]->unk48 = RR_sqrtfSafe(1.0f - seg[j]->unk44 * seg[j]->unk44);
-                seg[j]->unk44 = -seg[j]->unk44;
+                seg[j]->slope_cos = RR_sqrtfSafe(1.0f - d * d);
+                seg[j]->bank_sin = RR_vec3Dot(&side, &seg[j]->normal);
+                seg[j]->bank_cos = RR_sqrtfSafe(1.0f - seg[j]->bank_sin * seg[j]->bank_sin);
+                seg[j]->bank_sin = -seg[j]->bank_sin;
             }
         }
     }
     if (pass) {
-        func_8007AB74(0);
+        RR_worldReset(0);
     }
-    seg[0] = &D_800A21C8[i - 2];
-    seg[0]->unk20 = 0.99f;
-    seg[0]->unk24 = RR_bezier2ExtremeT(&seg[0]->a, &seg[0]->b, &seg[0]->c);
-    seg[0]->unk24 = RR_clampF(seg[0]->unk24, seg[0]->unk1C, seg[0]->unk20);
-    seg[0]->unk28 = RR_bezier2Radius(&seg[0]->a, &seg[0]->b, &seg[0]->c, seg[0]->unk24);
-    RR_bezier2Point(&seg[0]->a, &seg[0]->b, &seg[0]->c, &seg[0]->mid, seg[0]->unk24);
+    seg[0] = &g_path_segs[i - 2];
+    seg[0]->t_max = 0.99f;
+    seg[0]->bend_t = RR_bezier2ExtremeT(&seg[0]->a, &seg[0]->b, &seg[0]->c);
+    seg[0]->bend_t = RR_clampF(seg[0]->bend_t, seg[0]->t_min, seg[0]->t_max);
+    seg[0]->radius = RR_bezier2Radius(&seg[0]->a, &seg[0]->b, &seg[0]->c, seg[0]->bend_t);
+    RR_bezier2Point(&seg[0]->a, &seg[0]->b, &seg[0]->c, &seg[0]->mid, seg[0]->bend_t);
     seg[0]->normal.x = 0.0f;
     seg[0]->normal.y = 0.0f;
     seg[0]->normal.z = 1.0f;
-    seg[0]->unk40 = 1.0f;
-    seg[0]->unk44 = 0.0f;
-    seg[0]->unk48 = 1.0f;
+    seg[0]->slope_cos = 1.0f;
+    seg[0]->bank_sin = 0.0f;
+    seg[0]->bank_cos = 1.0f;
     // one more segment, straight on from the end
     seg[1] = seg[0] + 1;
     RR_vec2Copy(&seg[0]->b, &seg[1]->a);
@@ -345,19 +345,19 @@ void func_8004FF40(s32 pass) {
     p1.y = p0.y * 200.0f;
     RR_vec2Add(&seg[1]->a, &p1, &seg[1]->c);
     RR_vec2Add(&seg[1]->c, &p1, &seg[1]->b);
-    seg[1]->unk1C = 0.0f;
-    seg[1]->unk20 = 1.0f;
-    seg[1]->unk24 = 0.5f;
-    RR_bezier2Point(&seg[1]->a, &seg[1]->b, &seg[1]->c, &seg[1]->mid, seg[1]->unk24);
-    seg[1]->unk28 = 20000.0f;
+    seg[1]->t_min = 0.0f;
+    seg[1]->t_max = 1.0f;
+    seg[1]->bend_t = 0.5f;
+    RR_bezier2Point(&seg[1]->a, &seg[1]->b, &seg[1]->c, &seg[1]->mid, seg[1]->bend_t);
+    seg[1]->radius = 20000.0f;
     seg[1]->normal.x = 0.0f;
     seg[1]->normal.y = 0.0f;
     seg[1]->normal.z = 1.0f;
-    seg[1]->unk40 = 1.0f;
-    seg[1]->unk44 = 0.0f;
-    seg[1]->unk48 = 1.0f;
+    seg[1]->slope_cos = 1.0f;
+    seg[1]->bank_sin = 0.0f;
+    seg[1]->bank_cos = 1.0f;
     if (pass) {
-        func_8007AB74(0);
+        RR_worldReset(0);
     }
 }
 
@@ -369,38 +369,38 @@ void RR_pathBuild(void) {
     s32 j;
     PathSeg *s;
 
-    D_800A21C0 = -1;
-    end = D_800D7620.end;
+    g_path_start_seg = -1;
+    end = g_race.end;
     if (end != 0) {
         do {
-            i = func_80066D70(i);
+            i = RR_pathNodeNext(i);
             n++;
         } while (i != end);
     }
     n += 2;
-    if (D_800A21C8 != NULL) {
-        RR_heapFree(0, D_800A21C8);
+    if (g_path_segs != NULL) {
+        RR_heapFree(0, g_path_segs);
     }
-    D_800A21C4 = n * 2;
-    D_800A21C8 = RR_heapAlloc(0, (n * 2 + 2) * sizeof(PathSeg));
+    g_path_seg_count = n * 2;
+    g_path_segs = RR_heapAlloc(0, (n * 2 + 2) * sizeof(PathSeg));
     i = 0;
     for (j = 0; j < n; j++) {
-        s = &D_800A21C8[j * 2];
-        RR_vec2Copy(&D_800A6544[i].pos, &s->a);
-        RR_vec2Copy(&D_800A6544[i + 1].pos, &s->c);
-        RR_vec2Copy(&D_800A6544[i + 2].pos, &s->b);
+        s = &g_path_segs[j * 2];
+        RR_vec2Copy(&g_path_nodes[i].pos, &s->a);
+        RR_vec2Copy(&g_path_nodes[i + 1].pos, &s->c);
+        RR_vec2Copy(&g_path_nodes[i + 2].pos, &s->b);
         s->node = i;
-        if (D_800D7620.start != 0 && i == D_800D7620.start) {
-            D_800A21C0 = j * 2;
+        if (g_race.start != 0 && i == g_race.start) {
+            g_path_start_seg = j * 2;
         }
-        i = func_80066D70(i);
+        i = RR_pathNodeNext(i);
     }
-    func_8004FF40(0);
-    func_8004F9C0();
-    func_8004FF40(1);
+    RR_pathSmoothJoins(0);
+    RR_pathCutCorners();
+    RR_pathSmoothJoins(1);
 }
 
-s32 func_800507B0(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
+s32 RR_pathNodesCross(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
     Vec2f q;
     s32 n = 0;
     s32 found;
@@ -412,10 +412,10 @@ s32 func_800507B0(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
         found = 0;
         tries = 0;
         do {
-            if (!func_80017888(&D_800A6544[*idx].pos, &D_800A6544[*idx + 2].pos, &D_800A6544[*idx + 1].pos, t,
+            if (!RR_bezier2CrossLineOnCurve(&g_path_nodes[*idx].pos, &g_path_nodes[*idx + 2].pos, &g_path_nodes[*idx + 1].pos, t,
                                p, &q, out, dist)) {
                 tries++;
-                *idx = func_80066D70(*idx);
+                *idx = RR_pathNodeNext(*idx);
                 if (tries >= 2) {
                     return 0;
                 }
@@ -423,7 +423,7 @@ s32 func_800507B0(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
                 return 0;
             } else if (1.0f < *t) {
                 tries++;
-                *idx = func_80066D70(*idx);
+                *idx = RR_pathNodeNext(*idx);
                 if (tries >= 5) {
                     return 0;
                 }
@@ -431,7 +431,7 @@ s32 func_800507B0(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
                 found++;
             }
         } while (!found);
-        RR_bezier2Normal(&D_800A6544[*idx].pos, &D_800A6544[*idx + 2].pos, &D_800A6544[*idx + 1].pos, dir,
+        RR_bezier2Normal(&g_path_nodes[*idx].pos, &g_path_nodes[*idx + 2].pos, &g_path_nodes[*idx + 1].pos, dir,
                          RR_clampF(*t, 0.0f, 1.0f));
         if (n) {
             q.x = p->x + dir->x;
@@ -442,7 +442,7 @@ s32 func_800507B0(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
     return 1;
 }
 
-s32 func_80050990(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
+s32 RR_pathNodesCrossAhead(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
     Vec2f q;
     s32 n = 0;
     s32 found;
@@ -454,10 +454,10 @@ s32 func_80050990(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
         found = 0;
         tries = 0;
         do {
-            if (!func_80017888(&D_800A6544[*idx].pos, &D_800A6544[*idx + 2].pos, &D_800A6544[*idx + 1].pos, t,
+            if (!RR_bezier2CrossLineOnCurve(&g_path_nodes[*idx].pos, &g_path_nodes[*idx + 2].pos, &g_path_nodes[*idx + 1].pos, t,
                                p, &q, out, dist)) {
                 tries++;
-                *idx = func_80066D70(*idx);
+                *idx = RR_pathNodeNext(*idx);
                 if (tries >= 2) {
                     return 0;
                 }
@@ -465,7 +465,7 @@ s32 func_80050990(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
                 return 0;
             } else if (1.0f < *t) {
                 tries++;
-                *idx = func_80066D70(*idx);
+                *idx = RR_pathNodeNext(*idx);
                 if (tries >= 5) {
                     return 0;
                 }
@@ -473,7 +473,7 @@ s32 func_80050990(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
                 found++;
             }
         } while (!found);
-        RR_bezier2Normal(&D_800A6544[*idx].pos, &D_800A6544[*idx + 2].pos, &D_800A6544[*idx + 1].pos, dir,
+        RR_bezier2Normal(&g_path_nodes[*idx].pos, &g_path_nodes[*idx + 2].pos, &g_path_nodes[*idx + 1].pos, dir,
                          RR_clampF(*t, 0.0f, 1.0f));
         if (n) {
             q.x = p->x + dir->x;
@@ -484,7 +484,7 @@ s32 func_80050990(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
     return 1;
 }
 
-s32 func_80050B70(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
+s32 RR_pathNodesCrossBothWays(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
     Vec2f q;
     s32 n = 0;
     s32 found;
@@ -497,10 +497,10 @@ s32 func_80050B70(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
         found = 0;
         tries = 0;
         do {
-            if (!func_80017888(&D_800A6544[*idx].pos, &D_800A6544[*idx + 2].pos, &D_800A6544[*idx + 1].pos, t,
+            if (!RR_bezier2CrossLineOnCurve(&g_path_nodes[*idx].pos, &g_path_nodes[*idx + 2].pos, &g_path_nodes[*idx + 1].pos, t,
                                p, &q, out, dist)) {
                 tries++;
-                k = func_80066DA0(*idx);
+                k = RR_pathNodePrev(*idx);
                 *idx = k;
                 if (tries >= 2 || k == 0) {
                     return 0;
@@ -509,14 +509,14 @@ s32 func_80050B70(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
                 return 0;
             } else if (1.0f < *t) {
                 tries++;
-                k = func_80066D70(*idx);
+                k = RR_pathNodeNext(*idx);
                 *idx = k;
                 if (tries >= 2 || k == 0) {
                     return 0;
                 }
             } else if (*t < 0.0f) {
                 tries++;
-                k = func_80066DA0(*idx);
+                k = RR_pathNodePrev(*idx);
                 *idx = k;
                 if (tries >= 5 || k == 0) {
                     return 0;
@@ -525,7 +525,7 @@ s32 func_80050B70(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
                 found++;
             }
         } while (!found);
-        RR_bezier2Normal(&D_800A6544[*idx].pos, &D_800A6544[*idx + 2].pos, &D_800A6544[*idx + 1].pos, dir,
+        RR_bezier2Normal(&g_path_nodes[*idx].pos, &g_path_nodes[*idx + 2].pos, &g_path_nodes[*idx + 1].pos, dir,
                          RR_clampF(*t, 0.0f, 1.0f));
         if (n) {
             q.x = p->x + dir->x;
@@ -536,7 +536,7 @@ s32 func_80050B70(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
     return 1;
 }
 
-s32 func_80050D80(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
+s32 RR_pathNodesCrossFar(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir) {
     Vec2f q;
     s32 n = 0;
     s32 found;
@@ -548,10 +548,10 @@ s32 func_80050D80(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
         found = 0;
         tries = 0;
         do {
-            if (!func_80017888(&D_800A6544[*idx].pos, &D_800A6544[*idx + 2].pos, &D_800A6544[*idx + 1].pos, t,
+            if (!RR_bezier2CrossLineOnCurve(&g_path_nodes[*idx].pos, &g_path_nodes[*idx + 2].pos, &g_path_nodes[*idx + 1].pos, t,
                                p, &q, out, dist)) {
                 tries++;
-                *idx = func_80066D70(*idx);
+                *idx = RR_pathNodeNext(*idx);
                 if (tries >= 2) {
                     return 0;
                 }
@@ -559,7 +559,7 @@ s32 func_80050D80(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
                 return 0;
             } else if (1.0f < *t) {
                 tries++;
-                *idx = func_80066D70(*idx);
+                *idx = RR_pathNodeNext(*idx);
                 if (tries >= 13) {
                     return 0;
                 }
@@ -567,7 +567,7 @@ s32 func_80050D80(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
                 found++;
             }
         } while (!found);
-        RR_bezier2Normal(&D_800A6544[*idx].pos, &D_800A6544[*idx + 2].pos, &D_800A6544[*idx + 1].pos, dir,
+        RR_bezier2Normal(&g_path_nodes[*idx].pos, &g_path_nodes[*idx + 2].pos, &g_path_nodes[*idx + 1].pos, dir,
                          RR_clampF(*t, 0.0f, 1.0f));
         if (n) {
             q.x = p->x + dir->x;
@@ -578,12 +578,12 @@ s32 func_80050D80(Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir)
     return 1;
 }
 
-void func_80050F64(Racer *r) {
-    RacerF0 *v = r->unkF0;
+void RR_racerLeavePath(Racer *r) {
+    PathPos *path = r->path;
 
-    if (v->unk0 < 0.0f) {
-        v->unk0 = D_800D7620.unk50;
-        r->unkF0->unk4 = r->bike->unk7EC;
+    if (path->off_since < 0.0f) {
+        path->off_since = g_race.time;
+        r->path->off_ridden = r->bike->odometer;
     }
 }
 

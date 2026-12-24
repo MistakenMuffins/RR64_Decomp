@@ -84,8 +84,8 @@ segments:
       - [0x18B0, .rodata, profile]
       - [0x1900, .rodata, vec]
       - [0x1974, rodata]    # three stray words ("e.eos", 0, 0x960D): end of the vector file's rodata
-      - [0x1980, .rodata, code_15080]
-      - [0x199C, .rodata, code_159E4]
+      - [0x1980, .rodata, ground]
+      - [0x199C, .rodata, ground_update]
       - [0x19AC, rodata]    # one unreferenced word; keeps the next piece 8-aligned
       - [0x19B0, .rodata, quat]
       - [0x19E8, rodata]    # two unreferenced words
@@ -160,7 +160,7 @@ segments:
       - [0x6BD4, rodata]    # three stray words (0x174, 0x2C000000, 0x96660000): end of the camera file's rodata
       - [0x6BE0, rodata]
       - [0x6D60, .rodata, collide_game]
-      - [0x6E60, rodata]    # strings only ("Cracked" .. "WT_NULL"): D_800A5490's, in the race event file's .data
+      - [0x6E60, rodata]    # strings only ("Cracked" .. "WT_NULL"): g_weapon_hit_words's, in the race event file's .data
       - [0x6ED8, .rodata, race_event]
       - [0x71B0, rodata]    # strings only ("Cruiser", "Sport"): names in the attack file's .data (D_800A54E4)
       - [0x71C0, .rodata, attack]
@@ -220,8 +220,8 @@ segments:
       - [0x12D10, c, profile]
       - [0x13470, c, vec]
       - [0x1507C, textbin]    # 4 bytes (0xC): end of the vector file, not code
-      - [0x15080, c, code_15080]
-      - [0x159E4, c, code_159E4]
+      - [0x15080, c, ground]
+      - [0x159E4, c, ground_update]
       - [0x15C34, textbin]    # 12 bytes, "\x10gang_knocke": end of a file, not code
       - [0x15C40, c, quat]
       - [0x16810, c, view]
@@ -324,7 +324,7 @@ segments:
       - [0x74FB4, textbin]    # 12 bytes (0x00090008, 0, 0x00072E38): end of the pause file, not code
       - [0x74FC0, c, code_74FC0]
       - [0x74FC8, textbin]    # 8 bytes: end of a file, not code
-      - [0x74FD0, c, code_74FD0]
+      - [0x74FD0, c, state_hooks]
       - [0x74FF4, textbin]    # 12 bytes (1, 0x00040000, 0xB50): end of a file, not code
       - [0x75000, c, traffic]
       - [0x78378, textbin]    # 8 bytes, "layer_s\x04": end of the traffic file, not code

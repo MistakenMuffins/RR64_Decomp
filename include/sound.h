@@ -12,7 +12,7 @@ typedef struct SoundEvent {
     f32 time;               // on g_clock
     struct SoundEvent *next;
     s32 (*play)(s32 sound, s32 vol, s32 pan, s32 restart, s32 priority);
-    s32 sound;              // -1: stop the songs
+    s32 sound;              // -1: stop the effects
     s32 vol;
     s32 pan;
     s32 restart;
@@ -20,7 +20,7 @@ typedef struct SoundEvent {
     f32 freq;               // frequency offset, 0: none
 } SoundEvent;
 
-// A song in the ROM (D_800A4840[], ends with a NULL).
+// A song in the ROM (g_songs[], ends with a NULL).
 typedef struct Song {
     void *data;
     f32 unk4;
@@ -46,18 +46,18 @@ typedef struct StateVolume {
     s16 level;              // index in Music.levels
 } StateVolume;
 
-// Sound numbers to pick from, for one voice (D_800A4D98[]).
+// Sound numbers to pick from, for one voice (g_voice_sounds[]).
 typedef struct VoiceSounds {
-    s16 count0;
-    s16 count1;
-    s16 count2;
-    s16 count4;             // goes with sounds4
-    s16 count3;             // goes with sounds3; can be 0
-    s16 *sounds0;
-    s16 *sounds1;
-    s16 *sounds2;
-    s16 *sounds3;
-    s16 *sounds4;
+    s16 num_light;
+    s16 num_hard;
+    s16 num_ko;
+    s16 num_unused;         // never read, as is unused
+    s16 num_shouts;         // 0 unless a cop
+    s16 *light;             // cries: a light blow, a crash
+    s16 *hard;              // a hard blow
+    s16 *ko;                // knocked out
+    s16 *shouts;            // a cop's
+    s16 *unused;            // a copy of hard, or of ko for characters 30 - 39
 } VoiceSounds;
 
 // A sound a racer keeps going, or when it last made one (0x10 bytes, by racer and slot).
@@ -75,9 +75,9 @@ typedef char VoiceSounds_size_check[(sizeof(VoiceSounds) == 0x20) ? 1 : -1];
 
 extern SoundEvent *g_sound_events;
 extern Music *g_music_ptr;
-extern SfxSlot D_800D5C70[][13];    // per racer
+extern SfxSlot g_sfx_slots[][13];    // per racer
 
-void func_800561D0(void);                   // a chime: a cheat switched on, controller pak trouble
+void RR_sfxNotice(void);                   // a cheat switched on, controller pak trouble
 s32 RR_soundPlay(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority);
 s32 RR_soundPlayFreq(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority, f32 freq);
 void RR_soundPlayLater(f32 delay, s32 sound, s32 vol, s32 pan, s32 restart, s32 priority);
@@ -99,24 +99,24 @@ void RR_musicUpdate(void);
 void RR_musicSetTarget(Music *m);
 
 // Pick a sound, by voice where there's an argument.
-s32 func_80059010(void);
-s32 func_80059040(void);
-s32 func_80059070(s32 voice);
-s32 func_800590C4(s32 kind);
-s32 func_8005912C(void);
-s32 func_8005915C(void);
-s32 func_8005918C(void);
-s32 func_800591BC(void);
-s32 func_800591EC(void);
-s32 func_8005921C(void);
-s32 func_8005924C(s32 voice);
-s32 func_80059294(s32 voice);
-s32 func_800592DC(s32 voice);
+s32 RR_sfxPickLand(void);
+s32 RR_sfxPickCrash(void);
+s32 RR_sfxPickCopShout(s32 voice);
+s32 RR_sfxPickBusted(s32 kind);
+s32 RR_sfxPickWrecked(void);
+s32 RR_sfxPickBlow(void);
+s32 RR_sfxPickSmack(void);
+s32 RR_sfxPickSpray(void);
+s32 RR_sfxPickZap(void);
+s32 RR_sfxPickSwing(void);
+s32 RR_sfxPickCryLight(s32 voice);
+s32 RR_sfxPickCryHard(s32 voice);
+s32 RR_sfxPickCryKo(s32 voice);
 
 // Volume, pan and priority by the distance to player 1.
-void func_80059324(Rider *a, Rider *b, f32 *vol, f32 *pan, s32 *priority);
-void func_800593F0(Rider *a, Bike *b, f32 *vol, f32 *pan, s32 *priority);
-void func_800594BC(Bike *a, Bike *b, f32 *vol, f32 *pan, s32 *priority);
+void RR_riderRiderSoundVolume(Rider *a, Rider *b, f32 *vol, f32 *pan, s32 *priority);
+void RR_riderBikeSoundVolume(Rider *a, Bike *b, f32 *vol, f32 *pan, s32 *priority);
+void RR_bikeBikeSoundVolume(Bike *a, Bike *b, f32 *vol, f32 *pan, s32 *priority);
 void RR_riderSoundVolume(Rider *r, f32 *vol, f32 *pan, s32 *priority);
 void RR_bikeSoundVolume(Bike *k, f32 *vol, f32 *pan, s32 *priority);
 void RR_trafficSoundVolume(Traffic *v, f32 *vol, f32 *pan, s32 *priority);

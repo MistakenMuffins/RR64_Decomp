@@ -215,7 +215,7 @@ void RR_bodyPredictAngular(Body *b) {
 
 void RR_bodyStepDelta(Body *b) {
     RR_vec3Sub(&b->pos_next, &b->pos, &b->step);
-    b->unk188 = 0;
+    b->spheres_ready = 0;
 }
 
 // out = a + b, with the direction of the sum and the length of the longer one.

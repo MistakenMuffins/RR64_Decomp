@@ -1,9 +1,9 @@
 // Computer riders choosing where to ride across the road (0x800526E0 - 0x80053FE0). All offsets
 // are sideways distances from the track path. RR_cpuPickOffset works out the road's edges and a
-// wanted offset (Racer104.unk94), moved when one of two other racers (unk1C, unk20) is close.
+// wanted offset (CpuState.wanted_offset), moved when one of two other racers (main_target, near_target) is close.
 // RR_cpuAvoidTraffic then builds two lists of free gaps across the road, cutting out strips at the
 // edges, vehicles and obstacles (RR_gapListCut), and RR_cpuPickGap picks a gap
-// and sets Racer104.unk0 to match.
+// and sets CpuState.steer_stiffness to match.
 #include "common.h"
 #include "bike.h"
 #include "race.h"
@@ -20,23 +20,23 @@ f32 RR_randF(f32 max);
 void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 void RR_bezier2Normal(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 s32 RR_pathCross(Racer *r, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *out, Vec2f *dir);
-f32 func_8004F2F4(Racer *a, Racer *b);
-f32 func_8004F330(Racer *a, Racer *b);
+f32 RR_racerGap(Racer *a, Racer *b);
+f32 RR_racerSideGap(Racer *a, Racer *b);
 f32 RR_bendSide(f32 x);
-void func_800671E8(f32 dist, PathNode *nodes, s32 start, s32 *node, f32 *t);
+void RR_pathPlaceAt(f32 dist, PathNode *nodes, s32 start, s32 *node, f32 *t);
 f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want);
-f32 func_80053BE4(Racer *r, f32 d);
-f32 func_80053DAC(Racer *r, f32 d);
+f32 RR_cpuMainTargetOffset(Racer *r, f32 d);
+f32 RR_cpuNearTargetOffset(Racer *r, f32 d);
 
 // Picks the gap to ride in: x is where the rider is, want where it would like to be.
 f32 RR_cpuPickGap(Racer *r, f32 x, f32 want, f32 na, Vec2f *a, f32 nb, Vec2f *b) {
-    RacerF8 *g = r->unkF8;
+    DriveStyle *drive = r->drive_style;
     s32 i;
     s32 jb = -1;
     s32 ja;
     f32 best = 1e9f;
     f32 best2;
-    f32 mid = (r->unk104->unkB0 - r->unk104->unkA4) * -0.5f;
+    f32 mid = (r->cpu->right_edge - r->cpu->left_edge) * -0.5f;
     f32 lo;
     f32 hi;
     f32 d;
@@ -61,7 +61,7 @@ f32 RR_cpuPickGap(Racer *r, f32 x, f32 want, f32 na, Vec2f *a, f32 nb, Vec2f *b)
         }
     }
     if (best == 0.0f && RR_outsideRange(x, b[i].x, b[i].y) == 0.0f) {
-        r->unk104->unk0 = r->unkF8->unk4;
+        r->cpu->steer_stiffness = r->drive_style->steer_stiffness;
         return RR_clampF(x, b[jb].x, b[jb].y);
     }
     ja = -1;
@@ -96,9 +96,9 @@ f32 RR_cpuPickGap(Racer *r, f32 x, f32 want, f32 na, Vec2f *a, f32 nb, Vec2f *b)
         want = RR_clampF(want, b[jb].x, b[jb].y);
     }
     if (best2 == 0.0f) {
-        r->unk104->unk0 = g->unk4 * g->unk2C;
+        r->cpu->steer_stiffness = drive->steer_stiffness * drive->gap_stiffness;
     } else {
-        r->unk104->unk0 = g->unk4 * g->unk28;
+        r->cpu->steer_stiffness = drive->steer_stiffness * drive->dodge_stiffness;
     }
     return want;
 }
@@ -158,38 +158,38 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
     s32 nb;
     f32 left;
     f32 right;
-    f32 pos = D_800D77A0[r->info->unk40].dist;
+    f32 pos = g_race_order[r->info->order].dist;
     f32 time;
     f32 d;
     f32 k;
-    RacerF8 *g = r->unkF8;
+    DriveStyle *drive = r->drive_style;
     Traffic *v;
     Obstacle *o;
     s32 i;
     s32 hits;
     f32 rel;
-    Traffic **list = D_800D76E0;
+    Traffic **list = g_traffic_order;
 
-    r->unk104->unkA2 &= 0x7FFF;
-    func_800671E8(r->bike->body.speed + pos - r->info->unk20, D_800A6544, r->unkEC->unk0, &node, &t);
-    RR_bezier2Point(&D_800A6544[node].pos, &D_800A6544[node + 2].pos, &D_800A6544[node + 1].pos, &p, t);
-    RR_bezier2Normal(&D_800A6544[node].pos, &D_800A6544[node + 2].pos, &D_800A6544[node + 1].pos, &dir, t);
+    r->cpu->flip_buttons &= 0x7FFF;
+    RR_pathPlaceAt(r->bike->body.speed + pos - r->info->node_dist, g_path_nodes, r->status->node, &node, &t);
+    RR_bezier2Point(&g_path_nodes[node].pos, &g_path_nodes[node + 2].pos, &g_path_nodes[node + 1].pos, &p, t);
+    RR_bezier2Normal(&g_path_nodes[node].pos, &g_path_nodes[node + 2].pos, &g_path_nodes[node + 1].pos, &dir, t);
     seg = node;
-    if (t < D_800A21C8[seg].unk1C) {
+    if (t < g_path_segs[seg].t_min) {
         seg--;
-    } else if (D_800A21C8[seg].unk20 < t) {
+    } else if (g_path_segs[seg].t_max < t) {
         seg++;
     }
     if (!RR_pathCross(r, &p, &seg, &dist, &t, &out, &dir)) {
         dist = 0.0f;
     }
-    left = dist - D_800A6544[node].unk4 * 0.15f;
-    right = dist + D_800A6544[node].unk5 * 0.15f;
-    list_a[0].x = list_b[0].x = left - (D_800A6544[node].unk6 & 0x1F) * 0.3f - (D_800A6544[node].unk6 >> 5);
-    list_a[0].y = list_b[0].y = right + (D_800A6544[node].unk7 & 0x1F) * 0.3f + (D_800A6544[node].unk7 >> 5);
+    left = dist - g_path_nodes[node].left_width * 0.15f;
+    right = dist + g_path_nodes[node].right_width * 0.15f;
+    list_a[0].x = list_b[0].x = left - (g_path_nodes[node].left_shoulder & 0x1F) * 0.3f - (g_path_nodes[node].left_shoulder >> 5);
+    list_a[0].y = list_b[0].y = right + (g_path_nodes[node].right_shoulder & 0x1F) * 0.3f + (g_path_nodes[node].right_shoulder >> 5);
     na = nb = 1;
-    if ((D_800A6544[node].flags & 0x10) || (D_800A6544[node + 1].flags & 0x10)) {
-        range.x = left - (D_800A6544[node].unk6 & 0x1F) * 0.3f - 0.8f;
+    if ((g_path_nodes[node].flags & 0x10) || (g_path_nodes[node + 1].flags & 0x10)) {
+        range.x = left - (g_path_nodes[node].left_shoulder & 0x1F) * 0.3f - 0.8f;
         range.y = range.x + 1.6f;
         for (idx = 0; idx < na; idx++) {
             RR_gapListCut(&range, &na, &idx, list_a);
@@ -200,8 +200,8 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
             RR_gapListCut(&range, &nb, &idx, list_b);
         }
     }
-    if ((D_800A6544[node].flags & 8) || (D_800A6544[node + 1].flags & 8)) {
-        range.x = right + (D_800A6544[node].unk7 & 0x1F) * 0.3f - 0.8f;
+    if ((g_path_nodes[node].flags & 8) || (g_path_nodes[node + 1].flags & 8)) {
+        range.x = right + (g_path_nodes[node].right_shoulder & 0x1F) * 0.3f - 0.8f;
         range.y = range.x + 1.6f;
         for (idx = 0; idx < na; idx++) {
             RR_gapListCut(&range, &na, &idx, list_a);
@@ -212,9 +212,9 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
             RR_gapListCut(&range, &nb, &idx, list_b);
         }
     }
-    for (i = D_800A6528 - 1; i >= 0; i--) {
+    for (i = g_traffic_count - 1; i >= 0; i--) {
         v = list[i];
-        if (v->unk334 != 0 && pos < v->dist + v->unk38 + 10.0f) {
+        if (v->is_driving != 0 && pos < v->dist + v->length + 10.0f) {
             break;
         }
     }
@@ -222,7 +222,7 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
     for (; i >= 0; i--) {
         v = list[i];
         rel = r->bike->body.speed;
-        if (0.0f < v->unkC) {
+        if (0.0f < v->dir) {
             rel -= v->body.speed;
         } else {
             rel += v->body.speed;
@@ -233,9 +233,9 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
         }
         d = v->dist - pos;
         if (0.0f < d) {
-            time = (d - v->unk38) / dist;
+            time = (d - v->length) / dist;
         } else {
-            time = (d + v->unk38) / dist;
+            time = (d + v->length) / dist;
         }
         if (2.25f < time) {
             if (107287.2f < d) {
@@ -249,24 +249,24 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
         if (time < 0.25f) {
             time = 0.0f;
         }
-        func_800671E8(time * r->bike->body.speed + pos - r->info->unk20, D_800A6544, r->unkEC->unk0, &node, &t);
-        RR_bezier2Point(&D_800A6544[node].pos, &D_800A6544[node + 2].pos, &D_800A6544[node + 1].pos, &p, t);
-        RR_bezier2Normal(&D_800A6544[node].pos, &D_800A6544[node + 2].pos, &D_800A6544[node + 1].pos, &dir, t);
+        RR_pathPlaceAt(time * r->bike->body.speed + pos - r->info->node_dist, g_path_nodes, r->status->node, &node, &t);
+        RR_bezier2Point(&g_path_nodes[node].pos, &g_path_nodes[node + 2].pos, &g_path_nodes[node + 1].pos, &p, t);
+        RR_bezier2Normal(&g_path_nodes[node].pos, &g_path_nodes[node + 2].pos, &g_path_nodes[node + 1].pos, &dir, t);
         seg = node;
-        if (t < D_800A21C8[seg].unk1C) {
+        if (t < g_path_segs[seg].t_min) {
             seg--;
-        } else if (D_800A21C8[seg].unk20 < t) {
+        } else if (g_path_segs[seg].t_max < t) {
             seg++;
         }
         if (!RR_pathCross(r, &p, &seg, &dist, &t, &out, &dir)) {
             dist = 0.0f;
         }
         k = 1.0f - RR_clampF((time - 1.0f) / 1.25f, 0.0f, 1.0f);
-        range.x = dist + v->unk8 - k * (v->unk34 + 0.8f);
-        range.y = dist + v->unk8 + k * (v->unk34 + 0.8f);
-        if (v->unk4 % g->unk30 == r->unk0 + 8) {
+        range.x = dist + v->offset - k * (v->width + 0.8f);
+        range.y = dist + v->offset + k * (v->width + 0.8f);
+        if (v->number % drive->ignored_traffic == r->id + 8) {
             if (time < 0.75f && range.x <= x && x <= range.y) {
-                r->unk104->unkA2 |= 0x8000;
+                r->cpu->flip_buttons |= 0x8000;
             }
         } else {
             for (idx = 0; idx < na; idx++) {
@@ -282,9 +282,9 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
             }
         }
     }
-    for (o = D_800D5AA0[r->unk0]; o != NULL; o = o->next) {
+    for (o = g_next_obstacle[r->id]; o != NULL; o = o->next) {
         if (pos < o->dist + o->radius + 10.0f) {
-            D_800D5AA0[r->unk0] = o;
+            g_next_obstacle[r->id] = o;
             break;
         }
     }
@@ -305,12 +305,12 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
         if (time < 0.25f) {
             time = 0.0f;
         }
-        func_800671E8(o->dist - o->radius - r->info->unk20, D_800A6544, r->unkEC->unk0, &node, &t);
-        RR_bezier2Normal(&D_800A6544[node].pos, &D_800A6544[node + 2].pos, &D_800A6544[node + 1].pos, &dir, t);
+        RR_pathPlaceAt(o->dist - o->radius - r->info->node_dist, g_path_nodes, r->status->node, &node, &t);
+        RR_bezier2Normal(&g_path_nodes[node].pos, &g_path_nodes[node + 2].pos, &g_path_nodes[node + 1].pos, &dir, t);
         seg = node;
-        if (t < D_800A21C8[seg].unk1C) {
+        if (t < g_path_segs[seg].t_min) {
             seg--;
-        } else if (D_800A21C8[seg].unk20 < t) {
+        } else if (g_path_segs[seg].t_max < t) {
             seg++;
         }
         if (!RR_pathCross(r, (Vec2f *)&o->pos, &seg, &dist, &t, &out, &dir)) {
@@ -332,18 +332,18 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
         }
     }
     if (hits <= 0) {
-        r->unk104->unk0 = g->unk4;
-        return RR_clampF(want, left + g->unk24, right - g->unk24);
+        r->cpu->steer_stiffness = drive->steer_stiffness;
+        return RR_clampF(want, left + drive->edge_margin, right - drive->edge_margin);
     }
     return RR_cpuPickGap(r, x, want, na, list_a, nb, list_b);
 }
 
 // The road's edges are only refreshed every 16 frames.
 void RR_cpuPickOffset(Racer *r) {
-    RacerF8 *g = r->unkF8;
-    RacerFC *c = r->unkFC;
-    Racer104 *q = r->unk104;
-    RacerEC *e = r->unkEC;
+    DriveStyle *drive = r->drive_style;
+    FightStyle *fight = r->fight_style;
+    CpuState *cpu = r->cpu;
+    RacerStatus *status = r->status;
     f32 d;
     f32 da;
     f32 db;
@@ -353,31 +353,31 @@ void RR_cpuPickOffset(Racer *r) {
     s32 fb;
     s32 mode;
 
-    if ((g_frame_count & 0xF) == (r->unk0 & 0xF)) {
-        d = -(e->unk4 - r->unkF0->dist);
-        q->unkA4 = d - D_800A6544[e->unk0].unk4 * 0.15f;
-        q->unkA8 = q->unkA4 - (D_800A6544[e->unk0].unk6 & 0x1F) * 0.3f;
-        q->unkAC = q->unkA8 - (D_800A6544[e->unk0].unk6 >> 5);
-        q->unkB0 = d + D_800A6544[e->unk0].unk5 * 0.15f;
-        q->unkB4 = q->unkB0 + (D_800A6544[e->unk0].unk7 & 0x1F) * 0.3f;
-        q->unkB8 = q->unkB4 + (D_800A6544[e->unk0].unk7 >> 5);
+    if ((g_frame_count & 0xF) == (r->id & 0xF)) {
+        d = -(status->offset - r->path->offset);
+        cpu->left_edge = d - g_path_nodes[status->node].left_width * 0.15f;
+        cpu->left_shoulder = cpu->left_edge - (g_path_nodes[status->node].left_shoulder & 0x1F) * 0.3f;
+        cpu->left_verge = cpu->left_shoulder - (g_path_nodes[status->node].left_shoulder >> 5);
+        cpu->right_edge = d + g_path_nodes[status->node].right_width * 0.15f;
+        cpu->right_shoulder = cpu->right_edge + (g_path_nodes[status->node].right_shoulder & 0x1F) * 0.3f;
+        cpu->right_verge = cpu->right_shoulder + (g_path_nodes[status->node].right_shoulder >> 5);
     }
-    q->unk94 = q->unk8;
+    cpu->wanted_offset = cpu->cruise_offset;
     if (r->info != NULL) {
-        if (D_800D77A0[r->info->unk40].dist < 100.0f) {
-            q->unk94 = r->unk104->unk4;
+        if (g_race_order[r->info->order].dist < 100.0f) {
+            cpu->wanted_offset = r->cpu->start_offset;
             return;
         }
-        if (q->unk1C != NULL) {
-            da = fabsf(func_8004F2F4(r, q->unk1C));
-            fa = q->unk60[q->unk1C->unk0];
+        if (cpu->main_target != NULL) {
+            da = fabsf(RR_racerGap(r, cpu->main_target));
+            fa = cpu->wants_hit[cpu->main_target->id];
         } else {
             da = 100000.0f;
             fa = 0;
         }
-        if (r->info != NULL && q->unk20 != NULL) {
-            db = fabsf(func_8004F2F4(r, q->unk20));
-            fb = q->unk60[q->unk20->unk0];
+        if (r->info != NULL && cpu->near_target != NULL) {
+            db = fabsf(RR_racerGap(r, cpu->near_target));
+            fb = cpu->wants_hit[cpu->near_target->id];
         } else {
             db = 100000.0f;
             fb = 0;
@@ -385,9 +385,9 @@ void RR_cpuPickOffset(Racer *r) {
         mode = 0;
         if (fa) {
             if (fb) {
-                if (da < c->unk1C && q->unk1C->unk26 == 0) {
+                if (da < fight->main_range && cpu->main_target->is_cpu == 0) {
                     mode = 1;
-                } else if (db < c->unk28 && q->unk20->unk26 == 0) {
+                } else if (db < fight->near_range && cpu->near_target->is_cpu == 0) {
                     mode = 2;
                 } else {
                     mode = 2;
@@ -395,48 +395,48 @@ void RR_cpuPickOffset(Racer *r) {
                         mode = 1;
                     }
                 }
-            } else if (da < c->unk1C) {
+            } else if (da < fight->main_range) {
                 mode = 1;
             }
         } else if (fb) {
-            if (db < c->unk28 && q->unk20->unk26 == 0) {
+            if (db < fight->near_range && cpu->near_target->is_cpu == 0) {
                 mode = 2;
             }
         }
         if (mode == 1) {
-            t = (da - 1.8f) / c->unk1C;
-            q->unk94 = t * q->unk8 + (1.0f - t) * func_80053BE4(r, da);
+            t = (da - 1.8f) / fight->main_range;
+            cpu->wanted_offset = t * cpu->cruise_offset + (1.0f - t) * RR_cpuMainTargetOffset(r, da);
         } else if (mode == 2) {
-            t = (db - 1.8f) / c->unk28;
-            q->unk94 = t * q->unk8 + (1.0f - t) * func_80053DAC(r, db);
+            t = (db - 1.8f) / fight->near_range;
+            cpu->wanted_offset = t * cpu->cruise_offset + (1.0f - t) * RR_cpuNearTargetOffset(r, db);
         }
-        q->unk94 = RR_clampF(q->unk94, q->unkA4 + g->unk24, q->unkB0 - g->unk24);
-        q->unk94 = RR_cpuAvoidTraffic(r, r->unkF0->dist, q->unk94);
+        cpu->wanted_offset = RR_clampF(cpu->wanted_offset, cpu->left_edge + drive->edge_margin, cpu->right_edge - drive->edge_margin);
+        cpu->wanted_offset = RR_cpuAvoidTraffic(r, r->path->offset, cpu->wanted_offset);
     }
 }
 
-// Offset to pass racer unk1C on: which side depends on the bend ahead (a segment's unk28), or on
+// Offset to pass the main target on: which side depends on the bend ahead (a segment's radius), or on
 // which side of it r already is.
-f32 func_80053BE4(Racer *r, f32 d) {
-    Racer104 *q = r->unk104;
-    RacerF0 *f = r->unkF0;
-    RacerFC *c = r->unkFC;
+f32 RR_cpuMainTargetOffset(Racer *r, f32 d) {
+    CpuState *cpu = r->cpu;
+    PathPos *path = r->path;
+    FightStyle *fight = r->fight_style;
     f32 gap;
     f32 v;
     s32 i;
 
-    if (q->unk1C == NULL) {
+    if (cpu->main_target == NULL) {
         return 0.0f;
     }
-    if (q->unk60[q->unk1C->unk0] == 0) {
-        return q->unk8;
+    if (cpu->wants_hit[cpu->main_target->id] == 0) {
+        return cpu->cruise_offset;
     }
-    gap = func_8004F330(r, q->unk1C);
-    i = RR_clampI((f->seg + 1) & ~1, 0, D_800A21C4 - 1);
-    v = RR_bendSide(D_800A21C8[i].unk28);
+    gap = RR_racerSideGap(r, cpu->main_target);
+    i = RR_clampI((path->seg + 1) & ~1, 0, g_path_seg_count - 1);
+    v = RR_bendSide(g_path_segs[i].radius);
     if (v == 0.0f) {
-        i = RR_clampI(i + 2, 0, D_800A21C4 - 1);
-        v = RR_bendSide(D_800A21C8[i].unk28);
+        i = RR_clampI(i + 2, 0, g_path_seg_count - 1);
+        v = RR_bendSide(g_path_segs[i].radius);
     }
     if (v == 0.0f) {
         v = 1.0f;
@@ -444,52 +444,52 @@ f32 func_80053BE4(Racer *r, f32 d) {
             v = -1.0f;
         }
     }
-    v *= c->unk20;
-    if (0.0f < r->unkFC->unk34 && d < r->unkFC->unk30) {
-        v = (0.0f <= v) ? v - r->unkFC->unk34 : v + r->unkFC->unk34;
+    v *= fight->main_side;
+    if (0.0f < r->fight_style->close_in && d < r->fight_style->close_range) {
+        v = (0.0f <= v) ? v - r->fight_style->close_in : v + r->fight_style->close_in;
     }
-    return q->unk1C->unkF0->dist + v;
+    return cpu->main_target->path->offset + v;
 }
 
-// The same for racer unk20.
-f32 func_80053DAC(Racer *r, f32 d) {
-    Racer104 *q = r->unk104;
-    Racer *o = q->unk20;
+// The same for the nearest racer.
+f32 RR_cpuNearTargetOffset(Racer *r, f32 d) {
+    CpuState *cpu = r->cpu;
+    Racer *o = cpu->near_target;
     f32 v;
     s32 i;
 
     if (o == NULL) {
         return 0.0f;
     }
-    if (q->unk60[o->unk0] == 0) {
-        return q->unk8;
+    if (cpu->wants_hit[o->id] == 0) {
+        return cpu->cruise_offset;
     }
-    i = RR_clampI((r->unkF0->seg + 1) & ~1, 0, D_800A21C4 - 1);
-    v = RR_bendSide(D_800A21C8[i].unk28);
+    i = RR_clampI((r->path->seg + 1) & ~1, 0, g_path_seg_count - 1);
+    v = RR_bendSide(g_path_segs[i].radius);
     if (v == 0.0f) {
-        i = RR_clampI(i + 2, 0, D_800A21C4 - 1);
-        v = RR_bendSide(D_800A21C8[i].unk28);
+        i = RR_clampI(i + 2, 0, g_path_seg_count - 1);
+        v = RR_bendSide(g_path_segs[i].radius);
     }
     if (v == 0.0f) {
-        f32 gap = func_8004F330(r, o);
+        f32 gap = RR_racerSideGap(r, o);
 
         v = 1.0f;
         if (0.0f < gap) {
             v = -1.0f;
         }
     }
-    v *= r->unkFC->unk2C;
-    if (0.0f < r->unkFC->unk34 && d < r->unkFC->unk30) {
-        v = (0.0f <= v) ? v - r->unkFC->unk34 : v + r->unkFC->unk34;
+    v *= r->fight_style->near_side;
+    if (0.0f < r->fight_style->close_in && d < r->fight_style->close_range) {
+        v = (0.0f <= v) ? v - r->fight_style->close_in : v + r->fight_style->close_in;
     }
-    return o->unkF0->dist + v;
+    return o->path->offset + v;
 }
 
-// A random offset between the road's edges, unkF8->unk24 away from them.
+// A random offset between the road's edges, drive_style->edge_margin away from them.
 f32 RR_cpuRandOffset(Racer *r) {
-    RacerF8 *g = r->unkF8;
-    f32 a = -(D_800A6544[r->unkEC->unk0].unk4 * 0.15f);
-    f32 b = D_800A6544[r->unkEC->unk0].unk5 * 0.15f;
+    DriveStyle *drive = r->drive_style;
+    f32 a = -(g_path_nodes[r->status->node].left_width * 0.15f);
+    f32 b = g_path_nodes[r->status->node].right_width * 0.15f;
 
-    return a + g->unk24 + RR_randF(b - a - g->unk24 * 2.0f);
+    return a + drive->edge_margin + RR_randF(b - a - drive->edge_margin * 2.0f);
 }

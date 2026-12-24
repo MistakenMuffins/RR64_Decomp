@@ -14,8 +14,8 @@ typedef struct HeapBlock {
 #define HEADER_SIZE ((s32)sizeof(HeapBlock))
 #define BLOCK_NEXT(b) ((HeapBlock *)((u8 *)(b) + ((b)->size + HEADER_SIZE) + (b)->pad))
 
-extern s32 g_heap_size[16];         // D_800BBD40
-extern HeapBlock *g_heap_base[16];  // D_800BBD00
+extern s32 g_heap_size[16];
+extern HeapBlock *g_heap_base[16];
 
 void RR_heapBarDraw(s32 heap);      // profile.c
 

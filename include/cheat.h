@@ -5,10 +5,10 @@
 #include "common.h"
 #include "menu.h"
 
-extern u8 D_800A7750[CHEAT_COUNT][8];   // the codes, a bit a press
+extern u8 g_cheat_codes[CHEAT_COUNT][8];   // the codes, a bit a press
 
-void func_8007D8D0(void);
-void func_8007D970(void);
-void func_8007DB5C(u8 *code, u8 *text);
+void RR_roadObjectDefsLoad(void);
+void RR_cheatInput(void);
+void RR_cheatCodeToText(u8 *code, u8 *text);
 
 #endif

@@ -11,7 +11,7 @@ typedef struct SceneryItem {
     f32 radius;             // 0x1C
     f32 height;             // 0x20
     u8 pad24[4];
-    u16 kind;               // 0x28, index into D_800DF210
+    u16 kind;               // 0x28, index into g_road_object_defs
     u16 unk2A;
     u8 pad2C[4];
 } SceneryItem; // 0x30
@@ -39,7 +39,7 @@ typedef struct SceneryCell {
     s32 size;
 } SceneryCell;
 
-extern SceneryCell *D_800DDE98;     // the same cells as D_800DDEA4
-extern s32 D_800A640C;      // things to pick up on the road (func_800479B4): how many are left
+extern SceneryCell *g_scenery_cells;     // the same cells as g_grid_cells
+extern s32 g_pickup_count;      // things to pick up on the road (RR_instAddPickup): how many are left
 
 #endif

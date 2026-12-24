@@ -18,25 +18,25 @@
 #include "text.h"
 #include "world.h"
 
-extern s32 D_8009CCB4;          // frames until a new screen size is set
-extern u16 D_800A2192;          // paused
-extern s32 D_800A4F24;          // view layout (0: one view, 1: two, 2: four)
-extern Vec3f D_800A4FDC;        // origin the scene is drawn from
-extern u16 D_800A6478;          // a racer may be put back on the road (one a frame)
-extern u16 D_800A6550[];
-extern u16 D_800A6558[];
-extern s32 D_800A6560[3];       // sprites of the countdown, by D_800A6600
-extern u16 D_800A659A;          // two steps a frame
-extern u16 D_800A65BC;
-extern u16 D_800A65BE;
-extern u16 D_800A65C4;
-extern u16 D_800A65C8[];        // per racer: unk26 of the last step
-extern u32 D_800A65E4;          // frame a vehicle was last taken away
-extern u32 D_800A65E8;          // and a prop
-extern Decal *D_800A76B4;       // the decal being drawn
-extern s32 D_800B1A1C;          // triangles drawn
-extern Vec3f D_800D69F8;        // looked at
-extern Racer D_800D8570[];
+extern s32 g_screen_change_delay;          // frames until a new screen size is set
+extern u16 g_paused;
+extern s32 g_split_screen;          // view layout (0: one view, 1: two, 2: four)
+extern Vec3f g_scene_origin;        // origin the scene is drawn from
+extern u16 g_can_put_back;          // a racer may be put back on the road (one a frame)
+extern u16 g_cells_load_skip[];
+extern u16 g_cells_load_ran[];
+extern s32 g_countdown_sprites[3];       // sprites of the countdown, by g_countdown
+extern u16 g_race_half_steps;          // two steps a frame
+extern u16 g_skid_marks_on;
+extern u16 g_shadows_on;
+extern u16 g_use_inst_lists;
+extern u16 g_racer_was_cpu[];        // per racer: is_cpu of the last step
+extern u32 g_traffic_freed_frame;          // frame a vehicle was last taken away
+extern u32 g_prop_freed_frame;          // and a prop
+extern Decal *g_decal_drawn;
+extern s32 g_tris_drawn;
+extern Vec3f g_camera_at;
+extern Racer g_racers[];
 extern s32 g_view_count;
 extern s32 g_screen_width;
 extern s32 g_screen_height;
@@ -44,7 +44,7 @@ extern SpriteBank *g_ui_sprites;
 
 void RR_viewSetLayout(s32 layout);
 void RR_viewBuildMatrices(void);
-void func_80015CFC(s32 i, s32 border, u16 clear);
+void RR_viewSelect(s32 i, s32 border, u16 clear);
 void RR_cameraUpdateDirs(s32 view);
 void RR_cameraUpdate(s32 view);
 void RR_instancesToScene(void);
@@ -55,7 +55,7 @@ void RR_ridersAnimate(void);
 void RR_wheelsAnimate(void);
 void RR_weaponsAnimate(void);
 void RR_propsAnimate(void);
-void RR_bikeExtrasDraw(void);
+void RR_shadowsDraw(void);
 void RR_vec4Copy(Vec4f *src, Vec4f *dst);
 void RR_instDrawList(Inst *inst, u16 own_mtx);
 void RR_instListDraw(Inst *inst);
@@ -66,23 +66,23 @@ void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 
 void RR_spriteRenderQueue(void);
 void RR_raceHudRender(s32 parts);
 void RR_collideAll(void);
-void func_8007A038(Racer *r);
-void func_8003FD60(Racer *p);
-void func_80045960(Bike *k);
+void RR_racerRubberBand(Racer *r);
+void RR_racerCatchUp(Racer *p);
+void RR_bikeForces(Bike *k);
 void RR_riderGravityDrag(Rider *r);
 void RR_racerPlayerControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
-void func_800404BC(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
-void func_8003F4D4(Bike *k);
-void func_8003FE48(Racer *p);
-void func_80036B78(Rider *r);
-void func_800463D8(Prop *p);
-void func_800464B8(Traffic *p);
+void RR_racerControlsRelease(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *brake, Vec3f *steer);
+void RR_bikeUpdate(Bike *k);
+void RR_racerCheckRespawn(Racer *p);
+void RR_riderUpdate(Rider *r);
+void RR_propFree(Prop *p);
+void RR_trafficFree(Traffic *p);
 
 // Clock hook of the states whose events run on the clock: does what is due.
 void RR_raceEventsRun(void) {
-    Event *e = D_800A658C;
+    Event *e = g_time_events;
 
-    D_800A658C = func_800792C4(D_800A1818, e);
+    g_time_events = RR_eventsRun(g_state_time, e);
 }
 
 // Not hidden, until the next culling.
@@ -95,59 +95,59 @@ void RR_raceEventsRun(void) {
     }
 
 #define DRAW_DECALS()                                                                              \
-    D_800A76B4 = D_800A76B0;                                                                       \
-    while (D_800A76B4 != NULL) {                                                                   \
-        RR_vec4Copy(&D_800A76B4->rot, &D_800A76B4->model->xform->rot);                             \
-        RR_vec3Sub(&D_800A76B4->pos, &D_800D69F8, &D_800A76B4->model->xform->pos);                 \
-        RR_vec3Sub(&D_800A76B4->model->xform->pos, &D_800A4FDC, &D_800A76B4->model->xform->pos);   \
-        RR_vec3Scale(&D_800A76B4->model->xform->pos, &D_800A76B4->model->xform->pos, 100.0f);      \
-        if (RR_vec3Length(&D_800A76B4->model->xform->pos) < 6500.0f) {                             \
-            RR_modelDraw(D_800A76B4->model, 0x1000000);                                            \
+    g_decal_drawn = g_decals;                                                                      \
+    while (g_decal_drawn != NULL) {                                                                \
+        RR_vec4Copy(&g_decal_drawn->rot, &g_decal_drawn->model->xform->rot);                       \
+        RR_vec3Sub(&g_decal_drawn->pos, &g_camera_at, &g_decal_drawn->model->xform->pos);          \
+        RR_vec3Sub(&g_decal_drawn->model->xform->pos, &g_scene_origin, &g_decal_drawn->model->xform->pos); \
+        RR_vec3Scale(&g_decal_drawn->model->xform->pos, &g_decal_drawn->model->xform->pos, 100.0f); \
+        if (RR_vec3Length(&g_decal_drawn->model->xform->pos) < 6500.0f) {                          \
+            RR_modelDraw(g_decal_drawn->model, 0x1000000);                                         \
         }                                                                                          \
-        if (--D_800A76B4->unk24 == 0) {                                                            \
-            next = D_800A76B4->next;                                                               \
-            if (D_800A76B4->prev != NULL) {                                                        \
-                func_80079BE4(&D_800A76B4);                                                        \
+        if (--g_decal_drawn->frames_left == 0) {                                                   \
+            next = g_decal_drawn->next;                                                            \
+            if (g_decal_drawn->prev != NULL) {                                                     \
+                RR_decalRemove(&g_decal_drawn);                                                    \
             } else {                                                                               \
-                func_80079BE4(&D_800A76B0);                                                        \
+                RR_decalRemove(&g_decals);                                                         \
             }                                                                                      \
-            D_800A76B4 = next;                                                                     \
+            g_decal_drawn = next;                                                                  \
         } else {                                                                                   \
-            D_800A76B4 = D_800A76B4->next;                                                         \
+            g_decal_drawn = g_decal_drawn->next;                                                   \
         }                                                                                          \
     }
 
 #define DRAW_INSTS()                                                                               \
-    if (D_8009CCB4 == 0) {                                                                         \
-        if (D_800A65C4) {                                                                          \
-            RR_instDrawList(D_800A1450, 0);                                                        \
-            RR_instDrawList(D_800A1454, 0);                                                        \
-            RR_instDrawList(D_800A1458, 0);                                                        \
-            RR_instDrawList(D_800A145C, 0);                                                        \
+    if (g_screen_change_delay == 0) {                                                              \
+        if (g_use_inst_lists) {                                                                    \
+            RR_instDrawList(g_bike_insts, 0);                                                      \
+            RR_instDrawList(g_rider_insts, 0);                                                     \
+            RR_instDrawList(g_prop_insts, 0);                                                      \
+            RR_instDrawList(g_traffic_insts, 0);                                                   \
         } else {                                                                                   \
-            RR_instListDraw(D_800A1450);                                                           \
-            RR_instListDraw(D_800A1454);                                                           \
-            RR_instListDraw(D_800A1458);                                                           \
-            RR_instListDraw(D_800A145C);                                                           \
+            RR_instListDraw(g_bike_insts);                                                         \
+            RR_instListDraw(g_rider_insts);                                                        \
+            RR_instListDraw(g_prop_insts);                                                         \
+            RR_instListDraw(g_traffic_insts);                                                      \
         }                                                                                          \
-        RR_instListDraw(D_800A1460);                                                               \
+        RR_instListDraw(g_object_insts);                                                           \
     }
 
 // Draws the race: the scene once per view (with one view it is set up in the update hook),
 // then the HUD, the countdown and the queued sprites and texts.
 void RR_raceRender(void) {
-    Racer *racers = D_800D8570;
+    Racer *racers = g_racers;
     Vec3f pos;
     Decal *next;
-    PoolF *p;
+    Emitter *p;
     u32 view;
     u32 i;
 
-    RR_viewSetLayout(D_800A4F24);
-    if (D_800A4F24 != 0) {
+    RR_viewSetLayout(g_split_screen);
+    if (g_split_screen != 0) {
         for (view = 0; view < g_view_count; view++) {
             RR_cameraUpdateDirs(view);
-            func_80015CFC(view, 0, 0);
+            RR_viewSelect(view, 0, 0);
             RR_cameraUpdate(view);
             RR_instancesToScene();
             RR_viewBuildMatrices();
@@ -157,72 +157,72 @@ void RR_raceRender(void) {
             RR_wheelsAnimate();
             RR_weaponsAnimate();
             RR_propsAnimate();
-            if (D_800A6550[view]) {
-                D_800A6550[view] = 0;
-                D_800A6558[view] = 0;
+            if (g_cells_load_skip[view]) {
+                g_cells_load_skip[view] = 0;
+                g_cells_load_ran[view] = 0;
             } else {
-                func_8007B8D4(view);
-                D_800A6558[view] = 1;
+                RR_worldUpdate(view);
+                g_cells_load_ran[view] = 1;
             }
-            if (D_8009CCB4 == 0) {
-                func_8007C524(view);
+            if (g_screen_change_delay == 0) {
+                RR_worldDraw(view);
             }
-            if (D_800A65BE) {
-                RR_bikeExtrasDraw();
+            if (g_shadows_on) {
+                RR_shadowsDraw();
             }
-            if (D_800A65BC) {
+            if (g_skid_marks_on) {
                 DRAW_DECALS();
             }
             DRAW_INSTS();
-            for (i = 0; i < D_800A656C; i++) {
+            for (i = 0; i < g_racer_count; i++) {
                 SHOW_RACER(racers[i]);
             }
-            for (i = 0; i < D_800A656C; i++) {
-                if (racers[i].info->unk54 && i != view) {
+            for (i = 0; i < g_racer_count; i++) {
+                if (racers[i].info->is_it && i != view) {
                     if (RR_posToScene(&racers[i].rider->body.pos, &pos)) {
                         RR_spriteDraw(g_ui_sprites, 0xC5, pos.x, pos.y, pos.z + 10.0f, 0, 0, 2.0f, 2.0f, 0.75f,
                                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x1018,
-                                      (u16)(view - 1) + (1 << D_800A4F24));
+                                      (u16)(view - 1) + (1 << g_split_screen));
                     }
                     break;
                 }
             }
-            for (p = D_800A7570; p != NULL; p = p->next) {
-                func_80077C34(p, view);
+            for (p = g_emitters; p != NULL; p = p->next) {
+                RR_emitterDraw(p, view);
             }
         }
     } else {
-        if (!D_800A65C2) {
+        if (!g_scene_ready) {
             RR_cameraUpdateDirs(0);
-            func_80015CFC(0, 2, 0);
+            RR_viewSelect(0, 2, 0);
             RR_cameraUpdate(0);
             RR_instancesToScene();
             RR_cullSetup(0);
             RR_cullInsts();
         }
-        if (D_800A6550[0]) {
-            D_800A6550[0] = 0;
-            D_800A6558[0] = 0;
+        if (g_cells_load_skip[0]) {
+            g_cells_load_skip[0] = 0;
+            g_cells_load_ran[0] = 0;
         } else {
-            func_8007B8D4(0);
-            D_800A6558[0] = 1;
+            RR_worldUpdate(0);
+            g_cells_load_ran[0] = 1;
         }
         RR_viewBuildMatrices();
-        if (D_8009CCB4 == 0) {
-            func_8007C524(0);
+        if (g_screen_change_delay == 0) {
+            RR_worldDraw(0);
         }
-        if (D_800A65BE) {
-            RR_bikeExtrasDraw();
+        if (g_shadows_on) {
+            RR_shadowsDraw();
         }
-        if (D_800A65BC) {
+        if (g_skid_marks_on) {
             DRAW_DECALS();
         }
         DRAW_INSTS();
-        for (p = D_800A7570; p != NULL; p = p->next) {
-            func_80077C34(p, 0);
+        for (p = g_emitters; p != NULL; p = p->next) {
+            RR_emitterDraw(p, 0);
         }
-        for (i = 0; i < D_800A656C; i++) {
-            if (racers[i].info->unk54 && i != 0) {
+        for (i = 0; i < g_racer_count; i++) {
+            if (racers[i].info->is_it && i != 0) {
                 if (RR_posToScene(&racers[i].rider->body.pos, &pos)) {
                     RR_spriteDraw(g_ui_sprites, 0xC5, pos.x, pos.y, pos.z + 10.0f, 0, 0, 2.0f, 2.0f, 0.75f,
                                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x1018, 0);
@@ -231,12 +231,12 @@ void RR_raceRender(void) {
             }
         }
     }
-    D_800A65C2 = 0;
+    g_scene_ready = 0;
     if (g_state == 18 || g_state == 19 || g_state == 23 || g_state == 24 || g_state == 28 || g_state == 29) {
         RR_raceHudRender(0x7F);
     }
-    if (!D_800A2192 && (u32)D_800A6600 < 3) {
-        RR_spriteDraw(g_ui_sprites, D_800A6560[D_800A6600], g_screen_width >> 1, g_screen_height >> 1, 0.0f, 0, 0,
+    if (!g_paused && (u32)g_countdown < 3) {
+        RR_spriteDraw(g_ui_sprites, g_countdown_sprites[g_countdown], g_screen_width >> 1, g_screen_height >> 1, 0.0f, 0, 0,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0, 0);
     }
     RR_spriteRenderQueue();
@@ -244,8 +244,8 @@ void RR_raceRender(void) {
     gDPSetScissor(g_gfx_head++, 0, 0, g_screen_width, g_screen_height);
     RR_fontLoadSmall();
     RR_textQueueDraw();
-    func_8007AE98();
-    func_8007B254();
+    RR_worldTexturesExpire();
+    RR_worldModelsExpire();
 }
 
 // Moves the race on by one frame: collisions, the racers' controls, riders and bikes, the
@@ -262,93 +262,93 @@ void RR_raceUpdate(void) {
     Inst *inst;
     Inst *next;
     Inst *other;
-    PoolF *p;
-    PoolF *p_next;
-    Racer *racers = D_800D8570;
+    Emitter *p;
+    Emitter *p_next;
+    Racer *racers = g_racers;
 
-    if (D_800A659A) {
+    if (g_race_half_steps) {
         g_frame_dt *= 0.5f;
         steps = 2;
     }
     for (step = 0; step < steps; step++) {
-        if (D_800A2192) {
+        if (g_paused) {
             continue;
         }
         RR_collideAll();
-        for (i = 0; i < D_800A656C; i++) {
-            if (racers[i].info->unk50) {
-                racers[i].info->unk5C += g_frame_dt;
+        for (i = 0; i < g_racer_count; i++) {
+            if (racers[i].info->finished) {
+                racers[i].info->pose_time += g_frame_dt;
             }
-            if (racers[i].unk24) {
-                func_8007A038(&racers[i]);
-                if (D_800A6578 >= 2 && !racers[i].unk26) {
-                    func_8003FD60(&racers[i]);
+            if (racers[i].active) {
+                RR_racerRubberBand(&racers[i]);
+                if (g_player_count >= 2 && !racers[i].is_cpu) {
+                    RR_racerCatchUp(&racers[i]);
                 }
-                func_80045960(racers[i].bike);
+                RR_bikeForces(racers[i].bike);
                 RR_riderGravityDrag(racers[i].rider);
             }
         }
-        for (i = 0; i < D_800A656C; i++) {
-            if (racers[i].unk24) {
-                if (!racers[i].unk26 && D_800A65C8[i]) {
-                    racers[i].unk108 = RR_cpuFollowPath;
+        for (i = 0; i < g_racer_count; i++) {
+            if (racers[i].active) {
+                if (!racers[i].is_cpu && g_racer_was_cpu[i]) {
+                    racers[i].update = RR_racerFollowPath;
                 }
-                racers[i].unk108(&racers[i]);
-                if (!racers[i].unk26) {
+                racers[i].update(&racers[i]);
+                if (!racers[i].is_cpu) {
                     pressed = 0;
                     held = 0;
                     RR_racerPlayerControls(&racers[i], &pressed, &held, &throttle, &brake, &steer);
-                    if (racers[i].unk10C != NULL) {
-                        racers[i].unk10C(&racers[i], &pressed, &held, &throttle, &brake, &steer);
+                    if (racers[i].filter_controls != NULL) {
+                        racers[i].filter_controls(&racers[i], &pressed, &held, &throttle, &brake, &steer);
                     }
-                    if (racers[i].rider->unk5C4 != 0.0f) {
-                        func_800404BC(&racers[i], &pressed, &held, &throttle, &brake, &steer);
+                    if (racers[i].rider->daze_timer != 0.0f) {
+                        RR_racerControlsRelease(&racers[i], &pressed, &held, &throttle, &brake, &steer);
                     }
-                    racers[i].unk110(&racers[i], pressed, held, throttle, brake, &steer);
+                    racers[i].apply_controls(&racers[i], pressed, held, throttle, brake, &steer);
                 }
-                D_800A65C8[i] = racers[i].unk26;
+                g_racer_was_cpu[i] = racers[i].is_cpu;
             }
         }
-        D_800A6478 = 1;
-        for (i = 0; i < D_800A656C; i++) {
-            if (racers[i].unk24) {
-                func_8003F4D4(racers[i].bike);
-                func_8003FE48(&racers[i]);
-                func_80036B78(racers[i].rider);
+        g_can_put_back = 1;
+        for (i = 0; i < g_racer_count; i++) {
+            if (racers[i].active) {
+                RR_bikeUpdate(racers[i].bike);
+                RR_racerCheckRespawn(&racers[i]);
+                RR_riderUpdate(racers[i].rider);
             }
         }
-        for (inst = D_800A1458; inst != NULL; inst = next) {
+        for (inst = g_prop_insts; inst != NULL; inst = next) {
             next = inst->next;
-            func_800756B8(inst->owner.prop);
-            if (!inst->owner.prop->unk8 && (inst->model->flags & 1)) {
+            RR_propUpdate(inst->owner.prop);
+            if (!inst->owner.prop->can_be_hit && (inst->model->flags & 1)) {
                 if (!inst->shared) {
-                    for (other = D_800A1458; other != NULL; other = other->next) {
-                        if (other != inst && other->owner.prop->unk8 && other->unk50[0] == inst->unk50[0]) {
+                    for (other = g_prop_insts; other != NULL; other = other->next) {
+                        if (other != inst && other->owner.prop->can_be_hit && other->list[0] == inst->list[0]) {
                             other->shared = 0;
                             inst->shared = 1;
                             break;
                         }
                     }
                 }
-                D_800A65E8 = g_frame_count;
-                func_800463D8(inst->owner.prop);
-                if (inst == D_800A1458) {
+                g_prop_freed_frame = g_frame_count;
+                RR_propFree(inst->owner.prop);
+                if (inst == g_prop_insts) {
                     RR_instListFreeHead(&inst);
-                    D_800A1458 = inst;
+                    g_prop_insts = inst;
                 } else {
                     RR_instListFreeHead(&inst);
                 }
             }
         }
-        for (inst = D_800A145C; inst != NULL; inst = next) {
+        for (inst = g_traffic_insts; inst != NULL; inst = next) {
             next = inst->next;
-            func_80076290(inst->owner.traffic);
-            if (!inst->owner.traffic->unk334 && (inst->model->flags & 1)) {
+            RR_trafficUpdate(inst->owner.traffic);
+            if (!inst->owner.traffic->is_driving && (inst->model->flags & 1)) {
                 if (!inst->shared) {
                     s32 last = 1;
 
-                    for (other = D_800A145C; other != NULL; other = other->next) {
-                        if (other != inst && other->owner.traffic->unk334 && other->unk50[0] == inst->unk50[0]) {
+                    for (other = g_traffic_insts; other != NULL; other = other->next) {
+                        if (other != inst && other->owner.traffic->is_driving && other->list[0] == inst->list[0]) {
                             last = 0;
                             other->shared = 0;
                             inst->shared = 1;
@@ -356,49 +356,49 @@ void RR_raceUpdate(void) {
                         }
                     }
                     if (last) {
-                        D_800DACD8[inst->unk40].time = g_frame_count;
+                        g_models[inst->index].time = g_frame_count;
                     }
                 }
-                D_800A65E4 = g_frame_count;
-                if (inst->owner.traffic->unk28 >= 0) {
-                    D_800D76E0[inst->owner.traffic->unk28] = NULL;
-                    inst->owner.traffic->unk28 = -1;
+                g_traffic_freed_frame = g_frame_count;
+                if (inst->owner.traffic->index >= 0) {
+                    g_traffic_order[inst->owner.traffic->index] = NULL;
+                    inst->owner.traffic->index = -1;
                 }
-                func_8006E3D4();
-                func_800464B8(inst->owner.traffic);
-                if (inst == D_800A145C) {
+                RR_trafficSort();
+                RR_trafficFree(inst->owner.traffic);
+                if (inst == g_traffic_insts) {
                     RR_instListFreeHead(&inst);
-                    D_800A145C = inst;
+                    g_traffic_insts = inst;
                 } else {
                     RR_instListFreeHead(&inst);
                 }
             }
         }
-        for (p = D_800A7570; p != NULL; p = p_next) {
+        for (p = g_emitters; p != NULL; p = p_next) {
             p_next = p->next;
-            func_80077A3C(p);
+            RR_emitterUpdate(p);
         }
     }
-    if (D_800A659A) {
+    if (g_race_half_steps) {
         g_frame_dt += g_frame_dt;
     }
-    D_800B1A1C = 0;
-    for (i = 0; i < D_800A656C; i++) {
-        if (racers[i].unk24) {
+    g_tris_drawn = 0;
+    for (i = 0; i < g_racer_count; i++) {
+        if (racers[i].active) {
             SHOW_RACER(racers[i]);
         }
     }
-    if (D_800A4F24 == 0) {
-        if (!D_800A65C2) {
+    if (g_split_screen == 0) {
+        if (!g_scene_ready) {
             RR_viewSetLayout(0);
         }
         RR_cameraUpdateDirs(0);
-        func_80015CFC(0, 2, 0);
+        RR_viewSelect(0, 2, 0);
         RR_cameraUpdate(0);
         RR_instancesToScene();
         RR_cullSetup(0);
         RR_cullInsts();
-        D_800A65C2 = 1;
+        g_scene_ready = 1;
     }
     RR_ridersAnimate();
     RR_weaponsAnimate();

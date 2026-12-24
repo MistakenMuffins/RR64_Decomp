@@ -9,304 +9,304 @@
 extern void *RR_heapAlloc(s32 heap, u32 size);
 extern void _bzero(void *dst, s32 n);
 
-extern u32 D_800BC9B8;          // Prop count
-extern u32 D_800BC9C0;          // Bike and Rider count
-extern u32 D_800BC9C8;          // Traffic count
+extern u32 g_prop_pool_size;          // Prop count
+extern u32 g_bike_pool_size;          // Bike and Rider count
+extern u32 g_traffic_pool_size;          // Traffic count
 
-extern Bike *D_800D37E8;       // Bike array
-extern Rider *D_800D37F4;       // Rider array
-extern Prop *D_800D31D8;       // Prop array
-extern Traffic *D_800D37EC;       // Traffic array
-extern Bike *D_800D1300;
-extern Rider *D_800D13C8;
+extern Bike *g_bike_pool;
+extern Rider *g_rider_pool;
+extern Prop *g_prop_pool;
+extern Traffic *g_traffic_pool;
+extern Bike *g_bikes;
+extern Rider *g_riders;
 
-extern Bike *D_800A142C;       // free lists
-extern Rider *D_800A1430;
-extern Prop *D_800A1434;
-extern Traffic *D_800A1438;
-extern Obstacle *D_800D37E4;
-extern PoolF *D_800D19D0;
-extern PoolG *D_800D37F0;
+extern Bike *g_bike_free;       // the free lists
+extern Rider *g_rider_free;
+extern Prop *g_prop_free;
+extern Traffic *g_traffic_free;
+extern Obstacle *g_obstacle_free;
+extern Emitter *g_emitter_free;
+extern Particle *g_particle_free;
 
-extern s32 D_800A143C;          // entries in use
-extern s32 D_800A1440;
-extern s32 D_800A1444;
-extern s32 D_800A1448;
-extern s32 D_800A1428;
-extern s32 D_800A1420;
-extern s32 D_800A1424;
+extern s32 g_bike_used;          // entries in use
+extern s32 g_rider_used;
+extern s32 g_prop_used;
+extern s32 g_traffic_used;
+extern s32 g_obstacle_used;
+extern s32 g_emitter_used;
+extern s32 g_particle_used;
 
-extern Obstacle D_800D19D8[192];
-extern PoolF D_800D14D0[10];
-extern PoolG D_800D31E0[35];
+extern Obstacle g_obstacle_pool[192];
+extern Emitter g_emitter_pool[10];
+extern Particle g_particle_pool[35];
 
 void RR_poolsAlloc(void) {
-    D_800D37E8 = RR_heapAlloc(0, D_800BC9C0 * sizeof(Bike));
-    _bzero(D_800D37E8, D_800BC9C0 * sizeof(Bike));
-    D_800D37F4 = RR_heapAlloc(0, D_800BC9C0 * sizeof(Rider));
-    _bzero(D_800D37F4, D_800BC9C0 * sizeof(Rider));
-    D_800D31D8 = RR_heapAlloc(0, D_800BC9B8 * sizeof(Prop));
-    _bzero(D_800D31D8, D_800BC9B8 * sizeof(Prop));
-    D_800D37EC = RR_heapAlloc(0, D_800BC9C8 * sizeof(Traffic));
-    _bzero(D_800D37EC, D_800BC9C8 * sizeof(Traffic));
-    D_800D1300 = D_800D37E8;
-    D_800D13C8 = D_800D37F4;
+    g_bike_pool = RR_heapAlloc(0, g_bike_pool_size * sizeof(Bike));
+    _bzero(g_bike_pool, g_bike_pool_size * sizeof(Bike));
+    g_rider_pool = RR_heapAlloc(0, g_bike_pool_size * sizeof(Rider));
+    _bzero(g_rider_pool, g_bike_pool_size * sizeof(Rider));
+    g_prop_pool = RR_heapAlloc(0, g_prop_pool_size * sizeof(Prop));
+    _bzero(g_prop_pool, g_prop_pool_size * sizeof(Prop));
+    g_traffic_pool = RR_heapAlloc(0, g_traffic_pool_size * sizeof(Traffic));
+    _bzero(g_traffic_pool, g_traffic_pool_size * sizeof(Traffic));
+    g_bikes = g_bike_pool;
+    g_riders = g_rider_pool;
 }
 
-void func_800461B0(void) {
+void RR_bikePoolInit(void) {
     s32 i;
-    s32 n = D_800BC9C0;
+    s32 n = g_bike_pool_size;
 
     for (i = 0; i < n; i++) {
-        D_800D37E8[i].unk100 = 0;
+        g_bike_pool[i].state = 0;
         if (i != n - 1) {
-            D_800D37E8[i].next = &D_800D37E8[i + 1];
+            g_bike_pool[i].next = &g_bike_pool[i + 1];
         } else {
-            D_800D37E8[i].next = NULL;
+            g_bike_pool[i].next = NULL;
         }
     }
-    D_800A143C = 0;
-    D_800A142C = D_800D37E8;
+    g_bike_used = 0;
+    g_bike_free = g_bike_pool;
 }
 
-Bike *func_8004621C(void) {
-    Bike *p = D_800A142C;
+Bike *RR_bikeAlloc(void) {
+    Bike *p = g_bike_free;
 
     if (p != NULL) {
-        D_800A142C = p->next;
-        D_800A143C++;
+        g_bike_free = p->next;
+        g_bike_used++;
     }
     return p;
 }
 
-void func_80046248(Bike *p) {
-    Bike *old = D_800A142C;
-    s32 n = D_800A143C;
+void RR_bikeFree(Bike *p) {
+    Bike *old = g_bike_free;
+    s32 n = g_bike_used;
 
-    D_800A142C = p;
-    p->unk100 = 0;
+    g_bike_free = p;
+    p->state = 0;
     p->next = old;
-    D_800A143C = n - 1;
+    g_bike_used = n - 1;
 }
 
-void func_80046270(void) {
+void RR_riderPoolInit(void) {
     s32 i;
-    s32 n = D_800BC9C0;
+    s32 n = g_bike_pool_size;
 
     for (i = 0; i < n; i++) {
-        D_800D37F4[i].unk20 = 0;
+        g_rider_pool[i].state = 0;
         if (i != n - 1) {
-            D_800D37F4[i].next = &D_800D37F4[i + 1];
+            g_rider_pool[i].next = &g_rider_pool[i + 1];
         } else {
-            D_800D37F4[i].next = NULL;
+            g_rider_pool[i].next = NULL;
         }
     }
-    D_800A1440 = 0;
-    D_800A1430 = D_800D37F4;
+    g_rider_used = 0;
+    g_rider_free = g_rider_pool;
 }
 
-Rider *func_800462DC(void) {
-    Rider *p = D_800A1430;
+Rider *RR_riderAlloc(void) {
+    Rider *p = g_rider_free;
 
     if (p != NULL) {
-        D_800A1430 = p->next;
-        D_800A1440++;
+        g_rider_free = p->next;
+        g_rider_used++;
     }
     return p;
 }
 
-void func_80046308(Rider *p) {
-    Rider *old = D_800A1430;
-    s32 n = D_800A1440;
+void RR_riderFree(Rider *p) {
+    Rider *old = g_rider_free;
+    s32 n = g_rider_used;
 
-    D_800A1430 = p;
-    p->unk20 = 0;
+    g_rider_free = p;
+    p->state = 0;
     p->next = old;
-    D_800A1440 = n - 1;
+    g_rider_used = n - 1;
 }
 
-void func_80046330(void) {
+void RR_propPoolInit(void) {
     s32 i;
-    s32 n = D_800BC9B8;
+    s32 n = g_prop_pool_size;
 
     for (i = 0; i < n; i++) {
-        D_800D31D8[i].unkC = 0;
-        D_800D31D8[i].unk4 = -1;
+        g_prop_pool[i].state = 0;
+        g_prop_pool[i].number = -1;
         if (i != n - 1) {
-            D_800D31D8[i].next = &D_800D31D8[i + 1];
+            g_prop_pool[i].next = &g_prop_pool[i + 1];
         } else {
-            D_800D31D8[i].next = NULL;
+            g_prop_pool[i].next = NULL;
         }
     }
-    D_800A1444 = 0;
-    D_800A1434 = D_800D31D8;
+    g_prop_used = 0;
+    g_prop_free = g_prop_pool;
 }
 
-Prop *func_800463AC(void) {
-    Prop *p = D_800A1434;
+Prop *RR_propAlloc(void) {
+    Prop *p = g_prop_free;
 
     if (p != NULL) {
-        D_800A1434 = p->next;
-        D_800A1444++;
+        g_prop_free = p->next;
+        g_prop_used++;
     }
     return p;
 }
 
-void func_800463D8(Prop *p) {
-    Prop *old = D_800A1434;
-    s32 n = D_800A1444;
+void RR_propFree(Prop *p) {
+    Prop *old = g_prop_free;
+    s32 n = g_prop_used;
 
-    D_800A1434 = p;
-    p->unkC = 0;
+    g_prop_free = p;
+    p->state = 0;
     p->next = old;
-    D_800A1444 = n - 1;
+    g_prop_used = n - 1;
 }
 
-void func_80046400(void) {
+void RR_trafficPoolInit(void) {
     s32 i;
-    s32 n = D_800BC9C8;
+    s32 n = g_traffic_pool_size;
 
     for (i = 0; i < n; i++) {
-        D_800D37EC[i].unk3C = 0;
-        D_800D37EC[i].unk334 = 0;
-        D_800D37EC[i].unk4 = -1;
+        g_traffic_pool[i].drive_mode = 0;
+        g_traffic_pool[i].is_driving = 0;
+        g_traffic_pool[i].number = -1;
         if (i != n - 1) {
-            D_800D37EC[i].next = &D_800D37EC[i + 1];
+            g_traffic_pool[i].next = &g_traffic_pool[i + 1];
         } else {
-            D_800D37EC[i].next = NULL;
+            g_traffic_pool[i].next = NULL;
         }
     }
-    D_800A1448 = 0;
-    D_800A1438 = D_800D37EC;
+    g_traffic_used = 0;
+    g_traffic_free = g_traffic_pool;
 }
 
-Traffic *func_80046488(void) {
-    Traffic *p = D_800A1438;
+Traffic *RR_trafficAlloc(void) {
+    Traffic *p = g_traffic_free;
 
     if (p != NULL) {
         Traffic *next = p->next;
-        s32 n = D_800A1448;
+        s32 n = g_traffic_used;
 
         p->next = NULL;
-        D_800A1438 = next;
-        D_800A1448 = n + 1;
+        g_traffic_free = next;
+        g_traffic_used = n + 1;
     }
     return p;
 }
 
-void func_800464B8(Traffic *p) {
-    Traffic *old = D_800A1438;
-    s32 n = D_800A1448;
-    D_800A1438 = p;
-    p->unk3C = 0;
-    p->unk28 = -1;
+void RR_trafficFree(Traffic *p) {
+    Traffic *old = g_traffic_free;
+    s32 n = g_traffic_used;
+    g_traffic_free = p;
+    p->drive_mode = 0;
+    p->index = -1;
     p->next = old;
-    D_800A1448 = n - 1;
+    g_traffic_used = n - 1;
 }
 
-void func_800464E8(void) {
+void RR_obstaclePoolInit(void) {
     s32 i;
 
     for (i = 0; i < 192; i++) {
-        D_800D19D8[i].dist = -1.0f;
+        g_obstacle_pool[i].dist = -1.0f;
         if (i != 191) {
-            D_800D19D8[i].next = &D_800D19D8[i + 1];
+            g_obstacle_pool[i].next = &g_obstacle_pool[i + 1];
         } else {
-            D_800D19D8[191].next = NULL;
+            g_obstacle_pool[191].next = NULL;
         }
     }
-    D_800D37E4 = D_800D19D8;
-    D_800A1428 = 0;
+    g_obstacle_free = g_obstacle_pool;
+    g_obstacle_used = 0;
 }
 
-Obstacle *func_80046550(void) {
-    Obstacle *p = D_800D37E4;
+Obstacle *RR_obstacleAlloc(void) {
+    Obstacle *p = g_obstacle_free;
 
     if (p != NULL) {
-        D_800D37E4 = p->next;
-        D_800A1428++;
+        g_obstacle_free = p->next;
+        g_obstacle_used++;
     }
     return p;
 }
 
-void func_8004657C(Obstacle *p) {
-    Obstacle *old = D_800D37E4;
-    s32 n = D_800A1428;
+void RR_obstacleFree(Obstacle *p) {
+    Obstacle *old = g_obstacle_free;
+    s32 n = g_obstacle_used;
 
-    D_800D37E4 = p;
+    g_obstacle_free = p;
     p->next = old;
-    D_800A1428 = n - 1;
+    g_obstacle_used = n - 1;
 }
 
-void func_800465A0(void) {
+void RR_emitterPoolInit(void) {
     s32 i;
 
     for (i = 0; i < 10; i++) {
-        D_800D14D0[i].unk0 = -1;
-        D_800D14D0[i].unk4 = -1;
+        g_emitter_pool[i].unk0 = -1;
+        g_emitter_pool[i].count = -1;
         if (i != 9) {
-            D_800D14D0[i].next = &D_800D14D0[i + 1];
+            g_emitter_pool[i].next = &g_emitter_pool[i + 1];
         } else {
-            D_800D14D0[9].next = NULL;
+            g_emitter_pool[9].next = NULL;
         }
     }
-    D_800D19D0 = D_800D14D0;
-    D_800A1420 = 0;
+    g_emitter_free = g_emitter_pool;
+    g_emitter_used = 0;
 }
 
-PoolF *func_80046610(void) {
-    PoolF *p = D_800D19D0;
+Emitter *RR_emitterAlloc(void) {
+    Emitter *p = g_emitter_free;
 
     if (p != NULL) {
-        D_800D19D0 = p->next;
-        D_800A1420++;
+        g_emitter_free = p->next;
+        g_emitter_used++;
         return p;
     }
     return NULL;
 }
 
-void func_80046640(PoolF *p) {
-    PoolF *old = D_800D19D0;
-    s32 n = D_800A1420;
+void RR_emitterFree(Emitter *p) {
+    Emitter *old = g_emitter_free;
+    s32 n = g_emitter_used;
 
-    D_800D19D0 = p;
+    g_emitter_free = p;
     p->unk0 = -1;
-    p->unk4 = -1;
+    p->count = -1;
     p->next = old;
-    D_800A1420 = n - 1;
+    g_emitter_used = n - 1;
 }
 
-void func_80046670(void) {
+void RR_particlePoolInit(void) {
     s32 i;
 
     for (i = 0; i < 35; i++) {
-        D_800D31E0[i].unk0 = 0;
+        g_particle_pool[i].kind = 0;
         if (i != 34) {
-            D_800D31E0[i].next = &D_800D31E0[i + 1];
+            g_particle_pool[i].next = &g_particle_pool[i + 1];
         } else {
-            D_800D31E0[34].next = NULL;
+            g_particle_pool[34].next = NULL;
         }
     }
-    D_800D37F0 = D_800D31E0;
-    D_800A1424 = 0;
+    g_particle_free = g_particle_pool;
+    g_particle_used = 0;
 }
 
-PoolG *func_800466D0(void) {
-    PoolG *p = D_800D37F0;
+Particle *RR_particleAlloc(void) {
+    Particle *p = g_particle_free;
 
     if (p != NULL) {
-        D_800D37F0 = p->next;
-        D_800A1424++;
+        g_particle_free = p->next;
+        g_particle_used++;
     }
     return p;
 }
 
-void func_800466FC(PoolG *p) {
-    PoolG *old = D_800D37F0;
-    s32 n = D_800A1424;
+void RR_particleFree(Particle *p) {
+    Particle *old = g_particle_free;
+    s32 n = g_particle_used;
 
-    D_800D37F0 = p;
-    p->unk0 = 0;
+    g_particle_free = p;
+    p->kind = 0;
     p->next = old;
-    D_800A1424 = n - 1;
+    g_particle_used = n - 1;
 }

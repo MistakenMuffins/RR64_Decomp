@@ -12,12 +12,12 @@ u32 osGetCount(void);
 s32 sprintf(char *buf, const char *fmt, ...);
 void RR_eulerToQuat(Vec3f *e, Vec4f *q);
 
-extern u16 D_8009DB60;      // set once the first lap has started
-extern u32 D_8009DB64;      // count at the end of the last lap
-extern u32 D_8009DB68;      // count at its start
-extern Racer D_800D8570[];
-extern Node *D_800D3800;    // speedometer dial
-extern Node *D_800D4168;    // its needle
+extern u16 g_profile_started;      // set once the first lap has started
+extern u32 g_profile_end;      // count at the end of the last lap
+extern u32 g_profile_start;      // count at its start
+extern Racer g_racers[];
+extern Node *g_speedometer_dial;
+extern Node *g_speedometer_needle;
 extern s32 g_screen_width;
 extern s32 g_screen_height;
 
@@ -27,18 +27,18 @@ u32 RR_profileLap(void) {
     u32 last;
     u32 ticks;
 
-    if (!D_8009DB60) {
-        D_8009DB60 = 1;
-        return D_8009DB68 = osGetCount();
+    if (!g_profile_started) {
+        g_profile_started = 1;
+        return g_profile_start = osGetCount();
     }
     now = osGetCount();
-    last = D_8009DB68;
-    D_8009DB64 = now;
+    last = g_profile_start;
+    g_profile_end = now;
     ticks = now - last;
     if (last >= now) {
         ticks = ~last + now;
     }
-    D_8009DB68 = now;
+    g_profile_start = now;
     return ticks;
 }
 
@@ -93,9 +93,9 @@ void RR_gridMapDraw(void) {
     gCmd(gfx++, 0xE3000A01, 0x00300000);
     gCmd(gfx++, 0xE200001C, 0x0F0A4000);
     gDPPipeSync(gfx++);
-    for (i = 0; i < D_800DEA8C; i++) {
-        for (j = 0; j < D_800DEA8C; j++) {
-            if (D_800DDEA4[i * D_800DEA8C + j].type != 2) {
+    for (i = 0; i < g_grid_width; i++) {
+        for (j = 0; j < g_grid_width; j++) {
+            if (g_grid_cells[i * g_grid_width + j].type != 2) {
                 gCmd(gfx++, 0xF7000000, 0x00010001);
                 gDPFillRectangle(gfx++, i + 220, 90 - j, i + 220, 90 - j);
                 gDPPipeSync(gfx++);
@@ -103,8 +103,8 @@ void RR_gridMapDraw(void) {
         }
     }
     gCmd(gfx++, 0xF7000000, 0xF801F801);
-    x = (D_800D8570[0].bike->body.pos.x * 4.0f + ((D_800DEA8C * D_800DACD0) >> 1)) / D_800DACD0;
-    y = (D_800D8570[0].bike->body.pos.y * 4.0f + ((D_800DEA8C * D_800DACD0) >> 1)) / D_800DACD0;
+    x = (g_racers[0].bike->body.pos.x * 4.0f + ((g_grid_width * g_cell_size) >> 1)) / g_cell_size;
+    y = (g_racers[0].bike->body.pos.y * 4.0f + ((g_grid_width * g_cell_size) >> 1)) / g_cell_size;
     gDPFillRectangle(gfx++, x + 219, 89 - y, x + 221, 91 - y);
     gDPPipeSync(gfx++);
     g_gfx_head = gfx;
@@ -115,8 +115,8 @@ void RR_speedometerDraw(f32 x, f32 y, f32 scale, f32 rpm, s32 speed, s32 gear) {
     Vec3f rot;
     Vec4f unused;           // set, never read
     char buf[16];
-    Node *dial = D_800D3800;
-    Node *needle = D_800D4168;
+    Node *dial = g_speedometer_dial;
+    Node *needle = g_speedometer_needle;
     f32 sx = 640.0f / g_screen_width;
     f32 sy = 480.0f / g_screen_height;
 

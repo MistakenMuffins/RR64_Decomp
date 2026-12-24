@@ -1,7 +1,7 @@
 // Small maths, string and random-number helpers (0x8001A1D0 - 0x8001A604).
 #include "common.h"
 
-extern u32 D_8009DC30;
+extern u32 g_rand_seed;
 
 s32 RR_signInt(s32 x) {
     s32 r = 1;
@@ -169,12 +169,12 @@ loop:
 }
 
 void RR_randSeed(u32 seed) {
-    D_8009DC30 = seed;
+    g_rand_seed = seed;
 }
 
 u32 RR_randNext(void) {
-    D_8009DC30 = D_8009DC30 * 1664525 + 1013904223;
-    return D_8009DC30;
+    g_rand_seed = g_rand_seed * 1664525 + 1013904223;
+    return g_rand_seed;
 }
 
 // Random float in [0, max).

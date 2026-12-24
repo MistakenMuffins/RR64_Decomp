@@ -1,4 +1,4 @@
-// How fast a computer rider goes (0x80055660 - 0x80056000). func_80055660 looks along the path for
+// How fast a computer rider goes (0x80055660 - 0x80056000). RR_cpuSetThrottle looks along the path for
 // bends that are too tight for the speed, then sets the throttle, or the brake button when the
 // speed has to come down.
 #include "common.h"
@@ -7,7 +7,7 @@
 #include "racer.h"
 #include "path.h"
 
-extern f32 D_800A24E0;
+extern f32 g_pack_gap_factor;
 
 s32 RR_signI(f32 x);
 f32 RR_clampF(f32 x, f32 lo, f32 hi);
@@ -15,23 +15,23 @@ void RR_swapF(f32 *a, f32 *b);
 f32 RR_vec2Distance(Vec2f *a, Vec2f *b);
 void RR_vec2Copy(Vec2f *src, Vec2f *dst);
 f32 RR_bezier2Radius(Vec2f *a, Vec2f *b, Vec2f *c, f32 t);
-f32 func_8004F2D0(Racer *r);
-f32 func_8004F2F4(Racer *a, Racer *b);
-f32 func_80055C40(Racer *r);
-f32 func_80055D60(Racer *r);
-f32 func_80055EC4(Racer *r);
+f32 RR_racerForwardSpeed(Racer *r);
+f32 RR_racerGap(Racer *a, Racer *b);
+f32 RR_cpuAheadThrottle(Racer *r);
+f32 RR_cpuPackSpeed(Racer *r);
+f32 RR_cpuAheadSpeed(Racer *r);
 
 // Sets a computer rider's throttle and brake button (0x10 in held); seg and t are its place on the path.
-void func_80055660(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle) {
+void RR_cpuSetThrottle(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle) {
     Vec2f at;
     f32 lo;
     f32 hi;
     Bike *bk = r->bike;
-    RacerF0 *f = r->unkF0;
-    RacerF8 *g = r->unkF8;
-    Racer104 *q = r->unk104;
+    PathPos *path = r->path;
+    DriveStyle *drive = r->drive_style;
+    CpuState *cpu = r->cpu;
     f32 far;
-    f32 grip = bk->unk9C * 0.95f + 0.05f;
+    f32 grip = bk->gravity_scale * 0.95f + 0.05f;
     f32 dist;
     f32 slow;
     f32 radius;
@@ -50,62 +50,62 @@ void func_80055660(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle) {
     PathSeg *s;
     s32 i;
 
-    if (f->unk0 >= 0.0f) {
-        *throttle = bk->params.unk0;
+    if (path->off_since >= 0.0f) {
+        *throttle = bk->params.max_rpm;
         return;
     }
     // rpm's first zero is unused; it's inferred from an extra register copy in the ROM.
     slow = dist = rpm = 0.0f;
-    if (!f->unk24) {
-        load = bk->wheel[1].unk1C >= bk->wheel[0].unk1C ? bk->wheel[0].unk1C : bk->wheel[1].unk1C;
-        x = (bk->body.speed - 15.64605f) / (grip * D_8009F260.unk0[0] * load * g->unk18);
+    if (!path->at_end) {
+        load = bk->wheel[1].grip_friction >= bk->wheel[0].grip_friction ? bk->wheel[0].grip_friction : bk->wheel[1].grip_friction;
+        x = (bk->body.speed - 15.64605f) / (grip * g_physics.gravity * load * drive->brake_grip);
         far = x * (bk->body.speed + 15.64605f) * 0.5f;
         at.x = bk->body.pos.x;
         at.y = bk->body.pos.y;
         for (i = -1; i < 6; i++) {
-            if (D_800D7620.unk0 != NULL && seg + i == D_800A21C4 - 1) {
+            if (g_race.route != NULL && seg + i == g_path_seg_count - 1) {
                 if (i <= 0) {
-                    f->unk24 = 1;
+                    path->at_end = 1;
                 }
                 break;
             }
             if (i > 0) {
-                s = &D_800A21C8[seg + i];
+                s = &g_path_segs[seg + i];
             } else {
-                s = &D_800A21C8[seg];
+                s = &g_path_segs[seg];
             }
             if (i < 0) {
                 radius = fabsf(RR_bezier2Radius(&s->a, &s->b, &s->c, t));
             } else {
-                turn = s->unk24;
+                turn = s->bend_t;
                 if (i == 0 && turn < t) {
                     continue;
                 }
-                radius = fabsf(s->unk28);
+                radius = fabsf(s->radius);
                 dist += RR_vec2Distance(&s->mid, &at);
                 RR_vec2Copy(&s->mid, &at);
             }
             if (far < dist) {
                 break;
             }
-            if (q->unk10 < radius || radius <= 0.01f) {
+            if (cpu->easy_radius < radius || radius <= 0.01f) {
                 continue;
             }
-            have = grip * D_8009F260.unk0[0] * s->unk40;
+            have = grip * g_physics.gravity * s->slope_cos;
             want = bk->body.speed * bk->body.speed / radius;
-            hi = (bk->unkA4 * bk->unk4C0 + bk->unk4BC) / (bk->unk4C0 - bk->unkA4 * bk->unk4BC);
-            if (bk->unk4C0 * hi - bk->unk4BC < 0.0f) {
-                hi = RR_signI(bk->unk4BC) * 1.4835298f;
+            hi = (bk->grip * bk->cos_bank_angle + bk->sin_bank_angle) / (bk->cos_bank_angle - bk->grip * bk->sin_bank_angle);
+            if (bk->cos_bank_angle * hi - bk->sin_bank_angle < 0.0f) {
+                hi = RR_signI(bk->sin_bank_angle) * 1.4835298f;
             }
-            lo = bk->unk4BC - bk->unkA4 * bk->unk4C0;
-            lo /= bk->unk4C0 + bk->unkA4 * bk->unk4BC;
-            if (bk->unk4C0 * lo - bk->unk4BC > 0.0f) {
-                lo = RR_signI(bk->unk4BC) * 1.4835298f;
+            lo = bk->sin_bank_angle - bk->grip * bk->cos_bank_angle;
+            lo /= bk->cos_bank_angle + bk->grip * bk->sin_bank_angle;
+            if (bk->cos_bank_angle * lo - bk->sin_bank_angle > 0.0f) {
+                lo = RR_signI(bk->sin_bank_angle) * 1.4835298f;
             }
             if (hi < lo) {
                 RR_swapF(&lo, &hi);
             }
-            if (s->unk28 > 0.0f) {
+            if (s->radius > 0.0f) {
                 sq = lo;
             } else {
                 sq = hi;
@@ -115,7 +115,7 @@ void func_80055660(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle) {
             acc = want - sq;
             if (acc > 0.0f) {
                 slow = sqrtf(radius * acc);
-                x = slow / (have * bk->wheel[0].unk1C * g->unk18);
+                x = slow / (have * bk->wheel[0].grip_friction * drive->brake_grip);
                 if (dist < x * (2.0f * bk->body.speed - slow) * 0.5f) {
                     break;
                 }
@@ -123,67 +123,67 @@ void func_80055660(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle) {
             }
         }
     }
-    rate = func_80055C40(r);
-    speed = func_80055EC4(r);
-    max = func_80055D60(r);
-    lean = RR_clampF(bk->unk4A4, 0.3926991f, 2.8274333f);
+    rate = RR_cpuAheadThrottle(r);
+    speed = RR_cpuAheadSpeed(r);
+    max = RR_cpuPackSpeed(r);
+    lean = RR_clampF(bk->safe_angle, 0.3926991f, 2.8274333f);
     if (bk->body.speed <= speed && bk->body.speed <= max && slow <= 0.0f
-        && g->unk20 * bk->wheel[1].unk10 > bk->unk4B0 && q->unk9C <= 0.0f
-        && q->unk98 <= bk->unk4A8 + lean && bk->unk4A8 - lean <= q->unk98) {
-        rpm = bk->params.unk0 * (r->unk100->unk20 * 0.25f + 0.75f) * rate;
+        && drive->rear_slip_limit * bk->wheel[1].max_sin_slip_angle > bk->sin_slip_angle && cpu->slip_time <= 0.0f
+        && cpu->wanted_lean <= bk->safe_center + lean && bk->safe_center - lean <= cpu->wanted_lean) {
+        rpm = bk->params.max_rpm * (r->pace_style->throttle * 0.25f + 0.75f) * rate;
         *throttle = rpm;
     } else {
-        rpm = RR_clampF(bk->unk490 - 5000.0f, 1000.0f, bk->params.unk0);
+        rpm = RR_clampF(bk->rpm - 5000.0f, 1000.0f, bk->params.max_rpm);
         *throttle = rpm;
     }
-    if (bk->body.speed * 0.03f < slow && bk->wheel[0].unk20 != 3 && g->unk1C * bk->wheel[0].unk10 > bk->unk4B0) {
+    if (bk->body.speed * 0.03f < slow && bk->wheel[0].state != 3 && drive->front_slip_limit * bk->wheel[0].max_sin_slip_angle > bk->sin_slip_angle) {
         *held |= 0x10;
     }
 }
 
-// Throttle factor by how far r is behind the racer it's after: 1 up to Racer100.unkC, then towards
-// Racer100.unk4.
-f32 func_80055C40(Racer *r) {
-    Racer100 *p = r->unk100;
-    Racer *o = r->unk104->unk14;
+// Throttle factor by how far r is ahead of the lead player: 1 up to PaceStyle.ahead_throttle_gap, then towards
+// PaceStyle.ahead_throttle.
+f32 RR_cpuAheadThrottle(Racer *r) {
+    PaceStyle *pace = r->pace_style;
+    Racer *o = r->cpu->lead_player;
     f32 d;
     f32 k;
 
-    if (D_800D7620.unk0 != NULL && o != NULL && !o->bike->unk7F6 && !(r->unkF0->unk0 >= 0.0f)
-        && r->bike->unk48C == r->bike->params.unk48) {
-        if (o->unkF0->unk0 >= 0.0f) {
-            d = func_8004F2F4(r, o) - (o->bike->unk7EC - o->unkF0->unk4);
+    if (g_race.route != NULL && o != NULL && !o->bike->tumbling && !(r->path->off_since >= 0.0f)
+        && r->bike->gear == r->bike->params.max_gear) {
+        if (o->path->off_since >= 0.0f) {
+            d = RR_racerGap(r, o) - (o->bike->odometer - o->path->off_ridden);
         } else {
-            d = func_8004F2F4(r, o);
+            d = RR_racerGap(r, o);
         }
-        d -= p->unkC;
+        d -= pace->ahead_throttle_gap;
         if (!(d <= 0.0f)) {
-            k = RR_clampF(d, 0.0f, p->unk8) / p->unk8;
-            return k * p->unk4 + (1.0f - k);
+            k = RR_clampF(d, 0.0f, pace->ahead_throttle_range) / pace->ahead_throttle_range;
+            return k * pace->ahead_throttle + (1.0f - k);
         }
     }
     return 1.0f;
 }
 
 // Top speed that keeps r's place in the pack behind the leader (447.03: no limit).
-f32 func_80055D60(Racer *r) {
-    Racer100 *p = r->unk100;
-    f32 place = p->unk2C[r->unk0 - D_800A6578];
-    Racer *o = r->unk104->unk14;
+f32 RR_cpuPackSpeed(Racer *r) {
+    PaceStyle *pace = r->pace_style;
+    f32 place = pace->pack_places[r->id - g_player_count];
+    Racer *o = r->cpu->lead_player;
     f32 mine;
     f32 lead;
     f32 his;
     f32 gap;
 
-    if (!(p->unk24 < 0.0f) && place != 0.0f && r->info->unk40 != 0) {
-        mine = D_800D77A0[r->info->unk40].dist + r->bike->body.speed * 0.5f;
+    if (!(pace->pack_length_min < 0.0f) && place != 0.0f && r->info->order != 0) {
+        mine = g_race_order[r->info->order].dist + r->bike->body.speed * 0.5f;
         if (o != NULL) {
-            his = D_800D77A0[o->info->unk40].dist + o->bike->body.speed * 0.5f;
-            lead = D_800D77A0[0].dist + D_800D77A0[0].unk0->bike->body.speed * 0.5f;
+            his = g_race_order[o->info->order].dist + o->bike->body.speed * 0.5f;
+            lead = g_race_order[0].dist + g_race_order[0].racer->bike->body.speed * 0.5f;
             gap = lead - his;
-            if (gap > p->unk24 * D_800A24E0) {
-                if (lead - RR_clampF(gap, p->unk24, p->unk28) * place < mine) {
-                    return r->unk104->unkC * 0.76f;
+            if (gap > pace->pack_length_min * g_pack_gap_factor) {
+                if (lead - RR_clampF(gap, pace->pack_length_min, pace->pack_length_max) * place < mine) {
+                    return r->cpu->top_speed * 0.76f;
                 }
             }
         }
@@ -191,24 +191,24 @@ f32 func_80055D60(Racer *r) {
     return 447.03f;
 }
 
-// Top speed when r is ahead of the racer it's after (447.03: no limit).
-f32 func_80055EC4(Racer *r) {
-    Racer100 *p = r->unk100;
-    Racer *o = r->unk104->unk14;
+// Top speed when r is ahead of the lead player (447.03: no limit).
+f32 RR_cpuAheadSpeed(Racer *r) {
+    PaceStyle *pace = r->pace_style;
+    Racer *o = r->cpu->lead_player;
     f32 d;
     f32 k;
     f32 f;
 
-    if (D_800D7620.unk0 != NULL && o != NULL && !o->bike->unk7F6 && !(r->unkF0->unk0 >= 0.0f)) {
-        d = func_8004F2F4(r, o);
-        if (o->unkF0->unk0 >= 0.0f) {
-            d -= o->bike->unk7EC - o->unkF0->unk4;
+    if (g_race.route != NULL && o != NULL && !o->bike->tumbling && !(r->path->off_since >= 0.0f)) {
+        d = RR_racerGap(r, o);
+        if (o->path->off_since >= 0.0f) {
+            d -= o->bike->odometer - o->path->off_ridden;
         }
-        d -= p->unk18;
+        d -= pace->ahead_speed_gap;
         if (!(d <= 0.0f)) {
-            k = RR_clampF(d, 0.0f, p->unk14) / p->unk14;
-            f = k * p->unk10 + (1.0f - k);
-            return RR_clampF(func_8004F2D0(o) * f, r->unk104->unkC * 0.7f, 447.03f);
+            k = RR_clampF(d, 0.0f, pace->ahead_speed_range) / pace->ahead_speed_range;
+            f = k * pace->ahead_speed + (1.0f - k);
+            return RR_clampF(RR_racerForwardSpeed(o) * f, r->cpu->top_speed * 0.7f, 447.03f);
         }
     }
     return 447.03f;

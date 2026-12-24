@@ -21,55 +21,55 @@ typedef struct LoadRequest {
     u16 done_value;
 } LoadRequest; // 0x1C
 
-extern u16 D_8009CE90;              // number of free requests
-extern u16 D_8009CE92;              // put-off requests: next to read
-extern u16 D_8009CE94;              // and next to write
+extern u16 g_load_free_count;              // number of free requests
+extern u16 g_load_late_read;              // put-off requests: next to read
+extern u16 g_load_late_write;              // and next to write
 extern u64 g_load_stack[0x100];
-extern OSMesg D_800B12DC[1];
-extern OSMesg D_800B12E8[8];
-extern OSThread D_800B1310;         // loader thread
-extern OSMesgQueue D_800B14C0;      // loads done that nobody waited for
-extern OSMesg D_800B14F8[8];
-extern OSMesgQueue D_800B1518;      // loads done that the caller waits for
-extern u16 D_800B1530[32];          // put-off requests
-extern OSMesg D_800B157C[1];
-extern u16 D_800B1580[32];          // free requests
-extern LoadRequest D_800B15C0[32];
-extern OSMesgQueue D_800B1940;      // DMA done
-extern OSMesgQueue D_800B1960;      // requests for the loader thread
+extern OSMesg g_load_dma_buf[1];
+extern OSMesg g_load_request_buf[8];
+extern OSThread g_load_thread;
+extern OSMesgQueue g_load_async_done_queue;      // loads done that nobody waited for
+extern OSMesg g_load_async_done_buf[8];
+extern OSMesgQueue g_load_done_queue;      // loads done that the caller waits for
+extern u16 g_load_late_requests[32];          // put-off requests
+extern OSMesg g_load_done_buf[1];
+extern u16 g_load_free_requests[32];
+extern LoadRequest g_load_requests[32];
+extern OSMesgQueue g_load_dma_queue;      // DMA done
+extern OSMesgQueue g_load_request_queue;      // requests for the loader thread
 
 // Where the start-up files are kept.
-extern ModelObj *D_800B0AD0;
-extern ModelObj *D_800B14D8;
-extern ModelObj *D_800B14DC;
-extern ModelObj *D_800B1958;
-extern ModelObj *D_800D42D8;
+extern ModelObj *g_weapon_anim_file;
+extern ModelObj *g_speedometer_file;
+extern ModelObj *g_rider_anim_file;
+extern ModelObj *g_weapon_model_file;
+extern ModelObj *g_decal_model_file;
 
 // Cartridge addresses of the start-up files (scalar u8: see -G1 in tools/egcs_cc.sh).
-extern u8 D_B00B67C0;
-extern u8 D_B0162A00;
-extern u8 D_B0162A00_end;
-extern u8 D_B018B280;
-extern u8 D_B018B280_end;
-extern u8 D_B0F6C440;
-extern u8 D_B1017080;
-extern u8 D_B1017080_end;
-extern u8 D_B1018100;
-extern u8 D_B1018100_end;
-extern u8 D_B1019180;
-extern u8 D_B1019180_end;
-extern u8 D_B101A200;
-extern u8 D_B101A200_end;
-extern u8 D_B101B280;
-extern u8 D_B101B280_end;
-extern u8 D_B101C300;
-extern u8 D_B101C300_end;
-extern u8 D_B12F77C0;
-extern u8 D_B12F77C0_end;
-extern u8 D_B12FA240;
-extern u8 D_B12FA240_end;
-extern u8 D_B1304DC0;
-extern u8 D_B1304DC0_end;
+extern u8 g_routes_rom;
+extern u8 g_rider_anims_rom;
+extern u8 g_rider_anims_rom_end;
+extern u8 g_decal_models_rom;
+extern u8 g_decal_models_rom_end;
+extern u8 g_skins_rom;
+extern u8 g_font_medium_rom;
+extern u8 g_font_medium_rom_end;
+extern u8 g_font_small_rom;
+extern u8 g_font_small_rom_end;
+extern u8 g_font_large_rom;
+extern u8 g_font_large_rom_end;
+extern u8 g_font_large_2_rom;
+extern u8 g_font_large_2_rom_end;
+extern u8 g_font_large_3_rom;
+extern u8 g_font_large_3_rom_end;
+extern u8 g_speedometer_rom;
+extern u8 g_speedometer_rom_end;
+extern u8 g_weapon_anims_rom;
+extern u8 g_weapon_anims_rom_end;
+extern u8 g_weapon_models_rom;
+extern u8 g_weapon_models_rom_end;
+extern u8 g_spawn_points_rom;
+extern u8 g_spawn_points_rom_end;
 
 void osInvalDCache(void *p, s32 n);
 s32 osPiStartDma(OSIoMesg *io, s32 pri, s32 dir, u32 rom, void *ram, u32 size, OSMesgQueue *mq);
@@ -78,24 +78,24 @@ void osStartThread(OSThread *t);
 void *RR_heapAlloc(s32 heap, u32 size);
 
 // Takes a free request.
-u16 func_8000C720(void) {
+u16 RR_loadRequestAlloc(void) {
     u32 mask = osSetIntMask(1);
-    u16 i = D_800B1580[--D_8009CE90];
+    u16 i = g_load_free_requests[--g_load_free_count];
 
     osSetIntMask(mask);
     return i;
 }
 
 // Gives a request back.
-void func_8000C778(u16 i) {
+void RR_loadRequestFree(u16 i) {
     u32 mask = osSetIntMask(1);
 
-    D_800B1580[D_8009CE90++] = i;
+    g_load_free_requests[g_load_free_count++] = i;
     osSetIntMask(mask);
 }
 
 // The loader thread.
-void func_8000C7D0(void *arg) {
+void RR_loadThread(void *arg) {
     OSIoMesg io;
     OSMesg msg;
     u16 i;
@@ -105,160 +105,160 @@ void func_8000C7D0(void *arg) {
     u8 *dst;
 
     for (;;) {
-        if (D_8009CE92 == D_8009CE94) {
-            osRecvMesg(&D_800B1960, &msg, 1);
+        if (g_load_late_read == g_load_late_write) {
+            osRecvMesg(&g_load_request_queue, &msg, 1);
             i = (u32)msg;
-            if (!(D_800B15C0[i].flags & LOAD_FIRST)) {
-                D_800B1530[D_8009CE94++] = i;
-                D_8009CE94 %= 32;
+            if (!(g_load_requests[i].flags & LOAD_FIRST)) {
+                g_load_late_requests[g_load_late_write++] = i;
+                g_load_late_write %= 32;
             }
         } else {
-            i = D_800B1530[D_8009CE92];
+            i = g_load_late_requests[g_load_late_read];
         }
-        if (!(D_800B15C0[i].flags & LOAD_FIRST)) {
-            while (osRecvMesg(&D_800B1960, &msg, 0) == 0) {
+        if (!(g_load_requests[i].flags & LOAD_FIRST)) {
+            while (osRecvMesg(&g_load_request_queue, &msg, 0) == 0) {
                 i = (u32)msg;
-                if (D_800B15C0[i].flags & LOAD_FIRST) {
+                if (g_load_requests[i].flags & LOAD_FIRST) {
                     break;
                 }
-                D_800B1530[D_8009CE94++] = i;
-                D_8009CE94 %= 32;
+                g_load_late_requests[g_load_late_write++] = i;
+                g_load_late_write %= 32;
             }
-            if (!(D_800B15C0[i].flags & LOAD_FIRST)) {
-                i = D_800B1530[D_8009CE92++];
-                D_8009CE92 %= 32;
+            if (!(g_load_requests[i].flags & LOAD_FIRST)) {
+                i = g_load_late_requests[g_load_late_read++];
+                g_load_late_read %= 32;
             }
         }
-        rom = D_800B15C0[i].rom;
-        dst = D_800B15C0[i].dst;
-        size = D_800B15C0[i].size;
+        rom = g_load_requests[i].rom;
+        dst = g_load_requests[i].dst;
+        size = g_load_requests[i].size;
         while (size != 0) {
             n = size;
             if (n > 0x4000) {
                 n = 0x4000;
             }
             osInvalDCache(dst, n);
-            osPiStartDma(&io, 0, 0, rom, dst, n, &D_800B1940);
-            if (D_800B15C0[i].flags & LOAD_WAIT) {
-                while (osRecvMesg(&D_800B1940, NULL, 0) != 0) {
+            osPiStartDma(&io, 0, 0, rom, dst, n, &g_load_dma_queue);
+            if (g_load_requests[i].flags & LOAD_WAIT) {
+                while (osRecvMesg(&g_load_dma_queue, NULL, 0) != 0) {
                 }
             } else {
-                osRecvMesg(&D_800B1940, NULL, 1);
+                osRecvMesg(&g_load_dma_queue, NULL, 1);
             }
             rom += n;
             size -= n;
             dst += n;
         }
-        if (D_800B15C0[i].done != NULL) {
-            *D_800B15C0[i].done = D_800B15C0[i].done_value;
+        if (g_load_requests[i].done != NULL) {
+            *g_load_requests[i].done = g_load_requests[i].done_value;
         }
-        if (D_800B15C0[i].flags & LOAD_WAIT) {
-            osSendMesg(&D_800B1518, &msg, 1);
+        if (g_load_requests[i].flags & LOAD_WAIT) {
+            osSendMesg(&g_load_done_queue, &msg, 1);
         } else {
-            osSendMesg(&D_800B14C0, &msg, 0);
+            osSendMesg(&g_load_async_done_queue, &msg, 0);
         }
-        func_8000C778(i);
+        RR_loadRequestFree(i);
     }
 }
 
 // Starts the loader.
-void func_8000CAC4(void) {
+void RR_loadInit(void) {
     u16 i;
 
     for (i = 0; i < 32; i++) {
-        D_800B1580[i] = i;
+        g_load_free_requests[i] = i;
     }
-    D_8009CE90 = 32;
-    D_8009CE92 = 0;
-    D_8009CE94 = 0;
-    osCreateMesgQueue(&D_800B14C0, D_800B14F8, 8);
-    osCreateMesgQueue(&D_800B1518, D_800B157C, 1);
-    osCreateMesgQueue(&D_800B1960, D_800B12E8, 8);
-    osCreateMesgQueue(&D_800B1940, D_800B12DC, 1);
-    osCreateThread(&D_800B1310, 0x19, func_8000C7D0, NULL, &g_load_stack[0x100], 0x2A);
-    osStartThread(&D_800B1310);
+    g_load_free_count = 32;
+    g_load_late_read = 0;
+    g_load_late_write = 0;
+    osCreateMesgQueue(&g_load_async_done_queue, g_load_async_done_buf, 8);
+    osCreateMesgQueue(&g_load_done_queue, g_load_done_buf, 1);
+    osCreateMesgQueue(&g_load_request_queue, g_load_request_buf, 8);
+    osCreateMesgQueue(&g_load_dma_queue, g_load_dma_buf, 1);
+    osCreateThread(&g_load_thread, 0x19, RR_loadThread, NULL, &g_load_stack[0x100], 0x2A);
+    osStartThread(&g_load_thread);
 }
 
 // Copies size bytes from ROM to dst and waits for it.
-void func_8000CBC4(void *dst, s32 size, u32 rom) {
-    u16 i = func_8000C720();
+void RR_loadRom(void *dst, s32 size, u32 rom) {
+    u16 i = RR_loadRequestAlloc();
 
-    D_800B15C0[i].unk0 = 0;
-    D_800B15C0[i].unk4 = 1;
-    D_800B15C0[i].flags = LOAD_WAIT;
-    D_800B15C0[i].dst = dst;
-    D_800B15C0[i].rom = rom;
-    D_800B15C0[i].size = size;
-    D_800B15C0[i].done = NULL;
-    D_800B15C0[i].done_value = 0;
-    osSendMesg(&D_800B1960, (OSMesg)(u32)i, 1);
-    osRecvMesg(&D_800B1518, NULL, 1);
+    g_load_requests[i].unk0 = 0;
+    g_load_requests[i].unk4 = 1;
+    g_load_requests[i].flags = LOAD_WAIT;
+    g_load_requests[i].dst = dst;
+    g_load_requests[i].rom = rom;
+    g_load_requests[i].size = size;
+    g_load_requests[i].done = NULL;
+    g_load_requests[i].done_value = 0;
+    osSendMesg(&g_load_request_queue, (OSMesg)(u32)i, 1);
+    osRecvMesg(&g_load_done_queue, NULL, 1);
 }
 
 // The same, and sets *done to done_value at the end.
-void func_8000CC70(void *dst, s32 size, u32 rom, u16 *done, u16 done_value, s32 unused) {
-    u16 i = func_8000C720();
+void RR_loadRomNotify(void *dst, s32 size, u32 rom, u16 *done, u16 done_value, s32 unused) {
+    u16 i = RR_loadRequestAlloc();
 
-    D_800B15C0[i].unk0 = 0;
-    D_800B15C0[i].unk4 = 1;
-    D_800B15C0[i].flags = LOAD_WAIT;
-    D_800B15C0[i].dst = dst;
-    D_800B15C0[i].rom = rom;
-    D_800B15C0[i].size = size;
-    D_800B15C0[i].done = done;
-    D_800B15C0[i].done_value = done_value;
-    osSendMesg(&D_800B1960, (OSMesg)(u32)i, 1);
-    osRecvMesg(&D_800B1518, NULL, 1);
+    g_load_requests[i].unk0 = 0;
+    g_load_requests[i].unk4 = 1;
+    g_load_requests[i].flags = LOAD_WAIT;
+    g_load_requests[i].dst = dst;
+    g_load_requests[i].rom = rom;
+    g_load_requests[i].size = size;
+    g_load_requests[i].done = done;
+    g_load_requests[i].done_value = done_value;
+    osSendMesg(&g_load_request_queue, (OSMesg)(u32)i, 1);
+    osRecvMesg(&g_load_done_queue, NULL, 1);
 }
 
 // Allocates size bytes from heap, stores the address in *dst, fills them from ROM and waits for it.
-void func_8000CD34(void *dst, s32 heap, s32 size, u32 rom) {
+void RR_loadAlloc(void *dst, s32 heap, s32 size, u32 rom) {
     u32 n = ((u32)(size + 15) >> 4) << 4;
-    u16 i = func_8000C720();
+    u16 i = RR_loadRequestAlloc();
 
     *(void **)dst = RR_heapAlloc(heap, n);
-    D_800B15C0[i].unk0 = 0;
-    D_800B15C0[i].unk4 = 1;
-    D_800B15C0[i].flags = LOAD_WAIT;
-    D_800B15C0[i].dst = *(void **)dst;
-    D_800B15C0[i].rom = rom;
-    D_800B15C0[i].size = n;
-    D_800B15C0[i].done = NULL;
-    D_800B15C0[i].done_value = 0;
-    osSendMesg(&D_800B1960, (OSMesg)(u32)i, 1);
-    osRecvMesg(&D_800B1518, NULL, 1);
+    g_load_requests[i].unk0 = 0;
+    g_load_requests[i].unk4 = 1;
+    g_load_requests[i].flags = LOAD_WAIT;
+    g_load_requests[i].dst = *(void **)dst;
+    g_load_requests[i].rom = rom;
+    g_load_requests[i].size = n;
+    g_load_requests[i].done = NULL;
+    g_load_requests[i].done_value = 0;
+    osSendMesg(&g_load_request_queue, (OSMesg)(u32)i, 1);
+    osRecvMesg(&g_load_done_queue, NULL, 1);
 }
 
 // The same, but goes on without waiting.
-void func_8000CE14(void *dst, s32 heap, s32 size, u32 rom) {
+void RR_loadAllocAsync(void *dst, s32 heap, s32 size, u32 rom) {
     u32 n = ((u32)(size + 15) >> 4) << 4;
-    u16 i = func_8000C720();
+    u16 i = RR_loadRequestAlloc();
 
     *(void **)dst = RR_heapAlloc(heap, n);
-    D_800B15C0[i].unk0 = 0;
-    D_800B15C0[i].unk4 = 1;
-    D_800B15C0[i].flags = 0;
-    D_800B15C0[i].dst = *(void **)dst;
-    D_800B15C0[i].rom = rom;
-    D_800B15C0[i].size = n;
-    D_800B15C0[i].done = NULL;
-    D_800B15C0[i].done_value = 0;
-    osSendMesg(&D_800B1960, (OSMesg)(u32)i, 1);
+    g_load_requests[i].unk0 = 0;
+    g_load_requests[i].unk4 = 1;
+    g_load_requests[i].flags = 0;
+    g_load_requests[i].dst = *(void **)dst;
+    g_load_requests[i].rom = rom;
+    g_load_requests[i].size = n;
+    g_load_requests[i].done = NULL;
+    g_load_requests[i].done_value = 0;
+    osSendMesg(&g_load_request_queue, (OSMesg)(u32)i, 1);
 }
 
 // Loads the files that stay in memory all the time.
-void func_8000CEE0(void) {
-    func_8000CD34(&D_800B12D8, 0, 0x1E00, (u32)&D_B00B67C0);
-    func_8000CD34(&D_800B14DC, 0, &D_B0162A00_end - &D_B0162A00, (u32)&D_B0162A00);
-    func_8000CD34(&D_800D42D8, 0, &D_B018B280_end - &D_B018B280, (u32)&D_B018B280);
-    func_8000CD34(&D_800B1574, 0, 0x10, (u32)&D_B0F6C440);
-    func_8000CD34(&g_font_image_medium, 0, &D_B1017080_end - &D_B1017080, (u32)&D_B1017080);
-    func_8000CD34(&g_font_image_small, 0, &D_B1018100_end - &D_B1018100, (u32)&D_B1018100);
-    func_8000CD34(&g_font_image_large, 0, &D_B1019180_end - &D_B1019180, (u32)&D_B1019180);
-    func_8000CD34(&D_800B14EC, 0, &D_B101A200_end - &D_B101A200, (u32)&D_B101A200);
-    func_8000CD34(&D_800B14F0, 0, &D_B101B280_end - &D_B101B280, (u32)&D_B101B280);
-    func_8000CD34(&D_800B14D8, 0, &D_B101C300_end - &D_B101C300, (u32)&D_B101C300);
-    func_8000CD34(&D_800B0AD0, 0, &D_B12F77C0_end - &D_B12F77C0, (u32)&D_B12F77C0);
-    func_8000CD34(&D_800B1958, 0, &D_B12FA240_end - &D_B12FA240, (u32)&D_B12FA240);
-    func_8000CD34(&D_800B1308, 0, &D_B1304DC0_end - &D_B1304DC0, (u32)&D_B1304DC0);
+void RR_loadStartupFiles(void) {
+    RR_loadAlloc(&g_route_list, 0, 0x1E00, (u32)&g_routes_rom);
+    RR_loadAlloc(&g_rider_anim_file, 0, &g_rider_anims_rom_end - &g_rider_anims_rom, (u32)&g_rider_anims_rom);
+    RR_loadAlloc(&g_decal_model_file, 0, &g_decal_models_rom_end - &g_decal_models_rom, (u32)&g_decal_models_rom);
+    RR_loadAlloc(&g_skin_file, 0, 0x10, (u32)&g_skins_rom);
+    RR_loadAlloc(&g_font_image_medium, 0, &g_font_medium_rom_end - &g_font_medium_rom, (u32)&g_font_medium_rom);
+    RR_loadAlloc(&g_font_image_small, 0, &g_font_small_rom_end - &g_font_small_rom, (u32)&g_font_small_rom);
+    RR_loadAlloc(&g_font_image_large, 0, &g_font_large_rom_end - &g_font_large_rom, (u32)&g_font_large_rom);
+    RR_loadAlloc(&g_font_image_large_2, 0, &g_font_large_2_rom_end - &g_font_large_2_rom, (u32)&g_font_large_2_rom);
+    RR_loadAlloc(&g_font_image_large_3, 0, &g_font_large_3_rom_end - &g_font_large_3_rom, (u32)&g_font_large_3_rom);
+    RR_loadAlloc(&g_speedometer_file, 0, &g_speedometer_rom_end - &g_speedometer_rom, (u32)&g_speedometer_rom);
+    RR_loadAlloc(&g_weapon_anim_file, 0, &g_weapon_anims_rom_end - &g_weapon_anims_rom, (u32)&g_weapon_anims_rom);
+    RR_loadAlloc(&g_weapon_model_file, 0, &g_weapon_models_rom_end - &g_weapon_models_rom, (u32)&g_weapon_models_rom);
+    RR_loadAlloc(&g_spawn_list, 0, &g_spawn_points_rom_end - &g_spawn_points_rom, (u32)&g_spawn_points_rom);
 }

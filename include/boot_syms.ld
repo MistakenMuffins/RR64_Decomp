@@ -9,34 +9,38 @@ osMemSize      = 0x80000318;
 osAppNMIBuffer = 0x8000031C;
 
 /* Ends of the music banks src/audio.c copies from ROM (each is the next one's start). */
-D_B1305500_end = 0xB1312CF0;
-D_B1E06160_end = 0xB1E08380;
-D_B1E08380_end = 0xB1E083F0;
-D_B1E083F0_end = 0xB1E08460;
-D_B1E08460_end = 0xB1E084D0;
-D_B1E084D0_end = 0xB1E08540;
-D_B1E08540_end = 0xB1E085B0;
-D_B1E085B0_end = 0xB1E08620;
-D_B1E08620_end = 0xB1E08690;
+g_sample_bank_rom_end = 0xB1312CF0;
+g_fx_bank_rom_end = 0xB1E08380;
+g_song1_rom_end = 0xB1E083F0;
+g_song2_rom_end = 0xB1E08460;
+g_song3_rom_end = 0xB1E084D0;
+g_song4_rom_end = 0xB1E08540;
+g_song5_rom_end = 0xB1E085B0;
+g_song6_rom_end = 0xB1E08620;
+g_song7_rom_end = 0xB1E08690;
 
 /* End of the UI sprite bank's header (src/game_thread.c); its pixels start there. */
-D_B1E08690_end = 0xB1E0A7B0;
+g_ui_sprites_rom_header_end = 0xB1E0A7B0;
 
 /* Ends of the start-up files src/load.c loads from ROM (most are the next one's start). */
-D_B0162A00_end = 0xB018B280;
-D_B018B280_end = 0xB018D380;
-D_B1017080_end = 0xB1018100;
-D_B1018100_end = 0xB1019180;
-D_B1019180_end = 0xB101A200;
-D_B101A200_end = 0xB101B280;
-D_B101B280_end = 0xB101C300;
-D_B101C300_end = 0xB101D440;
-D_B12F77C0_end = 0xB12FA240;
-D_B12FA240_end = 0xB1303200;
-D_B1304DC0_end = 0xB1305500;
+g_rider_anims_rom_end = 0xB018B280;
+g_decal_models_rom_end = 0xB018D380;
+g_font_medium_rom_end = 0xB1018100;
+g_font_small_rom_end = 0xB1019180;
+g_font_large_rom_end = 0xB101A200;
+g_font_large_2_rom_end = 0xB101B280;
+g_font_large_3_rom_end = 0xB101C300;
+g_speedometer_rom_end = 0xB101D440;
+g_weapon_anims_rom_end = 0xB12FA240;
+g_weapon_models_rom_end = 0xB1303200;
+g_spawn_points_rom_end = 0xB1305500;
 
-/* End of rspboot (src/video.c); the graphics microcode starts there. */
-D_8007E8F0_end = 0x8007E9C0;
+/* The RSP programs. They lie inside .text, where tools/make_symbols.py takes no data symbols. */
+n_aspMainTextStart = 0x8007DC90;
+rspbootTextStart = 0x8007E8F0;
+gspF3DEX2_NoN_fifoTextStart = 0x8007E9C0;
+/* End of rspboot (src/video.c): the same address again, but a separate symbol. */
+rspbootTextEnd = 0x8007E9C0;
 
 /* "Yes" and "No", literals in src/frontend.c, also used by the pause menu's lines in .data. */
 D_80003248 = 0x80003248;

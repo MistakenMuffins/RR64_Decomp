@@ -4,15 +4,15 @@
 #include "bike.h"
 #include "particle.h"
 
-extern Racer D_800D8570[];
+extern Racer g_racers[];
 // Struct fields, not plain globals: RR_riderEvent reads them after storing through r.
 typedef struct RiderTune {
     f32 v;
 } RiderTune;
-extern RiderTune D_8009F4B8;
-extern RiderTune D_8009F4BC;
-extern s32 D_800A4FA0[];
-extern f32 D_8009CBB0;
+extern RiderTune g_damage_x2_time;
+extern RiderTune g_damage_x4_time;
+extern s32 g_camera_mode[];
+extern f32 g_frame_vblanks;
 
 void RR_vec4Copy(Vec4f *src, Vec4f *dst);
 void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
@@ -24,34 +24,34 @@ s32 RR_bodyPredictLinear(Body *b);
 void RR_bodyPredictAngular(Body *b);
 void RR_bodyStepDelta(Body *b);
 s32 RR_randI(s32 n);
-void func_80065240(PoolF *p);
+void RR_effectHide(Emitter *p);
 void RR_objInit(Obj *o);
-void func_80063654(HitInfo *p);
-void func_80063668(HitInfo *p);
-void func_8006526C(Rider *r);
+void RR_hitInfoClear(HitInfo *p);
+void RR_hitInfoTick(HitInfo *p);
+void RR_weaponBodyUpdate(Rider *r);
 void RR_bodyLoadParams(Body *b, s32 kind);
-void func_80056144(s32 a, Rider *r);
+void RR_sfxWeaponGet(s32 a, Rider *r);
 void RR_riderReset(Rider *r);
 void RR_bikeRiderGetOff(Bike *k, Rider *r);
-void func_80036218(Rider *r);
-void func_80036B78(Rider *r);
+void RR_riderGroundForces(Rider *r);
+void RR_riderUpdate(Rider *r);
 void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out);
-f32 func_800458F0(f32 x, Vec3f *v, f32 mass);
+f32 RR_groundSpringForce(f32 x, Vec3f *v, f32 mass);
 f32 RR_bodyContactImpulse(Body *b, Vec3f *n, Vec3f *r, f32 k, u16 kind);
-void func_800565BC(Rider *r, f32 hit);
+void RR_sfxRiderImpact(Rider *r, f32 hit);
 
 void RR_riderBodyParams(Body *b, s32 kind) {
     b->params.mass = 40.0f;
-    b->params.unk4 = 0.3f;
-    b->params.unk8 = 0.9f;
+    b->params.radius = 0.3f;
+    b->params.max_radius = 0.9f;
     b->params.inertia.x = 28.0f;
     b->params.inertia.y = 28.0f;
     b->params.inertia.z = 7.0f;
     b->params.inv_inertia.x = 0.035714287f;
     b->params.inv_inertia.y = 0.035714287f;
     b->params.inv_inertia.z = 0.14285715f;
-    b->params.unk24 = 1;
-    b->params.unk28 = 0.25f;
+    b->params.friction_kind = 1;
+    b->params.drag_scale = 0.25f;
     if (kind == 0) {
         b->params.spheres.count = 2;
         b->params.spheres.p[0].y = 0.0f;
@@ -121,43 +121,43 @@ void RR_riderBodyReset(Body *b, s32 kind) {
     RR_vec3Zero(&b->torque);
     RR_vec3Zero(&b->ang_impulse);
     RR_vec3Zero(&b->step);
-    b->unk188 = 0;
+    b->spheres_ready = 0;
 }
 
 void RR_riderReset(Rider *r) {
-    r->unk20 = 3;
-    r->unk24 = 3;
+    r->state = 3;
+    r->new_state = 3;
     RR_riderBodyReset(&r->body, r->kind);
-    r->unk21C.x = 0.0f;
-    r->unk21C.y = 0.0f;
-    r->unk21C.z = 1.0f;
-    r->unk228[0] = 0.0f;
-    r->unk228[1] = 0.0f;
+    r->ground_normal.x = 0.0f;
+    r->ground_normal.y = 0.0f;
+    r->ground_normal.z = 1.0f;
+    r->depth[0] = 0.0f;
+    r->depth[1] = 0.0f;
     RR_objInit(&r->obj[0]);
     RR_objInit(&r->obj[1]);
-    r->unk308 = 0;
-    r->unk310 = r->unk30C;
-    r->unk314 = NULL;
-    r->unk318 = 3.4028235e38f;
-    r->unk31C = NULL;
-    r->unk320 = 3.4028235e38f;
-    RR_vec3Zero(&r->unk53C);
-    r->unk548 = 30.0f;
-    r->unk54C = 1.0f;
-    r->unk550 = 0.0f;
-    r->unk554 = 0.0f;
-    r->unk558 = 0.0f;
-    r->unk55C = 0.0f;
-    r->unk568 = &D_800A5584[r->kind][1];
-    r->unk56C = 0.2f;
-    r->unk570 = 0;
-    r->unk572 = 1;
-    r->unk574 = 0;
-    r->unk576 = 0;
-    r->unk57A = 0;
-    r->unk578 = 0;
-    r->unk57C = 0;
-    r->unk57E = 0;
+    r->off_world = 0;
+    r->health = r->max_health;
+    r->nearest = NULL;
+    r->nearest_dist = 3.4028235e38f;
+    r->next_nearest = NULL;
+    r->next_nearest_dist = 3.4028235e38f;
+    RR_vec3Zero(&r->blow_dir);
+    r->blow_speed = 30.0f;
+    r->attack_side = 1.0f;
+    r->hold_from = 0.0f;
+    r->attack_timer = 0.0f;
+    r->attack_time = 0.0f;
+    r->attack_anim_time = 0.0f;
+    r->move = &g_attack_moves[r->kind][1];
+    r->combo_window = 0.2f;
+    r->attacking = 0;
+    r->can_attack = 1;
+    r->blow_released = 0;
+    r->blow_live = 0;
+    r->has_hit = 0;
+    r->blow_done = 0;
+    r->on_bike = 0;
+    r->launch_me = 0;
     r->bike = NULL;
     r->link[0].type = 2;
     r->link[0].owner = r;
@@ -165,31 +165,31 @@ void RR_riderReset(Rider *r) {
     r->link[1].type = 2;
     r->link[1].owner = r;
     r->link[1].next = 0;
-    r->unk5B4 = 0;
-    r->unk5B6 = 0;
-    r->unk5B8 = -1;
-    r->unk5C4 = 0.0f;
-    r->unk5C8 = 0.0f;
-    r->unk5CC = 0.0f;
-    r->unk5D0 = 0;
-    r->unk580 = 0;
-    RR_vec3Zero(&r->unk5DC);
-    func_80065240(r->unk538);
-    r->unk538 = NULL;
+    r->show_weapon = 0;
+    r->weapon_posed = 0;
+    r->weapon_model = -1;
+    r->daze_timer = 0.0f;
+    r->blind_time = 0.0f;
+    r->stun_time = 0.0f;
+    r->fall_pose = 0;
+    r->lying = 0;
+    RR_vec3Zero(&r->draw_pos);
+    RR_effectHide(r->weapon_effect);
+    r->weapon_effect = NULL;
 }
 
-void RR_riderInit(Rider *r, s32 model, s32 a2) {
-    r->unk0 = a2;
-    r->racer = &D_800D8570[model];
-    r->unk5D4 = 0;
-    r->unk5D8 = 0.0f;
-    r->unk5BC = NULL;
-    r->unk538 = NULL;
-    r->unk30C = 1100.0f;
+void RR_riderInit(Rider *r, s32 racer, s32 character) {
+    r->character = character;
+    r->racer = &g_racers[racer];
+    r->power_up = 0;
+    r->power_up_time = 0.0f;
+    r->weapon_node = NULL;
+    r->weapon_effect = NULL;
+    r->max_health = 1100.0f;
     RR_riderReset(r);
 }
 
-void func_80035354(Body *b) {
+void RR_riderSpheresLying(Body *b) {
     b->params.spheres.count = 2;
     b->params.spheres.r[0] = 0.35f;
     b->params.spheres.r[1] = 0.35f;
@@ -217,13 +217,13 @@ void RR_riderGroundContacts(Rider *r) {
     p.z += b->axis_z.z * -0.6f;
     r->obj[0].x = p.x * 4.0f;
     r->obj[0].y = p.y * 4.0f;
-    r->obj[0].z = (p.z + b->params.unk8) * 4.0f;
+    r->obj[0].z = (p.z + b->params.max_radius) * 4.0f;
     if (RR_objUpdateGround(&r->obj[0])) {
         h0 = r->obj[0].z * 0.25f - (p.z - 0.3f);
-        r->unk308 = 0;
+        r->off_world = 0;
     } else {
         h0 = 0.0f - (p.z - 0.3f);
-        r->unk308 = 1;
+        r->off_world = 1;
     }
     RR_vec3Copy(&b->pos, &q);
     q.x += b->axis_z.x * 0.6f;
@@ -231,14 +231,14 @@ void RR_riderGroundContacts(Rider *r) {
     q.z += b->axis_z.z * 0.6f;
     r->obj[1].x = q.x * 4.0f;
     r->obj[1].y = q.y * 4.0f;
-    r->obj[1].z = (q.z + b->params.unk8) * 4.0f;
+    r->obj[1].z = (q.z + b->params.max_radius) * 4.0f;
     if (RR_objUpdateGround(&r->obj[1])) {
-        if (r->unk308) {
+        if (r->off_world) {
             h0 = 0.0f;
         }
         h1 = r->obj[1].z * 0.25f - (q.z - 0.3f);
-        r->unk308 = 0;
-    } else if (r->unk308) {
+        r->off_world = 0;
+    } else if (r->off_world) {
         h1 = 0.0f - (q.z - 0.3f);
     } else {
         h1 = 0.0f;
@@ -256,8 +256,8 @@ void RR_riderGroundContacts(Rider *r) {
         RR_vec3Cross(&d, &s, &c);
         RR_vec3Scale(&c, &c, 0.25f);
         RR_vec3AddMaxLength(&b->ang_impulse, &c, &b->ang_impulse);
-        if (func_800784B4(r->inst)) {
-            func_800786A8(&p, &b->vel, &n, r->obj[0].surface, r->racer->unk26);
+        if (RR_instNearView(r->inst)) {
+            RR_wheelSprayAdd(&p, &b->vel, &n, r->obj[0].surface, r->racer->is_cpu);
         }
     }
     if (h1 > 0.15f) {
@@ -272,14 +272,14 @@ void RR_riderGroundContacts(Rider *r) {
         RR_vec3Cross(&d, &s, &c);
         RR_vec3Scale(&c, &c, 0.25f);
         RR_vec3AddMaxLength(&b->ang_impulse, &c, &b->ang_impulse);
-        if (func_800784B4(r->inst)) {
-            func_800786A8(&q, &b->vel, &n, r->obj[1].surface, r->racer->unk26);
+        if (RR_instNearView(r->inst)) {
+            RR_wheelSprayAdd(&q, &b->vel, &n, r->obj[1].surface, r->racer->is_cpu);
         }
-        r->unk580 = 1;
-        func_80035354(b);
+        r->lying = 1;
+        RR_riderSpheresLying(b);
     }
     if (hit > 20.0f) {
-        func_800565BC(r, hit);
+        RR_sfxRiderImpact(r, hit);
     }
     if (h0 > 10.0f && h1 < 8.0f) {
         h0 = 0.0f;
@@ -289,9 +289,9 @@ void RR_riderGroundContacts(Rider *r) {
     depth = (h0 > h1) ? h0 : h1;
     if (depth < -0.3f) {
         depth = 0.0f;
-        r->unk24 = 3;
-    } else if (r->unk20 == 3 && depth > 0.0f) {
-        r->unk24 = 2;
+        r->new_state = 3;
+    } else if (r->state == 3 && depth > 0.0f) {
+        r->new_state = 2;
     }
     if (depth < 0.15f) {
         depth *= 0.5f;
@@ -314,30 +314,30 @@ void RR_riderGroundHeights(Rider *r) {
     p.z += b->axis_z_next.z * -0.6f;
     r->obj[0].x = p.x * 4.0f;
     r->obj[0].y = p.y * 4.0f;
-    r->obj[0].z = (p.z + b->params.unk8) * 4.0f;
+    r->obj[0].z = (p.z + b->params.max_radius) * 4.0f;
     RR_objUpdateGround(&r->obj[0]);
-    RR_vec3Copy(&r->obj[0].normal, &r->unk21C);
-    r->unk228[0] = r->obj[0].z * 0.25f - (p.z - 0.3f);
+    RR_vec3Copy(&r->obj[0].normal, &r->ground_normal);
+    r->depth[0] = r->obj[0].z * 0.25f - (p.z - 0.3f);
     RR_vec3Copy(&r->body.pos_next, &q);
     q.x += b->axis_z_next.x * 0.6f;
     q.y += b->axis_z_next.y * 0.6f;
     q.z += b->axis_z_next.z * 0.6f;
     r->obj[1].x = q.x * 4.0f;
     r->obj[1].y = q.y * 4.0f;
-    r->obj[1].z = (q.z + b->params.unk8) * 4.0f;
+    r->obj[1].z = (q.z + b->params.max_radius) * 4.0f;
     RR_objUpdateGround(&r->obj[1]);
-    r->unk228[1] = r->obj[1].z * 0.25f - (q.z - 0.3f);
-    if (r->unk228[0] > 8.0f && r->unk228[1] < 2.0f) {
-        r->unk228[1] = r->unk228[0];
-        r->obj[0].unk18 = 0;
+    r->depth[1] = r->obj[1].z * 0.25f - (q.z - 0.3f);
+    if (r->depth[0] > 8.0f && r->depth[1] < 2.0f) {
+        r->depth[1] = r->depth[0];
+        r->obj[0].same_cell = 0;
         r->obj[0].prev_tri[0] = NULL;
-        r->obj[1].unk18 = 0;
+        r->obj[1].same_cell = 0;
         r->obj[1].prev_tri[0] = NULL;
-    } else if (r->unk228[1] > 8.0f && r->unk228[0] < 2.0f) {
-        r->unk228[0] = r->unk228[1];
-        r->obj[0].unk18 = 0;
+    } else if (r->depth[1] > 8.0f && r->depth[0] < 2.0f) {
+        r->depth[0] = r->depth[1];
+        r->obj[0].same_cell = 0;
         r->obj[0].prev_tri[0] = NULL;
-        r->obj[1].unk18 = 0;
+        r->obj[1].same_cell = 0;
         r->obj[1].prev_tri[0] = NULL;
     }
 }
@@ -345,7 +345,7 @@ void RR_riderGroundHeights(Rider *r) {
 // Ground forces on a rider who is off the bike: ground reaction and friction at his deeper end
 // (cancelling the downward force), then a spring force and its friction for each end (feet, head)
 // within 0.3 of the ground.
-void func_80035AF0(Rider *rd) {
+void RR_riderGroundForcesOneEnd(Rider *rd) {
     Body *b;
     Vec3f n;
     Vec3f r;
@@ -366,19 +366,19 @@ void func_80035AF0(Rider *rd) {
     f32 fric;
 
     b = &rd->body;
-    if (rd->unk228[0] > rd->unk228[1]) {
+    if (rd->depth[0] > rd->depth[1]) {
         RR_vec3Copy(&rd->obj[0].normal, &n);
         r.x = rd->obj[0].x * 0.25f - rd->body.pos_next.x;
         r.y = rd->obj[0].y * 0.25f - rd->body.pos_next.y;
         r.z = rd->obj[0].z * 0.25f - rd->body.pos_next.z;
-        mu = g_surface_props[rd->obj[0].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
+        mu = g_surface_props[rd->obj[0].surface].friction[1] * g_physics.slide_friction[b->params.friction_kind];
         RR_vec3Copy(&rd->body.vel_next, &v);
     } else {
         RR_vec3Copy(&rd->obj[1].normal, &n);
         r.x = rd->obj[1].x * 0.25f - rd->body.pos_next.x;
         r.y = rd->obj[1].y * 0.25f - rd->body.pos_next.y;
         r.z = rd->obj[1].z * 0.25f - rd->body.pos_next.z;
-        mu = g_surface_props[rd->obj[1].surface].unk0[1] * D_8009F260.unk30[b->params.unk24];
+        mu = g_surface_props[rd->obj[1].surface].friction[1] * g_physics.slide_friction[b->params.friction_kind];
         RR_vec3Copy(&rd->body.vel_next, &v);
     }
     RR_vec3Cross(&b->ang_vel_next, &r, &c);
@@ -401,7 +401,7 @@ void func_80035AF0(Rider *rd) {
     push.x = f * n.x;
     push.y = f * n.y;
     push.z = f * n.z;
-    fric = D_8009F260.unk30[b->params.unk24] * f;
+    fric = g_physics.slide_friction[b->params.friction_kind] * f;
     RR_vec3Add(&b->force, &push, &b->force);
     RR_vec3Cross(&r, &push, &push_torque);
     RR_vec3Add(&b->torque, &push_torque, &b->torque);
@@ -411,11 +411,11 @@ void func_80035AF0(Rider *rd) {
     RR_vec3Add(&b->force, &drag, &b->force);
     RR_vec3Cross(&r, &drag, &drag_torque);
     RR_vec3Add(&b->torque, &drag_torque, &b->torque);
-    if (rd->unk228[0] > -0.3f) {
+    if (rd->depth[0] > -0.3f) {
         r.x = rd->obj[0].x * 0.25f - rd->body.pos_next.x;
         r.y = rd->obj[0].y * 0.25f - rd->body.pos_next.y;
         r.z = rd->obj[0].z * 0.25f - rd->body.pos_next.z;
-        f = func_800458F0(rd->unk228[0], &rd->obj[0].normal, b->params.mass);
+        f = RR_groundSpringForce(rd->depth[0], &rd->obj[0].normal, b->params.mass);
         RR_vec3Scale(&rd->obj[0].normal, &push, f);
         RR_vec3Cross(&r, &push, &push_torque);
         RR_vec3Add(&b->force, &push, &b->force);
@@ -427,18 +427,18 @@ void func_80035AF0(Rider *rd) {
             RR_vec3Add(&v, &c, &v);
             RR_vec3Reject(&v, &n, &v);
             RR_vec3Normalize(&v);
-            fric = g_surface_props[rd->obj[0].surface].unk0[1] * D_8009F260.unk30[b->params.unk24] * f;
+            fric = g_surface_props[rd->obj[0].surface].friction[1] * g_physics.slide_friction[b->params.friction_kind] * f;
             RR_vec3Scale(&v, &drag, -fric);
             RR_vec3Add(&b->force, &drag, &b->force);
             RR_vec3Cross(&r, &drag, &drag_torque);
             RR_vec3Add(&b->torque, &drag_torque, &b->torque);
         }
     }
-    if (rd->unk228[1] > -0.3f) {
+    if (rd->depth[1] > -0.3f) {
         r.x = rd->obj[1].x * 0.25f - rd->body.pos_next.x;
         r.y = rd->obj[1].y * 0.25f - rd->body.pos_next.y;
         r.z = rd->obj[1].z * 0.25f - rd->body.pos_next.z;
-        f = func_800458F0(rd->unk228[1], &rd->obj[1].normal, b->params.mass);
+        f = RR_groundSpringForce(rd->depth[1], &rd->obj[1].normal, b->params.mass);
         RR_vec3Scale(&rd->obj[1].normal, &push, f);
         RR_vec3Cross(&r, &push, &push_torque);
         RR_vec3Add(&b->force, &push, &b->force);
@@ -451,7 +451,7 @@ void func_80035AF0(Rider *rd) {
             RR_vec3Add(&v, &c, &v);
             RR_vec3Reject(&v, &n, &v);
             RR_vec3Normalize(&v);
-            fric = g_surface_props[rd->obj[1].surface].unk0[1] * D_8009F260.unk30[b->params.unk24] * f;
+            fric = g_surface_props[rd->obj[1].surface].friction[1] * g_physics.slide_friction[b->params.friction_kind] * f;
             RR_vec3Scale(&v, &drag, -fric);
             RR_vec3Add(&b->force, &drag, &b->force);
             RR_vec3Cross(&r, &drag, &drag_torque);
@@ -463,7 +463,7 @@ void func_80035AF0(Rider *rd) {
 // The same with feet and head both near the ground: shares the downward force between the two ends
 // so that it is cancelled without pitching the body, then adds friction, a spring force for each
 // end within 0.3 of the ground and that force's friction.
-void func_80036218(Rider *rd) {
+void RR_riderGroundForces(Rider *rd) {
     Body *b;
     Vec3f n[2];
     Vec3f r[2];
@@ -494,8 +494,8 @@ void func_80036218(Rider *rd) {
     f32 *mu;
 
     b = &rd->body;
-    if (rd->unk228[0] < -0.15f || rd->unk228[1] < -0.15f) {
-        func_80035AF0(rd);
+    if (rd->depth[0] < -0.15f || rd->depth[1] < -0.15f) {
+        RR_riderGroundForcesOneEnd(rd);
         return;
     }
     RR_vec3Copy(&rd->obj[0].normal, &n[0]);
@@ -544,7 +544,7 @@ void func_80036218(Rider *rd) {
         if (f[i] < 0.0f) {
             f[i] = 0.0f;
         }
-        fric[i] = D_8009F260.unk30[b->params.unk24] * f[i];
+        fric[i] = g_physics.slide_friction[b->params.friction_kind] * f[i];
         push[i].x = f[i] * n[i].x;
         push[i].y = f[i] * n[i].y;
         push[i].z = f[i] * n[i].z;
@@ -559,19 +559,19 @@ void func_80036218(Rider *rd) {
         RR_vec3Add(&b->torque, &drag_torque[i], &b->torque);
     }
     for (i = 0; i < 2; i++) {
-        if (rd->unk228[i] > -0.3f) {
+        if (rd->depth[i] > -0.3f) {
             r[i].x = rd->obj[i].x * 0.25f - rd->body.pos_next.x;
             r[i].y = rd->obj[i].y * 0.25f - rd->body.pos_next.y;
             r[i].z = rd->obj[i].z * 0.25f - rd->body.pos_next.z;
-            f[i] = func_800458F0(rd->unk228[i], &rd->obj[i].normal, b->params.mass);
+            f[i] = RR_groundSpringForce(rd->depth[i], &rd->obj[i].normal, b->params.mass);
             RR_vec3Scale(&rd->obj[i].normal, &push[i], f[i]);
             RR_vec3Add(&b->force, &push[i], &b->force);
             RR_vec3Cross(&r[i], &push[i], &push_torque[i]);
             RR_vec3Add(&b->torque, &push_torque[i], &b->torque);
             if (f[i] > 0.0f) {
                 wheel = &rd->obj[i];
-                grip = &g_surface_props[wheel->surface].unk0[1];
-                mu = &D_8009F260.unk30[b->params.unk24];
+                grip = &g_surface_props[wheel->surface].friction[1];
+                mu = &g_physics.slide_friction[b->params.friction_kind];
                 fric[i] = *grip * *mu * f[i];
                 RR_vec3Scale(&v[i], &drag[i], -fric[i]);
                 RR_vec3Add(&b->force, &drag[i], &b->force);
@@ -589,37 +589,37 @@ void RR_riderGravityDrag(Rider *r) {
     f32 f;
 
     b = &r->body;
-    if (r->unk57C == 0) {
-        if (r->unk20 == 3) {
-            b->force.z -= r->body.params.mass * D_8009F260.unk0[1];
+    if (r->on_bike == 0) {
+        if (r->state == 3) {
+            b->force.z -= r->body.params.mass * g_physics.air_gravity;
         } else {
-            b->force.z -= r->body.params.mass * D_8009F260.unk0[0];
+            b->force.z -= r->body.params.mass * g_physics.gravity;
             RR_vec3Copy(&r->body.vel_next, &v);
             len = RR_vec3Normalize(&v);
-            f = (D_8009F260.unk0[2] * len + D_8009F260.unk0[3] * len * len);
-            f *= b->params.unk28;
+            f = (g_physics.drag * len + g_physics.drag_sq * len * len);
+            f *= b->params.drag_scale;
             b->force.x -= f * v.x;
             b->force.y -= f * v.y;
             b->force.z -= f * v.z;
             RR_vec3Copy(&r->body.ang_vel_next, &v);
             len = RR_vec3Normalize(&v);
-            f = (D_8009F260.unk0[2] * len + D_8009F260.unk0[3] * len * len);
-            f *= b->params.unk28;
+            f = (g_physics.drag * len + g_physics.drag_sq * len * len);
+            f *= b->params.drag_scale;
             b->torque.x -= f * v.x;
             b->torque.y -= f * v.y;
             b->torque.z -= f * v.z;
         }
-        if (r->unk20 != 3) {
-            func_80036218(r);
+        if (r->state != 3) {
+            RR_riderGroundForces(r);
         }
     }
 }
 
-void func_80036AD8(Rider *r, Bike *k) {
+void RR_riderImpulsesToBike(Rider *r, Bike *k) {
     Vec3f d;
     Vec3f c;
 
-    if (k->unk818 == 0) {
+    if (k->hop_step == 0) {
         RR_vec3Sub(&r->body.pos_next, &k->body.pos_next, &d);
         RR_vec3Cross(&d, &r->body.impulse, &c);
         RR_vec3AddMaxLength(&r->body.impulse, &k->body.impulse, &k->body.impulse);
@@ -629,10 +629,10 @@ void func_80036AD8(Rider *r, Bike *k) {
 }
 
 // Rider update for one step. On the bike: throws him off if his speed and the bike's differ too much
-// or unk310 ran out, otherwise he copies the bike's body. Off it: integrates his own body, ground
+// or health ran out, otherwise he copies the bike's body. Off it: integrates his own body, ground
 // contacts and prediction. Then the heights of his feet and head, a torque that turns him flat on
-// his back or front, and how he falls or lies (unk5D0).
-void func_80036B78(Rider *r) {
+// his back or front, and how he falls or lies (fall_pose).
+void RR_riderUpdate(Rider *r) {
     Body *b;
     Bike *k;
     Vec3f lift;
@@ -649,37 +649,37 @@ void func_80036B78(Rider *r) {
     b = &r->body;
     k = r->bike;
     half = 0.5f;
-    if (r->unk57C) {
+    if (r->on_bike) {
         RR_vec3Sub(&k->body.vel, &r->body.vel_next, &d);
         RR_vec3Scale(&k->body.axis_z, &t, RR_vec3Dot(&d, &k->body.axis_z) * half);
         RR_vec3Sub(&d, &t, &d);
-        if (RR_vec3Normalize(&d) >= D_8009CBB0 * 20.0f) {
-            r->unk57E = 1;
+        if (RR_vec3Normalize(&d) >= g_frame_vblanks * 20.0f) {
+            r->launch_me = 1;
             RR_vec3Scale(&d, &d, r->body.params.mass * half * 20.0f);
             RR_vec3Add(&r->body.impulse, &d, &r->body.impulse);
-            if (r->bike->unkA8.racer == NULL) {
-                r->bike->unkA8.racer = r->racer;
-                r->bike->unkA8.unkC = 0;
+            if (r->bike->blame.racer == NULL) {
+                r->bike->blame.racer = r->racer;
+                r->bike->blame.chain = 0;
             }
         }
     }
-    if (r->unk310 == 0.0f) {
-        r->unk57E = 1;
+    if (r->health == 0.0f) {
+        r->launch_me = 1;
     }
-    if (r->unk57C) {
-        if (r->unk57E) {
+    if (r->on_bike) {
+        if (r->launch_me) {
             RR_bikeRiderGetOff(r->bike, r);
-        } else if (r->bike->unk100 != 8 && r->unk5CC <= 0.0f && r->unk5C8 <= 0.0f && r->bike->unk4DC <= 0.0f) {
-            func_80063668(&r->bike->unkA8);
-            func_80063668(&r->unk10);
+        } else if (r->bike->state != 8 && r->stun_time <= 0.0f && r->blind_time <= 0.0f && r->bike->slide_timer <= 0.0f) {
+            RR_hitInfoTick(&r->bike->blame);
+            RR_hitInfoTick(&r->blame);
         }
     }
-    if (r->unk5C8 > 0.0f && r->unk5C4 > r->unk5C8) {
-        r->unk5C8 = r->unk5C4 = 0.0f;
-    } else if (r->unk5CC > 0.0f && r->unk5C4 > r->unk5CC) {
-        r->unk5CC = r->unk5C4 = 0.0f;
+    if (r->blind_time > 0.0f && r->daze_timer > r->blind_time) {
+        r->blind_time = r->daze_timer = 0.0f;
+    } else if (r->stun_time > 0.0f && r->daze_timer > r->stun_time) {
+        r->stun_time = r->daze_timer = 0.0f;
     }
-    if (r->unk57C && !r->unk57E) {
+    if (r->on_bike && !r->launch_me) {
         RR_vec4Copy(&k->body.quat, &b->quat);
         RR_vec3Copy(&k->body.euler, &b->euler);
         RR_vec3Copy(&k->body.axis_x, &b->axis_x);
@@ -693,16 +693,16 @@ void func_80036B78(Rider *r) {
         RR_vec3Copy(&k->body.vel_next, &b->vel_next);
         RR_vec3Copy(&k->body.ang_vel, &b->ang_vel);
         RR_vec3Copy(&k->body.ang_vel_next, &b->ang_vel_next);
-        b->pos.x = k->body.pos.x + half * (k->params.unk3C * k->body.axis_z.x) + k->params.unk34 * k->body.axis_x.x;
-        b->pos.y = k->body.pos.y + half * (k->params.unk3C * k->body.axis_z.y) + k->params.unk34 * k->body.axis_x.y;
-        b->pos.z = k->body.pos.z + half * (k->params.unk3C * k->body.axis_z.z) + k->params.unk34 * k->body.axis_x.z;
-        b->pos_next.x = k->body.pos_next.x + half * (k->params.unk3C * k->body.axis_z_next.x) + k->params.unk34 * k->body.axis_x_next.x;
-        b->pos_next.y = k->body.pos_next.y + half * (k->params.unk3C * k->body.axis_z_next.y) + k->params.unk34 * k->body.axis_x_next.y;
-        b->pos_next.z = k->body.pos_next.z + half * (k->params.unk3C * k->body.axis_z_next.z) + k->params.unk34 * k->body.axis_x_next.z;
+        b->pos.x = k->body.pos.x + half * (k->params.rider_height * k->body.axis_z.x) + k->params.rider_x * k->body.axis_x.x;
+        b->pos.y = k->body.pos.y + half * (k->params.rider_height * k->body.axis_z.y) + k->params.rider_x * k->body.axis_x.y;
+        b->pos.z = k->body.pos.z + half * (k->params.rider_height * k->body.axis_z.z) + k->params.rider_x * k->body.axis_x.z;
+        b->pos_next.x = k->body.pos_next.x + half * (k->params.rider_height * k->body.axis_z_next.x) + k->params.rider_x * k->body.axis_x_next.x;
+        b->pos_next.y = k->body.pos_next.y + half * (k->params.rider_height * k->body.axis_z_next.y) + k->params.rider_x * k->body.axis_x_next.y;
+        b->pos_next.z = k->body.pos_next.z + half * (k->params.rider_height * k->body.axis_z_next.z) + k->params.rider_x * k->body.axis_x_next.z;
     } else {
         RR_bodyIntegrateLinear(b);
         RR_bodyIntegrateAngular(b);
-        if (r->unk20 != 3 && b->speed < 2.0f) {
+        if (r->state != 3 && b->speed < 2.0f) {
             f = 0.9f;
             RR_vec3Scale(&b->vel, &b->vel, f);
             RR_vec3Scale(&b->ang_vel, &b->ang_vel, f);
@@ -710,7 +710,7 @@ void func_80036B78(Rider *r) {
         } else {
             RR_vec3Scale(&b->vel, &b->vel, 0.99f);
         }
-        if (r->unk20 == 3) {
+        if (r->state == 3) {
             f = 0.99f;
             RR_vec3Scale(&b->ang_vel, &b->ang_vel, f);
             RR_vec3Scale(&b->ang_mom, &b->ang_mom, f);
@@ -722,23 +722,23 @@ void func_80036B78(Rider *r) {
             RR_vec3Scale(&b->ang_vel_next, &b->ang_vel_next, f);
         }
     }
-    if (r->unk310 < r->unk30C && r->unk57C) {
-        r->unk310 += g_frame_dt * 25.0f;
+    if (r->health < r->max_health && r->on_bike) {
+        r->health += g_frame_dt * 25.0f;
     }
-    if (r->unk5D8 > 0.0f) {
-        r->unk5D8 -= g_frame_dt;
-        if (r->unk5D8 <= 0.0f) {
-            r->unk5D4 = 0;
-            r->unk5D8 = 0.0f;
+    if (r->power_up_time > 0.0f) {
+        r->power_up_time -= g_frame_dt;
+        if (r->power_up_time <= 0.0f) {
+            r->power_up = 0;
+            r->power_up_time = 0.0f;
         }
     }
     RR_bodyClearImpulses(b);
-    if (!r->unk57C) {
+    if (!r->on_bike) {
         RR_riderGroundContacts(r);
         RR_vec3Scale(&b->axis_x, &lift, 0.24f);
-        RR_vec3Add(&b->pos, &lift, &r->unk5DC);
-        r->unk20 = r->unk24;
-        if (r->unk20 == 3) {
+        RR_vec3Add(&b->pos, &lift, &r->draw_pos);
+        r->state = r->new_state;
+        if (r->state == 3) {
             b->flags = 2;
         } else {
             b->flags &= ~2;
@@ -746,26 +746,26 @@ void func_80036B78(Rider *r) {
         RR_bodyPredictLinear(b);
         RR_bodyPredictAngular(b);
     } else {
-        RR_vec3Copy(&b->pos, &r->unk5DC);
+        RR_vec3Copy(&b->pos, &r->draw_pos);
     }
-    data = r->unk568;
-    if (data->unk4A) {
-        if (r->unk558 >= data->unk14 - 0.1f) {
-            func_8006526C(r);
+    data = r->move;
+    if (data->blinds) {
+        if (r->attack_time >= data->hit_start - 0.1f) {
+            RR_weaponBodyUpdate(r);
         }
-    } else if (data->unk48) {
-        if (r->unk558 >= data->unk44) {
-            func_8006526C(r);
+    } else if (data->stuns) {
+        if (r->attack_time >= data->hold_time) {
+            RR_weaponBodyUpdate(r);
         }
-    } else if (r->unk570) {
-        if (r->unk558 >= data->unk14 - 0.25f) {
-            func_8006526C(r);
+    } else if (r->attacking) {
+        if (r->attack_time >= data->hit_start - 0.25f) {
+            RR_weaponBodyUpdate(r);
         }
     }
     RR_bodyStepDelta(b);
     RR_bodyClearForces(b);
     RR_riderGroundHeights(r);
-    if (!r->unk57C) {
+    if (!r->on_bike) {
         up = RR_vec3Dot(&r->obj[1].normal, &b->axis_x_next);
         if (up > 0.0f) {
             if (up < 0.985f) {
@@ -788,30 +788,30 @@ void func_80036B78(Rider *r) {
             RR_vec3Add(&b->torque, &c, &b->torque);
         }
         if (b->flags & 1) {
-            if (!r->unk580) {
-                r->unk5D0 = 4;
+            if (!r->lying) {
+                r->fall_pose = 4;
             }
         } else if (b->flags & 2) {
-            r->unk5D0 = 0;
+            r->fall_pose = 0;
         } else if (RR_vec3Dot(&b->axis_x_next, &b->ang_vel_next) > 3.15f) {
-            r->unk5D0 = 0;
-        } else if (r->unk5D0 < 1 || r->unk5D0 > 3) {
+            r->fall_pose = 0;
+        } else if (r->fall_pose < 1 || r->fall_pose > 3) {
             roll = fabsf(RR_vec3Dot(&b->axis_z_next, &b->ang_vel_next));
             pitch = fabsf(RR_vec3Dot(&b->axis_y_next, &b->ang_vel_next));
-            if (r->unk580 || roll < pitch) {
-                r->unk5D0 = 3;
-                if (!r->unk580) {
-                    r->unk580 = 1;
-                    func_80035354(b);
+            if (r->lying || roll < pitch) {
+                r->fall_pose = 3;
+                if (!r->lying) {
+                    r->lying = 1;
+                    RR_riderSpheresLying(b);
                 }
             } else {
-                r->unk5D0 = RR_randI(2) + 1;
+                r->fall_pose = RR_randI(2) + 1;
             }
         }
     }
 }
 
-void func_800373F0(Bike *k, Rider *r) {
+void RR_bikeRiderSplitMass(Bike *k, Rider *r) {
     f32 s;
 
     s = 1.0f / r->body.params.mass;
@@ -835,7 +835,7 @@ void func_800373F0(Bike *k, Rider *r) {
     RR_vec3Scale(&r->body.torque, &r->body.torque, s);
     RR_vec3Scale(&r->body.ang_impulse, &r->body.ang_impulse, s);
     s = 1.0f / k->body.params.mass;
-    RR_bodyLoadParams(&k->body, k->unk0);
+    RR_bodyLoadParams(&k->body, k->kind);
     s *= k->body.params.mass;
     RR_vec3Scale(&k->body.force, &k->body.force, s);
     RR_vec3Scale(&k->body.impulse, &k->body.impulse, s);
@@ -852,11 +852,11 @@ void RR_bikeRiderGetOff(Bike *k, Rider *r) {
     f32 half;
     s32 n;
 
-    func_800373F0(k, r);
-    r->bike->unk4F8 -= 19.0f;
+    RR_bikeRiderSplitMass(k, r);
+    r->bike->health -= 19.0f;
     half = 0.5f;
-    h = k->params.unk3C * half;
-    a = k->params.unk34;
+    h = k->params.rider_height * half;
+    a = k->params.rider_x;
     off.x = h * k->body.axis_z.x + a * k->body.axis_x.x;
     off.y = h * k->body.axis_z.y + a * k->body.axis_x.y;
     off.z = h * k->body.axis_z.z + a * k->body.axis_x.z;
@@ -877,28 +877,28 @@ void RR_bikeRiderGetOff(Bike *k, Rider *r) {
     r->body.ang_vel.z = r->body.ang_vel.z * r->body.params.inv_inertia.z;
     RR_vec4Copy(&k->body.quat, &r->body.quat);
     RR_vec4Copy(&k->body.quat_next, &r->body.quat_next);
-    k->unk7F6 = 1;
-    k->unk7F8 = 0;
-    r->unk57C = 0;
+    k->tumbling = 1;
+    k->rider_on = 0;
+    r->on_bike = 0;
     RR_bodyClearForces(&r->body);
     RR_bodyClearImpulses(&r->body);
-    r->unk570 = 0;
-    r->unk572 = 0;
-    r->unk576 = 0;
-    r->unk558 = 0.0f;
-    r->unk55C = 0.0f;
-    r->unk20 = 3;
-    r->unk24 = 3;
+    r->attacking = 0;
+    r->can_attack = 0;
+    r->blow_live = 0;
+    r->attack_time = 0.0f;
+    r->attack_anim_time = 0.0f;
+    r->state = 3;
+    r->new_state = 3;
     r->body.flags = 2;
-    r->unk310 = 0.0f;
-    if (r->racer->unk8 >= 0) {
+    r->health = 0.0f;
+    if (r->racer->view >= 0) {
         n = RR_randI(350) / 100;
         if (n == 0) {
-            D_800A4FA0[r->racer->unk8] = 8;
+            g_camera_mode[r->racer->view] = 8;
         } else if (n == 1) {
-            D_800A4FA0[r->racer->unk8] = 6;
+            g_camera_mode[r->racer->view] = 6;
         } else {
-            D_800A4FA0[r->racer->unk8] = 7;
+            g_camera_mode[r->racer->view] = 7;
         }
     }
 }
@@ -919,23 +919,23 @@ void RR_bikeRiderMergeMass(Bike *k, Rider *r) {
 }
 
 void RR_bikeRiderGetOn(Bike *k, Rider *r) {
-    k->unk7F8 = 1;
+    k->rider_on = 1;
     k->rider = r;
-    r->unk57C = 1;
+    r->on_bike = 1;
     r->bike = k;
-    r->unk57E = 0;
-    func_80063654(&r->unk10);
+    r->launch_me = 0;
+    RR_hitInfoClear(&r->blame);
     RR_bikeRiderMergeMass(k, r);
     RR_vec3Copy(&k->body.vel, &r->body.vel_next);
-    func_80036B78(r);
+    RR_riderUpdate(r);
 }
 
-s32 func_80037920(Rider *r, s32 n) {
+s32 RR_riderAddWeapon(Rider *r, s32 n) {
     Bike *k = r->bike;
 
-    if (k->unk838[n] < 4) {
-        k->unk838[n] = k->unk838[n] + 1;
-        r->unk5B0 = n;
+    if (k->weapon_count[n] < 4) {
+        k->weapon_count[n] = k->weapon_count[n] + 1;
+        r->weapon_selected = n;
         return 1;
     }
     return 0;
@@ -947,17 +947,17 @@ s32 RR_riderEvent(Rider *r, s32 event) {
 
     switch (event) {
         case 1:
-            r->unk5D4 = 1;
-            r->unk5D8 = D_8009F4B8.v;
+            r->power_up = 1;
+            r->power_up_time = g_damage_x2_time.v;
             break;
         case 2:
-            r->unk5D4 = 2;
-            r->unk5D8 = D_8009F4BC.v;
+            r->power_up = 2;
+            r->power_up_time = g_damage_x4_time.v;
             break;
         case 3:
-            r->bike->unk4F8 += 38.0f;
-            if (r->bike->unk4F8 > r->bike->unk4FC) {
-                r->bike->unk4F8 = r->bike->unk4FC;
+            r->bike->health += 38.0f;
+            if (r->bike->health > r->bike->max_health) {
+                r->bike->health = r->bike->max_health;
             }
             break;
         case 11:
@@ -1001,12 +1001,12 @@ s32 RR_riderEvent(Rider *r, s32 event) {
             break;
     }
     if (n != 0) {
-        ok = func_80037920(r, n);
+        ok = RR_riderAddWeapon(r, n);
     } else {
         ok = 1;
     }
     if (ok) {
-        func_80056144(0, r);
+        RR_sfxWeaponGet(0, r);
     }
     return ok;
 }

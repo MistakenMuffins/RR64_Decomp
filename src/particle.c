@@ -7,14 +7,14 @@
 #include "particle.h"
 #include "sprite.h"
 
-extern s32 D_800A4F24;          // view layout (0: one view, 1: two, 2: four)
-extern s32 D_800A1424;          // particles in use
+extern s32 g_split_screen;          // view layout (0: one view, 1: two, 2: four)
+extern s32 g_particle_used;
 extern SpriteBank *g_ui_sprites;
 
-PoolF *func_80046610(void);
-void func_80046640(PoolF *p);
-PoolG *func_800466D0(void);
-void func_800466FC(PoolG *p);
+Emitter *RR_emitterAlloc(void);
+void RR_emitterFree(Emitter *p);
+Particle *RR_particleAlloc(void);
+void RR_particleFree(Particle *p);
 s32 RR_randI(s32 n);
 f32 RR_randF(f32 max);
 f32 RR_rand01(void);
@@ -26,56 +26,56 @@ s32 RR_posToScene(Vec3f *pos, Vec3f *out);
 void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 arg6, f32 arg7,
                  f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
                  f32 arg15, u16 arg16, u16 arg17);
-void RR_particleBounce(PoolG *p, PoolF *f);
+void RR_particleBounce(Particle *p, Emitter *f);
 
-s32 RR_emitterInit(PoolF *f, s32 count, s32 kind) {
-    PoolG *p;
+s32 RR_emitterInit(Emitter *f, s32 count, s32 kind) {
+    Particle *p;
     s32 i;
 
-    if (D_800A1424 + count > 35) {
-        f->unk8 = NULL;
-        f->unk4 = 0;
+    if (g_particle_used + count > 35) {
+        f->particles = NULL;
+        f->count = 0;
         return 0;
     }
-    f->unkC = 1;
-    f->unk4 = count;
-    f->unk8 = func_800466D0();
-    p = f->unk8;
+    f->is_new = 1;
+    f->count = count;
+    f->particles = RR_particleAlloc();
+    p = f->particles;
     for (i = 1; i < count; i++) {
-        p->unk0 = kind;
-        p->next = func_800466D0();
+        p->kind = kind;
+        p->next = RR_particleAlloc();
         p = p->next;
     }
-    p->unk0 = kind;
+    p->kind = kind;
     p->next = NULL;
-    RR_objInit(&f->unk10);
+    RR_objInit(&f->ground);
     return 1;
 }
 
-void RR_emitterClear(PoolF *f) {
-    PoolG *p = f->unk8;
-    PoolG *next;
+void RR_emitterClear(Emitter *f) {
+    Particle *p = f->particles;
+    Particle *next;
     s32 i;
 
-    for (i = 0; i < f->unk4; i++) {
+    for (i = 0; i < f->count; i++) {
         next = p->next;
-        func_800466FC(p);
+        RR_particleFree(p);
         p = next;
     }
-    f->unk4 = 0;
-    f->unk8 = NULL;
+    f->count = 0;
+    f->particles = NULL;
 }
 
 // Sends the particles off from pos: at vel plus speed (up to speed_rand more) within spread of dir.
-void RR_emitterLaunch(PoolF *f, Vec3f *pos, Vec3f *vel, Vec3f *dir, f32 spread, f32 speed, f32 speed_rand,
+void RR_emitterLaunch(Emitter *f, Vec3f *pos, Vec3f *vel, Vec3f *dir, f32 spread, f32 speed, f32 speed_rand,
                       f32 life, f32 life_rand, f32 size, f32 size_rand) {
-    PoolG *p = f->unk8;
+    Particle *p = f->particles;
     Vec3f v;
     Vec3f d;
     Vec3f axis;
     s32 i;
 
-    for (i = 0; i < f->unk4; i++) {
+    for (i = 0; i < f->count; i++) {
         RR_vec3Copy(pos, &p->pos);
         RR_vec3Copy(vel, &p->vel);
         axis.x = RR_rand01();
@@ -85,51 +85,51 @@ void RR_emitterLaunch(PoolF *f, Vec3f *pos, Vec3f *vel, Vec3f *dir, f32 spread, 
         RR_vec3RotateAxis(dir, &d, &axis, RR_randF(spread));
         RR_vec3Scale(&d, &v, speed + RR_randF(speed_rand));
         RR_vec3Add(&p->vel, &v, &p->vel);
-        p->unk20 = life + RR_randF(life_rand);
-        p->unk1C = 0.0f;
-        p->unk24 = size + RR_randF(size_rand);
+        p->life = life + RR_randF(life_rand);
+        p->age = 0.0f;
+        p->size = size + RR_randF(size_rand);
         p = p->next;
     }
 }
 
 // Moves an emitter's particles; frees it once they are all gone.
-void func_80077A3C(PoolF *f) {
-    PoolG *p = f->unk8;
-    PoolF *q;
+void RR_emitterUpdate(Emitter *f) {
+    Particle *p = f->particles;
+    Emitter *q;
     s32 shown = 0;
     s32 i;
 
-    if (f->unkC) {
-        f->unkC = 0;
+    if (f->is_new) {
+        f->is_new = 0;
         return;
     }
-    for (i = 0; i < f->unk4; i++) {
-        if (p->unk0 == 0) {
+    for (i = 0; i < f->count; i++) {
+        if (p->kind == 0) {
             p = p->next;
             continue;
         }
         shown++;
-        if (p->unk1C > p->unk20) {
-            p->unk0 = 0;
+        if (p->age > p->life) {
+            p->kind = 0;
         } else {
-            p->vel.z -= g_frame_dt * D_800A7574[p->unk0].gravity;
-            RR_vec3Scale(&p->vel, &p->vel, D_800A7574[p->unk0].drag);
+            p->vel.z -= g_frame_dt * g_particle_kinds[p->kind].gravity;
+            RR_vec3Scale(&p->vel, &p->vel, g_particle_kinds[p->kind].drag);
             p->pos.x += g_frame_dt * p->vel.x;
             p->pos.y += g_frame_dt * p->vel.y;
             p->pos.z += g_frame_dt * p->vel.z;
         }
-        if (D_800A7574[p->unk0].bounce >= 0.0f) {
+        if (g_particle_kinds[p->kind].bounce >= 0.0f) {
             RR_particleBounce(p, f);
         }
-        p->unk1C += g_frame_dt;
+        p->age += g_frame_dt;
         p = p->next;
     }
     if (shown == 0) {
         RR_emitterClear(f);
-        if (D_800A7570 == f) {
-            D_800A7570 = f->next;
+        if (g_emitters == f) {
+            g_emitters = f->next;
         } else {
-            q = D_800A7570;
+            q = g_emitters;
             while (q->next != NULL) {
                 if (q->next == f) {
                     q->next = f->next;
@@ -138,22 +138,22 @@ void func_80077A3C(PoolF *f) {
                 q = q->next;
             }
         }
-        func_80046640(f);
+        RR_emitterFree(f);
     }
 }
 
 #define DRAW(id, scale, a, r, g, b, r2, g2, b2, mode)                                                         \
-    RR_spriteDraw(g_ui_sprites, id, s.x, s.y, s.z, 0, 0, p->unk24 scale, p->unk24 scale, a, r, g, b, r2, g2,  \
+    RR_spriteDraw(g_ui_sprites, id, s.x, s.y, s.z, 0, 0, p->size scale, p->size scale, a, r, g, b, r2, g2,    \
                   b2, mode, view)
 
 // Draws an emitter's particles in a view; t is how much of its life each has behind it.
-void func_80077C34(PoolF *f, s32 view) {
-    PoolG *p = f->unk8;
+void RR_emitterDraw(Emitter *f, s32 view) {
+    Particle *p = f->particles;
     Vec3f s;
     f32 t;
     s32 i;
 
-    switch (D_800A4F24) {
+    switch (g_split_screen) {
         case 0:
             break;
         case 1:
@@ -163,14 +163,14 @@ void func_80077C34(PoolF *f, s32 view) {
             view += 3;
             break;
     }
-    for (i = 0; i < f->unk4; i++) {
-        if (p->unk0 == 0) {
+    for (i = 0; i < f->count; i++) {
+        if (p->kind == 0) {
             p = p->next;
             continue;
         }
         if (RR_posToScene(&p->pos, &s)) {
-            t = RR_clampF(p->unk1C / p->unk20, 0.0f, 1.0f);
-            switch (p->unk0) {
+            t = RR_clampF(p->age / p->life, 0.0f, 1.0f);
+            switch (p->kind) {
                 case 1:
                     DRAW(0x48, * 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x18);
                     break;
@@ -220,35 +220,35 @@ void func_80077C34(PoolF *f, s32 view) {
     }
 }
 
-s32 func_800784B4(struct Inst *inst) {
+s32 RR_instNearView(struct Inst *inst) {
     s32 i;
 
     if (inst->model->flags & 1) {
         return 0;
     }
-    for (i = 0; i < 1 << D_800A4F24; i++) {
-        if (inst->lod_dist[i] < D_8009DC58.base.w) {
+    for (i = 0; i < 1 << g_split_screen; i++) {
+        if (inst->lod_dist[i] < g_lod_dists.base.w) {
             return 1;
         }
     }
     return 0;
 }
 
-PoolF *RR_emitterNew(s32 kind, s32 count) {
-    PoolF *f = func_80046610();
+Emitter *RR_emitterNew(s32 kind, s32 count) {
+    Emitter *f = RR_emitterAlloc();
 
     if (f != NULL) {
         if (RR_emitterInit(f, count, kind)) {
             return f;
         }
-        func_80046640(f);
+        RR_emitterFree(f);
     }
     return NULL;
 }
 
 // Something scrapes along at vel: sparks fly back.
-void func_80078588(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
-    PoolF *f;
+void RR_scrapeSparksAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
+    Emitter *f;
     s32 n;
     Vec3f dir;
     Vec3f v;
@@ -258,27 +258,27 @@ void func_80078588(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
         return;
     }
     n = few ? 2 : 4;
-    n -= D_800A4F24;
+    n -= g_split_screen;
     if (n > 0) {
         f = RR_emitterNew(11, n);
         if (f != NULL) {
             RR_vec3Scale(&v, &dir, -1.0f);
             RR_vec3Normalize(&dir);
             RR_emitterLaunch(f, pos, &v, &dir, 0.65f, 8.0f, 10.0f, 0.3f, 0.2f, 0.5f, 0.2f);
-            f->next = D_800A7570;
-            D_800A7570 = f;
+            f->next = g_emitters;
+            g_emitters = f;
         }
     }
 }
 
 // A wheel on a loose surface throws some of it up.
-void func_800786A8(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few) {
-    PoolF *f;
+void RR_wheelSprayAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few) {
+    Emitter *f;
     s32 kind;
     Vec3f dir;
     Vec3f v;
 
-    if (few || D_800A4F24 != 0) {
+    if (few || g_split_screen != 0) {
         return;
     }
     RR_vec3Reject(vel, normal, &v);
@@ -306,14 +306,14 @@ void func_800786A8(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few) 
         RR_vec3Scale(&v, &v, 0.9f);
         RR_vec3Copy(normal, &dir);
         RR_emitterLaunch(f, pos, &v, &dir, 1.0f, 2.0f, 2.0f, 0.5f, 0.25f, 0.5f, 0.2f);
-        f->next = D_800A7570;
-        D_800A7570 = f;
+        f->next = g_emitters;
+        g_emitters = f;
     }
 }
 
 // A body slides over the ground: what flies up depends on the surface, sparks where it's hard.
-void func_8007880C(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few) {
-    PoolF *f;
+void RR_slideDebrisAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few) {
+    Emitter *f;
     s32 n;
     s32 kind;
     f32 life = 0.3f;
@@ -358,22 +358,22 @@ void func_8007880C(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few) 
     if (few) {
         n >>= 1;
     }
-    n -= D_800A4F24;
+    n -= g_split_screen;
     if (n > 0) {
         f = RR_emitterNew(kind, n);
         if (f != NULL) {
             RR_vec3Scale(&v, &dir, -1.0f);
             RR_vec3Normalize(&dir);
             RR_emitterLaunch(f, pos, &v, &dir, 0.65f, 8.0f, 10.0f, life, life_rand, 0.5f, 0.2f);
-            f->next = D_800A7570;
-            D_800A7570 = f;
+            f->next = g_emitters;
+            g_emitters = f;
         }
     }
 }
 
 // Something hits a hard surface: sparks off it.
-void func_800789F4(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
-    PoolF *f;
+void RR_hitSparksAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
+    Emitter *f;
     s32 n;
     Vec3f dir;
     Vec3f v;
@@ -383,26 +383,26 @@ void func_800789F4(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
         return;
     }
     n = few ? 1 : 3;
-    n -= D_800A4F24;
+    n -= g_split_screen;
     if (n > 0) {
         f = RR_emitterNew(11, n);
         if (f != NULL) {
             RR_vec3Scale(&v, &v, 0.9f);
             RR_vec3Copy(normal, &dir);
             RR_emitterLaunch(f, pos, &v, &dir, 1.0f, 4.0f, 5.0f, 0.3f, 0.2f, 0.5f, 0.2f);
-            f->next = D_800A7570;
-            D_800A7570 = f;
+            f->next = g_emitters;
+            g_emitters = f;
         }
     }
 }
 
 // A puff of smoke, from a tyre that hits the road.
-void func_80078B34(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
-    PoolF *f;
+void RR_tireSmokeAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
+    Emitter *f;
     Vec3f dir;
     Vec3f v;
 
-    if (few && D_800A4F24 != 0) {
+    if (few && g_split_screen != 0) {
         return;
     }
     RR_vec3Reject(vel, normal, &v);
@@ -414,14 +414,14 @@ void func_80078B34(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
         RR_vec3Scale(&v, &v, 0.9f);
         RR_vec3Copy(normal, &dir);
         RR_emitterLaunch(f, pos, &v, &dir, 1.0f, 2.0f, 2.0f, 0.3f, 0.2f, 0.5f, 0.2f);
-        f->next = D_800A7570;
-        D_800A7570 = f;
+        f->next = g_emitters;
+        g_emitters = f;
     }
 }
 
 // Something hits the ground: what flies up depends on the surface, sparks where it's hard.
-void func_80078C5C(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few) {
-    PoolF *f;
+void RR_hitDebrisAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few) {
+    Emitter *f;
     s32 n;
     s32 kind;
     Vec3f dir;
@@ -458,22 +458,22 @@ void func_80078C5C(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few) 
     if (few) {
         n >>= 1;
     }
-    n -= D_800A4F24;
+    n -= g_split_screen;
     if (n > 0) {
         RR_vec3Scale(&v, &v, 0.9f);
         f = RR_emitterNew(kind, n);
         if (f != NULL) {
             RR_vec3Copy(normal, &dir);
             RR_emitterLaunch(f, pos, &v, &dir, 1.0f, 2.0f, 2.0f, 0.3f, 0.2f, 0.5f, 0.2f);
-            f->next = D_800A7570;
-            D_800A7570 = f;
+            f->next = g_emitters;
+            g_emitters = f;
         }
     }
 }
 
 // The effects of two weapons (attack.c moves them along); they stay in the list until they burn out.
-PoolF *func_80078E0C(void) {
-    PoolF *f;
+Emitter *RR_spraycanEffectNew(void) {
+    Emitter *f;
     Vec3f pos;
     Vec3f vel;
     Vec3f dir;
@@ -486,13 +486,13 @@ PoolF *func_80078E0C(void) {
         return NULL;
     }
     RR_emitterLaunch(f, &pos, &vel, &dir, 0.1f, 5.0f, 1.0f, 0.25f, 0.05f, 0.4f, 0.2f);
-    f->next = D_800A7570;
-    D_800A7570 = f;
+    f->next = g_emitters;
+    g_emitters = f;
     return f;
 }
 
-PoolF *func_80078EF0(void) {
-    PoolF *f;
+Emitter *RR_tazerEffectNew(void) {
+    Emitter *f;
     Vec3f pos;
     Vec3f vel;
     Vec3f dir;
@@ -505,35 +505,35 @@ PoolF *func_80078EF0(void) {
         return NULL;
     }
     RR_emitterLaunch(f, &pos, &vel, &dir, 0.1f, 5.0f, 1.0f, 0.25f, 0.05f, 1.0f, 0.4f);
-    f->next = D_800A7570;
-    D_800A7570 = f;
+    f->next = g_emitters;
+    g_emitters = f;
     return f;
 }
 
 // Keeps a particle above the ground: it bounces, and may turn into another kind. Ground units are a quarter.
-void RR_particleBounce(PoolG *p, PoolF *f) {
+void RR_particleBounce(Particle *p, Emitter *f) {
     f32 h;
     Vec3f v;
 
-    f->unk10.prev_block = f->unk10.block;
-    f->unk10.prev_cell = f->unk10.cell;
-    f->unk10.prev_key = f->unk10.key;
-    f->unk10.prev_item = f->unk10.item;
-    f->unk10.prev_surface = f->unk10.surface;
-    f->unk10.prev_tri[0] = f->unk10.tri[0];
-    f->unk10.prev_tri[1] = f->unk10.tri[1];
-    f->unk10.prev_tri[2] = f->unk10.tri[2];
-    RR_vec3Copy(&f->unk10.normal, &f->unk10.prev_normal);
-    f->unk10.x = p->pos.x * 4.0f;
-    f->unk10.y = p->pos.y * 4.0f;
-    f->unk10.z = p->pos.z * 4.0f + 4.0f;
-    if (RR_objUpdateGround(&f->unk10)) {
-        h = f->unk10.z * 0.25f;
+    f->ground.prev_block = f->ground.block;
+    f->ground.prev_cell = f->ground.cell;
+    f->ground.prev_key = f->ground.key;
+    f->ground.prev_item = f->ground.item;
+    f->ground.prev_surface = f->ground.surface;
+    f->ground.prev_tri[0] = f->ground.tri[0];
+    f->ground.prev_tri[1] = f->ground.tri[1];
+    f->ground.prev_tri[2] = f->ground.tri[2];
+    RR_vec3Copy(&f->ground.normal, &f->ground.prev_normal);
+    f->ground.x = p->pos.x * 4.0f;
+    f->ground.y = p->pos.y * 4.0f;
+    f->ground.z = p->pos.z * 4.0f + 4.0f;
+    if (RR_objUpdateGround(&f->ground)) {
+        h = f->ground.z * 0.25f;
         if (p->pos.z < h) {
             p->pos.z = h;
-            RR_vec3Scale(&f->unk10.normal, &v, -D_800A7574[p->unk0].bounce * RR_vec3Dot(&p->vel, &f->unk10.normal));
+            RR_vec3Scale(&f->ground.normal, &v, -g_particle_kinds[p->kind].bounce * RR_vec3Dot(&p->vel, &f->ground.normal));
             RR_vec3Add(&p->vel, &v, &p->vel);
-            p->unk0 = D_800A7574[p->unk0].bounced;
+            p->kind = g_particle_kinds[p->kind].bounced;
         }
     }
 }

@@ -1,6 +1,6 @@
-// Button codes (0x8007D8D0 - 0x8007DC90). func_8007D970 follows the buttons the first controller presses in
-// the menus and switches on the cheat whose code they complete; func_8007DB5C turns a code into text for the
-// front end's button-glyph drawer. func_8007D8D0 loads the file of how each kind of roadside object collides
+// Button codes (0x8007D8D0 - 0x8007DC90). RR_cheatInput follows the buttons the first controller presses in
+// the menus and switches on the cheat whose code they complete; RR_cheatCodeToText turns a code into text for the
+// front end's button-glyph drawer. RR_roadObjectDefsLoad loads the file of how each kind of roadside object collides
 // and lists its records.
 #include "common.h"
 #include "cheat.h"
@@ -9,25 +9,25 @@
 #include "road.h"
 #include "sound.h"
 
-extern u8 D_B1303200;
-extern u8 D_B1304DC0;
-extern u8 D_800A77E8[8];    // the last buttons, as code bits
-extern s32 D_800A77F0;      // number of buttons so far
+extern u8 g_road_object_file_rom;
+extern u8 g_spawn_points_rom;
+extern u8 g_cheat_buttons[8];    // the last buttons, as code bits
+extern s32 g_cheat_button_count;      // number of buttons so far
 
-void func_8007D8D0(void) {
+void RR_roadObjectDefsLoad(void) {
     s32 i;
     DfEnt *ent;
 
-    func_8000CD34(&D_800DF6C0, 0, &D_B1304DC0 - &D_B1303200, (u32)&D_B1303200);
-    ent = &D_800DF6C0->first;
-    D_800A7730 = D_800DF6C0->count;
-    for (i = 0; i < D_800A7730; i++) {
-        D_800DF210[i] = ent;
+    RR_loadAlloc(&g_road_object_file, 0, &g_spawn_points_rom - &g_road_object_file_rom, (u32)&g_road_object_file_rom);
+    ent = &g_road_object_file->first;
+    g_road_object_def_count = g_road_object_file->count;
+    for (i = 0; i < g_road_object_def_count; i++) {
+        g_road_object_defs[i] = ent;
         ent = (DfEnt *)((DfPart *)(&ent->sub + ent->num_subs) + ent->num_parts);
     }
 }
 
-void func_8007D970(void) {
+void RR_cheatInput(void) {
     s32 i, j, k, n;
     s32 same;
     s32 hit;
@@ -52,31 +52,31 @@ void func_8007D970(void) {
         code = 0x40;
     }
     if (code != 0) {
-        D_800A77E8[D_800A77F0 % 8] = code;
-        D_800A77F0++;
+        g_cheat_buttons[g_cheat_button_count % 8] = code;
+        g_cheat_button_count++;
     }
     for (i = 0; i < CHEAT_COUNT; i++) {
-        if (D_800A77C8[i] == 0) {
+        if (g_cheats[i] == 0) {
             for (j = 0; j < 8; j++) {
                 // the codes may start anywhere in the ring
                 same = 1;
                 for (k = 0; k < 8; k++) {
                     n = (j + k) % 8;
-                    hit = same && (D_800A77E8[n] & D_800A7750[i][k]);
+                    hit = same && (g_cheat_buttons[n] & g_cheat_codes[i][k]);
                     same = hit;
                 }
                 if (hit) {
-                    D_800A77C8[i] = hit;
-                    D_800A77F0 = 0;
-                    D_800A77E8[7] = 0x80;
-                    D_800A77E8[6] = 0x80;
-                    D_800A77E8[5] = 0x80;
-                    D_800A77E8[4] = 0x80;
-                    D_800A77E8[3] = 0x80;
-                    D_800A77E8[2] = 0x80;
-                    D_800A77E8[1] = 0x80;
-                    D_800A77E8[0] = 0x80;
-                    func_800561D0();
+                    g_cheats[i] = hit;
+                    g_cheat_button_count = 0;
+                    g_cheat_buttons[7] = 0x80;
+                    g_cheat_buttons[6] = 0x80;
+                    g_cheat_buttons[5] = 0x80;
+                    g_cheat_buttons[4] = 0x80;
+                    g_cheat_buttons[3] = 0x80;
+                    g_cheat_buttons[2] = 0x80;
+                    g_cheat_buttons[1] = 0x80;
+                    g_cheat_buttons[0] = 0x80;
+                    RR_sfxNotice();
                     break;
                 }
             }
@@ -84,7 +84,7 @@ void func_8007D970(void) {
     }
 }
 
-void func_8007DB5C(u8 *code, u8 *text) {
+void RR_cheatCodeToText(u8 *code, u8 *text) {
     s32 i;
 
     for (i = 0; i < 8; i++) {

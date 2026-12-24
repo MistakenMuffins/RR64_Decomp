@@ -18,10 +18,10 @@ typedef struct MenuLine {
     u16 font;
 } MenuLine;
 
-// One choice of the race level line (D_8009ECB8): the levels, then the extra race lists.
+// One choice of the race level line (g_level_choices): the levels, then the extra race lists.
 typedef struct LevelChoice {
     s32 level;              // also the index in the unlock flags
-    s32 unk4;
+    s32 mode;               // RaceSetup.mode
     char *name;
 } LevelChoice;
 
@@ -45,7 +45,7 @@ enum {
     CHEAT_COUNT
 };
 
-extern u16 D_800A77C8[CHEAT_COUNT];     // 1: on
+extern u16 g_cheats[CHEAT_COUNT];     // 1: on
 
 typedef char MenuLine_size_check[(sizeof(MenuLine) == 0x24) ? 1 : -1];
 

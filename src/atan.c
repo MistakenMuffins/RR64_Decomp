@@ -2,7 +2,7 @@
 #include "common.h"
 
 extern f32 atan_table[0x401];   // atan(i / 1024), i = 0..1024
-f32 func_8009C830(f32);          // atan, probably (calls func_8009C860(x, 1.0f))
+f32 atanf(f32);          // atan (calls atan2f(x, 1.0f))
 
 f64 RR_powInt(f64 x, s32 n) {
     f64 r = 1.0;
@@ -18,7 +18,7 @@ void RR_atanTableInit(void) {
     s16 i;
 
     for (i = 0; i < 0x400; i++) {
-        atan_table[i] = func_8009C830(i * (1.0f / 1024.0f));
+        atan_table[i] = atanf(i * (1.0f / 1024.0f));
     }
     atan_table[0x400] = PI / 4;
 }

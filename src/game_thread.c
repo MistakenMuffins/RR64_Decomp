@@ -14,18 +14,18 @@
 
 extern u32 osMemSize;
 extern u16 g_low_memory;
-extern OSMesgQueue D_800AC620;      // PI DMA done
-extern OSMesg D_800AC660[1];
-extern f32 D_800A4FE8;
+extern OSMesgQueue g_pi_dma_queue;      // PI DMA done
+extern OSMesg g_pi_dma_msgs[1];
+extern f32 g_draw_distance_min;
 extern f32 g_draw_distance;
 extern SpriteBank *g_ui_sprites;
 extern Music g_music;
-extern Song D_800A4840[];
+extern Song g_songs[];
 // ROM addresses of the UI sprite bank: header, then pixels and palettes.
-extern u8 D_B1E08690[];
-extern u8 D_B1E08690_end[];
-extern u8 D_B1E0A7B0[];
-extern u8 D_B1F662B0[];
+extern u8 g_ui_sprites_rom[];
+extern u8 g_ui_sprites_rom_header_end[];
+extern u8 g_ui_sprites_rom_data[];
+extern u8 g_ui_sprites_rom_end[];
 
 void osViBlack(s32 active);
 void RR_heapResetAll(void);
@@ -34,10 +34,10 @@ void RR_audioInit(void);
 void RR_memLayoutInit(u16 hires);
 void RR_spriteLoadsReset(void);
 SpriteBank *RR_spriteBankLoad(u32 start, u32 end, u32 data, u32 data_end, u16 streamed);
-void func_800698E4(RouteList *p);
+void RR_routesInit(RouteList *p);
 void RR_nodePoolInit(void);
-void func_80047EB8(void);
-void func_80079950(void);
+void RR_modelsInit(void);
+void RR_decalPoolInit(void);
 void RR_mathInit(void);
 void RR_instPoolInit(void);
 void RR_gameFrame(void);
@@ -50,7 +50,7 @@ void RR_gameThreadEntry(void *arg) {
     } else {
         g_low_memory = 0;
     }
-    osCreateMesgQueue(&D_800AC620, D_800AC660, 1);
+    osCreateMesgQueue(&g_pi_dma_queue, g_pi_dma_msgs, 1);
     RR_heapResetAll();
     if (LOW_MEMORY) {
         RR_heapInit(0, (HeapBlock *)0x800EA000, 0x1E8000, 64);
@@ -59,7 +59,7 @@ void RR_gameThreadEntry(void *arg) {
     }
     RR_audioInit();
     if (LOW_MEMORY) {
-        D_800A4FE8 = 450.0f;
+        g_draw_distance_min = 450.0f;
         g_draw_distance = 499.0f;
         RR_heapInit(5, (HeapBlock *)0x802D2000, 0x52000, 64);
         RR_heapInit(1, (HeapBlock *)0x80324000, 0x86000, 8);
@@ -68,7 +68,7 @@ void RR_gameThreadEntry(void *arg) {
         RR_heapInit(4, (HeapBlock *)0x803F6000, 0xA000, 8);
         RR_memLayoutInit(0);
     } else {
-        D_800A4FE8 = 450.0f;
+        g_draw_distance_min = 450.0f;
         g_draw_distance = 900.0f;
         RR_heapInit(5, (HeapBlock *)0x80560000, 0xB0000, 64);
         RR_heapInit(1, (HeapBlock *)0x80610000, 0x100000, 8);
@@ -77,23 +77,23 @@ void RR_gameThreadEntry(void *arg) {
         RR_heapInit(4, (HeapBlock *)0x807E0000, 0x20000, 8);
         RR_memLayoutInit(1);
     }
-    func_8000A060();
+    RR_videoInit();
     osViBlack(1);
     RR_spriteLoadsReset();
-    func_8007A3E8();
-    func_8007A930();
-    func_8000CEE0();
-    g_ui_sprites = RR_spriteBankLoad((u32)D_B1E08690, (u32)D_B1E08690_end, (u32)D_B1E0A7B0, (u32)D_B1F662B0, 1);
-    func_8000B6FC();
-    func_800698E4(D_800B12D8);
+    RR_worldInit();
+    RR_sceneryInit();
+    RR_loadStartupFiles();
+    g_ui_sprites = RR_spriteBankLoad((u32)g_ui_sprites_rom, (u32)g_ui_sprites_rom_header_end, (u32)g_ui_sprites_rom_data, (u32)g_ui_sprites_rom_end, 1);
+    RR_padInit();
+    RR_routesInit(g_route_list);
     RR_nodePoolInit();
-    func_80047EB8();
-    func_80079950();
+    RR_modelsInit();
+    RR_decalPoolInit();
     RR_mathInit();
     RR_instPoolInit();
     RR_soundEventPoolInit();
     g_sound_events = RR_soundEventListInit();
-    RR_musicInit(&g_music, D_800A4840);
+    RR_musicInit(&g_music, g_songs);
     RR_musicPlay();
     RR_orthoInit(1.0f);
     while (1) {

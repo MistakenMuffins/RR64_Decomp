@@ -5,14 +5,14 @@
 #include "sound.h"
 #include "state.h"
 
-s32 func_800585D4(s32 speed);
+s32 RR_soundStopEffects(s32 speed);
 
 extern SoundEvent g_sound_event_pool[5];
 extern SoundEvent *g_sound_event_free;
 
 s32 RR_soundPlay(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority) {
     if (18.0f < vol) {
-        return func_80080450(sound, vol, pan, restart, priority);
+        return MusStartEffect2(sound, vol, pan, restart, priority);
     }
     return -1;
 }
@@ -21,9 +21,9 @@ s32 RR_soundPlayFreq(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority, f32
     s32 handle;
 
     if (18.0f < vol) {
-        handle = func_80080450(sound, vol, pan, restart, priority);
+        handle = MusStartEffect2(sound, vol, pan, restart, priority);
         if (freq != 0.0f) {
-            func_80080890(handle, freq);
+            MusHandleSetFreqOffset(handle, freq);
         }
         return 1;
     }
@@ -37,7 +37,7 @@ void RR_soundPlayLater(f32 delay, s32 sound, s32 vol, s32 pan, s32 restart, s32 
         e = RR_soundEventAlloc();
         if (e != NULL) {
             e->time = delay + g_clock;
-            e->play = func_80080450;
+            e->play = MusStartEffect2;
             e->sound = sound;
             e->vol = vol;
             e->pan = pan;
@@ -56,7 +56,7 @@ void RR_soundPlayLaterFreq(f32 delay, s32 sound, s32 vol, s32 pan, s32 restart, 
         e = RR_soundEventAlloc();
         if (e != NULL) {
             e->time = delay + g_clock;
-            e->play = func_80080450;
+            e->play = MusStartEffect2;
             e->sound = sound;
             e->vol = vol;
             e->pan = pan;
@@ -123,11 +123,11 @@ void RR_soundEventRun(SoundEvent *e) {
     s32 handle;
 
     if (e->sound == -1) {
-        func_800585D4(0);
+        RR_soundStopEffects(0);
     } else {
         handle = e->play(e->sound, e->vol, e->pan, e->restart, e->priority);
         if (e->freq != 0.0f) {
-            func_80080890(handle, e->freq);
+            MusHandleSetFreqOffset(handle, e->freq);
         }
     }
 }

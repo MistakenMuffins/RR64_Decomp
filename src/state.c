@@ -1,5 +1,5 @@
 // The game state machine (0x80048400 - 0x800489BC): the 58 states (boot, menus, race...), each
-// with enter/exit/tick/render hooks in g_state_table and an asset loader in g_state_loaders.
+// with enter/exit/tick/render hooks in g_state_table and a camera set-up in g_state_camera_setups.
 // RR_gameStateTick runs once a frame: clocks, the idle-to-attract timer, then applies a state
 // requested with RR_stateRequest, going through state 57 (a black transition screen) when the
 // new state needs one.
@@ -13,29 +13,29 @@
 extern s32 g_state_next;
 extern f32 D_800A181C;
 extern f32 g_last_input_time;
-extern u16 D_800A1838;
+extern u16 g_attract_when_idle;
 extern u16 g_state_back_request;
 extern u16 g_state_fade[58];
 extern u16 g_state_fade_keep[58];
 extern s32 g_state_after_transition;
-extern s32 D_800A2150;
-extern u16 D_800A2154;
-extern u16 D_800A2192;
-extern void (*g_state_loaders[58])(void);
+extern s32 g_unblank_frames;
+extern u16 g_transition_keep;
+extern u16 g_paused;
+extern void (*g_state_camera_setups[58])(void);
 extern f32 g_frame_dt;
-extern s32 D_8009CC4C;
-extern s32 D_8009CC50;
-extern s32 D_8009CD70;
+extern s32 g_frames_to_skip;
+extern s32 g_screen_mode;
+extern s32 g_black_frames;
 
 void osViBlack(s32 active);
 void RR_spriteRenderQueue(void);
-void func_80048034(void);
+void RR_instsFreeAll(void);
 void RR_pakStateReset(void);
-void func_800461B0(void);
-void func_80046270(void);
-void func_80046330(void);
-void func_80046400(void);
-void func_8001802C(void);
+void RR_bikePoolInit(void);
+void RR_riderPoolInit(void);
+void RR_propPoolInit(void);
+void RR_trafficPoolInit(void);
+void RR_animCursorsReset(void);
 void RR_linkPoolInit(void);
 void RR_stateRequest(s32 state);
 void RR_gameStateChange(s32 old, s32 new);
@@ -46,31 +46,31 @@ void RR_stateTransitionPost(void) {
     RR_spriteRenderQueue();
     if (g_state_frames > 10) {
         RR_stateRequest(g_state_after_transition);
-        if (D_800A2154 == 0) {
-            func_80048034();
-            func_8007AB74(1);
+        if (g_transition_keep == 0) {
+            RR_instsFreeAll();
+            RR_worldReset(1);
             RR_poolsInit();
         }
-        D_800A2154 = 0;
-        D_800A2150 = 6;
+        g_transition_keep = 0;
+        g_unblank_frames = 6;
     }
 }
 
 void RR_gameStateChange(s32 old, s32 new) {
     g_state_table[old].exit();
-    D_800A1818 = 0.0f;
+    g_state_time = 0.0f;
     D_800A181C = 0.0f;
     g_state_frames = 0;
-    D_800A1824 = 0.0f;
+    g_state_run_time = 0.0f;
     g_state = new;
-    D_800A1828 = 20.0f;
-    g_state_loaders[new]();
+    g_average_fps = 20.0f;
+    g_state_camera_setups[new]();
     g_state_table[g_state].enter();
 }
 
 void RR_stateRequest(s32 state) {
     g_state_next = state;
-    D_8009CC50 = 0;
+    g_screen_mode = 0;
 }
 
 void RR_stateSetNext(s32 state) {
@@ -80,8 +80,8 @@ void RR_stateSetNext(s32 state) {
 void RR_gameStateTick(void) {
     s32 next;
 
-    if (D_800A2192 == 0) {
-        D_800A1818 += g_frame_dt;
+    if (g_paused == 0) {
+        g_state_time += g_frame_dt;
         D_800A181C += g_frame_dt;
     }
     g_clock += g_frame_dt;
@@ -95,22 +95,22 @@ void RR_gameStateTick(void) {
     }
     if (g_state == 20 || g_state == 25 || g_state == 30) {
         if (g_frame_count % 90 == 20) {
-            func_8000B2D0();
+            RR_rumbleStopAll();
         }
     } else if ((u32)(g_state - 18) >= 2 && g_state != 23 && g_state != 24 && g_state != 28
                && g_state != 29) {
         if (g_frame_count % 120 == 20) {
-            func_8000B2D0();
+            RR_rumbleStopAll();
         }
     }
-    if (D_800A1838 != 0 && g_last_input_time + 45.0f < g_clock) {
+    if (g_attract_when_idle != 0 && g_last_input_time + 45.0f < g_clock) {
         if (g_state != 1 && g_state != 10 && g_state != 11 && g_state != 8 && g_state != 9) {
             g_state_next = 1;
             g_last_input_time = g_clock;
         }
     }
-    if (D_800A2150 != 0) {
-        if (--D_800A2150 == 0 && D_8009CD70 == 0) {
+    if (g_unblank_frames != 0) {
+        if (--g_unblank_frames == 0 && g_black_frames == 0) {
             osViBlack(0);
         }
     }
@@ -119,14 +119,14 @@ void RR_gameStateTick(void) {
         if (g_state != STATE_TRANSITION) {
             next = g_state_next;
             if (g_state_fade[next] != 0) {
-                D_8009CC4C = 3;
+                g_frames_to_skip = 3;
                 g_state_after_transition = next;
                 g_state_next = STATE_TRANSITION;
             } else if (g_state_fade_keep[next] != 0) {
-                D_8009CC4C = 3;
+                g_frames_to_skip = 3;
                 g_state_after_transition = next;
                 g_state_next = STATE_TRANSITION;
-                D_800A2154 = 1;
+                g_transition_keep = 1;
             }
         }
         RR_gameStateChange(g_state, g_state_next);
@@ -157,10 +157,10 @@ void RR_stateAlt(void) {
 }
 
 void RR_poolsInit(void) {
-    func_800461B0();
-    func_80046270();
-    func_80046330();
-    func_80046400();
-    func_8001802C();
+    RR_bikePoolInit();
+    RR_riderPoolInit();
+    RR_propPoolInit();
+    RR_trafficPoolInit();
+    RR_animCursorsReset();
     RR_linkPoolInit();
 }

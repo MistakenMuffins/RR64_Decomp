@@ -9,13 +9,13 @@
 #include "racer.h"
 #include "state.h"
 
-extern u16 D_8009F5C0;
-extern u16 D_8009F5C2;
-extern s32 D_800A54D8;              // buttons that pick the next weapon
-extern s32 D_800A54E0;              // buttons held together for a special move
-extern s16 D_800A54EC[15];          // the weapon's model, by weapon (-1: none)
-extern f32 D_800A550C[15];          // by weapon
-extern f32 D_800A5548[15];          // damage, by weapon
+extern u16 g_damage_x2_all;
+extern u16 g_damage_x4_all;
+extern s32 g_buttons_next_weapon;              // buttons that pick the next weapon
+extern s32 g_buttons_special;              // buttons held together for a special move
+extern s16 g_weapon_model_numbers[15];          // the weapon's model, by weapon (-1: none)
+extern f32 g_weapon_push[15];          // by weapon
+extern f32 g_weapon_damage[15];          // damage, by weapon
 
 f32 RR_clampF(f32 x, f32 min, f32 max);
 f32 RR_randF(f32 max);
@@ -25,11 +25,11 @@ void RR_vec3Transform(Vec3f *v, Vec3f *a, Vec3f *b, Vec3f *c, Vec3f *out);
 void RR_vec3RotateZ(Vec3f *v, Vec3f *out, f32 angle);
 void RR_vec3RotateAxis(Vec3f *v, Vec3f *out, Vec3f *axis, f32 angle);
 void RR_bodyStepDelta(Body *b);
-void func_80055068(Racer *a, Racer *b);
-void func_80056000(s32 weapon);
-void func_80056084(Rider *r);
-void func_80056208(Rider *r);
-void func_80065240(PoolF *p);
+void RR_grudgeAttack(Racer *a, Racer *b);
+void RR_sfxWeaponSelect(s32 weapon);
+void RR_sfxPlayerCopShout(Rider *r);
+void RR_sfxAttackSwing(Rider *r);
+void RR_effectHide(Emitter *p);
 void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move);
 
 // How hard the current move hits.
@@ -57,8 +57,8 @@ void RR_attackSetDamage(Rider *r) {
             a->push = 1500.0f;
         }
     } else {
-        a->damage = D_800A5548[r->unk564];
-        a->push = D_800A550C[r->unk564];
+        a->damage = g_weapon_damage[r->weapon];
+        a->push = g_weapon_push[r->weapon];
     }
 }
 
@@ -92,129 +92,129 @@ s32 RR_attackFirstMove(s32 weapon) {
 }
 
 // The controls of a rider on the bike: starts, holds and ends attack moves, and picks the weapon.
-void func_800645E4(Racer *p, u16 held, u16 pressed, f32 x) {
+void RR_riderAttackControls(Racer *p, u16 held, u16 pressed, f32 x) {
     Rider *r = p->rider;
     Bike *bk = p->bike;
-    AttackMove *m = r->unk568;
+    AttackMove *m = r->move;
     Racer *near;
     Racer *second;
     Rider *o;
     Vec3f v;
 
-    if (r->unk558 == 1.0f) {
-        r->unk570 = 0;
-        r->unk572 = 1;
-        r->unk576 = 0;
-        r->unk558 = 0.0f;
-        r->unk55C = 0.0f;
-        func_80065240(r->unk538);
-        r->unk538 = NULL;
+    if (r->attack_time == 1.0f) {
+        r->attacking = 0;
+        r->can_attack = 1;
+        r->blow_live = 0;
+        r->attack_time = 0.0f;
+        r->attack_anim_time = 0.0f;
+        RR_effectHide(r->weapon_effect);
+        r->weapon_effect = NULL;
     }
-    if (r->unk570) {
-        r->racer->info->unk60 = -1;
-        r->unk554 += g_frame_dt;
-        if (r->unk57A) {
-            r->unk574 = 1;
+    if (r->attacking) {
+        r->racer->info->pose = -1;
+        r->attack_timer += g_frame_dt;
+        if (r->has_hit) {
+            r->blow_released = 1;
         } else {
-            r->unk55C = r->unk558;
+            r->attack_anim_time = r->attack_time;
         }
-        if (!r->unk568->unk20) {
-            r->unk574 = 1;
+        if (!r->move->can_hold) {
+            r->blow_released = 1;
         }
-        if (r->unk574) {
-            r->unk558 += m->unk8 * g_frame_dt;
-            r->unk5B4 = 1;
-            if (r->unk57A) {
-                r->unk55C += m->unk8 * 0.5f * g_frame_dt;
+        if (r->blow_released) {
+            r->attack_time += m->speed * g_frame_dt;
+            r->show_weapon = 1;
+            if (r->has_hit) {
+                r->attack_anim_time += m->speed * 0.5f * g_frame_dt;
             }
         } else {
             if (r->attack.move >= 10 && r->attack.move <= 13) {
-                r->unk5B4 = 1;
+                r->show_weapon = 1;
             }
-            if (r->unk554 <= r->unk56C && (~held & pressed & r->unk560)) {
-                s32 n = m->unk1C;
+            if (r->attack_timer <= r->combo_window && (~held & pressed & r->attack_button)) {
+                s32 n = m->combo_move;
 
                 if (n) {
-                    r->unk564 = 1;
+                    r->weapon = 1;
                     r->attack.move = n;
-                    m = r->unk568 = &D_800A5584[r->kind][n];
-                    r->attack.model = D_800A54EC[1];
+                    m = r->move = &g_attack_moves[r->kind][n];
+                    r->attack.model = g_weapon_model_numbers[1];
                     RR_weaponBodySetup(r, 1, n);
                     RR_attackSetDamage(r);
-                    r->unk534 = 0;
+                    r->weapon_placed = 0;
                 }
-                if (!m->unk20) {
-                    r->unk574 = 1;
+                if (!m->can_hold) {
+                    r->blow_released = 1;
                 }
-                if (r->unk560 & 0x20) {
-                    r->unk5B4 = 1;
+                if (r->attack_button & 0x20) {
+                    r->show_weapon = 1;
                 }
-            } else if (m->unk20 && r->unk558 >= m->unkC) {
-                if (r->unk560 & held) {
-                    r->unk5B4 = 1;
-                    r->unk550 = m->unkC;
-                    r->unk558 = m->unk44;
+            } else if (m->can_hold && r->attack_time >= m->windup_end) {
+                if (r->attack_button & held) {
+                    r->show_weapon = 1;
+                    r->hold_from = m->windup_end;
+                    r->attack_time = m->hold_time;
                 } else {
-                    r->unk550 = 0.0f;
-                    r->unk5B4 = 1;
-                    r->unk574 = 1;
-                    r->unk558 = m->unkC;
-                    if (r->unk538 == NULL) {
+                    r->hold_from = 0.0f;
+                    r->show_weapon = 1;
+                    r->blow_released = 1;
+                    r->attack_time = m->windup_end;
+                    if (r->weapon_effect == NULL) {
                         if (r->attack.move >= 22 && r->attack.move <= 23) {
-                            r->unk538 = func_80078E0C();
+                            r->weapon_effect = RR_spraycanEffectNew();
                         }
                         if (r->attack.move >= 18 && r->attack.move <= 21) {
-                            r->unk538 = func_80078EF0();
+                            r->weapon_effect = RR_tazerEffectNew();
                         }
                     }
-                    func_80056208(r);
+                    RR_sfxAttackSwing(r);
                 }
-            } else if (r->unk550 != 0.0f) {
-                if (r->unk560 & held) {
-                    r->unk5B4 = 1;
-                    r->unk558 += g_frame_dt;
+            } else if (r->hold_from != 0.0f) {
+                if (r->attack_button & held) {
+                    r->show_weapon = 1;
+                    r->attack_time += g_frame_dt;
                 } else {
-                    r->unk550 = 0.0f;
-                    r->unk5B4 = 1;
-                    r->unk574 = 1;
-                    func_80056208(r);
+                    r->hold_from = 0.0f;
+                    r->show_weapon = 1;
+                    r->blow_released = 1;
+                    RR_sfxAttackSwing(r);
                 }
             } else {
-                r->unk558 += g_frame_dt;
-                if (r->unk560 & 0x20) {
-                    r->unk5B4 = 1;
+                r->attack_time += g_frame_dt;
+                if (r->attack_button & 0x20) {
+                    r->show_weapon = 1;
                 }
             }
         }
-        if (r->unk558 > m->unk10 && r->unk578) {
-            r->unk572 = 1;
+        if (r->attack_time > m->next_from && r->blow_done) {
+            r->can_attack = 1;
         }
-        if (r->unk576) {
-            if (r->unk558 > m->unk18) {
-                r->unk578 = 1;
-                r->unk576 = 0;
+        if (r->blow_live) {
+            if (r->attack_time > m->hit_end) {
+                r->blow_done = 1;
+                r->blow_live = 0;
             }
-        } else if (r->unk558 > m->unk14 && r->unk534 && !r->unk578) {
-            r->unk576 = 1;
-            r->unk558 = m->unk14;
+        } else if (r->attack_time > m->hit_start && r->weapon_placed && !r->blow_done) {
+            r->blow_live = 1;
+            r->attack_time = m->hit_start;
         }
     }
-    if (r->unk572 && (held & (D_800A54E0 | 0x27))) {
-        r->unk570 = 1;
-        r->unk57A = 0;
-        r->unk576 = 0;
-        r->unk578 = 0;
-        r->unk574 = 0;
-        r->unk572 = 0;
-        r->unk550 = 0.0f;
-        r->unk5B4 = 0;
-        func_80065240(r->unk538);
-        r->unk538 = NULL;
-        r->unk56C = 0.2f;
-        if ((held & D_800A54E0) == D_800A54E0) {
-            r->unk564 = r->unk5B0;
-            r->unk560 = D_800A54E0;
-            switch ((u32)r->unk564) {   // the special move needs a weapon: 2 - 9
+    if (r->can_attack && (held & (g_buttons_special | 0x27))) {
+        r->attacking = 1;
+        r->has_hit = 0;
+        r->blow_live = 0;
+        r->blow_done = 0;
+        r->blow_released = 0;
+        r->can_attack = 0;
+        r->hold_from = 0.0f;
+        r->show_weapon = 0;
+        RR_effectHide(r->weapon_effect);
+        r->weapon_effect = NULL;
+        r->combo_window = 0.2f;
+        if ((held & g_buttons_special) == g_buttons_special) {
+            r->weapon = r->weapon_selected;
+            r->attack_button = g_buttons_special;
+            switch ((u32)r->weapon) {   // the special move needs a weapon: 2 - 9
             case 2:
             case 3:
             case 4:
@@ -226,131 +226,131 @@ void func_800645E4(Racer *p, u16 held, u16 pressed, f32 x) {
                 r->attack.move = 9;
                 break;
             default:
-                r->unk564 = 1;
+                r->weapon = 1;
                 r->attack.move = 6;
-                r->unk560 = D_800A54E0;
+                r->attack_button = g_buttons_special;
                 break;
             }
         } else if (held & 0x20) {
-            r->unk564 = r->unk5B0;
-            if (r->unk564 >= 2 && r->unk564 <= 9 && p->unk20 != 7) {
-                r->unk560 = 0x20;
+            r->weapon = r->weapon_selected;
+            if (r->weapon >= 2 && r->weapon <= 9 && p->gang != 7) {
+                r->attack_button = 0x20;
                 r->attack.move = (g_frame_count & 3) + 14;
             } else {
-                if (p->unk20 == 7 && (pressed & 0x20)) {
-                    func_80056084(r);
+                if (p->gang == 7 && (pressed & 0x20)) {
+                    RR_sfxPlayerCopShout(r);
                 }
-                r->unk572 = 1;
-                r->unk578 = 0;
-                r->unk570 = 0;
-                r->unk57A = 0;
-                r->unk576 = 0;
-                r->unk574 = 0;
-                r->unk550 = 0.0f;
-                r->unk5B4 = 0;
+                r->can_attack = 1;
+                r->blow_done = 0;
+                r->attacking = 0;
+                r->has_hit = 0;
+                r->blow_live = 0;
+                r->blow_released = 0;
+                r->hold_from = 0.0f;
+                r->show_weapon = 0;
                 r->attack.model = -1;
-                r->unk558 = 0.0f;
-                r->unk55C = 0.0f;
+                r->attack_time = 0.0f;
+                r->attack_anim_time = 0.0f;
                 r->attack.move = 0;
-                r->unk560 = 0;
-                func_80065240(r->unk538);
-                r->unk538 = NULL;
+                r->attack_button = 0;
+                RR_effectHide(r->weapon_effect);
+                r->weapon_effect = NULL;
                 return;
             }
         } else if (held & 1) {
-            r->unk564 = r->unk5B0;
-            r->attack.move = RR_attackFirstMove(r->unk564);
-            r->unk560 = 1;
+            r->weapon = r->weapon_selected;
+            r->attack.move = RR_attackFirstMove(r->weapon);
+            r->attack_button = 1;
         } else if (held & 4) {
-            r->unk564 = r->unk5B0;
-            r->attack.move = RR_attackFirstMove(r->unk564) + 1;
-            r->unk560 = 4;
+            r->weapon = r->weapon_selected;
+            r->attack.move = RR_attackFirstMove(r->weapon) + 1;
+            r->attack_button = 4;
         } else if (held & 2) {
-            r->unk564 = 1;
+            r->weapon = 1;
             r->attack.move = 6;
-            r->unk560 = 2;
+            r->attack_button = 2;
         }
-        r->unk568 = &D_800A5584[r->kind][r->attack.move];
-        r->unk558 = r->unk568->unk8 * g_frame_dt;
-        r->unk554 = g_frame_dt;
-        near = r->unk314;
+        r->move = &g_attack_moves[r->kind][r->attack.move];
+        r->attack_time = r->move->speed * g_frame_dt;
+        r->attack_timer = g_frame_dt;
+        near = r->nearest;
         if (near != NULL) {
-            second = r->unk31C;
-            if (D_800A6578 >= 2 && !p->unk26 && second != NULL && r->unk320 < 5.0f && near->unk26 && !second->unk26) {
+            second = r->next_nearest;
+            if (g_player_count >= 2 && !p->is_cpu && second != NULL && r->next_nearest_dist < 5.0f && near->is_cpu && !second->is_cpu) {
                 o = second->rider;
-                func_80055068(p, second);
-            } else if (second != NULL && r->unk320 < 3.0f && p->unk20 == near->unk20 && p->unk20 != second->unk20) {
+                RR_grudgeAttack(p, second);
+            } else if (second != NULL && r->next_nearest_dist < 3.0f && p->gang == near->gang && p->gang != second->gang) {
                 o = second->rider;
-                func_80055068(p, second);
+                RR_grudgeAttack(p, second);
             } else {
                 o = near->rider;
-                func_80055068(p, near);
+                RR_grudgeAttack(p, near);
             }
-            if (fabsf(r->racer->unkEC->unk4) < 10.0f
-                && p->unkF0->dir.y * bk->unkB8.x - p->unkF0->dir.x * bk->unkB8.y > 0.867f) {
-                if (r->racer->unkEC->unk4 <= o->racer->unkEC->unk4) {
-                    r->unk54C = -1.0f;
+            if (fabsf(r->racer->status->offset) < 10.0f
+                && p->path->normal.y * bk->forward_axis.x - p->path->normal.x * bk->forward_axis.y > 0.867f) {
+                if (r->racer->status->offset <= o->racer->status->offset) {
+                    r->attack_side = -1.0f;
                 } else {
-                    r->unk54C = 1.0f;
+                    r->attack_side = 1.0f;
                 }
             } else {
                 RR_vec3Sub(&o->body.pos_next, &r->body.pos_next, &v);
-                if (RR_vec3Dot(&v, &bk->unkD0) < 0.0f) {
-                    r->unk54C = -1.0f;
+                if (RR_vec3Dot(&v, &bk->side_axis) < 0.0f) {
+                    r->attack_side = -1.0f;
                 } else {
-                    r->unk54C = 1.0f;
+                    r->attack_side = 1.0f;
                 }
             }
         } else if (x < 0.0f) {
-            r->unk54C = 1.0f;
+            r->attack_side = 1.0f;
         } else {
-            r->unk54C = -1.0f;
+            r->attack_side = -1.0f;
         }
-        func_80065240(r->unk538);
-        r->unk538 = NULL;
-        r->unk534 = 0;
-        r->unk548 = 30.0f;
-        RR_weaponBodySetup(r, r->unk564, r->attack.move);
+        RR_effectHide(r->weapon_effect);
+        r->weapon_effect = NULL;
+        r->weapon_placed = 0;
+        r->blow_speed = 30.0f;
+        RR_weaponBodySetup(r, r->weapon, r->attack.move);
         RR_attackSetDamage(r);
-        r->attack.model = D_800A54EC[r->unk564];
-    } else if (held & pressed & D_800A54D8) {
-        r->unk5B0++;
-        while (r->bike->unk838[r->unk5B0] == 0) {
-            r->unk5B0++;
-            if (r->unk5B0 >= 15u) {
-                r->unk5B0 = 1;
+        r->attack.model = g_weapon_model_numbers[r->weapon];
+    } else if (held & pressed & g_buttons_next_weapon) {
+        r->weapon_selected++;
+        while (r->bike->weapon_count[r->weapon_selected] == 0) {
+            r->weapon_selected++;
+            if (r->weapon_selected >= 15u) {
+                r->weapon_selected = 1;
                 break;
             }
         }
-        func_80056000(r->unk5B0);
+        RR_sfxWeaponSelect(r->weapon_selected);
     }
-    if (r->unk558 > 1.0f) {
-        r->unk558 = 1.0f;
+    if (r->attack_time > 1.0f) {
+        r->attack_time = 1.0f;
     }
 }
 
 // Puts an effect's first particle at pos, at age t of 1.
-void func_80064EF0(PoolF *p, Vec3f *pos, f32 t) {
+void RR_effectPlaceParticle(Emitter *p, Vec3f *pos, f32 t) {
     if (p != NULL) {
-        PoolG *q = p->unk8;
+        Particle *q = p->particles;
 
         if (q != NULL) {
             RR_vec3Copy(pos, &q->pos);
             RR_vec3Zero(&q->vel);
-            q->unk1C = t;
-            q->unk20 = 1.0f;
+            q->age = t;
+            q->life = 1.0f;
         }
     }
 }
 
 // Runs an effect's first three particles from pos along dir, three times over while t goes from 0 to 1.
-void func_80064F4C(PoolF *p, Vec3f *pos, Vec3f *dir, f32 t) {
-    PoolG *q;
+void RR_effectSpray(Emitter *p, Vec3f *pos, Vec3f *dir, f32 t) {
+    Particle *q;
     Vec3f v;
     f32 s;
 
     if (p != NULL) {
-        q = p->unk8;
+        q = p->particles;
         if (q != NULL) {
             s = t * 3.0f;
             while (s > 1.0f) {
@@ -359,8 +359,8 @@ void func_80064F4C(PoolF *p, Vec3f *pos, Vec3f *dir, f32 t) {
             RR_vec3Scale(dir, &v, s * 0.4f);
             RR_vec3Add(pos, &v, &q->pos);
             RR_vec3Zero(&q->vel);
-            q->unk1C = s;
-            q->unk20 = 1.0f;
+            q->age = s;
+            q->life = 1.0f;
             q = q->next;
             if (q != NULL) {
                 s = t * 3.0f + 0.33f;
@@ -374,8 +374,8 @@ void func_80064F4C(PoolF *p, Vec3f *pos, Vec3f *dir, f32 t) {
                 v.y = 0.1f - RR_randF(0.2f);
                 v.z = 0.1f - RR_randF(0.2f);
                 RR_vec3Add(&q->pos, &v, &q->pos);
-                q->unk20 = 1.0f;
-                q->unk1C = RR_clampF(s - 0.125f + RR_randF(0.25f), 0.0f, 1.0f);
+                q->life = 1.0f;
+                q->age = RR_clampF(s - 0.125f + RR_randF(0.25f), 0.0f, 1.0f);
                 q = q->next;
                 if (q != NULL) {
                     s = t * 3.0f + 0.66f;
@@ -389,8 +389,8 @@ void func_80064F4C(PoolF *p, Vec3f *pos, Vec3f *dir, f32 t) {
                     v.y = 0.05f - RR_randF(0.1f);
                     v.z = 0.05f - RR_randF(0.1f);
                     RR_vec3Add(&q->pos, &v, &q->pos);
-                    q->unk20 = 1.0f;
-                    q->unk1C = RR_clampF(s - 0.1f + RR_randF(0.2f), 0.0f, 1.0f);
+                    q->life = 1.0f;
+                    q->age = RR_clampF(s - 0.1f + RR_randF(0.2f), 0.0f, 1.0f);
                 }
             }
         }
@@ -398,18 +398,18 @@ void func_80064F4C(PoolF *p, Vec3f *pos, Vec3f *dir, f32 t) {
 }
 
 // Hides an effect's particles.
-void func_80065240(PoolF *p) {
-    PoolG *q;
+void RR_effectHide(Emitter *p) {
+    Particle *q;
 
     if (p != NULL) {
-        for (q = p->unk8; q != NULL; q = q->next) {
-            q->unk0 = 0;
+        for (q = p->particles; q != NULL; q = q->next) {
+            q->kind = 0;
         }
     }
 }
 
 // Moves the weapon's body along with the current attack move.
-void func_8006526C(Rider *r) {
+void RR_weaponBodyUpdate(Rider *r) {
     Body *w = &r->attack.weapon;
     s32 straight = 0;
     f32 reach = 0.3f;
@@ -423,14 +423,14 @@ void func_8006526C(Rider *r) {
     Vec3f z_next;
     Vec3f y_next;
 
-    if (r->unk568->unk18 != r->unk568->unk14) {
-        if (r->unk534) {
+    if (r->move->hit_end != r->move->hit_start) {
+        if (r->weapon_placed) {
             RR_vec3Copy(&r->attack.weapon.pos, &r->attack.prev_pos);
         }
-        RR_vec3Copy(&r->unk568->reach, &blow);
-        blow.y *= r->unk54C;
-        t = r->unk558 - r->unk568->unk14;
-        t = RR_clampF(t / (r->unk568->unk18 - r->unk568->unk14), 0.0f, 1.0f);
+        RR_vec3Copy(&r->move->reach, &blow);
+        blow.y *= r->attack_side;
+        t = r->attack_time - r->move->hit_start;
+        t = RR_clampF(t / (r->move->hit_end - r->move->hit_start), 0.0f, 1.0f);
         if (r->attack.move >= 22 && r->attack.move <= 23) {
             tip = t * 0.6f + 0.15f;
             reach += 0.18f;
@@ -445,19 +445,19 @@ void func_8006526C(Rider *r) {
             reach += t * 0.1f + 0.15f;
             straight = 1;
         }
-        if (r->unk534) {
+        if (r->weapon_placed) {
             RR_vec3Transform(&blow, &r->body.axis_x, &r->body.axis_y, &r->body.axis_z, &w->pos);
-            RR_vec3Scale(&r->unk53C, &v, reach);
+            RR_vec3Scale(&r->blow_dir, &v, reach);
             RR_vec3Add(&v, &w->pos, &w->pos);
             RR_vec3Add(&r->body.pos, &w->pos, &w->pos);
             if (r->attack.move >= 22 && r->attack.move <= 23) {
-                RR_vec3Scale(&r->unk53C, &v, tip);
+                RR_vec3Scale(&r->blow_dir, &v, tip);
                 RR_vec3Add(&v, &w->pos, &v);
-                func_80064EF0(r->unk538, &v, t);
+                RR_effectPlaceParticle(r->weapon_effect, &v, t);
             } else if ((r->attack.move >= 20 && r->attack.move <= 21) || r->attack.move == 18 || r->attack.move == 19) {
-                RR_vec3Scale(&r->unk53C, &v, tip);
+                RR_vec3Scale(&r->blow_dir, &v, tip);
                 RR_vec3Add(&v, &w->pos, &v);
-                func_80064F4C(r->unk538, &v, &r->unk53C, t);
+                RR_effectSpray(r->weapon_effect, &v, &r->blow_dir, t);
             }
         } else {
             RR_vec3Copy(&r->body.pos, &w->pos);
@@ -466,23 +466,23 @@ void func_8006526C(Rider *r) {
         v.x = 0.0f;
         v.y = 1.0f;
         v.z = 0.0f;
-        v.y *= r->unk54C;
-        angle = r->unk568->unk30 + t * (r->unk568->unk34 - r->unk568->unk30);
-        angle *= r->unk54C;
+        v.y *= r->attack_side;
+        angle = r->move->angle_start + t * (r->move->angle_end - r->move->angle_start);
+        angle *= r->attack_side;
         RR_vec3RotateZ(&v, &v, angle);
         RR_vec3Copy(&r->body.axis_z_next, &z_next);
         z_next.z += 1.0f;
         RR_vec3Normalize(&z_next);
         RR_vec3Cross(&z_next, &r->body.axis_x_next, &y_next);
-        RR_vec3Transform(&v, &r->body.axis_x_next, &y_next, &z_next, &r->unk53C);
+        RR_vec3Transform(&v, &r->body.axis_x_next, &y_next, &z_next, &r->blow_dir);
         RR_vec3Transform(&blow, &r->body.axis_x_next, &y_next, &z_next, &w->pos_next);
-        RR_vec3Scale(&r->unk53C, &v, reach);
+        RR_vec3Scale(&r->blow_dir, &v, reach);
         RR_vec3Add(&v, &w->pos_next, &w->pos_next);
         RR_vec3Add(&r->body.pos_next, &w->pos_next, &w->pos_next);
-        if (!r->unk534) {
-            r->unk534 = 1;
+        if (!r->weapon_placed) {
+            r->weapon_placed = 1;
         }
-        RR_vec3Scale(&r->unk53C, &w->vel_next, r->unk548);
+        RR_vec3Scale(&r->blow_dir, &w->vel_next, r->blow_speed);
         RR_vec3Add(&w->vel_next, &r->body.vel_next, &w->vel_next);
         RR_vec3Copy(&r->body.ang_vel_next, &w->ang_vel_next);
         RR_vec3Copy(&r->body.axis_z, &z);
@@ -490,18 +490,18 @@ void func_8006526C(Rider *r) {
         RR_vec3Normalize(&z);
         RR_vec3Cross(&z, &r->body.axis_x, &y);
         RR_vec3Copy(&r->body.axis_x, &w->axis_x);
-        RR_vec3Scale(&z, &w->axis_z, r->unk54C);
-        RR_vec3Scale(&y, &w->axis_y, r->unk54C);
+        RR_vec3Scale(&z, &w->axis_z, r->attack_side);
+        RR_vec3Scale(&y, &w->axis_y, r->attack_side);
         if (!straight) {
-            RR_vec3RotateAxis(&w->axis_y, &w->axis_y, &w->axis_z, r->unk54C * angle);
-            RR_vec3RotateAxis(&w->axis_x, &w->axis_x, &w->axis_z, r->unk54C * angle);
+            RR_vec3RotateAxis(&w->axis_y, &w->axis_y, &w->axis_z, r->attack_side * angle);
+            RR_vec3RotateAxis(&w->axis_x, &w->axis_x, &w->axis_z, r->attack_side * angle);
         }
         RR_vec3Copy(&r->body.axis_x_next, &w->axis_x_next);
-        RR_vec3Scale(&y_next, &w->axis_y_next, r->unk54C);
-        RR_vec3Scale(&z_next, &w->axis_z_next, r->unk54C);
+        RR_vec3Scale(&y_next, &w->axis_y_next, r->attack_side);
+        RR_vec3Scale(&z_next, &w->axis_z_next, r->attack_side);
         if (!straight) {
-            RR_vec3RotateAxis(&w->axis_y_next, &w->axis_y_next, &w->axis_z_next, r->unk54C * angle);
-            RR_vec3RotateAxis(&w->axis_x_next, &w->axis_x_next, &w->axis_z_next, r->unk54C * angle);
+            RR_vec3RotateAxis(&w->axis_y_next, &w->axis_y_next, &w->axis_z_next, r->attack_side * angle);
+            RR_vec3RotateAxis(&w->axis_x_next, &w->axis_x_next, &w->axis_z_next, r->attack_side * angle);
         }
         RR_bodyStepDelta(w);
         RR_vec3Zero(&w->impulse);
@@ -515,8 +515,8 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
     switch (weapon) {
     case 1:
         w->params.mass = 20.0f;
-        w->params.unk4 = D_800A5584[r->kind][move].unk38;
-        w->params.unk8 = D_800A5584[r->kind][move].unk38 + 0.7f;
+        w->params.radius = g_attack_moves[r->kind][move].radius;
+        w->params.max_radius = g_attack_moves[r->kind][move].radius + 0.7f;
         w->params.inertia.x = 14.0f;
         w->params.inertia.y = 14.0f;
         w->params.inertia.z = 14.0f;
@@ -531,7 +531,7 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
         w->params.spheres.p[1].x = 0.0f;
         w->params.spheres.p[1].y = 0.0f;
         w->params.spheres.p[1].z = 0.0f;
-        w->params.spheres.r[1] = D_800A5584[r->kind][move].unk38;
+        w->params.spheres.r[1] = g_attack_moves[r->kind][move].radius;
         break;
     case 2:
     case 3:
@@ -541,8 +541,8 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
     case 12:
     default:
         w->params.mass = 60.0f;
-        w->params.unk4 = D_800A5584[r->kind][move].unk38;
-        w->params.unk8 = D_800A5584[r->kind][move].unk38 + 0.75f;
+        w->params.radius = g_attack_moves[r->kind][move].radius;
+        w->params.max_radius = g_attack_moves[r->kind][move].radius + 0.75f;
         w->params.inertia.x = 42.0f;
         w->params.inertia.y = 42.0f;
         w->params.inertia.z = 42.0f;
@@ -557,7 +557,7 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
         w->params.spheres.p[1].x = 0.0f;
         w->params.spheres.p[1].y = 0.0f;
         w->params.spheres.p[1].z = 0.0f;
-        w->params.spheres.r[1] = D_800A5584[r->kind][move].unk38;
+        w->params.spheres.r[1] = g_attack_moves[r->kind][move].radius;
         w->params.spheres.p[2].x = 0.0f;
         w->params.spheres.p[2].y = 0.5f;
         w->params.spheres.p[2].z = 0.0f;
@@ -568,8 +568,8 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
     case 13:
     case 14:
         w->params.mass = 60.0f;
-        w->params.unk4 = D_800A5584[r->kind][move].unk38;
-        w->params.unk8 = D_800A5584[r->kind][move].unk38 + 0.9f;
+        w->params.radius = g_attack_moves[r->kind][move].radius;
+        w->params.max_radius = g_attack_moves[r->kind][move].radius + 0.9f;
         w->params.inertia.x = 42.0f;
         w->params.inertia.y = 42.0f;
         w->params.inertia.z = 42.0f;
@@ -584,7 +584,7 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
         w->params.spheres.p[1].x = 0.0f;
         w->params.spheres.p[1].y = 0.0f;
         w->params.spheres.p[1].z = 0.0f;
-        w->params.spheres.r[1] = D_800A5584[r->kind][move].unk38;
+        w->params.spheres.r[1] = g_attack_moves[r->kind][move].radius;
         w->params.spheres.p[2].x = 0.0f;
         w->params.spheres.p[2].y = 0.6f;
         w->params.spheres.p[2].z = 0.0f;
@@ -592,8 +592,8 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
         break;
     case 11:
         w->params.mass = 60.0f;
-        w->params.unk4 = D_800A5584[r->kind][move].unk38;
-        w->params.unk8 = D_800A5584[r->kind][move].unk38 + 0.5f;
+        w->params.radius = g_attack_moves[r->kind][move].radius;
+        w->params.max_radius = g_attack_moves[r->kind][move].radius + 0.5f;
         w->params.inertia.x = 42.0f;
         w->params.inertia.y = 42.0f;
         w->params.inertia.z = 42.0f;
@@ -608,7 +608,7 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
         w->params.spheres.p[1].x = 0.0f;
         w->params.spheres.p[1].y = 0.0f;
         w->params.spheres.p[1].z = 0.0f;
-        w->params.spheres.r[1] = D_800A5584[r->kind][move].unk38;
+        w->params.spheres.r[1] = g_attack_moves[r->kind][move].radius;
         w->params.spheres.p[2].x = 0.0f;
         w->params.spheres.p[2].y = 0.3f;
         w->params.spheres.p[2].z = 0.0f;
@@ -617,8 +617,8 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
     case 7:
     case 9:
         w->params.mass = 40.0f;
-        w->params.unk4 = D_800A5584[r->kind][move].unk38;
-        w->params.unk8 = D_800A5584[r->kind][move].unk38 + 1.1f;
+        w->params.radius = g_attack_moves[r->kind][move].radius;
+        w->params.max_radius = g_attack_moves[r->kind][move].radius + 1.1f;
         w->params.inertia.x = 28.0f;
         w->params.inertia.y = 28.0f;
         w->params.inertia.z = 28.0f;
@@ -629,7 +629,7 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
         w->params.spheres.p[0].x = 0.0f;
         w->params.spheres.p[0].y = 0.0f;
         w->params.spheres.p[0].z = 0.0f;
-        w->params.spheres.r[0] = D_800A5584[r->kind][move].unk38;
+        w->params.spheres.r[0] = g_attack_moves[r->kind][move].radius;
         w->params.spheres.p[1].x = 0.0f;
         w->params.spheres.p[1].y = 0.5f;
         w->params.spheres.p[1].z = 0.0f;
@@ -640,8 +640,8 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
         w->params.spheres.r[2] = 0.175f;
         break;
     }
-    w->params.unk24 = 7;
-    w->params.unk28 = 0.0f;
+    w->params.friction_kind = 7;
+    w->params.drag_scale = 0.0f;
     RR_vec3Copy(&r->body.pos, &r->attack.prev_pos);
     RR_vec3Copy(&r->body.pos, &w->pos);
     RR_vec3Copy(&r->body.pos_next, &w->pos_next);
@@ -657,7 +657,7 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
 }
 
 // The push a blow gives the body it hits, from the weapon's direction and power. Returns its size.
-f32 func_80065E98(Rider *r, Body *a, Body *b, Hit *h) {
+f32 RR_attackPushBody(Rider *r, Body *a, Body *b, Hit *h) {
     Vec3f push;
     Vec3f pos;
     Vec3f arm;
@@ -667,10 +667,10 @@ f32 func_80065E98(Rider *r, Body *a, Body *b, Hit *h) {
 
     RR_vec3Lerp(&b->pos, &b->pos_next, &pos, h->t);
     f = b->params.mass * 20.0f < r->attack.push ? b->params.mass * 20.0f : r->attack.push;
-    if (r->unk5D4 != 0) {
-        if (r->unk5D4 == 1 || D_8009F5C0) {
+    if (r->power_up != 0) {
+        if (r->power_up == 1 || g_damage_x2_all) {
             f *= 3.0f;
-        } else if (r->unk5D4 == 2 || D_8009F5C2) {
+        } else if (r->power_up == 2 || g_damage_x4_all) {
             f *= 6.0f;
         }
     }
@@ -691,7 +691,7 @@ f32 func_80065E98(Rider *r, Body *a, Body *b, Hit *h) {
         RR_vec3Zero(&side);
         break;
     }
-    RR_vec3Add(&r->unk53C, &side, &push);
+    RR_vec3Add(&r->blow_dir, &side, &push);
     RR_vec3Normalize(&push);
     RR_vec3Scale(&push, &push, f);
     RR_vec3AddMaxLength(&b->impulse, &push, &b->impulse);

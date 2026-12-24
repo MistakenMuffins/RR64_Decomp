@@ -8,11 +8,11 @@
 #include "text.h"
 
 extern f32 g_hud_smooth[4];
-extern Racer D_800D8570[];
-extern s32 D_800A657C[];        // racer shown in each view
-extern s32 D_800A4F24;          // view layout (0: one view, 1: two, 2: four)
-extern u16 D_800A2192;
-extern u16 D_8009F3DC[];
+extern Racer g_racers[];
+extern s32 g_view_racer[];        // racer shown in each view
+extern s32 g_split_screen;          // view layout (0: one view, 1: two, 2: four)
+extern u16 g_paused;
+extern u16 g_item_sprites[];
 extern s32 g_screen_width;
 extern s32 g_screen_height;
 extern u32 g_frame_count;
@@ -25,8 +25,8 @@ void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 
                    f32 arg8, f32 arg9, f32 arg10, f32 arg11, f32 arg12, f32 arg13, f32 arg14,
                    f32 arg15, u16 arg16, u16 arg17);
 void RR_speedometerDraw(f32 x, f32 y, f32 scale, f32 rpm, s32 speed, s32 gear);
-void func_80063E88(RacerUnk88 *p);
-s32 func_8006A460(s32 racer, f32 *r, f32 *g, f32 *b);
+void RR_eventMessageDraw(EventMessage *p);
+s32 RR_racerArrow(s32 racer, f32 *r, f32 *g, f32 *b);
 
 void RR_hudReset(void) {
     g_hud_smooth[0] = g_hud_smooth[1] = g_hud_smooth[2] = g_hud_smooth[3] = 0.0f;
@@ -44,7 +44,7 @@ void RR_hudReset(void) {
 #define VIEW_BIT(i) (1 << (i))
 #define VIEWED(i) racers[views[i]]
 
-#define SMOOTH_SPEED(i) g_hud_smooth[i] = g_hud_smooth[i] * 0.9f + VIEWED(i).bike->unk7E8 * 0.1f
+#define SMOOTH_SPEED(i) g_hud_smooth[i] = g_hud_smooth[i] * 0.9f + VIEWED(i).bike->speedometer * 0.1f
 
 #define DRAW_SPEED(i, x, y, scale)                                                             \
     if (flags[i]) {                                                                            \
@@ -54,7 +54,7 @@ void RR_hudReset(void) {
     }
 
 #define DRAW_PLACE(i)                                                                          \
-    sprintf(buf, "%ld/%ld", VIEWED(i).info->place + 1, D_800A656C - D_800D7620.unk30);         \
+    sprintf(buf, "%ld/%ld", VIEWED(i).info->place + 1, g_racer_count - g_race.cops);           \
     RR_textDrawEx(buf, x, y, 200, 150, 40, 200, 0, 0, 0, 0, 3, 0, 1, 1.0f)
 
 #define DRAW_YELLOW() RR_textDrawEx(buf, x, y, 255, 150, 40, 200, 0, 0, 0, 0, 2, 0, 1, 1.0f)
@@ -88,9 +88,9 @@ void RR_hudReset(void) {
 
 // The rider's bar above y, the bike's below it.
 #define DRAW_BARS(n, a1, a2, b1, b2)                                                           \
-    f = racers[n].rider->unk310 / racers[n].rider->unk30C;                                     \
+    f = racers[n].rider->health / racers[n].rider->max_health;                                 \
     DRAW_BAR(200.0f, - sy * a1, - sy * a2);                                                    \
-    f = racers[n].bike->unk4F8 / racers[n].bike->unk4FC;                                       \
+    f = racers[n].bike->health / racers[n].bike->max_health;                                   \
     DRAW_BAR(255.0f, + sy * b1, + sy * b2)
 
 #define BARS_BEGIN()                                                                           \
@@ -106,31 +106,31 @@ void RR_hudReset(void) {
     RR_spriteDraw(g_ui_sprites, w + 163, x + sx * 32.0f, y, 0.0f, 0, 0,   \
                   sx, sy, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0, 0x400)
 #define DRAW_WEAPON_COUNT(i, w)                                                                   \
-    if (VIEWED(i).rider->bike->unk838[w] >= 2) {                          \
-        sprintf(buf, "%d", VIEWED(i).rider->bike->unk838[w]);             \
+    if (VIEWED(i).rider->bike->weapon_count[w] >= 2) {                    \
+        sprintf(buf, "%d", VIEWED(i).rider->bike->weapon_count[w]);       \
         RR_textDrawEx(buf, x + sx * 32.0f, y, 255, 255, 255, 255, 0, 0, 0, 0, 1, 0, 0, 0.5f);  \
     }
 #define DRAW_BAR_FRAME()                                                                       \
     RR_spriteDraw(g_ui_sprites, 61, x, y, 0.0f, 0, 0, sx, sy, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f,    \
                   1.0f, 1.0f, 0, 0)
 #define DRAW_ITEM(i)                                                                           \
-    if (VIEWED(i).rider->unk5D4 && (VIEWED(i).rider->unk5D8 > 5.0f || g_frame_count % 10 < 5)) { \
-        RR_spriteDraw(g_ui_sprites, D_8009F3DC[VIEWED(i).rider->unk5D4], x + sx * 32.0f, y,    \
+    if (VIEWED(i).rider->power_up && (VIEWED(i).rider->power_up_time > 5.0f || g_frame_count % 10 < 5)) { \
+        RR_spriteDraw(g_ui_sprites, g_item_sprites[VIEWED(i).rider->power_up], x + sx * 32.0f, y, \
                       0.0f, 0, 0, sx * 0.5f, sy * 0.5f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f,    \
                       0.0f, 0, 0);                                                             \
     }
 
 #define DRAW_STATUS(i)                                                                         \
-    if (VIEWED(i).info->unk4C || VIEWED(i).info->unk4E) {                                      \
+    if (VIEWED(i).info->busted || VIEWED(i).info->wrecked) {                                   \
         sprintf(buf, "Wrecked");                                                               \
         DRAW_RED();                                                                            \
         done |= VIEW_BIT(i);                                                                        \
-    } else if (VIEWED(i).bike->unk858 > 0.15f) {                                               \
+    } else if (VIEWED(i).bike->water_depth > 0.15f) {                                          \
         sprintf(buf, "Glub glub");                                                             \
         DRAW_RED();                                                                            \
         done |= VIEW_BIT(i);                                                                        \
-    } else if (D_800D7620.unk5A == 0 &&                                                        \
-               pos[D_800D7620.leader].dist - pos[VIEWED(i).info->unk40].dist >   \
+    } else if (g_race.is_circuit == 0 &&                                                       \
+               pos[g_race.leader].dist - pos[VIEWED(i).info->order].dist >       \
                    400.0f && flags[i]) {                                                       \
         sprintf(buf, "Catch up!");                                                             \
         DRAW_RED();                                                                            \
@@ -139,7 +139,7 @@ void RR_hudReset(void) {
 
 #define DRAW_POPUP(i, y, scale)                                                                \
     if (!(done & VIEW_BIT(i)) && flags[i]) {                                                      \
-        s32 id = func_8006A460(i, &r, &g, &b);                                                 \
+        s32 id = RR_racerArrow(i, &r, &g, &b);                                                 \
         if (id) {                                                                              \
             RR_spriteDraw(g_ui_sprites, id + 61, sx * 160.0f, sy * y, 0.0f, 0, 0, sx * scale,  \
                           sy * scale, r, g, b, 1.0f, 1.0f, 1.0f, 1.0f, 0, 0);                  \
@@ -149,7 +149,7 @@ void RR_hudReset(void) {
 
 #define DRAW_FINISH(i, yy)                                                                     \
     {                                                                                          \
-        f32 left = D_800D7620.unk14 - pos[VIEWED(i).info->unk40].dist;                         \
+        f32 left = g_race.finish_dist - pos[VIEWED(i).info->order].dist;                       \
         if (!(done & VIEW_BIT(i)) && left < 750.0f && left > 0.0f && flags[i]) {                  \
             x = sx * 155.0f;                                                                   \
             y = sy * yy;                                                                       \
@@ -160,7 +160,7 @@ void RR_hudReset(void) {
     }
 
 // Draws the race HUD; parts picks what: 1 condition bars and weapon, 2 place / score / lap,
-// 4 gap to the target, 8 func_80063E88, 0x10 speed, 0x20 distance to the finish, 0x40 pop-ups.
+// 4 gap to the target, 8 RR_eventMessageDraw, 0x10 speed, 0x20 distance to the finish, 0x40 pop-ups.
 void RR_raceHudRender(s32 parts) {
     char buf[32];
     u16 flags[4];
@@ -177,21 +177,21 @@ void RR_raceHudRender(s32 parts) {
     f32 x1;
     f32 y1;
     Gfx *gfx;
-    Racer *racers = D_800D8570;
-    TrackPos *pos = D_800D77A0;
-    s32 *views = D_800A657C;
+    Racer *racers = g_racers;
+    TrackPos *pos = g_race_order;
+    s32 *views = g_view_racer;
     s32 done = 0;
     s32 i;
 
-    if (D_800A2192) {
+    if (g_paused) {
         return;
     }
     flags[0] = flags[1] = flags[2] = flags[3] = 1;
     for (i = 0; i < 4; i++) {
         if (VIEWED(i).info) {
-            if (VIEWED(i).info->unk50) {
+            if (VIEWED(i).info->finished) {
                 flags[i] = 0;
-            } else if (VIEWED(i).info->unk4E) {
+            } else if (VIEWED(i).info->wrecked) {
                 flags[i] = 0;
             }
         }
@@ -203,14 +203,14 @@ void RR_raceHudRender(s32 parts) {
     if (parts & 0x10) {
         gCmd(g_gfx_head++, 0xE7000000, 0);
         gCmd(g_gfx_head++, 0xE3000A01, 0x00100000);
-        if (D_800A4F24 == 0) {
+        if (g_split_screen == 0) {
             SMOOTH_SPEED(0);
             if (flags[0]) {
                 RR_speedometerDraw(sx * 260.0f, sy * 190.0f, 1.5f,
-                              VIEWED(0).bike->unk498 / VIEWED(0).bike->params.unk0,
-                              g_hud_smooth[0] * 2.237f, VIEWED(0).bike->unk48C);
+                              VIEWED(0).bike->avg_rpm / VIEWED(0).bike->params.max_rpm,
+                              g_hud_smooth[0] * 2.237f, VIEWED(0).bike->gear);
             }
-        } else if (D_800A4F24 == 1) {
+        } else if (g_split_screen == 1) {
             DRAW_SPEED(0, 250.0f, 90.0f, 1.0f)
             DRAW_SPEED(1, 250.0f, 200.0f, 1.0f)
         } else {
@@ -222,8 +222,8 @@ void RR_raceHudRender(s32 parts) {
     }
     gfx = g_gfx_head;
     if (parts & 2) {
-        if (D_800D7620.unk5E) {
-            if (D_800A4F24 == 0) {
+        if (g_race.shows_place) {
+            if (g_split_screen == 0) {
                 if (flags[0]) {
                     x = sx * 84.0f;
                     y = sy * 18.0f;
@@ -232,7 +232,7 @@ void RR_raceHudRender(s32 parts) {
                     y = sy * 18.0f;
                 }
                 DRAW_PLACE(0);
-            } else if (D_800A4F24 == 1) {
+            } else if (g_split_screen == 1) {
                 if (flags[0]) {
                     x = sx * 84.0f;
                     y = sy * 14.0f;
@@ -264,18 +264,18 @@ void RR_raceHudRender(s32 parts) {
                 DRAW_PLACE(3);
             }
         }
-        if (D_800D7620.unk5C && D_800D7620.unk58 == 0) {
-            if (D_800A4F24 == 0) {
+        if (g_race.has_score && g_race.is_over == 0) {
+            if (g_split_screen == 0) {
                 x = sx * 256.0f;
                 y = sy * 26.0f;
-                if (D_800D8520.mode == 8) {
+                if (g_race_setup.mode == 8) {
                     x -= sx * 8.0f;
-                    sprintf(buf, "%ld Perps", D_800D7620.perps);
+                    sprintf(buf, "%ld Perps", g_race.racers_left);
                     DRAW_YELLOW();
                 } else {
                     DRAW_SCORE(0);
                 }
-            } else if (D_800A4F24 == 1) {
+            } else if (g_split_screen == 1) {
                 x = sx * 248.0f;
                 y = sy * 24.0f;
                 DRAW_SCORE(0);
@@ -296,14 +296,14 @@ void RR_raceHudRender(s32 parts) {
                 y = sy * 130.0f;
                 DRAW_SCORE(3);
             }
-        } else if (D_800D7620.laps) {
-            if (D_800A4F24 == 0) {
+        } else if (g_race.laps) {
+            if (g_split_screen == 0) {
                 if (flags[0]) {
                     x = sx * 256.0f;
                     y = sy * 26.0f;
                     DRAW_LAP(0);
                 }
-            } else if (D_800A4F24 == 1) {
+            } else if (g_split_screen == 1) {
                 if (flags[0]) {
                     x = sx * 248.0f;
                     y = sy * 24.0f;
@@ -338,15 +338,15 @@ void RR_raceHudRender(s32 parts) {
             }
         }
     }
-    if ((parts & 4) && D_800D7620.unk5E) {
-        if (D_800A4F24 == 0) {
+    if ((parts & 4) && g_race.shows_place) {
+        if (g_split_screen == 0) {
             if (VIEWED(0).info->nearest && flags[0]) {
                 x = sx * 20.0f;
                 y = sy * 210.0f;
                 sprintf(buf, "%.1f\t%s", VIEWED(0).info->nearest_gap, racers[0].info->nearest->name);
                 DRAW_GAP(racers[0].info->nearest_gap)
             }
-        } else if (D_800A4F24 == 1) {
+        } else if (g_split_screen == 1) {
             if (VIEWED(0).info->nearest && flags[0]) {
                 x = sx * 20.0f;
                 y = sy * 105.0f;
@@ -362,36 +362,36 @@ void RR_raceHudRender(s32 parts) {
         }
     }
     if (parts & 8) {
-        if (D_800A4F24 == 0) {
+        if (g_split_screen == 0) {
             if (flags[0]) {
-                func_80063E88(&racers[0].events.msg);
+                RR_eventMessageDraw(&racers[0].events.msg);
             }
-        } else if (D_800A4F24 == 1) {
+        } else if (g_split_screen == 1) {
             if (flags[0]) {
-                func_80063E88(&racers[0].events.msg);
+                RR_eventMessageDraw(&racers[0].events.msg);
             }
             if (flags[1]) {
-                func_80063E88(&racers[1].events.msg);
+                RR_eventMessageDraw(&racers[1].events.msg);
             }
         }
     }
     if (parts & 1) {
-        if (D_800A4F24 == 0) {
+        if (g_split_screen == 0) {
             if (flags[0]) {
                 BARS_BEGIN();
                 x = sx * 40.0f;
                 y = sy * 30.0f;
                 DRAW_BARS(0, 6.0f, 3.0f, 3.0f, 6.0f);
                 {
-                    s32 weapon = VIEWED(0).rider->unk5B0;
+                    s32 weapon = VIEWED(0).rider->weapon_selected;
                     DRAW_WEAPON(weapon);
                 }
-                DRAW_WEAPON_COUNT(0, VIEWED(0).rider->unk5B0)
+                DRAW_WEAPON_COUNT(0, VIEWED(0).rider->weapon_selected)
                 DRAW_BAR_FRAME();
                 DRAW_ITEM(0)
                 gCmd(gfx++, 0xE2001D00, 0);
             }
-        } else if (D_800A4F24 == 1) {
+        } else if (g_split_screen == 1) {
             BARS_BEGIN();
             if (flags[0]) {
                 x = sx * 40.0f;
@@ -408,7 +408,7 @@ void RR_raceHudRender(s32 parts) {
 
                 x = sx * 40.0f;
                 y = sy * 25.0f;
-                weapon = VIEWED(0).rider->unk5B0;
+                weapon = VIEWED(0).rider->weapon_selected;
                 DRAW_WEAPON_COUNT(0, weapon)
                 DRAW_BAR_FRAME();
                 DRAW_WEAPON(weapon);
@@ -419,7 +419,7 @@ void RR_raceHudRender(s32 parts) {
 
                 x = sx * 40.0f;
                 y = sy * 132.0f;
-                weapon = VIEWED(1).rider->unk5B0;
+                weapon = VIEWED(1).rider->weapon_selected;
                 DRAW_WEAPON_COUNT(1, weapon)
                 DRAW_BAR_FRAME();
                 DRAW_WEAPON(weapon);
@@ -428,8 +428,8 @@ void RR_raceHudRender(s32 parts) {
             gCmd(gfx++, 0xE2001D00, 0);
         }
     }
-    if (D_800A6578 >= 2) {
-        if (D_800A4F24 == 1) {
+    if (g_player_count >= 2) {
+        if (g_split_screen == 1) {
             x = sx * 130.0f;
             y = sy * 23.0f;
             DRAW_STATUS(0)
@@ -450,7 +450,7 @@ void RR_raceHudRender(s32 parts) {
             y = sy * 132.0f;
             DRAW_STATUS(3)
         }
-    } else if (VIEWED(0).bike->unk858 > 0.15f) {
+    } else if (VIEWED(0).bike->water_depth > 0.15f) {
         x = sx * 130.0f;
         y = sy * 23.0f;
         sprintf(buf, "Glub glub");
@@ -458,34 +458,34 @@ void RR_raceHudRender(s32 parts) {
         done |= 1;
     }
     if (parts & 0x40) {
-        if (D_800A4F24 == 0) {
+        if (g_split_screen == 0) {
             DRAW_POPUP(0, 32.0f, 0.75f)
-        } else if (D_800A4F24 == 1) {
+        } else if (g_split_screen == 1) {
             DRAW_POPUP(0, 20.0f, 0.5f)
             DRAW_POPUP(1, 132.0f, 0.5f)
         }
     }
     if (parts & 0x20) {
-        if (D_800D7620.unk5C == 0) {
-            if (D_800A4F24 == 0) {
+        if (g_race.has_score == 0) {
+            if (g_split_screen == 0) {
                 DRAW_FINISH(0, 210.0f)
-            } else if (D_800A4F24 == 1) {
+            } else if (g_split_screen == 1) {
                 DRAW_FINISH(0, 105.0f)
                 DRAW_FINISH(1, 210.0f)
             }
         } else {
-            for (i = 0; i < 1 << D_800A4F24; i++) {
-                if (D_800A4F24 == 0) {
+            for (i = 0; i < 1 << g_split_screen; i++) {
+                if (g_split_screen == 0) {
                     x = sx * 150.0f;
                     y = sy * 210.0f;
-                } else if (D_800A4F24 == 1) {
+                } else if (g_split_screen == 1) {
                     x = sx * 150.0f;
                     y = (i * 105.0f + 105.0f) * sy;
                 } else {
                     x = ((i & 1) * 140.0f + 55.0f) * sx;
                     y = ((i >> 1) * 105.0f + 105.0f) * sy;
                 }
-                if (VIEWED(i).info->unk54) {
+                if (VIEWED(i).info->is_it) {
                     s32 bit = VIEW_BIT(i);
                     if (!(done & bit)) {
                         sprintf(buf, "You're it!");

@@ -15,7 +15,7 @@ s32 RR_objUpdateGround(Obj *o) {
     if (r == 0) {
         goto clear;
     }
-    if (o->unk18 != 0 && o->tri[0] != NULL) {
+    if (o->same_cell != 0 && o->tri[0] != NULL) {
         v = o->x - o->cell->origin_x;
         if (RR_vtxTriangleSample(o->tri[0], o->tri[1], o->tri[2], v,
                                  o->y - o->cell->origin_y, &h, color)) {
@@ -50,7 +50,7 @@ found:
     o->prev_tri[1] = NULL;
     o->prev_tri[0] = NULL;
     o->item = NULL;
-    o->unk18 = 0;
+    o->same_cell = 0;
     r = RR_objFindItem(o);
     if (r == 0) {
         goto clear;
@@ -68,7 +68,7 @@ clear:
     o->prev_tri[2] = NULL;
     o->prev_tri[1] = NULL;
     o->prev_tri[0] = NULL;
-    o->unk18 = 0;
+    o->same_cell = 0;
     o->unk1A = 0;
     o->block = NULL;
     o->cell = NULL;

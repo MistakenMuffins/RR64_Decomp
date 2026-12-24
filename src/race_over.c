@@ -4,30 +4,30 @@
 #include "race.h"
 #include "state.h"
 
-extern Racer D_800D8570[];
-extern u16 D_800A2192;          // the clocks stand still
+extern Racer g_racers[];
+extern u16 g_paused;          // the clocks stand still
 
-s32 func_800740A0(void) {
+s32 RR_raceIsOver(void) {
     s32 over = 0;
 
-    switch (D_800D8520.mode) {
+    switch (g_race_setup.mode) {
     case 8:
-        if (D_800D7620.perps == 0 || D_800D7620.unk3C > 0 || D_800D8570[0].bike->unk4F8 <= 0.0f) {
+        if (g_race.racers_left == 0 || g_race.finished > 0 || g_racers[0].bike->health <= 0.0f) {
             over = 1;
         }
         break;
     case 6:
-        if (D_800D7730[0].score == 7) {
+        if (g_score_order[0].score == 7) {
             over = 1;
         }
         break;
     case 7:
-        if (D_800D7730[0].score == 3) {
+        if (g_score_order[0].score == 3) {
             over = 1;
         }
         break;
     case 5:
-        if (D_800D7620.unk3C > 0) {
+        if (g_race.finished > 0) {
             over = 1;
         }
         break;
@@ -36,13 +36,13 @@ s32 func_800740A0(void) {
     case 3:
     case 4:
     default:
-        if (D_800D7620.perps == 0) {
+        if (g_race.racers_left == 0) {
             over = 1;
-        } else if (D_800A6578 >= 2) {
-            if (D_800D7620.unk28 == 0) {
+        } else if (g_player_count >= 2) {
+            if (g_race.players_left == 0) {
                 over = 1;
             }
-        } else if (D_800D7620.unk28 == 0 && D_800A65F4 > 0.0f && D_800A65F4 + 5.0f < g_clock) {
+        } else if (g_race.players_left == 0 && g_last_finish_time > 0.0f && g_last_finish_time + 5.0f < g_clock) {
             over = 1;
         }
         break;
@@ -50,10 +50,10 @@ s32 func_800740A0(void) {
     return over;
 }
 
-void func_800741E0(void) {
-    D_800A2192 = 0;
-    D_800A65A8 = 0;
+void RR_menuExit(void) {
+    g_paused = 0;
+    g_menu_up = 0;
 }
 
-void func_800741F4(void) {
+void RR_mainMenuPost(void) {
 }

@@ -107,7 +107,7 @@ void osWritebackDCacheAll(void);
 
 extern u32 osTvType;        // 0: PAL, 1: NTSC
 
-extern u8 D_8007E8F0[];     // rspboot, the RSP's boot code
-extern u8 D_8007E9C0[];     // its end, and the start of the graphics microcode
+extern u8 rspbootTextStart[];     // rspboot, the RSP's boot code
+extern u8 gspF3DEX2_NoN_fifoTextStart[];     // the graphics microcode; rspboot ends where it starts
 
 #endif

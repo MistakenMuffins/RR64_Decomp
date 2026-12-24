@@ -1,170 +1,170 @@
 #ifndef RACER_H
 #define RACER_H
 
-// A racer's driving state and the tables a computer rider drives by (Racer.unkEC, unkF4 - unk104).
+// A racer's driving state and the tables a computer rider drives by (Racer.status, profile - cpu).
 #include "common.h"
 #include "bike.h"
 
-typedef struct RacerEC {
-    s32 unk0;               // track node
-    f32 unk4;
-    f32 unk8;               // sideways speed (change of RacerF0.dist per second)
-    s32 unkC;
-    s32 unk10;
-    s32 unk14;
-    s32 unk18;
-    s32 unk1C;
-    s32 unk20;
-    s32 unk24;
-    u8 unk28[14];
-    u16 unk36;
-    u16 unk38;
-    u16 unk3A;
-    u16 unk3C;
-    u16 unk3E;
-    u8 unk40[9];
-} RacerEC;
+typedef struct RacerStatus {
+    s32 node;               // path node
+    f32 offset;             // how far to the right of the middle of the road
+    f32 side_speed;         // change of PathPos.offset per second
+    s32 bumped;             // a bit per racer: ran into him since it was last put on the road
+    s32 attacked;           // took a swing at him
+    s32 hit;                // hit him
+    s32 knocked_out;        // knocked him out
+    s32 ever_bumped;        // the first three over the whole race
+    s32 ever_attacked;
+    s32 ever_hit;
+    u8 knockouts[14];       // per racer: times knocked out
+    u16 gang_attacked;      // the same with a bit per gang
+    u16 gang_hit;
+    u16 gang_knocked_out;
+    u16 gang_ever_attacked;
+    u16 gang_ever_hit;
+    u8 gang_knockouts[9];   // per gang: times one of them was knocked out
+} RacerStatus;
 
-// D_800A3460[] (0x10 bytes).
-typedef struct RacerF4 {
+// g_racer_profiles[] (0x10 bytes).
+typedef struct RacerProfile {
     char *name[2];
     u8 type;                // 12 ends the table
-    u8 unk9;                // group, 1 - 8 (Racer.unk20)
-    u8 unkA;                // Racer.unk18
-    u8 unkB;                // Racer.unk1C
-    u8 unkC;                // Rider.unk5B0
-    s8 unkD;
-    s8 unkE;
-    s8 unkF;
-} RacerF4;
+    u8 gang;                // 1 - 8 (Racer.gang)
+    u8 bike_kind;           // Bike.kind
+    u8 skin;                // the rider's looks, as Racer.skin
+    u8 weapon;              // Rider.weapon_selected
+    s8 drive_id;            // ids of the three styles
+    s8 fight_id;
+    s8 pace_id;
+} RacerProfile;
 
-// D_800A3D80[] (0x34 bytes).
-typedef struct RacerF8 {
+// g_drive_styles[] (0x34 bytes).
+typedef struct DriveStyle {
     s32 id;
-    f32 unk4;
-    f32 unk8;               // largest offset error steered for
-    f32 unkC;
-    f32 unk10;
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    s32 unk30;
-} RacerF8;
+    f32 steer_stiffness;    // how hard it steers back to the wanted offset
+    f32 max_error;          // largest offset error steered for
+    f32 grip_bonus;         // tyre grip above a player's (0.05: 5%)
+    f32 slide_bonus;        // the same for sliding tyres
+    f32 corner_grip;        // share of the grip used in bends
+    f32 brake_grip;         // and for braking
+    f32 front_slip_limit;   // share of the slip a wheel can take before it eases off: front
+    f32 rear_slip_limit;    // and rear wheel
+    f32 edge_margin;        // stays this far from the road's edges
+    f32 dodge_stiffness;    // steer_stiffness times this when something is in the way
+    f32 gap_stiffness;      // and this when it is in a gap between things
+    s32 ignored_traffic;    // one vehicle in this many isn't avoided
+} DriveStyle;
 
-// D_800A24F0[] (0xBC bytes).
-typedef struct RacerFC {
+// g_fight_styles[] (0xBC bytes).
+typedef struct FightStyle {
     s32 id;
-    f32 unk4;               // how long to keep the targets
-    f32 unk8;               // time between looks at a target: least
-    f32 unkC;               // and most
-    f32 unk10;              // time between attacks: least
-    f32 unk14;              // and most
-    f32 unk18;
-    f32 unk1C;
-    f32 unk20;
-    f32 unk24;
-    f32 unk28;
-    f32 unk2C;
-    f32 unk30;
-    f32 unk34;
-    f32 unk38;
-    f32 unk3C;
-    f32 unk40[8];           // by D_800A234C
-    f32 unk60;
-    f32 unk64;
-    f32 unk68;
-    f32 unk6C;              // 6C - A0: added per old hit (RacerEC)
-    f32 unk70;
-    f32 unk74;
-    f32 unk78;
-    f32 unk7C;
-    f32 unk80;
-    f32 unk84;
-    f32 unk88;
-    f32 unk8C;
-    f32 unk90;
-    f32 unk94;
-    f32 unk98;
-    f32 unk9C;
-    f32 unkA0;
-    f32 unkA4;
-    f32 unkA8;
-    f32 unkAC;
-    f32 unkB0;
-    f32 unkB4;
-    f32 unkB8;
-} RacerFC;
+    f32 target_time;        // how long to keep the targets
+    f32 decide_delay_min;   // time between decisions about a target: least
+    f32 decide_delay_max;   // and most
+    f32 attack_delay_min;   // time between attacks: least
+    f32 attack_delay_max;   // and most
+    f32 main_chance;        // chance to want to hit the main target
+    f32 main_range;         // closer than this it rides up to him
+    f32 main_side;          // and how far beside him
+    f32 near_chance;        // the same three for the nearest racer
+    f32 near_range;
+    f32 near_side;
+    f32 close_range;        // closer than this
+    f32 close_in;           // it moves in by this much
+    f32 behind_chance;      // factor for the others while the lead player is ahead of it
+    f32 usual_chance;       // factor in every other case
+    f32 gang_chance[8];     // by g_gang_relation
+    f32 player_chance;      // factor if the target is a player
+    f32 cpu_chance;         // or a computer rider
+    f32 react_delay;        // after a bump or a blow: time to the next decision about that racer
+    f32 bumped_grudge;      // 6C - A0: added for what the target did to it before (RacerStatus)
+    f32 attacked_grudge;
+    f32 hit_grudge;
+    f32 knocked_out_grudge;
+    f32 ever_bumped_grudge;
+    f32 ever_attacked_grudge;
+    f32 ever_hit_grudge;
+    f32 knockouts_grudge;   // for each time
+    f32 gang_attacked_grudge;
+    f32 gang_hit_grudge;
+    f32 gang_knocked_out_grudge;
+    f32 gang_ever_attacked_grudge;
+    f32 gang_ever_hit_grudge;
+    f32 gang_knockouts_grudge; // for each time
+    f32 special_progress;   // past this share of the race it may use the special move
+    f32 special_chance;
+    f32 win_taunt_chance;   // taunts after knocking somebody out
+    f32 taunt_delay;        // and this long after a fight
+    f32 taunt_chance;
+    f32 taunt_gap;          // not with a racer it wants to hit closer than this
+} FightStyle;
 
-// D_800A4310[] (0x30 bytes).
-typedef struct Racer100 {
+// g_pace_styles[] (0x30 bytes).
+typedef struct PaceStyle {
     s32 id;
-    f32 unk4;               // speed against the target racer's when behind it (1: the same)
-    f32 unk8;               // over how much distance that is reached
-    f32 unkC;               // from this far behind on
-    f32 unk10;              // the same three for a racer on the path, off it or not
-    f32 unk14;
-    f32 unk18;
-    f32 unk1C;              // scales the gap at which the rubber band (draft.c) reaches full strength
-    f32 unk20;              // throttle
-    f32 unk24;              // gap to the leader the pack is spread over
-    f32 unk28;
-    f32 *unk2C;             // per computer racer: place in the pack (0: none)
-} Racer100;
+    f32 ahead_throttle;     // throttle factor when ahead of the lead player (top gear only)
+    f32 ahead_throttle_range; // over how much distance that is reached
+    f32 ahead_throttle_gap; // from this far ahead on
+    f32 ahead_speed;        // the same three for its top speed, as a share of the lead player's speed
+    f32 ahead_speed_range;
+    f32 ahead_speed_gap;
+    f32 rubber_band_scale;  // scales the gap at which the rubber band (draft.c) reaches full strength
+    f32 throttle;           // 0 - 1: how much of the last quarter of the throttle it uses
+    f32 pack_length_min;    // the pack is spread over the lead player's gap to the first, at least this (< 0: no pack)
+    f32 pack_length_max;    // and at most this
+    f32 *pack_places;       // per computer rider: place in the pack, 0 - 1 from its front (0: none)
+} PaceStyle;
 
-// An attack to make (D_800A2490[]).
+// An attack to make (g_cpu_attacks[]).
 typedef struct AttackPick {
-    s32 move;               // in D_800A5584[rider kind]
-    u16 unk4;               // 1: hold the buttons down
+    s32 move;               // in g_attack_moves[rider kind]
+    u16 is_held;            // 1: hold the buttons down
     u16 buttons;
 } AttackPick;
 
-extern AttackPick D_800A2490[];
+extern AttackPick g_cpu_attacks[];
 
-// D_800D4A00[] (0xBC bytes), one per racer.
-typedef struct Racer104 {
-    f32 unk0;
-    f32 unk4;
-    f32 unk8;
-    f32 unkC;
-    f32 unk10;
-    Racer *unk14;
+// g_cpu_states[] (0xBC bytes), one per racer.
+typedef struct CpuState {
+    f32 steer_stiffness;    // DriveStyle.steer_stiffness, more when dodging
+    f32 start_offset;       // offset from the path on the grid
+    f32 cruise_offset;      // offset to ride at when nothing else matters
+    f32 top_speed;          // of the speed class
+    f32 easy_radius;        // bends wider than this can be taken at top speed
+    Racer *lead_player;     // the first player still in the race
     f32 unk18;
-    Racer *unk1C;
-    Racer *unk20;
-    AttackPick *unk24;      // the next attack
-    f32 unk28[14];          // per racer: when to look at it again
-    u8 unk60[14];           // per racer: wants to hit it
+    Racer *main_target;
+    Racer *near_target;
+    AttackPick *next_attack; // NULL: pick one
+    f32 decide_time[14];    // per racer: when to decide about it again
+    u8 wants_hit[14];       // per racer
     u8 pad6E[2];
-    f32 unk70;
+    f32 target_time;        // when to look for targets again
     f32 unk74;
     f32 unk78;
     u8 pad7C[8];
-    f32 unk84;
-    f32 unk88;
-    f32 unk8C;              // when to pick the next unk8
-    f32 unk90;
-    f32 unk94;              // wanted offset from the path
-    f32 unk98;              // wanted lean
-    f32 unk9C;              // how long both wheels have been short of grip (seconds)
-    u16 unkA0;              // buttons held last time
-    u16 unkA2;              // buttons to flip once
-    f32 unkA4;              // left side: road edge, then two bands further out
-    f32 unkA8;
-    f32 unkAC;
-    f32 unkB0;              // right side
-    f32 unkB4;
-    f32 unkB8;
-} Racer104;
+    f32 win_taunt_time;     // when to taunt (< 0: not)
+    f32 taunt_time;
+    f32 cruise_time;        // when to pick the next cruise_offset
+    f32 attack_time;        // not before this
+    f32 wanted_offset;      // from the path
+    f32 wanted_lean;        // radians
+    f32 slip_time;          // how long both wheels have been short of grip; takes that much lean off
+    u16 held_buttons;       // last time
+    u16 flip_buttons;       // to flip once
+    f32 left_edge;          // offsets from the path: the road's left edge, then two bands further out
+    f32 left_shoulder;
+    f32 left_verge;
+    f32 right_edge;         // the same on the right
+    f32 right_shoulder;
+    f32 right_verge;
+} CpuState;
 
-typedef char RacerF8_size_check[(sizeof(RacerF8) == 0x34) ? 1 : -1];
-typedef char RacerFC_size_check[(sizeof(RacerFC) == 0xBC) ? 1 : -1];
-typedef char Racer100_size_check[(sizeof(Racer100) == 0x30) ? 1 : -1];
-typedef char Racer104_size_check[(sizeof(Racer104) == 0xBC) ? 1 : -1];
+typedef char DriveStyle_size_check[(sizeof(DriveStyle) == 0x34) ? 1 : -1];
+typedef char FightStyle_size_check[(sizeof(FightStyle) == 0xBC) ? 1 : -1];
+typedef char PaceStyle_size_check[(sizeof(PaceStyle) == 0x30) ? 1 : -1];
+typedef char CpuState_size_check[(sizeof(CpuState) == 0xBC) ? 1 : -1];
 
-void RR_cpuFollowPath(Racer *r);        // cpu.c
+void RR_racerFollowPath(Racer *r);        // cpu.c
 
 #endif

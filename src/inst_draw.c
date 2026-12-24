@@ -16,20 +16,20 @@ void RR_nodeRemove(Node *n);
 void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 m[4][4]);
 void RR_envColorSet(u8 *c);
 
-extern u16 D_8009DB20;
-extern u32 D_8009DB50;      // size of the longest list
-extern u16 D_8009DB54;      // set: instances of the same model share their lists
-extern s32 D_8009DBD4;      // matrix buffer
-extern s32 D_8009DBEC;      // basis whose matrices are loaded
-extern Mtx D_800B1990;
-extern Mtx D_800B19D0;
-extern s32 D_800B1A30;      // textures in the list so far
-extern Gfx D_800B1A38[];    // scratch list, to measure
-extern u16 D_800B73E8[][3][2];
+extern u16 g_untextured_hidden;
+extern u32 g_inst_list_size_max;      // size of the longest list
+extern u16 g_inst_lists_shared;      // set: instances of the same model share their lists
+extern s32 g_view_mtx_buffer;      // matrix buffer
+extern s32 g_view_basis_loaded;      // basis whose matrices are loaded
+extern Mtx g_ortho_look_mtx;
+extern Mtx g_ortho_proj_mtx;
+extern s32 g_inst_texture_count;      // textures in the list so far
+extern Gfx g_scratch_gfx[];    // scratch list, to measure
+extern u16 g_persp_norms[][3][2];
 extern s32 g_view_current;
 
 // Loads the texture from segment 7 + slot.
-void func_80010640(Texture *tex, s32 slot, Gfx **gfx, s8 masks, s8 maskt) {
+void RR_textureLoadSegment(Texture *tex, s32 slot, Gfx **gfx, s8 masks, s8 maskt) {
     switch (tex->bits) {
         case 16:
         default:
@@ -58,7 +58,7 @@ void func_80010640(Texture *tex, s32 slot, Gfx **gfx, s8 masks, s8 maskt) {
 }
 
 // Sets up the object's texture (or none), counting the ones loaded.
-void func_80010FD0(Obj10 *obj, u32 flags, Texture *tex, Gfx **gfx, s16 *count) {
+void RR_textureSetMeasure(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, s16 *count) {
     Texture *t = NULL;
     s8 masks;
     s8 maskt;
@@ -73,11 +73,11 @@ void func_80010FD0(Obj10 *obj, u32 flags, Texture *tex, Gfx **gfx, s16 *count) {
             g_texture_loaded = texels;
             gSPTexture((*gfx)++, 0x8000, 0x8000, 2);
             RR_textureMasks(t, &masks, &maskt);
-            func_80010640(t, 0, gfx, masks, maskt);
+            RR_textureLoadSegment(t, 0, gfx, masks, maskt);
         }
     } else {
         gSPTexture((*gfx)++, 0, 0, 0);
-        if (D_8009DB20) {
+        if (g_untextured_hidden) {
             if (g_combine_mode != 1) {
                 gDPPipeSync((*gfx)++);
                 gCmd((*gfx)++, 0xFC5FDFFF, 0xFFFFFE38);
@@ -93,20 +93,20 @@ void func_80010FD0(Obj10 *obj, u32 flags, Texture *tex, Gfx **gfx, s16 *count) {
     }
 }
 
-void func_800111EC(Obj10 *obj, u32 flags, Gfx **gfx, s16 *count) {
-    func_80010FD0(obj, flags | 0x20000000, NULL, gfx, count);
+void RR_polysetMeasureTextured(N64Polyset *obj, u32 flags, Gfx **gfx, s16 *count) {
+    RR_textureSetMeasure(obj, flags | 0x20000000, NULL, gfx, count);
     RR_polysetAddTris(obj, gfx);
 }
 
-void func_8001123C(Obj10 *obj, u32 flags, Gfx **gfx) {
+void RR_polysetMeasure(N64Polyset *obj, u32 flags, Gfx **gfx) {
     RR_polysetAddTris(obj, gfx);
 }
 
 // Builds the model's list in the scratch buffer: counts its matrices and textures, returns its size in bytes.
 s32 RR_instListSize(Node *node, s32 type, s32 *mtx_count, s16 *tex_count, u32 flags) {
-    Gfx *buf = D_800B1A38;
+    Gfx *buf = g_scratch_gfx;
     Gfx *gfx = buf;
-    Obj10 *obj;
+    N64Polyset *obj;
 
     *mtx_count = 0;
     *tex_count = 0;
@@ -135,15 +135,15 @@ s32 RR_instListSize(Node *node, s32 type, s32 *mtx_count, s16 *tex_count, u32 fl
                 }
                 break;
             case 0x10:
-                obj = (Obj10 *)node->data;
+                obj = (N64Polyset *)node->data;
                 if (type == 2 || type == 3) {
-                    func_80010FD0(NULL, 0x80000000, node->unk10, &gfx, tex_count);
-                    func_8001123C(obj, flags, &gfx);
+                    RR_textureSetMeasure(NULL, 0x80000000, node->texture, &gfx, tex_count);
+                    RR_polysetMeasure(obj, flags, &gfx);
                     if (node->flags & 0x4000) {
                         gSPPopMatrix(gfx++);
                     }
                 } else {
-                    func_800111EC(obj, flags, &gfx, tex_count);
+                    RR_polysetMeasureTextured(obj, flags, &gfx, tex_count);
                     if (node->flags & 0x4000) {
                         gSPPopMatrix(gfx++);
                     }
@@ -156,8 +156,8 @@ s32 RR_instListSize(Node *node, s32 type, s32 *mtx_count, s16 *tex_count, u32 fl
     return (u8 *)gfx - (u8 *)buf;
 }
 
-// As func_80010FD0, putting the texture in list and in the next segment.
-void func_800114B4(Obj10 *obj, u32 flags, Texture *tex, Gfx **gfx, Texture **list) {
+// As RR_textureSetMeasure, putting the texture in list and in the next segment.
+void RR_textureSetBuild(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, Texture **list) {
     Texture *t = NULL;
     s8 masks;
     s8 maskt;
@@ -173,13 +173,13 @@ void func_800114B4(Obj10 *obj, u32 flags, Texture *tex, Gfx **gfx, Texture **lis
             }
             gSPTexture((*gfx)++, 0x8000, 0x8000, 2);
             RR_textureMasks(t, &masks, &maskt);
-            func_80010640(t, D_800B1A30, gfx, masks, maskt);
-            list[D_800B1A30] = t;
-            D_800B1A30++;
+            RR_textureLoadSegment(t, g_inst_texture_count, gfx, masks, maskt);
+            list[g_inst_texture_count] = t;
+            g_inst_texture_count++;
         }
     } else {
         gSPTexture((*gfx)++, 0, 0, 0);
-        if (D_8009DB20) {
+        if (g_untextured_hidden) {
             if (g_combine_mode != 1) {
                 gDPPipeSync((*gfx)++);
                 gCmd((*gfx)++, 0xFC5FDFFF, 0xFFFFFE38);
@@ -195,23 +195,23 @@ void func_800114B4(Obj10 *obj, u32 flags, Texture *tex, Gfx **gfx, Texture **lis
     }
 }
 
-void func_800116E8(Obj10 *obj, u32 flags, Gfx **gfx, Texture **list) {
-    func_800114B4(obj, flags | 0x20000000, NULL, gfx, list);
+void RR_polysetBuildTextured(N64Polyset *obj, u32 flags, Gfx **gfx, Texture **list) {
+    RR_textureSetBuild(obj, flags | 0x20000000, NULL, gfx, list);
     RR_polysetAddTris(obj, gfx);
 }
 
-void func_80011738(Obj10 *obj, u32 flags, Gfx **gfx) {
+void RR_polysetBuild(N64Polyset *obj, u32 flags, Gfx **gfx) {
     RR_polysetAddTris(obj, gfx);
 }
 
 // Builds the model's list in gfx, with its matrices in segment 5 and its textures (put in list) from segment 7 on.
 void RR_instListBuild(Node *node, s32 type, Gfx *gfx, Texture **list, u32 flags) {
     s32 n = 0;
-    Obj10 *obj;
+    N64Polyset *obj;
 
     g_combine_mode = 0;
     g_texture_loaded = NULL;
-    D_800B1A30 = 0;
+    g_inst_texture_count = 0;
     while (node != NULL) {
         switch (node->type) {
             case 0x13:
@@ -235,15 +235,15 @@ void RR_instListBuild(Node *node, s32 type, Gfx *gfx, Texture **list, u32 flags)
                 }
                 break;
             case 0x10:
-                obj = (Obj10 *)node->data;
+                obj = (N64Polyset *)node->data;
                 if (type == 2 || type == 3) {
-                    func_800114B4(NULL, 0x80000000, node->unk10, &gfx, list);
-                    func_80011738(obj, flags, &gfx);
+                    RR_textureSetBuild(NULL, 0x80000000, node->texture, &gfx, list);
+                    RR_polysetBuild(obj, flags, &gfx);
                     if (node->flags & 0x4000) {
                         gSPPopMatrix(gfx++);
                     }
                 } else {
-                    func_800116E8(obj, flags, &gfx, list);
+                    RR_polysetBuildTextured(obj, flags, &gfx, list);
                     if (node->flags & 0x4000) {
                         gSPPopMatrix(gfx++);
                     }
@@ -267,7 +267,7 @@ void RR_instBuildLists(Inst *p, Inst *list) {
     s32 j;
     u32 size;
 
-    while (D_8009DB54 && list != NULL) {
+    while (g_inst_lists_shared && list != NULL) {
         if (p != list && list->lods[0]->data == p->lods[0]->data) {
             match = list;
             p->shared = 1;
@@ -278,42 +278,42 @@ void RR_instBuildLists(Inst *p, Inst *list) {
     if (match != NULL) {
         for (i = 0; i < 3; i++) {
             if (p->lods[i] != NULL) {
-                size = RR_instListSize(p->lods[i], p->type, &count, &p->unk4A[i], 0);
-                p->unk50[i] = RR_heapAlloc(1, size);
+                size = RR_instListSize(p->lods[i], p->type, &count, &p->tex_count[i], 0);
+                p->list[i] = RR_heapAlloc(1, size);
                 if (max < count) {
                     max = count;
                 }
-                RR_instListBuild(p->lods[i], p->type, p->unk50[i], p->unk7C[i], 0);
-                RR_heapFree(1, p->unk50[i]);
-                p->unk50[i] = match->unk50[i];
-                p->unk13C[i] = match->unk13C[i];
+                RR_instListBuild(p->lods[i], p->type, p->list[i], p->textures[i], 0);
+                RR_heapFree(1, p->list[i]);
+                p->list[i] = match->list[i];
+                p->list_end[i] = match->list_end[i];
             }
         }
         if (max != 0) {
             for (j = 0; j < 4; j++) {
-                p->unk5C[j].mtx[0] = RR_heapAlloc(1, max * sizeof(Mtx));
-                p->unk5C[j].mtx[1] = RR_heapAlloc(1, max * sizeof(Mtx));
+                p->mtx_bufs[j].mtx[0] = RR_heapAlloc(1, max * sizeof(Mtx));
+                p->mtx_bufs[j].mtx[1] = RR_heapAlloc(1, max * sizeof(Mtx));
             }
         }
     } else {
         for (i = 0; i < 3; i++) {
             if (p->lods[i] != NULL) {
-                size = RR_instListSize(p->lods[i], p->type, &count, &p->unk4A[i], 0);
-                if (D_8009DB50 < size) {
-                    D_8009DB50 = size;
+                size = RR_instListSize(p->lods[i], p->type, &count, &p->tex_count[i], 0);
+                if (g_inst_list_size_max < size) {
+                    g_inst_list_size_max = size;
                 }
-                p->unk50[i] = RR_heapAlloc(1, size);
-                p->unk13C[i] = (Gfx *)((u8 *)p->unk50[i] + size) - 1;
+                p->list[i] = RR_heapAlloc(1, size);
+                p->list_end[i] = (Gfx *)((u8 *)p->list[i] + size) - 1;
                 if (max < count) {
                     max = count;
                 }
-                RR_instListBuild(p->lods[i], p->type, p->unk50[i], p->unk7C[i], 0);
+                RR_instListBuild(p->lods[i], p->type, p->list[i], p->textures[i], 0);
             }
         }
         if (max != 0) {
             for (j = 0; j < 4; j++) {
-                p->unk5C[j].mtx[0] = RR_heapAlloc(1, max * sizeof(Mtx));
-                p->unk5C[j].mtx[1] = RR_heapAlloc(1, max * sizeof(Mtx));
+                p->mtx_bufs[j].mtx[0] = RR_heapAlloc(1, max * sizeof(Mtx));
+                p->mtx_bufs[j].mtx[1] = RR_heapAlloc(1, max * sizeof(Mtx));
             }
         }
     }
@@ -331,15 +331,15 @@ void RR_instBuildLists(Inst *p, Inst *list) {
     }
 }
 
-// Draws the shown instances of the list in the current view. own_mtx: with the matrices in D_800B19D0
-// and D_800B1990 instead of the view's.
+// Draws the shown instances of the list in the current view. own_mtx: with the matrices in g_ortho_proj_mtx
+// and g_ortho_look_mtx instead of the view's.
 void RR_instDrawList(Inst *inst, u16 own_mtx) {
     f32 mf[4][4];
-    s32 buf = D_8009DBD4;
+    s32 buf = g_view_mtx_buffer;
     s32 view = g_view_current;
     Mtx *mtx;
     Node *node;
-    Obj13 *obj;
+    N64Entity *obj;
     s32 basis = 1;
     s32 lod;
     s32 i;
@@ -347,31 +347,31 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
     while (inst != NULL) {
         g_combine_mode = 0;
         g_texture_loaded = NULL;
-        D_8009DBEC = -1;
+        g_view_basis_loaded = -1;
         if (inst->model->flags & 1) {
             inst = inst->next;
             continue;
         }
         lod = inst->lod;
-        if (inst->unk50[lod] != NULL) {
-            mtx = inst->unk5C[view].mtx[buf];
+        if (inst->list[lod] != NULL) {
+            mtx = inst->mtx_bufs[view].mtx[buf];
             for (node = inst->lods[lod]; node != NULL; node = RR_nodeFollow(node, node->next)) {
                 if (node->type == 0x13) {
-                    obj = (Obj13 *)node->data;
-                    basis = obj->unk12;
+                    obj = (N64Entity *)node->data;
+                    basis = obj->basis;
                     if (own_mtx) {
-                        _bcopy(&D_800B19D0, mtx, sizeof(Mtx));
+                        _bcopy(&g_ortho_proj_mtx, mtx, sizeof(Mtx));
                         mtx++;
-                        _bcopy(&D_800B1990, mtx, sizeof(Mtx));
+                        _bcopy(&g_ortho_look_mtx, mtx, sizeof(Mtx));
                         mtx++;
                     } else {
-                        _bcopy(&D_800B6568[view][basis][buf], mtx, sizeof(Mtx));
+                        _bcopy(&g_view_proj_mtxs[view][basis][buf], mtx, sizeof(Mtx));
                         mtx++;
-                        _bcopy(&D_800B6DE8[view][basis][buf], mtx, sizeof(Mtx));
+                        _bcopy(&g_view_look_mtxs[view][basis][buf], mtx, sizeof(Mtx));
                         mtx++;
                     }
                     RR_quatToMatrix(&node->xform->rot, &node->xform->pos, mf);
-                    if (obj->unk12 == 0) {
+                    if (obj->basis == 0) {
                         mf[2][0] *= 0.5f;
                         mf[2][1] *= 0.5f;
                         mf[2][2] *= 0.5f;
@@ -385,27 +385,27 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
                     mtx++;
                 }
             }
-            for (i = 0; i < inst->unk4A[lod]; i++) {
-                inst->unkDC[lod][i] = inst->unk7C[lod][i]->texels;
-                gSPSegment(g_gfx_head++, i + 7, inst->unkDC[lod][i]);
+            for (i = 0; i < inst->tex_count[lod]; i++) {
+                inst->texels[lod][i] = inst->textures[lod][i]->texels;
+                gSPSegment(g_gfx_head++, i + 7, inst->texels[lod][i]);
             }
-            gSPSegment(g_gfx_head++, 5, inst->unk5C[view].mtx[buf]);
-            gSPSegment(g_gfx_head++, 6, &D_800B73E8[view][basis][buf]);
+            gSPSegment(g_gfx_head++, 5, inst->mtx_bufs[view].mtx[buf]);
+            gSPSegment(g_gfx_head++, 6, &g_persp_norms[view][basis][buf]);
             if (inst->type == 1) {
                 RR_envColorSet(inst->owner.bike->obj[0].color);
-                gSPDisplayList(g_gfx_head++, inst->unk50[lod]);
+                gSPDisplayList(g_gfx_head++, inst->list[lod]);
             } else if (inst->type == 2) {
-                if (inst->owner.rider->unk57C) {
+                if (inst->owner.rider->on_bike) {
                     RR_envColorSet(inst->owner.rider->bike->obj[0].color);
                 } else {
                     RR_envColorSet(inst->owner.rider->obj[0].color);
                 }
-                gSPDisplayList(g_gfx_head++, inst->unk50[lod]);
-                if (inst->owner.rider->unk5BC != NULL && (inst->owner.rider->unk5B6 & inst->owner.rider->unk5B4)) {
-                    RR_modelDraw(inst->owner.rider->unk5BC, 0);
+                gSPDisplayList(g_gfx_head++, inst->list[lod]);
+                if (inst->owner.rider->weapon_node != NULL && (inst->owner.rider->weapon_posed & inst->owner.rider->show_weapon)) {
+                    RR_modelDraw(inst->owner.rider->weapon_node, 0);
                 }
             } else {
-                gSPDisplayList(g_gfx_head++, inst->unk50[lod]);
+                gSPDisplayList(g_gfx_head++, inst->list[lod]);
             }
         }
         inst = inst->next;

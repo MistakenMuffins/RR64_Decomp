@@ -8,11 +8,11 @@
 
 extern u64 g_idle_stack[0x200];
 extern u64 g_game_stack[0x200];
-extern OSThread D_800AA270;     // idle thread
-extern OSThread D_800AB420;     // game thread
-extern OSMesg D_800AC5D0[8];
-extern OSMesgQueue D_800AC5F0;  // PI manager's queue
-extern Sched D_800AC798;
+extern OSThread g_idle_thread;
+extern OSThread g_game_thread;
+extern OSMesg g_pi_msgs[8];
+extern OSMesgQueue g_pi_queue;  // PI manager's queue
+extern Sched g_sched;
 
 void osInitialize(void);
 void osCreatePiManager(s32 pri, OSMesgQueue *mq, OSMesg *msg, s32 count);
@@ -25,17 +25,17 @@ void RR_idleThread(void *arg);
 
 void RR_bootMain(void) {
     osInitialize();
-    osCreateThread(&D_800AA270, 1, RR_idleThread, NULL, &g_idle_stack[0x200], 8);
-    osStartThread(&D_800AA270);
+    osCreateThread(&g_idle_thread, 1, RR_idleThread, NULL, &g_idle_stack[0x200], 8);
+    osStartThread(&g_idle_thread);
 }
 
 void RR_idleThread(void *arg) {
-    osCreatePiManager(0x96, &D_800AC5F0, D_800AC5D0, 8);
-    RR_schedInit(&D_800AC798, 2, 1);
-    func_8000CAC4();
+    osCreatePiManager(0x96, &g_pi_queue, g_pi_msgs, 8);
+    RR_schedInit(&g_sched, 2, 1);
+    RR_loadInit();
     RR_renderThreadStart();
-    osCreateThread(&D_800AB420, 3, RR_gameThreadEntry, arg, &g_game_stack[0x200], 10);
-    osStartThread(&D_800AB420);
+    osCreateThread(&g_game_thread, 3, RR_gameThreadEntry, arg, &g_game_stack[0x200], 10);
+    osStartThread(&g_game_thread);
     osSetThreadPri(NULL, 0);
     for (;;) {
     }
