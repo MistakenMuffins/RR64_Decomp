@@ -191,6 +191,8 @@ segments:
       - [0x8550, .rodata, world]
       - [0x85F4, rodata]    # three stray words (0x96, 0x08000800, 0x0C000000): end of the world file's rodata
       - [0x8600, rodata]
+      - [0x8980, .rodata, libmus_player]
+      - [0x8A60, rodata]
       - [0x9230, asm]    # SN Systems' debug stub: C from another compiler, then hand-written exception code
       - [0xAB60, c, main]
       - [0xAC58, textbin]    # 8 bytes, "bject\x05N6": end of the main file, not code
@@ -329,7 +331,13 @@ segments:
       - [0x7AFD8, textbin]    # 8 bytes (0x000D0000, 5): end of the drafting file, not code
       - [0x7AFE0, c, world]
       - [0x7E4C4, textbin]    # 12 bytes (0x001800F0, 0, 0x0010735F): end of the world file, not code
-      - [0x7E4D0, asm]
+      - [0x7E4D0, c, cheat]
+      - [0x7E888, textbin]    # 8 bytes, "\0\x0ce_mark": end of the cheat file, not code
+      - [0x7E890, textbin]    # audio microcode for the RSP (used by libmus)
+      - [0x7F4F0, textbin]    # rspboot, the RSP's boot code
+      - [0x7F5C0, textbin]    # F3DEX2 graphics microcode for the RSP
+      - [0x80950, c, libmus_player]    # Nintendo's music library: gcc 2.7.2, see docs/compiler.md
+      - [0x841F0, asm]
       - [0x8A9D8, textbin]    # 8 bytes: end of a library file, not code (as code it branches into another piece)
       - [0x8A9E0, asm]
       - [0x9D740, data]

@@ -59,7 +59,7 @@ def main():
         piece = next((p for p in ps if p[0] <= vram < p[1]), None)
         if piece is None:
             continue                      # entry stub etc.
-        if vram >= LIB_START or LIB_NAME.match(name):
+        if vram >= LIB_START or (piece[2] != "c" and LIB_NAME.match(name)):   # our C counts whatever its name (__MusInt...)
             status, group = "lib", "library (libultra, libc)"
         elif piece[2] == "c":
             status = "parked" if name in park else "matched"

@@ -54,7 +54,7 @@ C needs the original toolchain in `tools/vendor/` (git ignores it; see
 | Folder | What |
 |---|---|
 | `tools/vendor/egcs-1.1.0/` | egcs 1.1.0: run `bash tools/build_egcs.sh` in WSL (needs `gcc-multilib` and `bison`) |
-| `tools/vendor/sn272_0006/` | SN Systems `asn64.exe` (decomp.me `n64_sn272_0006`) |
+| `tools/vendor/sn272_0006/` | SN Systems `asn64.exe`, and `cppn64.exe` and `cc1n64.exe` for libmus (decomp.me `n64_sn272_0006`) |
 
 How a C file is built (all from `make`):
 

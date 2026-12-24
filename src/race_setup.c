@@ -67,7 +67,6 @@ extern s32 D_800A6694;          // racers side by side on the grid
 extern s32 D_800A7420[];        // races per level
 extern char D_800A74F0[][12];   // "Player 1" ...
 extern u16 D_800A7520[4];       // per controller: takes part
-extern u16 D_800A77E4;
 extern u32 D_800BC9C0;          // Rider and Bike count
 extern RacerF0 D_800D5448[];
 extern RacerEC D_800D5678[];
@@ -490,7 +489,7 @@ void RR_raceSetupSingle(void) {
     for (i = 0; i < 8; i++) {
         D_800D8520.unkC[i] = 0;
     }
-    if (D_800A77C8.unk18) {
+    if (D_800A77C8[CHEAT_12]) {
         if (D_800A6574 >= 3) {
             D_800A6574 = 2;
         }
@@ -666,10 +665,10 @@ void func_8006CF60(void) {
 
     view.x = view.y = 5.0f;
     view.z = view.w = 0.0f;
-    if (D_800A77C8.unk16) {
+    if (D_800A77C8[CHEAT_11]) {
         D_8009F5C2 = 1;
         D_8009F5C0 = 0;
-    } else if (D_800A77C8.unk14) {
+    } else if (D_800A77C8[CHEAT_10]) {
         D_8009F5C2 = 0;
         D_8009F5C0 = 1;
     } else {
@@ -723,7 +722,7 @@ void func_8006CF60(void) {
         func_80068C70(&D_800D7810[i]);
     }
     D_800A65F4 = -1.0f;
-    D_8009F5C2 = D_800A77C8.unk16;
+    D_8009F5C2 = D_800A77C8[CHEAT_11];
     if (D_800D8520.mode == 7) {
         D_800D7810[RR_randI(D_800A656C)].unk54 = 1;
         D_8009F5C2 = 1;
@@ -755,7 +754,7 @@ void func_8006CF60(void) {
                 D_800D8570[i].rider->unk4F8 *= 2.0f;
             }
             if (g_state == 24) {
-                if (D_800A77C8.unk12) {
+                if (D_800A77C8[CHEAT_9]) {
                     for (j = 0; j < 15; j++) {
                         D_800D8570[i].rider->unk838[j] = RR_minI(1, D_800D6A40.unk54[j]);
                     }
@@ -770,7 +769,7 @@ void func_8006CF60(void) {
                         D_800D8570[i].bike->unk5B0 = 1;
                     }
                 }
-            } else if (D_800A77C8.unk12) {
+            } else if (D_800A77C8[CHEAT_9]) {
                 for (j = 0; j < 15; j++) {
                     D_800D8570[i].rider->unk838[j] = 1;
                 }
@@ -1283,7 +1282,7 @@ void RR_raceTick(void) {
             }
         }
     }
-    if (D_800A77C8.unk0 && D_800A6578 < 3) {
+    if (D_800A77C8[CHEAT_0] && D_800A6578 < 3) {
         sprintf(str, "%ld %ld", (s32)racers[0].rider->body.pos.x, (s32)racers[0].rider->body.pos.y);
         RR_textDrawEx(str, g_screen_width >> 1, 40.0f, 240, 40, 40, 220, 0, 0, 0, 0, 0, 0, 0, 1.0f);
     }
@@ -1996,7 +1995,7 @@ void func_80071DF8(void) {
 
 void RR_attractRacePost(void) {
     RR_colorPulse(D_8009E13C, D_8009E14C);
-    D_800A6594 = D_800A77E4 == 0;
+    D_800A6594 = D_800A77C8[CHEAT_14] == 0;
     if (D_800A6594) {
         RR_textDraw("Press Start", 115.0f, 200.0f, g_pulse_color, 2, 1.0f);
     }

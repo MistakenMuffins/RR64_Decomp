@@ -603,3 +603,21 @@ for tests like these.
 - **Ideas not tried yet:** a different SN `ccn64` build (the original toolchain), and
   libultra's real types (`s32`/`u32` are `long`, Gfx words `unsigned int`) under a
   compiler that keeps alias sets on split addresses.
+
+## libmus (0x8007FD50 - 0x800835F0): its own compiler (2026-12-24)
+
+The music player of Nintendo's N64 Sound Tools was not built with egcs and asn64, but with a Cygnus gcc 2.7.2
+and a 1990s GNU as. `src/libmus*.c` therefore has its own rule in the Makefile: `cc1n64.exe -O2 -G0 -mips2
+-mcpu=r4000 -mmips-as` (gcc 2.7.2-970404, from `tools/vendor/sn272_0006`), then `tools/libmus_fixup.py`, which
+writes out what the old gas did differently, then today's `mips-linux-gnu-as`. 78 of its 106 functions match.
+
+Our cc1 seems to be a later 2.7.2 than the library's (inferred, not proven). What it does differently, and why the other 28 stay in asm:
+
+- The original leaves 8 unused bytes of stack in functions with a `for` loop up to a variable. Ours doesn't.
+- Ours turns a second `li` of a constant into a `move`, and drops a load right after a store to the same place.
+- Ours joins some pointer copies the original keeps (`addu v0; lbu a2,0(v0); addu a3,v0`).
+
+A plain gcc 2.7.2 would probably match them all; it has not been tried. `*p++` through a pointer in memory: the
+original stores the new pointer first and then loads (`NEXT_BYTE`). `/ 65536.0f` turns into a multiply unless the
+divisor is a variable. Each `mul.s` after a label, a delay slot or another multiply has a nop in front (the first
+VR4300s' multiply bug): code built with that gas is easy to recognize by it.

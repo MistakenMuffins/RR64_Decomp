@@ -14,7 +14,6 @@ void osViSwapBuffer(void *fb);
 void osCreateThread(OSThread *t, s32 id, void (*entry)(void *), void *arg, void *sp, s32 pri);
 void osStartThread(OSThread *t);
 u32 osSetIntMask(u32 mask);
-void osWritebackDCacheAll(void);
 void osSpTaskLoad(OSTask *task);
 void osSpTaskStartGo(OSTask *task);
 void osSpTaskYield(void);

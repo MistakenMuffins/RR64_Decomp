@@ -14,7 +14,6 @@
 
 #define GPACK_RGBA5551(r, g, b, a) ((((r) << 8) & 0xF800) | (((g) << 3) & 0x7C0) | (((b) >> 2) & 0x3E) | ((a) & 1))
 
-extern u32 osTvType;
 extern u8 D_8007E8F0[];             // rspboot
 extern u8 D_8007E8F0_end[];         // and its end (same address as the next)
 extern u8 D_8007E9C0[];             // the graphics microcode
@@ -95,7 +94,6 @@ void osViSetSpecialFeatures(u32 func);
 void osViBlack(s32 active);
 void osCreateThread(OSThread *t, s32 id, void (*entry)(void *), void *arg, void *sp, s32 pri);
 void osStartThread(OSThread *t);
-void osWritebackDCacheAll(void);
 OSMesgQueue *RR_schedGetGfxQ(Sched *sc);
 void RR_envColorBlack(void);
 void RR_primColorClear(void);
@@ -187,7 +185,7 @@ void RR_renderThread(void *arg) {
         osRecvMesg(&D_800B07B8, NULL, 1);
         func_8000A550();
         g_state_table[g_state].render();
-        if (D_800A77C8.unk1A != 0) {
+        if (D_800A77C8[CHEAT_13] != 0) {
             RR_heapBarDraw(0);
             RR_heapBarDraw(1);
             RR_heapBarDraw(2);

@@ -3,6 +3,7 @@
 
 // Playing sounds and music (sound_event.c, music.c, sound_util.c) on top of the music library.
 #include "common.h"
+#include "libmus.h"
 #include "bike.h"
 #include "road.h"
 
@@ -76,15 +77,7 @@ extern SoundEvent *g_sound_events;
 extern Music *g_music_ptr;
 extern SfxSlot D_800D5C70[][13];    // per racer
 
-// The music library. The first two return a handle, the others how many channels had it.
-s32 MusStartSong(void *song);
-s32 func_80080450(s32 sound, s32 vol, s32 pan, s32 restart, s32 priority);
-s32 func_80080568(s32 flags, s32 speed);
-s32 func_800806B4(s32 handle, s32 speed);   // stop
-s32 func_80080768(s32 handle);              // still playing?
-s32 func_800807C0(s32 handle, s32 vol);
-s32 func_80080890(s32 handle, f32 freq);
-
+void func_800561D0(void);                   // a chime: a cheat switched on, controller pak trouble
 s32 RR_soundPlay(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority);
 s32 RR_soundPlayFreq(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority, f32 freq);
 void RR_soundPlayLater(f32 delay, s32 sound, s32 vol, s32 pan, s32 restart, s32 priority);
