@@ -37,3 +37,6 @@ Tested by defining it in each file in turn and building the ROM (its address mus
 So it comes after `race_load.c` and before `event.c`. None of the matching files has other .bss variables, so the ROM
 can't tell them apart. Only `race_over.c` and `pause.c` among them use it, once each. It stays in `race_tables.c`, next
 to the other shared race data.
+
+Prototype B of the game doesn't settle it either: its .bss has the same size (0x3F440), and `g_racers` sits between the
+same neighbours, all 0x1B0 higher.
