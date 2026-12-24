@@ -55,7 +55,7 @@ $(BUILD)/src/%.egcs.s: src/%.c $(wildcard include/*.h)
 	tools/egcs_cc.sh $< $@
 
 # sn_fixup.py also inlines INCLUDE_ASM functions from asm/nonmatchings/.
-$(BUILD)/src/%.sn.s: $(BUILD)/src/%.egcs.s tools/sn_fixup.py $(wildcard asm/nonmatchings/*/*.s)
+$(BUILD)/src/%.sn.s: $(BUILD)/src/%.egcs.s tools/sn_fixup.py $(wildcard asm/nonmatchings/*/*/*.s)
 	python3 tools/sn_fixup.py $< $@
 
 $(BUILD)/src/%.obj: $(BUILD)/src/%.sn.s
@@ -69,12 +69,12 @@ $(BUILD)/src/%.o: $(BUILD)/src/%.obj tools/lnk2elf.py
 LIBMUS_CC := tools/vendor/gcc-2.7.2/gcc -Btools/vendor/gcc-2.7.2/ -Btools/vendor/binutils-2.6/ -c -O2 -G0 \
              -mips2 -mcpu=r4000 -nostdinc -I include -D_LANGUAGE_C
 
-$(BUILD)/src/libmus%.o: src/libmus%.c $(wildcard include/*.h) $(wildcard asm/nonmatchings/libmus*/*.s)
+$(BUILD)/src/audio/libmus/%.o: src/audio/libmus/%.c $(wildcard include/*.h) $(wildcard asm/nonmatchings/audio/libmus/*/*.s)
 	@mkdir -p $(dir $@)
 	$(LIBMUS_CC) -o $@ $<
 
 # n_audio, the SDK's audio library under libmus: the same tools and flags.
-$(BUILD)/src/n_audio/%.o: src/n_audio/%.c $(wildcard include/*.h) $(wildcard asm/nonmatchings/n_audio/*/*.s)
+$(BUILD)/src/audio/n_audio/%.o: src/audio/n_audio/%.c $(wildcard include/*.h) $(wildcard asm/nonmatchings/audio/n_audio/*/*.s)
 	@mkdir -p $(dir $@)
 	$(LIBMUS_CC) -o $@ $<
 

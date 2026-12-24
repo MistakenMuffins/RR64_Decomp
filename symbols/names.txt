@@ -111,7 +111,7 @@ RR_randI = 0x8001A5D8;               // [0, n)
 s_text_queue = 0x800D9650;         // [64] entries of 0x58 bytes: text queued by RR_textDrawEx this frame
 s_text_count = 0x800A76A0;         // s32: entries in s_text_queue
 
-// ---- Text and fonts (src/font.c, src/text.c) -------------------------------
+// ---- Text and fonts (src/menu/font.c, src/menu/text.c) -------------------------------
 RR_textQueueDraw = 0x80079780;      // draws every queued string, then RR_textQueueReset
 RR_textQueueReset = 0x80079400;     // empties the queue, updates s_text_highlight_color
 RR_textDrawString = 0x8000DEF4;     // one string: (text, font, x, y, scale, box, shadow)
@@ -136,7 +136,7 @@ s_text_highlight_color = 0x800A76A4;     // u32: pulsing yellow (probable: selec
 // ---- libultra -------------------------------------------------------------
 sqrtf = 0x800878B0;                // gu/sqrtf.c (spimdisasm signature called it _nsqrtf)
 
-// ---- Vector helpers (src/vec.c) ------------------------------------------
+// ---- Vector helpers (src/core/vec.c) ------------------------------------------
 RR_vec2Dot = 0x80012870;
 RR_vec2Normalize = 0x80012890;       // scales to length 1, returns old length
 RR_vec2Length = 0x8001291C;
@@ -312,7 +312,7 @@ s_inst_pool = 0x8009DC54;
 s_inst_free = 0x800BBCF0;
 g_inst_pool_size = 0x800BC9B4;
 
-// ---- Heap allocator (src/heap.c) ----------------------------------------
+// ---- Heap allocator (src/core/heap.c) ----------------------------------------
 RR_heapResetAll = 0x8001BCF0;       // clears all 16 heap slots
 RR_heapReset = 0x8001BD28;           // clears one heap slot
 RR_heapInit = 0x8001BD50;            // (heap, base, size, align): one free block plus the end block
@@ -322,7 +322,7 @@ RR_heapFree = 0x8001C084;            // (heap, ptr): frees and merges free neigh
 g_heap_base = 0x800BBD00;          // HeapBlock *[16], first block of each heap
 g_heap_size = 0x800BBD40;          // s32[16], total bytes given to RR_heapInit
 
-// ---- Link pool (src/link.c) ----------------------------------------------
+// ---- Link pool (src/world/link.c) ----------------------------------------------
 RR_linkPoolInit = 0x8001C850;       // allocates the link pool (s_link_pool_size links of 0x30) and chains them into the free list
 RR_linkFree = 0x8001CA18;            // clears a link and puts it back on the free list
 RR_linkAlloc = 0x8001CA90;           // takes a link off the free list
@@ -330,7 +330,7 @@ RR_linkPush = 0x8001CAC0;            // (list, link): makes the link the list's 
 RR_linkRemove = 0x8001CAF0;          // unlinks a list's head link and frees it
 RR_memLayoutInit = 0x8001CB60;      // (hires): screen size, pool sizes, framebuffers and work buffers
 
-// ---- Sprites (src/sprite.c) ------------------------------------------------
+// ---- Sprites (src/gfx/sprite.c) ------------------------------------------------
 RR_spriteLoadViewport = 0x8001CE80; // s_sprite_viewport = the current view's Vp scale/translation in pixels
 RR_spriteViewMatrix = 0x8001CEFC;   // (view, cam): s_sprite_view_mtxs[view] = look-at * perspective
 RR_spriteRender = 0x8001CFB8;        // (bank, pixels, palette, entry, queued): display list for one sprite
@@ -346,7 +346,7 @@ RR_spriteRenderQueue = 0x8001EF8C;  // draws this frame's sprite queue as displa
 s_sprite_viewport = 0x800C0420;    // f32[4]: Vp scale x/y, translation x/y in pixels
 s_sprite_loads = 0x800C0430;       // SpriteLoad*: pending streamed loads (bank, slot, next)
 
-// ---- Colour setters (src/color.c) ------------------------------------------
+// ---- Colour setters (src/gfx/color.c) ------------------------------------------
 RR_envColorSet = 0x8001F700;        // (u8 rgb[3]): gDPSetEnvColor r,g,b,255 and remembers it
 RR_envColorWhite = 0x8001F76C;      // env colour 255,255,255,255
 RR_envColorBlack = 0x8001F7B0;      // env colour 0,0,0,255
@@ -362,7 +362,7 @@ s_prim_g = 0x8009DCDC;
 s_prim_b = 0x8009DCDE;
 s_prim_a = 0x8009DCE0;
 
-// ---- Saved games on the Controller Pak (src/save.c) -------------------------
+// ---- Saved games on the Controller Pak (src/menu/save.c) -------------------------
 RR_saveChecksum = 0x8001F960;        // (SaveSlot*): sum of its 0xF8/4 words
 RR_pakSetError = 0x8001F990;        // (err): RR_pakDetect, then g_pak_error = err
 RR_pakStateReset = 0x8001F9BC;      // clears the "pak scanned" flag and menu state
@@ -381,14 +381,14 @@ s_pak_our_files = 0x800C05B8;      // s32: files with our game/company code
 s_pak_states = 0x800C05C0;         // OSPfsState[16]
 s_save_slots = 0x800C07C8;         // PlayerInfo[6], 0xF8 each
 
-// ---- Music start-up (src/audio.c) ---------------------------------------------
+// ---- Music start-up (src/audio/audio.c) ---------------------------------------------
 RR_audioInit = 0x80020FE0;         // copies the music banks from ROM, starts the music library
 RR_romDma = 0x8002129C;            // (rom, ram, size): PI DMA in 16 KB pieces, waits for each
 RR_audioSchedInit = 0x8002134C;    // music scheduler hook: become a scheduler client
 RR_audioWaitRetrace = 0x800213B4;  // music scheduler hook: wait for a retrace message
 RR_audioRunTask = 0x80021414;      // music scheduler hook: run one audio task, wait for it
 
-// ---- Front end (src/frontend.c) -----------
+// ---- Front end (src/menu/frontend.c) -----------
 RR_colorCopy = 0x80021500;          // (dst, src): copies a u8 rgba
 RR_colorPulse = 0x80021524;         // (f32 a[4], f32 b[4]): blends a and b by cos(g_clock * 10) into g_pulse_color
 RR_menuStickToDpad = 0x80021728;    // sets the d-pad bits of g_menu_buttons for a pushed stick, every 0.05 s
@@ -436,7 +436,7 @@ s_welcome_spin = 0x8009E100;       // f32: 0.04, angle step scale
 s_welcome_alpha = 0x8009E104;      // f32: 1
 s_welcome_pos = 0x800D1308;        // Vec2f[24]: offsets of the copies
 
-// ---- Front-end file end (src/frontend.c) ---------------------------------
+// ---- Front-end file end (src/menu/frontend.c) ---------------------------------
 RR_buttonHintsDraw = 0x8002F364;    // (a, b, c): "+ a", "B b", "A c" hints along the bottom; NULL skips one
 RR_boxQueue = 0x8002FAB8;           // (x, y, w, h, f32 rgba[4]*): queues a filled box
 RR_boxQueueFlush = 0x8002FB00;      // draws the queued boxes (last first) with RR_rectFill, empties the queue
@@ -447,7 +447,7 @@ RR_hudReset = 0x80030200;           // zeroes s_hud_smooth (called when a race s
 RR_raceHudRender = 0x80030220;      // (alpha): the in-race HUD: lap/place/score text, timers, messages ("Wrecked", "Catch up!"), sprites
 s_hud_smooth = 0x800D13D0;          // f32[4]: per-player smoothed HUD value (eased toward a racer field each frame in RR_raceHudRender)
 
-// ---- Rigid bodies (src/body.c) ----------------------------------------------
+// ---- Rigid bodies (src/physics/body.c) ----------------------------------------------
 RR_bodyClearForces = 0x80034310;    // (body): zeroes force and torque
 RR_bodyClearImpulses = 0x80034340;  // (body): zeroes the linear and angular impulse
 RR_bodyPredictLinear = 0x80034370;  // (body): one step into pos_next/vel_next; 0 if speed (350) or position (+-8700, +-4350 z) clamped
@@ -459,7 +459,7 @@ RR_vec3AddMaxLength = 0x80034EC0;   // (a, b, out): a + b scaled to the longer o
 g_frame_dt_sq = 0x8009CBAC;         // f32: g_frame_dt squared (1/900)
 g_frame_rate = 0x8009CBB4;          // f32: 1 / g_frame_dt (30)
 
-// ---- Riders and bikes (src/rider.c, src/bike.c) -------------------------------
+// ---- Riders and bikes (src/physics/rider.c, src/physics/bike.c) -------------------------------
 RR_riderBodyParams = 0x80034F60;    // (body, kind): the rider body's constants: mass 40, inertia (28, 28, 7) and its inverse, two kind-specific sets
 RR_riderBodyReset = 0x8003506C;     // (body, kind): RR_riderBodyParams, then zero motion and identity orientation
 RR_riderReset = 0x80035190;         // (rider): resets the body, the ground under his feet and head, and the rider's state
@@ -662,7 +662,7 @@ RR_attackSetDamage = 0x80064470;    // (rider): damage and push of the current m
 RR_attackFirstMove = 0x80064588;    // (weapon): the move an attack with it starts with
 RR_weaponBodySetup = 0x800657E8;    // (rider, weapon, move): the weapon's body for its collisions
 
-// ---- Bundles: offsets to pointers in loaded node files (src/bundle.c) -------
+// ---- Bundles: offsets to pointers in loaded node files (src/core/bundle.c) -------
 RR_animBundleLoad = 0x8000D0C0;      // (obj, parent, depth): fills the riders' animation table
 RR_boneAnimBundleLoad = 0x8000D284;  // the same for the animations of up to 4 bones
 RR_lodBundleLoad = 0x8000D424;       // (obj, parent, depth, out): one tree per level of detail
@@ -673,7 +673,7 @@ s_op_names = 0x8009CEA8;             // [98] type and name
 
 RR_fontLoadSmall = 0x8000D730;       // starts the text's display list with the small font
 
-// ---- Drawing models (src/model_draw.c) --------------------------------------
+// ---- Drawing models (src/gfx/model_draw.c) --------------------------------------
 RR_mtxF2L = 0x8000E640;              // guMtxF2L
 RR_textureFind = 0x8000E65C;         // (polyset, flags, texture, &out): 0 if it has none
 RR_textureMasks = 0x8000E780;        // (texture, &mask_s, &mask_t): log2 of the size
@@ -693,11 +693,11 @@ RR_shadowsDraw = 0x80010420;      // per bike, the models in g_bike_shadows and 
 g_combine_mode = 0x800B1A20;         // s32: combiner RR_textureSetCombine set last
 g_texture_loaded = 0x8009DB2C;       // void *: pixels RR_textureSet loaded last
 
-// ---- The route through the road network (src/route.c) ----------------------
+// ---- The route through the road network (src/ai/route.c) ----------------------
 RR_obstacleRemoveRandom = 0x80069900; // (head, n): takes a random one (never the first) out of the list
 RR_obstacleAdd = 0x80069978;          // (scenery item, distance): files it into the sorted list g_obstacles
 
-// ---- The race: frame hooks and setup (src/race_frame.c, src/race_setup.c) -----
+// ---- The race: frame hooks and setup (src/race/race_frame.c, src/race/race_setup.c) -----
 RR_raceEventsRun = 0x8006A600;        // hook: does what is due on the timed event list, for the states after the finish
 RR_raceRender = 0x8006A638;           // hook: draws the race once per view, then the HUD, countdown, sprites and texts
 RR_raceUpdate = 0x8006AFFC;           // hook: moves everything in the race
@@ -718,7 +718,7 @@ RR_raceKeepWeapons = 0x8006DB08;      // hook: keeps the player's weapons in the
 RR_raceStart = 0x8006DB58;            // hook: controls on; plans cops, traffic, pedestrians and pick-ups
 RR_raceFinish = 0x8006E25C;           // hook: stops the events, end cameras
 
-// ---- State hooks of the race, its results and the attract mode (src/race_setup.c) ----
+// ---- State hooks of the race, its results and the attract mode (src/race/race_setup.c) ----
 RR_raceTick = 0x8006E5E0;            // orders the racers, runs the timed events, takes finishers out
 RR_racePost = 0x8006F2F8;            // race clocks; goes on once the race is over
 RR_raceIntroPost = 0x8006F43C;       // the same while the race hasn't started
@@ -802,7 +802,7 @@ RR_eventFire = 0x80079230;          // sets the event's value or calls its funct
 RR_decalFree = 0x80079B20;          // removes the model, back to the free list
 RR_decalListFree = 0x80079C84;      // all of a list (never called)
 
-// ---- The track cells around the players (src/world.c) -----------------------
+// ---- The track cells around the players (src/world/world.c) -----------------------
 RR_sceneryModelsInit = 0x8007A824;    // loads the table of the roadside objects' models
 RR_cellSceneryLoad = 0x8007AB1C;      // (cell): loads its scenery
 RR_cellTexturesFree = 0x8007B080;     // frees the shared textures that no listed cell uses
@@ -821,7 +821,7 @@ RR_cellListBuild = 0x8007D664;        // (cell data, gfx, list): writes its disp
 RR_cellListMake = 0x8007D750;         // (cell): allocates and builds its display list
 RR_cellMatrixSet = 0x8007D814;        // (cell): writes its matrix for the current view
 
-// ---- libmus, the music library of Nintendo's SDK (src/libmus_player.c) ----------
+// ---- libmus, the music library of Nintendo's SDK (src/audio/libmus/libmus_player.c) ----------
 // Its commands (F...), public (Mus...) and internal (__MusInt...) functions, in the library's own names.
 MusStartSongFromMarker = 0x80080180;
 MusStartEffect = 0x800803D0;
@@ -920,7 +920,7 @@ fifo_current = 0x800DF728;
 fifo_limit = 0x800DF72C;
 fifo_addr = 0x800DF730;                    // FifoCommand *
 
-// n_audio (src/n_audio): the library's own names
+// n_audio (src/audio/n_audio): the library's own names
 n_alAuxBusPull = 0x80084970;
 n_alFxPull = 0x80086200;
 n_alFxParamHdl = 0x80086510;

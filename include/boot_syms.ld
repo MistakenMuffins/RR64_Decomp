@@ -8,7 +8,7 @@ osVersion      = 0x80000314;
 osMemSize      = 0x80000318;
 osAppNMIBuffer = 0x8000031C;
 
-/* Ends of the music banks src/audio.c copies from ROM (each is the next one's start). */
+/* Ends of the music banks src/audio/audio.c copies from ROM (each is the next one's start). */
 s_sample_bank_rom_end = 0xB1312CF0;
 s_fx_bank_rom_end = 0xB1E08380;
 s_song1_rom_end = 0xB1E083F0;
@@ -19,10 +19,10 @@ s_song5_rom_end = 0xB1E085B0;
 s_song6_rom_end = 0xB1E08620;
 s_song7_rom_end = 0xB1E08690;
 
-/* End of the UI sprite bank's header (src/game_thread.c); its pixels start there. */
+/* End of the UI sprite bank's header (src/core/game_thread.c); its pixels start there. */
 s_ui_sprites_rom_header_end = 0xB1E0A7B0;
 
-/* Ends of the start-up files src/load.c loads from ROM (most are the next one's start). */
+/* Ends of the start-up files src/core/load.c loads from ROM (most are the next one's start). */
 s_rider_anims_rom_end = 0xB018B280;
 s_decal_models_rom_end = 0xB018D380;
 s_font_medium_rom_end = 0xB1018100;
@@ -39,13 +39,13 @@ s_spawn_points_rom_end = 0xB1305500;
 n_aspMainTextStart = 0x8007DC90;
 rspbootTextStart = 0x8007E8F0;
 gspF3DEX2_NoN_fifoTextStart = 0x8007E9C0;
-/* End of rspboot (src/video.c): the same address again, but a separate symbol. */
+/* End of rspboot (src/gfx/video.c): the same address again, but a separate symbol. */
 rspbootTextEnd = 0x8007E9C0;
 
-/* "Yes" and "No", literals in src/frontend.c, also used by the pause menu's lines in .data. */
+/* "Yes" and "No", literals in src/menu/frontend.c, also used by the pause menu's lines in .data. */
 D_80003248 = 0x80003248;
 D_8000324C = 0x8000324C;
-/* A name in the credits (D_80001FD8 in src/frontend.c); splat takes the pointer to it in .data for a function's. */
+/* A name in the credits (D_80001FD8 in src/menu/frontend.c); splat takes the pointer to it in .data for a function's. */
 func_80001FD8 = 0x80001FD8;
 /* func_800097EC (writes back the data cache) ends at 0x80000000 + 8 KB - 0x10; splat takes that constant for
    an address inside the credits. */

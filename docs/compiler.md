@@ -607,8 +607,8 @@ for tests like these.
 ## libmus and n_audio (0x8007FD50 - 0x800878B0): their own compiler (2026-12-24)
 
 The music player of Nintendo's N64 Sound Tools, and the SDK's audio library under it, were not built with egcs and
-asn64, but with gcc 2.7.2 and GNU as 2.6, a pair as used for Nintendo's SDK. `src/libmus*.c` (0x8007FD50 -
-0x80084970, 134 functions) and `src/n_audio/*.c` (0x80084970 - 0x800878B0, 42) therefore have their own rules in the
+asn64, but with gcc 2.7.2 and GNU as 2.6, a pair as used for Nintendo's SDK. `src/audio/libmus/*.c` (0x8007FD50 -
+0x80084970, 134 functions) and `src/audio/n_audio/*.c` (0x80084970 - 0x800878B0, 42) therefore have their own rules in the
 Makefile, with the same tools and flags: one call of the gcc driver, `gcc -O2 -G0 -mips2 -mcpu=r4000`, with no fix-up
 step. All 176 functions match.
 

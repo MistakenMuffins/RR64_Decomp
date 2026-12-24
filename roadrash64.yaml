@@ -71,306 +71,306 @@ segments:
     bss_size: 0x3F440   # entry clears 0x800A98C0..0x800E8D00
     subsegments:
       - [0x1040, rodata]    # SN debug stub: jump table and end of the file's rodata ("\x07.40fake")
-      - [0x1070, .rodata, video]
+      - [0x1070, .rodata, gfx/video]
       - [0x11A4, rodata]    # three stray words (0x04000000, "\x07.35fake"): end of the video file's rodata
       - [0x11B0, rodata]    # "Other Game" (used only from .data)
-      - [0x11BC, .rodata, pad]
+      - [0x11BC, .rodata, core/pad]
       - [0x11C0, rodata]
-      - [0x1830, .rodata, font]
+      - [0x1830, .rodata, menu/font]
       - [0x186C, rodata]    # one stray word: end of the font file's rodata
-      - [0x1870, .rodata, model_draw]
-      - [0x18A0, .rodata, inst_draw]
+      - [0x1870, .rodata, gfx/model_draw]
+      - [0x18A0, .rodata, gfx/inst_draw]
       - [0x18A4, rodata]    # three stray words (0x00940800, 0x0C000000, 0x26F): end of the instance drawing file's rodata
-      - [0x18B0, .rodata, profile]
-      - [0x1900, .rodata, vec]
+      - [0x18B0, .rodata, core/profile]
+      - [0x1900, .rodata, core/vec]
       - [0x1974, rodata]    # three stray words ("e.eos", 0, 0x960D): end of the vector file's rodata
-      - [0x1980, .rodata, ground]
-      - [0x199C, .rodata, ground_update]
+      - [0x1980, .rodata, world/ground]
+      - [0x199C, .rodata, world/ground_update]
       - [0x19AC, rodata]    # one unreferenced word; keeps the next piece 8-aligned
-      - [0x19B0, .rodata, quat]
+      - [0x19B0, .rodata, core/quat]
       - [0x19E8, rodata]    # two unreferenced words
-      - [0x19F0, .rodata, view]
+      - [0x19F0, .rodata, gfx/view]
       - [0x1A14, rodata]    # one unreferenced word; keeps the next piece 8-aligned
       - [0x1A18, rodata]
-      - [0x1A20, .rodata, bezier2]
+      - [0x1A20, .rodata, core/bezier2]
       - [0x1A5C, rodata]    # one unreferenced word; keeps the next piece 8-aligned
-      - [0x1A60, .rodata, anim]
+      - [0x1A60, .rodata, gfx/anim]
       - [0x1AAC, rodata]    # one stray word ("ram\x08"): end of the animation file's rodata
-      - [0x1AB0, .rodata, cull]
+      - [0x1AB0, .rodata, gfx/cull]
       - [0x1ABC, rodata]    # one stray word (0x72E): end of the cull file's rodata
-      - [0x1AC0, .rodata, util]
+      - [0x1AC0, .rodata, core/util]
       - [0x1AF4, rodata]    # three unreferenced words; keeps the next piece 8-aligned
-      - [0x1B00, .rodata, node]
+      - [0x1B00, .rodata, gfx/node]
       - [0x1B04, rodata]    # three unreferenced words; keeps the next piece 8-aligned
-      - [0x1B10, .rodata, atan]
+      - [0x1B10, .rodata, core/atan]
       - [0x1B48, rodata]    # "8fake..e"
-      - [0x1B50, .rodata, link]
+      - [0x1B50, .rodata, world/link]
       - [0x1B5C, rodata]    # one zero word: end of the link file's rodata
-      - [0x1B60, .rodata, sprite]
-      - [0x1C90, .rodata, save]
+      - [0x1B60, .rodata, gfx/sprite]
+      - [0x1C90, .rodata, menu/save]
       - [0x1DB4, rodata]    # "ROAD RASH 64" (RR_saveWrite's) and the end of the save file's rodata
-      - [0x1DD0, .rodata, frontend]
+      - [0x1DD0, .rodata, menu/frontend]
       - [0x4A0C, rodata]    # one stray word, "lMas": end of the front-end file's rodata; own piece so the next one is 8-aligned
-      - [0x4A10, .rodata, hud]
+      - [0x4A10, .rodata, race/hud]
       - [0x4E48, rodata]    # two stray words: end of the race HUD file's rodata
-      - [0x4E50, .rodata, body]
+      - [0x4E50, .rodata, physics/body]
       - [0x4EA8, rodata]    # two stray words (0x10000B00, 0): end of the body file's rodata
-      - [0x4EB0, .rodata, rider]
+      - [0x4EB0, .rodata, physics/rider]
       - [0x5064, rodata]    # three stray words ("IDI_META_EOT"): end of the rider file's rodata
-      - [0x5070, .rodata, bike]
+      - [0x5070, .rodata, physics/bike]
       - [0x55E8, rodata]    # 8 bytes, ".112fake": end of the bike file's rodata
-      - [0x55F0, .rodata, contact]
+      - [0x55F0, .rodata, physics/contact]
       - [0x575C, rodata]    # one stray word (0x463): end of the contact file's rodata
-      - [0x5760, .rodata, pool]
+      - [0x5760, .rodata, world/pool]
       - [0x5764, rodata]    # three stray words (0x96, 0x66000000, 0x0C000000): end of the pool file's rodata
-      - [0x5770, .rodata, spawn]
+      - [0x5770, .rodata, world/spawn]
       - [0x577C, rodata]    # one stray word (".eos"): end of the spawn file's rodata
-      - [0x5780, .rodata, state]
+      - [0x5780, .rodata, core/state]
       - [0x578C, rodata]    # one stray word (8): end of the state file's rodata
-      - [0x5790, .rodata, collide]
-      - [0x58E0, .rodata, game]
-      - [0x5920, .rodata, racer]
-      - [0x5950, .rodata, path]
+      - [0x5790, .rodata, physics/collide]
+      - [0x58E0, .rodata, core/game]
+      - [0x5920, .rodata, ai/racer]
+      - [0x5950, .rodata, ai/path]
       - [0x59CC, rodata]    # one stray word ("\x04nod"): end of the path file's rodata
       - [0x59D0, rodata]    # strings only ("Cop" .. "NUL") and a stray word: names for .data tables
-      - [0x5A50, .rodata, cpu]
+      - [0x5A50, .rodata, ai/cpu]
       - [0x5AD4, rodata]    # three stray words (0x96, 0x0D000800, 0x14000000): end of the cpu file's rodata
-      - [0x5AE0, .rodata, lane]
+      - [0x5AE0, .rodata, ai/lane]
       - [0x5BA8, rodata]    # two stray words (0, 0x00077669): end of the lane file's rodata
-      - [0x5BB0, .rodata, fight]
-      - [0x5C50, .rodata, pace]
+      - [0x5BB0, .rodata, ai/fight]
+      - [0x5C50, .rodata, ai/pace]
       - [0x5CA8, rodata]    # two stray words (0x00940A00, 0x08001000): end of the pace file's rodata
       - [0x5CB0, rodata]    # strings only ("END OF DATA MARKER", then first names): names for .data tables
-      - [0x6540, .rodata, sfx]
+      - [0x6540, .rodata, audio/sfx]
       - [0x67FC, rodata]    # one stray word ("ated"): end of the sfx file's rodata
-      - [0x6800, .rodata, sound_event]
+      - [0x6800, .rodata, audio/sound_event]
       - [0x6814, rodata]    # three stray words ("ceState_s\nvA"): end of the sound event file's rodata
-      - [0x6820, .rodata, music]
+      - [0x6820, .rodata, audio/music]
       - [0x683C, rodata]    # one stray word ("iceS"): end of the music file's rodata
-      - [0x6840, .rodata, sound_util]
+      - [0x6840, .rodata, audio/sound_util]
       - [0x68D4, rodata]    # three stray words ("eos", 0x96, 0x0D000800): end of the sound helper file's rodata
-      - [0x68E0, .rodata, track_map]
+      - [0x68E0, .rodata, race/track_map]
       - [0x6914, rodata]    # three stray words (0x94080005, 0, "\0\tma"): end of the track map file's rodata
-      - [0x6920, .rodata, track_roads]
+      - [0x6920, .rodata, ai/track_roads]
       - [0x693C, rodata]    # one stray word ("ts\x08\0"): end of the track roads file's rodata
-      - [0x6940, .rodata, game_thread]
+      - [0x6940, .rodata, core/game_thread]
       - [0x6954, rodata]    # three stray words ("e\x04he", "ap\x0c\0", 0x9666): end of the game thread file's rodata
-      - [0x6960, .rodata, race_anim]
-      - [0x69E0, .rodata, camera]
+      - [0x6960, .rodata, race/race_anim]
+      - [0x69E0, .rodata, gfx/camera]
       - [0x6BD4, rodata]    # three stray words (0x174, 0x2C000000, 0x96660000): end of the camera file's rodata
       - [0x6BE0, rodata]
-      - [0x6D60, .rodata, collide_game]
+      - [0x6D60, .rodata, physics/collide_game]
       - [0x6E60, rodata]    # strings only ("Cracked" .. "WT_NULL"): s_weapon_hit_words's, in the race event file's .data
-      - [0x6ED8, .rodata, race_event]
+      - [0x6ED8, .rodata, race/race_event]
       - [0x71B0, rodata]    # strings only ("Cruiser", "Sport"): names in the attack file's .data (D_800A54E4)
-      - [0x71C0, .rodata, attack]
+      - [0x71C0, .rodata, physics/attack]
       - [0x73E4, rodata]    # three stray words (0x96, 0x0D00F600, 0x24000000): end of the attack file's rodata
       - [0x73F0, rodata]
-      - [0x7484, .rodata, route]    # its strings ("race0.nav" ..., used only from .data) are before it
-      - [0x7600, .rodata, race_frame]
+      - [0x7484, .rodata, ai/route]    # its strings ("race0.nav" ..., used only from .data) are before it
+      - [0x7600, .rodata, race/race_frame]
       - [0x7634, rodata]    # nine stray words: end of the race frame file's rodata
-      - [0x7658, .rodata, race_setup]
+      - [0x7658, .rodata, race/race_setup]
       - [0x7CAC, rodata]    # one stray word ("\nop_"): end of the race setup file's rodata
-      - [0x7CB0, .rodata, state_enter]
+      - [0x7CB0, .rodata, menu/state_enter]
       - [0x7CDC, rodata]    # one stray word ("op_v"): end of the state_enter file's rodata
-      - [0x7CE0, .rodata, race_end]
+      - [0x7CE0, .rodata, race/race_end]
       - [0x7ECC, rodata]    # one stray word ("op_S"): end of the race end file's rodata
-      - [0x7ED0, .rodata, race_load]
+      - [0x7ED0, .rodata, race/race_load]
       - [0x7F88, rodata]    # two stray words (0, "\0\nop"): end of the race load file's rodata
       - [0x7F90, rodata]    # strings only ("Cop Mode" .. "MT_NULL"): names for .data tables
-      - [0x7FE0, .rodata, race_over]
+      - [0x7FE0, .rodata, race/race_over]
       - [0x8004, rodata]    # three stray words (0, "\nop_MFVe"): end of the race over file's rodata
-      - [0x8010, .rodata, traffic]
+      - [0x8010, .rodata, world/traffic]
       - [0x8214, rodata]    # three stray words (0x9410, 0x000B0000, 7): end of the traffic file's rodata
-      - [0x8220, .rodata, particle]
-      - [0x8490, .rodata, event]
+      - [0x8220, .rodata, world/particle]
+      - [0x8490, .rodata, race/event]
       - [0x84A8, rodata]    # two stray words ("\0\0\x04size\x08"): end of the event file's rodata
-      - [0x84B0, .rodata, text]
-      - [0x84D0, .rodata, decal]
+      - [0x84B0, .rodata, menu/text]
+      - [0x84D0, .rodata, world/decal]
       - [0x84DC, rodata]    # one stray word (0): end of the decal file's rodata
-      - [0x84E0, .rodata, draft]
+      - [0x84E0, .rodata, ai/draft]
       - [0x8544, rodata]    # three stray words (0x94, 0x08000D00, 0): end of the drafting file's rodata
-      - [0x8550, .rodata, world]
+      - [0x8550, .rodata, world/world]
       - [0x85F4, rodata]    # three stray words (0x96, 0x08000800, 0x0C000000): end of the world file's rodata
       - [0x8600, rodata]
-      - [0x8980, .rodata, libmus_player]
-      - [0x8A60, .rodata, libmus_fx]
-      - [0x8A70, .rodata, n_audio/n_drvrnew]
-      - [0x8AA0, .rodata, n_audio/n_env]
-      - [0x8B10, .rodata, n_audio/n_resample]
-      - [0x8B20, .rodata, n_audio/n_reverb]
-      - [0x8B60, .rodata, n_audio/n_synthesizer]
+      - [0x8980, .rodata, audio/libmus/libmus_player]
+      - [0x8A60, .rodata, audio/libmus/libmus_fx]
+      - [0x8A70, .rodata, audio/n_audio/n_drvrnew]
+      - [0x8AA0, .rodata, audio/n_audio/n_env]
+      - [0x8B10, .rodata, audio/n_audio/n_resample]
+      - [0x8B20, .rodata, audio/n_audio/n_reverb]
+      - [0x8B60, .rodata, audio/n_audio/n_synthesizer]
       - [0x8B80, rodata]
       - [0x9230, asm]    # SN Systems' debug stub: C from another compiler, then hand-written exception code
-      - [0xAB60, c, main]
+      - [0xAB60, c, core/main]
       - [0xAC58, textbin]    # 8 bytes, "bject\x05N6": end of the main file, not code
-      - [0xAC60, c, video]
+      - [0xAC60, c, gfx/video]
       - [0xBECC, textbin]    # 4 bytes, "nima": end of the video file, not code
-      - [0xBED0, c, pad]
-      - [0xD320, c, load]
+      - [0xBED0, c, core/pad]
+      - [0xD320, c, core/load]
       - [0xDCB8, textbin]    # 8 bytes, "MPED_AUT": end of the load file, not code
-      - [0xDCC0, c, bundle]
+      - [0xDCC0, c, core/bundle]
       - [0xE328, textbin]    # 8 bytes ("DING", 3): end of the bundle file, not code
-      - [0xE330, c, font]
+      - [0xE330, c, menu/font]
       - [0xF23C, textbin]    # 4 bytes: end of the font file, not code
-      - [0xF240, c, model_draw]
+      - [0xF240, c, gfx/model_draw]
       - [0x11234, textbin]    # 12 bytes: end of the model drawing file, not code
-      - [0x11240, c, inst_draw]
+      - [0x11240, c, gfx/inst_draw]
       - [0x12D08, textbin]    # 8 bytes, "ision_re": end of the instance drawing file, not code
-      - [0x12D10, c, profile]
-      - [0x13470, c, vec]
+      - [0x12D10, c, core/profile]
+      - [0x13470, c, core/vec]
       - [0x1507C, textbin]    # 4 bytes (0xC): end of the vector file, not code
-      - [0x15080, c, ground]
-      - [0x159E4, c, ground_update]
+      - [0x15080, c, world/ground]
+      - [0x159E4, c, world/ground_update]
       - [0x15C34, textbin]    # 12 bytes, "\x10gang_knocke": end of a file, not code
-      - [0x15C40, c, quat]
-      - [0x16810, c, view]
-      - [0x17C50, c, bezier2]
+      - [0x15C40, c, core/quat]
+      - [0x16810, c, gfx/view]
+      - [0x17C50, c, core/bezier2]
       - [0x18C18, textbin]    # 8 bytes after the last function: not code
-      - [0x18C20, c, anim]
+      - [0x18C20, c, gfx/anim]
       - [0x1A72C, textbin]    # 4 bytes after the last function: not code
-      - [0x1A730, c, cull]
+      - [0x1A730, c, gfx/cull]
       - [0x1ADCC, textbin]    # 4 bytes after the last function: not code
-      - [0x1ADD0, c, util]
+      - [0x1ADD0, c, core/util]
       - [0x1B204, textbin]    # 12 bytes after the last function: not code
-      - [0x1B210, c, node]
+      - [0x1B210, c, gfx/node]
       - [0x1BE78, textbin]    # 8 bytes, "burst\x0c": end of a file, not code
-      - [0x1BE80, c, atan]
+      - [0x1BE80, c, core/atan]
       - [0x1C1F8, textbin]    # 8 bytes, "os\0\0" and a word: end of a file, not code
-      - [0x1C200, c, inst]
-      - [0x1C8F0, c, heap]
-      - [0x1CDC0, c, sched]
+      - [0x1C200, c, gfx/inst]
+      - [0x1C8F0, c, core/heap]
+      - [0x1CDC0, c, core/sched]
       - [0x1D444, textbin]    # 12 bytes, "ake\x04.eos" and a zero word: end of a file, not code
-      - [0x1D450, c, link]
+      - [0x1D450, c, world/link]
       - [0x1DA78, textbin]    # 8 bytes, "5\0\0\0" and a word: end of a file, not code
-      - [0x1DA80, c, sprite]
+      - [0x1DA80, c, gfx/sprite]
       - [0x202F4, textbin]    # 12 bytes, "aveTable_s\x0bA": end of a file, not code
-      - [0x20300, c, color]
-      - [0x20560, c, save]
-      - [0x21BE0, c, audio]
+      - [0x20300, c, gfx/color]
+      - [0x20560, c, menu/save]
+      - [0x21BE0, c, audio/audio]
       - [0x220F4, textbin]    # 12 bytes, a zero word and "\0\x08.115fa": end of a file, not code
-      - [0x22100, c, frontend]    # every menu and screen outside the race
+      - [0x22100, c, menu/frontend]    # every menu and screen outside the race
       - [0x30DFC, textbin]    # 4 bytes, "\x07.63": end of the front-end file, not code
-      - [0x30E00, c, hud]
+      - [0x30E00, c, race/hud]
       - [0x34F0C, textbin]    # 4 bytes, "\x08\0\x0c\0": end of the race HUD file, not code
-      - [0x34F10, c, body]
+      - [0x34F10, c, physics/body]
       - [0x35B5C, textbin]    # 4 bytes, "OscT": end of the body file, not code
-      - [0x35B60, c, rider]
+      - [0x35B60, c, physics/rider]
       - [0x386B4, textbin]    # 12 bytes, "r_typesR": end of the rider file, not code
-      - [0x386C0, c, bike]
+      - [0x386C0, c, physics/bike]
       - [0x421D4, textbin]    # 12 bytes, "playerR\0" and 0x00180300: end of the bike file, not code
-      - [0x421E0, c, contact]
+      - [0x421E0, c, physics/contact]
       - [0x46C2C, textbin]    # 4 bytes, "ioR\0": end of the contact file, not code
-      - [0x46C30, c, pool]
+      - [0x46C30, c, world/pool]
       - [0x47324, textbin]    # 12 bytes, "\0\x11s_ai_sandb": end of the pool file, not code
-      - [0x47330, c, spawn]
+      - [0x47330, c, world/spawn]
       - [0x48FF4, textbin]    # 12 bytes (0x470, "rioR", 0x2000): end of the spawn file, not code
-      - [0x49000, c, state]
+      - [0x49000, c, core/state]
       - [0x495BC, textbin]    # 4 bytes (0x001C0000): end of the state file, not code
-      - [0x495C0, c, collide]
+      - [0x495C0, c, physics/collide]
       - [0x4F42C, textbin]    # 4 bytes (a zero word): end of the collide file, not code
-      - [0x4F430, c, game]
+      - [0x4F430, c, core/game]
       - [0x4F6CC, textbin]    # 4 bytes (0x00000100): end of the game frame file, not code
-      - [0x4F6D0, c, racer]
+      - [0x4F6D0, c, ai/racer]
       - [0x50244, textbin]    # 12 bytes (00000B62 "_attacki"): end of the racer file, not code
-      - [0x50250, c, path]
+      - [0x50250, c, ai/path]
       - [0x51D4C, textbin]    # 4 bytes, "ticl": end of the path file, not code
-      - [0x51D50, c, cpu]
+      - [0x51D50, c, ai/cpu]
       - [0x532DC, textbin]    # 4 bytes (0xD89E0480): end of the cpu file, not code
-      - [0x532E0, c, lane]
+      - [0x532E0, c, ai/lane]
       - [0x54BE4, textbin]    # 12 bytes (0x94, 0x08000C00, 0): end of the lane file, not code
-      - [0x54BF0, c, fight]
+      - [0x54BF0, c, ai/fight]
       - [0x56258, textbin]    # 8 bytes, a zero word and "\x19for": end of the fight file, not code
-      - [0x56260, c, pace]
-      - [0x56C00, c, sfx]
+      - [0x56260, c, ai/pace]
+      - [0x56C00, c, audio/sfx]
       - [0x591F8, textbin]    # 8 bytes, "leRate" and a word: end of the sfx file, not code
-      - [0x59200, c, sound_event]
+      - [0x59200, c, audio/sound_event]
       - [0x59668, textbin]    # 8 bytes, "\0\0\tALVoi": end of the sound event file, not code
-      - [0x59670, c, music]
-      - [0x59C10, c, sound_util]
+      - [0x59670, c, audio/music]
+      - [0x59C10, c, audio/sound_util]
       - [0x5A5AC, textbin]    # 4 bytes (a zero word): end of the sound helper file, not code
-      - [0x5A5B0, c, track_map]
+      - [0x5A5B0, c, race/track_map]
       - [0x5AF58, textbin]    # 8 bytes, "sound$\0\0": end of the track map file, not code
-      - [0x5AF60, c, track_roads]
+      - [0x5AF60, c, ai/track_roads]
       - [0x5B7F4, textbin]    # 12 bytes (0x96E, "extDelta"): end of the track roads file, not code
-      - [0x5B800, c, game_thread]
+      - [0x5B800, c, core/game_thread]
       - [0x5BAD4, textbin]    # 12 bytes ("_s\x04bank$", 0x94): end of the game thread file, not code
-      - [0x5BAE0, c, race_anim]
+      - [0x5BAE0, c, race/race_anim]
       - [0x5CC0C, textbin]    # 4 bytes ("olet"): end of the race animation file, not code
-      - [0x5CC10, c, camera]
+      - [0x5CC10, c, gfx/camera]
       - [0x60014, textbin]    # 12 bytes, "ace_object\x04.": end of the camera file, not code
-      - [0x60020, c, player]
-      - [0x60170, c, collide_game]
-      - [0x641B0, c, race_event]
+      - [0x60020, c, menu/player]
+      - [0x60170, c, physics/collide_game]
+      - [0x641B0, c, race/race_event]
       - [0x6506C, textbin]    # 4 bytes (0x00000100): end of the race event file, not code
-      - [0x65070, c, attack]
+      - [0x65070, c, physics/attack]
       - [0x66C38, textbin]    # 8 bytes, "player\x0en": end of the attack file, not code
-      - [0x66C40, c, route]
+      - [0x66C40, c, ai/route]
       - [0x6B1F4, textbin]    # 12 bytes ("4_NORMAL@", zeros): end of the route file, not code
-      - [0x6B200, c, race_frame]
+      - [0x6B200, c, race/race_frame]
       - [0x6C334, textbin]    # 12 bytes, "i_attack_pro": end of the race frame file, not code
-      - [0x6C340, c, race_setup]    # the setup, then the race's state hooks
-      - [0x72DD0, c, state_enter]
+      - [0x6C340, c, race/race_setup]    # the setup, then the race's state hooks
+      - [0x72DD0, c, menu/state_enter]
       - [0x7339C, textbin]    # 4 bytes (0x00040008): end of the state_enter file, not code
-      - [0x733A0, c, race_end]
+      - [0x733A0, c, race/race_end]
       - [0x74524, textbin]    # 12 bytes, a zero word and "\x07.72fake": end of the race end file, not code
-      - [0x74530, c, shop_enter]
+      - [0x74530, c, menu/shop_enter]
       - [0x7466C, textbin]    # 4 bytes (a zero word): end of the shop file, not code
-      - [0x74670, c, race_load]
+      - [0x74670, c, race/race_load]
       - [0x74C98, textbin]    # 8 bytes, "e\x04.eos\0\0": end of the race load file, not code
-      - [0x74CA0, c, race_over]
+      - [0x74CA0, c, race/race_over]
       - [0x74DFC, textbin]    # 4 bytes (a zero word): end of the race over file, not code
-      - [0x74E00, c, pause]
+      - [0x74E00, c, race/pause]
       - [0x74FB4, textbin]    # 12 bytes (0x00090008, 0, 0x00072E38): end of the pause file, not code
-      - [0x74FC0, c, code_74FC0]
+      - [0x74FC0, c, core/code_74FC0]
       - [0x74FC8, textbin]    # 8 bytes: end of a file, not code
-      - [0x74FD0, c, state_hooks]
+      - [0x74FD0, c, core/state_hooks]
       - [0x74FF4, textbin]    # 12 bytes (1, 0x00040000, 0xB50): end of a file, not code
-      - [0x75000, c, traffic]
+      - [0x75000, c, world/traffic]
       - [0x78378, textbin]    # 8 bytes, "layer_s\x04": end of the traffic file, not code
-      - [0x78380, c, particle]
-      - [0x79D30, c, event]
+      - [0x78380, c, world/particle]
+      - [0x79D30, c, race/event]
       - [0x79FF8, textbin]    # 8 bytes, "ordinate": end of the event file, not code
-      - [0x7A000, c, text]
+      - [0x7A000, c, menu/text]
       - [0x7A548, textbin]    # 8 bytes, "N64CHART": end of the text queue file, not code
-      - [0x7A550, c, decal]
+      - [0x7A550, c, world/decal]
       - [0x7A908, textbin]    # 8 bytes, "n64_smal": end of the decal file, not code
-      - [0x7A910, c, draft]
+      - [0x7A910, c, ai/draft]
       - [0x7AFD8, textbin]    # 8 bytes (0x000D0000, 5): end of the drafting file, not code
-      - [0x7AFE0, c, world]
+      - [0x7AFE0, c, world/world]
       - [0x7E4C4, textbin]    # 12 bytes (0x001800F0, 0, 0x0010735F): end of the world file, not code
-      - [0x7E4D0, c, cheat]
+      - [0x7E4D0, c, menu/cheat]
       - [0x7E888, textbin]    # 8 bytes, "\0\x0ce_mark": end of the cheat file, not code
       - [0x7E890, textbin]    # audio microcode for the RSP (used by libmus)
       - [0x7F4F0, textbin]    # rspboot, the RSP's boot code
       - [0x7F5C0, textbin]    # F3DEX2 graphics microcode for the RSP
-      - [0x80950, c, libmus_player]    # Nintendo's music library: gcc 2.7.2 + GNU as 2.6, see docs/compiler.md
-      - [0x841F0, c, libmus_fx]    # the rest of libmus, built as libmus_player
-      - [0x84A40, c, libmus_dma]
-      - [0x84E90, c, libmus_sched]
-      - [0x85040, c, libmus_thread]
-      - [0x85300, c, libmus_samples]
-      - [0x85430, c, libmus_memory]
-      - [0x85570, c, n_audio/n_auxbus]    # n_audio, the SDK's audio library: the same compiler
-      - [0x85610, c, n_audio/n_drvrnew]
-      - [0x85B30, c, n_audio/n_env]
-      - [0x86500, c, n_audio/n_load]
-      - [0x86C20, c, n_audio/n_resample]
-      - [0x86E00, c, n_audio/n_reverb]
-      - [0x877F0, c, n_audio/n_sl]
-      - [0x87870, c, n_audio/n_synaddplayer]
-      - [0x878C0, c, n_audio/n_synallocvoice]
-      - [0x87AA0, c, n_audio/n_syndelete]
-      - [0x87AB0, c, n_audio/n_synsetfxmix]
-      - [0x87B50, c, n_audio/n_synsetpan]
-      - [0x87BE0, c, n_audio/n_synsetpitch]
-      - [0x87C70, c, n_audio/n_synsetvol]
-      - [0x87D20, c, n_audio/n_synstartvoice]
-      - [0x87DB0, c, n_audio/n_synstopvoice]
-      - [0x87E30, c, n_audio/n_synthesizer]
-      - [0x88390, c, n_audio/n_save]
-      - [0x883E0, c, n_audio/n_mainbus]
-      - [0x88460, c, n_audio/n_synallocfx]
+      - [0x80950, c, audio/libmus/libmus_player]    # Nintendo's music library: gcc 2.7.2 + GNU as 2.6, see docs/compiler.md
+      - [0x841F0, c, audio/libmus/libmus_fx]    # the rest of libmus, built as libmus_player
+      - [0x84A40, c, audio/libmus/libmus_dma]
+      - [0x84E90, c, audio/libmus/libmus_sched]
+      - [0x85040, c, audio/libmus/libmus_thread]
+      - [0x85300, c, audio/libmus/libmus_samples]
+      - [0x85430, c, audio/libmus/libmus_memory]
+      - [0x85570, c, audio/n_audio/n_auxbus]    # n_audio, the SDK's audio library: the same compiler
+      - [0x85610, c, audio/n_audio/n_drvrnew]
+      - [0x85B30, c, audio/n_audio/n_env]
+      - [0x86500, c, audio/n_audio/n_load]
+      - [0x86C20, c, audio/n_audio/n_resample]
+      - [0x86E00, c, audio/n_audio/n_reverb]
+      - [0x877F0, c, audio/n_audio/n_sl]
+      - [0x87870, c, audio/n_audio/n_synaddplayer]
+      - [0x878C0, c, audio/n_audio/n_synallocvoice]
+      - [0x87AA0, c, audio/n_audio/n_syndelete]
+      - [0x87AB0, c, audio/n_audio/n_synsetfxmix]
+      - [0x87B50, c, audio/n_audio/n_synsetpan]
+      - [0x87BE0, c, audio/n_audio/n_synsetpitch]
+      - [0x87C70, c, audio/n_audio/n_synsetvol]
+      - [0x87D20, c, audio/n_audio/n_synstartvoice]
+      - [0x87DB0, c, audio/n_audio/n_synstopvoice]
+      - [0x87E30, c, audio/n_audio/n_synthesizer]
+      - [0x88390, c, audio/n_audio/n_save]
+      - [0x883E0, c, audio/n_audio/n_mainbus]
+      - [0x88460, c, audio/n_audio/n_synallocfx]
       - [0x884B0, asm]
       - [0x8A9D8, textbin]    # 8 bytes: end of a library file, not code (as code it branches into another piece)
       - [0x8A9E0, asm]

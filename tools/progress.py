@@ -63,7 +63,7 @@ def main():
             status, group = "lib", "library (libultra, libc)"
         elif piece[2] == "c":
             status = "parked" if name in park else "matched"
-            group = re.sub(r"_[a-z]$|/.*", "", piece[3])  # frontend_b.c .. -> frontend, n_audio/ -> one group
+            group = "n_audio" if "/n_audio/" in piece[3] else piece[3].split("/")[-1]   # physics/bike -> bike
         else:
             status = "asm"
             group = f"asm {piece[0]:08X}"

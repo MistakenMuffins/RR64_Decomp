@@ -1,7 +1,7 @@
 # Text and fonts
 
 How Road Rash 64 draws text, from the code in
-[src/font.c](../src/font.c) and [src/text.c](../src/text.c).
+[src/menu/font.c](../src/menu/font.c) and [src/menu/text.c](../src/menu/text.c).
 
 ## The path of a string
 

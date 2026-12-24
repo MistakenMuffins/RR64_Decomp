@@ -11,7 +11,7 @@ Windows host; WSL Ubuntu runs the toolchain. main segment vram = rom + 0x7FFFF40
 - After editing symbols/names.txt or symbols/roadrash64.us.syms.toml: `python -I tools/make_symbols.py`, then the full rebuild.
 - Keep LF line endings in files you edit (Python on Windows writes CRLF with plain open(...,'w'); pass newline='\n' or newline='').
 
-## Adding a file (copy the existing ones: src/node.c, src/atan.c, src/util.c, src/bezier2.c, roadrash64.yaml)
+## Adding a file (copy the existing ones: src/gfx/node.c, src/core/atan.c, src/core/util.c, src/core/bezier2.c, roadrash64.yaml)
 - yaml: replace the batch's `[0xROM, asm]` piece with `[0xROM, c, <name>]`; stray bytes at the end become a `textbin` piece with a comment; then `[<next>, asm]`. Rodata: a `[0xXXXX, .rodata, <name>]` piece with plain `rodata` pieces around it. A piece containing a double must start 8-aligned; give odd unreferenced words their own small `rodata` piece. C rodata comes out in function order. Wrong ROM length -> check rodata alignment first.
 - Unmatched functions: `INCLUDE_ASM("asm/nonmatchings/<name>", func);` in the C file (include "include_asm.h"), best attempt + short note in nonmatching/<name>.c. If an asm function's rodata sits between C functions' constants, split the file in the yaml, and join it again when the function matches.
 - Boundaries: splat sometimes merges two functions (code after `jr ra` inside one glabel): fix sizes/add entries in symbols/roadrash64.us.syms.toml. Library-signature names on tiny game functions can be false positives; rename in names.txt. File ends usually show as stray bytes (a `dlabel`, often a string tail like "os\0\0" or "burst").

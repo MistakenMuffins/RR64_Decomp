@@ -68,7 +68,7 @@ How a C file is built (all from `make`):
    an SN "LNK" object.
 4. `tools/lnk2elf.py` converts that to an ELF object for the GNU linker.
 
-Nintendo's music and audio libraries (`src/libmus*.c`, `src/n_audio/`) are the exception: gcc 2.7.2 and GNU as 2.6
+Nintendo's music and audio libraries (`src/audio/libmus/*.c`, `src/audio/n_audio/`) are the exception: gcc 2.7.2 and GNU as 2.6
 build them directly.
 
 ### Matching a function
