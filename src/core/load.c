@@ -106,7 +106,7 @@ void RR_loadThread(void *arg) {
 
     for (;;) {
         if (s_load_late_read == s_load_late_write) {
-            osRecvMesg(&s_load_request_queue, &msg, 1);
+            osRecvMesg(&s_load_request_queue, &msg, OS_MESG_BLOCK);
             i = (u32)msg;
             if (!(s_load_requests[i].flags & LOAD_FIRST)) {
                 s_load_late_requests[s_load_late_write++] = i;
@@ -116,7 +116,7 @@ void RR_loadThread(void *arg) {
             i = s_load_late_requests[s_load_late_read];
         }
         if (!(s_load_requests[i].flags & LOAD_FIRST)) {
-            while (osRecvMesg(&s_load_request_queue, &msg, 0) == 0) {
+            while (osRecvMesg(&s_load_request_queue, &msg, OS_MESG_NOBLOCK) == 0) {
                 i = (u32)msg;
                 if (s_load_requests[i].flags & LOAD_FIRST) {
                     break;
@@ -140,10 +140,10 @@ void RR_loadThread(void *arg) {
             osInvalDCache(dst, n);
             osPiStartDma(&io, 0, 0, rom, dst, n, &s_load_dma_queue);
             if (s_load_requests[i].flags & LOAD_WAIT) {
-                while (osRecvMesg(&s_load_dma_queue, NULL, 0) != 0) {
+                while (osRecvMesg(&s_load_dma_queue, NULL, OS_MESG_NOBLOCK) != 0) {
                 }
             } else {
-                osRecvMesg(&s_load_dma_queue, NULL, 1);
+                osRecvMesg(&s_load_dma_queue, NULL, OS_MESG_BLOCK);
             }
             rom += n;
             size -= n;
@@ -153,9 +153,9 @@ void RR_loadThread(void *arg) {
             *s_load_requests[i].done = s_load_requests[i].done_value;
         }
         if (s_load_requests[i].flags & LOAD_WAIT) {
-            osSendMesg(&s_load_done_queue, &msg, 1);
+            osSendMesg(&s_load_done_queue, &msg, OS_MESG_BLOCK);
         } else {
-            osSendMesg(&g_load_async_done_queue, &msg, 0);
+            osSendMesg(&g_load_async_done_queue, &msg, OS_MESG_NOBLOCK);
         }
         RR_loadRequestFree(i);
     }
@@ -191,8 +191,8 @@ void RR_loadRom(void *dst, s32 size, u32 rom) {
     s_load_requests[i].size = size;
     s_load_requests[i].done = NULL;
     s_load_requests[i].done_value = 0;
-    osSendMesg(&s_load_request_queue, (OSMesg)(u32)i, 1);
-    osRecvMesg(&s_load_done_queue, NULL, 1);
+    osSendMesg(&s_load_request_queue, (OSMesg)(u32)i, OS_MESG_BLOCK);
+    osRecvMesg(&s_load_done_queue, NULL, OS_MESG_BLOCK);
 }
 
 // The same, and sets *done to done_value at the end.
@@ -207,8 +207,8 @@ void RR_loadRomNotify(void *dst, s32 size, u32 rom, u16 *done, u16 done_value, s
     s_load_requests[i].size = size;
     s_load_requests[i].done = done;
     s_load_requests[i].done_value = done_value;
-    osSendMesg(&s_load_request_queue, (OSMesg)(u32)i, 1);
-    osRecvMesg(&s_load_done_queue, NULL, 1);
+    osSendMesg(&s_load_request_queue, (OSMesg)(u32)i, OS_MESG_BLOCK);
+    osRecvMesg(&s_load_done_queue, NULL, OS_MESG_BLOCK);
 }
 
 // Allocates size bytes from heap, stores the address in *dst, fills them from ROM and waits for it.
@@ -225,8 +225,8 @@ void RR_loadAlloc(void *dst, s32 heap, s32 size, u32 rom) {
     s_load_requests[i].size = n;
     s_load_requests[i].done = NULL;
     s_load_requests[i].done_value = 0;
-    osSendMesg(&s_load_request_queue, (OSMesg)(u32)i, 1);
-    osRecvMesg(&s_load_done_queue, NULL, 1);
+    osSendMesg(&s_load_request_queue, (OSMesg)(u32)i, OS_MESG_BLOCK);
+    osRecvMesg(&s_load_done_queue, NULL, OS_MESG_BLOCK);
 }
 
 // The same, but goes on without waiting.
@@ -243,22 +243,30 @@ void RR_loadAllocAsync(void *dst, s32 heap, s32 size, u32 rom) {
     s_load_requests[i].size = n;
     s_load_requests[i].done = NULL;
     s_load_requests[i].done_value = 0;
-    osSendMesg(&s_load_request_queue, (OSMesg)(u32)i, 1);
+    osSendMesg(&s_load_request_queue, (OSMesg)(u32)i, OS_MESG_BLOCK);
 }
 
 // Loads the files that stay in memory all the time.
 void RR_loadStartupFiles(void) {
-    RR_loadAlloc(&g_route_list, 0, 0x1E00, (u32)&s_routes_rom);
-    RR_loadAlloc(&g_rider_anim_file, 0, &s_rider_anims_rom_end - &s_rider_anims_rom, (u32)&s_rider_anims_rom);
-    RR_loadAlloc(&g_decal_model_file, 0, &s_decal_models_rom_end - &s_decal_models_rom, (u32)&s_decal_models_rom);
-    RR_loadAlloc(&g_skin_file, 0, 0x10, (u32)&g_skins_rom);
-    RR_loadAlloc(&g_font_image_medium, 0, &s_font_medium_rom_end - &s_font_medium_rom, (u32)&s_font_medium_rom);
-    RR_loadAlloc(&g_font_image_small, 0, &s_font_small_rom_end - &s_font_small_rom, (u32)&s_font_small_rom);
-    RR_loadAlloc(&g_font_image_large, 0, &s_font_large_rom_end - &s_font_large_rom, (u32)&s_font_large_rom);
-    RR_loadAlloc(&g_font_image_large_2, 0, &s_font_large_2_rom_end - &s_font_large_2_rom, (u32)&s_font_large_2_rom);
-    RR_loadAlloc(&g_font_image_large_3, 0, &s_font_large_3_rom_end - &s_font_large_3_rom, (u32)&s_font_large_3_rom);
-    RR_loadAlloc(&g_speedometer_file, 0, &s_speedometer_rom_end - &s_speedometer_rom, (u32)&s_speedometer_rom);
-    RR_loadAlloc(&g_weapon_anim_file, 0, &s_weapon_anims_rom_end - &s_weapon_anims_rom, (u32)&s_weapon_anims_rom);
-    RR_loadAlloc(&g_weapon_model_file, 0, &s_weapon_models_rom_end - &s_weapon_models_rom, (u32)&s_weapon_models_rom);
-    RR_loadAlloc(&g_spawn_list, 0, &s_spawn_points_rom_end - &g_spawn_points_rom, (u32)&g_spawn_points_rom);
+    RR_loadAlloc(&g_route_list, HEAP_GENERAL, 0x1E00, (u32)&s_routes_rom);
+    RR_loadAlloc(&g_rider_anim_file, HEAP_GENERAL, &s_rider_anims_rom_end - &s_rider_anims_rom,
+                  (u32)&s_rider_anims_rom);
+    RR_loadAlloc(&g_decal_model_file, HEAP_GENERAL, &s_decal_models_rom_end - &s_decal_models_rom,
+                  (u32)&s_decal_models_rom);
+    RR_loadAlloc(&g_skin_file, HEAP_GENERAL, 0x10, (u32)&g_skins_rom);
+    RR_loadAlloc(&g_font_image_medium, HEAP_GENERAL, &s_font_medium_rom_end - &s_font_medium_rom,
+                  (u32)&s_font_medium_rom);
+    RR_loadAlloc(&g_font_image_small, HEAP_GENERAL, &s_font_small_rom_end - &s_font_small_rom, (u32)&s_font_small_rom);
+    RR_loadAlloc(&g_font_image_large, HEAP_GENERAL, &s_font_large_rom_end - &s_font_large_rom, (u32)&s_font_large_rom);
+    RR_loadAlloc(&g_font_image_large_2, HEAP_GENERAL, &s_font_large_2_rom_end - &s_font_large_2_rom,
+                  (u32)&s_font_large_2_rom);
+    RR_loadAlloc(&g_font_image_large_3, HEAP_GENERAL, &s_font_large_3_rom_end - &s_font_large_3_rom,
+                  (u32)&s_font_large_3_rom);
+    RR_loadAlloc(&g_speedometer_file, HEAP_GENERAL, &s_speedometer_rom_end - &s_speedometer_rom,
+                  (u32)&s_speedometer_rom);
+    RR_loadAlloc(&g_weapon_anim_file, HEAP_GENERAL, &s_weapon_anims_rom_end - &s_weapon_anims_rom,
+                  (u32)&s_weapon_anims_rom);
+    RR_loadAlloc(&g_weapon_model_file, HEAP_GENERAL, &s_weapon_models_rom_end - &s_weapon_models_rom,
+                  (u32)&s_weapon_models_rom);
+    RR_loadAlloc(&g_spawn_list, HEAP_GENERAL, &s_spawn_points_rom_end - &g_spawn_points_rom, (u32)&g_spawn_points_rom);
 }

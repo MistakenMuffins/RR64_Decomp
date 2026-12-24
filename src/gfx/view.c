@@ -19,7 +19,7 @@ void RR_viewBasisSet(Vec3f *v, s32 i, f32 s);
 void RR_viewSelect(s32 i, s32 border, u16 clear);
 void RR_viewBuildMatrices(void);
 
-extern s32 g_view_layout;    // 0: 1x1, 1: 1x2 (two rows), 2: 2x2
+extern s32 g_view_layout;    // SPLIT_SCREEN_...; two views are two rows
 extern s32 g_view_current;
 extern s32 g_view_count;
 extern s32 g_view_cols[3]; // columns per layout
@@ -179,7 +179,7 @@ void RR_viewBasisSet(Vec3f *v, s32 i, f32 s) {
     RR_vec3Scale(&v[2], &g_view_bases[g_view_current][i].v[2], 1.0f);
 }
 
-// Sets up the current view's three bases from camera i; bases 1 and 2 are
+// Sets up the current view's three bases from camera i; the near and far ones are
 // only enabled while they stay within 16384.
 void RR_viewBasisFromCamera(s32 i) {
     Vec3f neg;
@@ -191,15 +191,17 @@ void RR_viewBasisFromCamera(s32 i) {
     RR_vec3Copy(&d, &b[0]);
     RR_vec3Copy(&s_view_cameras[i].up, &b[2]);
     RR_vec3Zero(&b[1]);
-    RR_viewBasisSet(&s_view_cameras[i].eye, 0, 4.0f);
-    RR_vec3Zero(&g_view_bases[g_view_current][0].unk24);
-    g_view_bases[g_view_current][0].enabled = 1;
-    RR_viewBasisSet(b, 1, 100.0f);
-    RR_vec3Copy(&neg, &g_view_bases[g_view_current][1].unk24);
-    g_view_bases[g_view_current][1].enabled = RR_vec3Length(g_view_bases[g_view_current][1].v) < 16384.0f;
-    RR_viewBasisSet(b, 2, 10.0f);
-    RR_vec3Copy(&neg, &g_view_bases[g_view_current][2].unk24);
-    g_view_bases[g_view_current][2].enabled = RR_vec3Length(g_view_bases[g_view_current][2].v) < 16384.0f;
+    RR_viewBasisSet(&s_view_cameras[i].eye, VIEW_BASIS_TRACK, 4.0f);
+    RR_vec3Zero(&g_view_bases[g_view_current][VIEW_BASIS_TRACK].unk24);
+    g_view_bases[g_view_current][VIEW_BASIS_TRACK].enabled = 1;
+    RR_viewBasisSet(b, VIEW_BASIS_NEAR, 100.0f);
+    RR_vec3Copy(&neg, &g_view_bases[g_view_current][VIEW_BASIS_NEAR].unk24);
+    g_view_bases[g_view_current][VIEW_BASIS_NEAR].enabled =
+        RR_vec3Length(g_view_bases[g_view_current][VIEW_BASIS_NEAR].v) < 16384.0f;
+    RR_viewBasisSet(b, VIEW_BASIS_FAR, 10.0f);
+    RR_vec3Copy(&neg, &g_view_bases[g_view_current][VIEW_BASIS_FAR].unk24);
+    g_view_bases[g_view_current][VIEW_BASIS_FAR].enabled =
+        RR_vec3Length(g_view_bases[g_view_current][VIEW_BASIS_FAR].v) < 16384.0f;
 }
 
 u16 RR_viewBasisEnabled(s32 i) {
@@ -362,7 +364,7 @@ void RR_mtxPoolMul(s32 i) {
 
 // One full-screen view with camera 0 looking from eye to at. near is unused.
 void RR_viewInit(Vec3f *eye, Vec3f *at, Vec3f *up, f32 aspect, f32 near, f32 far, f32 fov) {
-    RR_viewSetLayout(0);
+    RR_viewSetLayout(SPLIT_SCREEN_1_VIEW);
     RR_viewSelect(0, 0, 0);
     RR_viewUseCamera(0);
     RR_viewSetFov(fov);

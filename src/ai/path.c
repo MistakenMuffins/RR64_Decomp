@@ -182,7 +182,7 @@ void RR_pathCutCorners(void) {
                         max = d;
                     }
                 }
-                g_path_segs[n].flags |= side > 0.0f ? 2 : 4;
+                g_path_segs[n].flags |= side > 0.0f ? PATH_SEG_FLAG_BEND_LEFT : PATH_SEG_FLAG_BEND_RIGHT;
             }
             if (max > 2.0f * s_path_nudge_max) {
                 // ramp up to the sharpest segment, then back down
@@ -224,7 +224,7 @@ void RR_pathCutCorners(void) {
                 } else {
                     RR_pathNudge(n, d * side);
                 }
-                g_path_segs[n].flags |= 1;
+                g_path_segs[n].flags |= PATH_SEG_FLAG_STRAIGHT;
             }
         }
     }
@@ -379,10 +379,10 @@ void RR_pathBuild(void) {
     }
     n += 2;
     if (g_path_segs != NULL) {
-        RR_heapFree(0, g_path_segs);
+        RR_heapFree(HEAP_GENERAL, g_path_segs);
     }
     g_path_seg_count = n * 2;
-    g_path_segs = RR_heapAlloc(0, (n * 2 + 2) * sizeof(PathSeg));
+    g_path_segs = RR_heapAlloc(HEAP_GENERAL, (n * 2 + 2) * sizeof(PathSeg));
     i = 0;
     for (j = 0; j < n; j++) {
         s = &g_path_segs[j * 2];

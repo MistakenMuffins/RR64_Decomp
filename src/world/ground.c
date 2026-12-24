@@ -44,7 +44,7 @@ void RR_bitsSplit(u16 x, u8 *even, u8 *odd) {
 }
 
 void RR_objReset(Obj *o) {
-    o->prev_key = 0xDEAD;
+    o->prev_key = OBJ_KEY_NONE;
     o->same_cell = 0;
     o->unk1A = 0;
     o->prev_item = NULL;
@@ -53,12 +53,12 @@ void RR_objReset(Obj *o) {
     o->prev_tri[2] = NULL;
     o->prev_tri[1] = NULL;
     o->prev_tri[0] = NULL;
-    o->prev_surface = 5;
+    o->prev_surface = SURFACE_ROAD;
     RR_vec3Zero(&o->prev_normal);
 }
 
 void RR_objInit(Obj *o) {
-    o->key = 0xDEAD;
+    o->key = OBJ_KEY_NONE;
     o->item = NULL;
     o->block = NULL;
     o->cell = NULL;
@@ -68,7 +68,7 @@ void RR_objInit(Obj *o) {
     o->tri[2] = NULL;
     o->tri[1] = NULL;
     o->tri[0] = NULL;
-    o->surface = 5;
+    o->surface = SURFACE_ROAD;
     o->color[2] = 0x80;
     o->color[1] = 0x80;
     o->color[0] = 0x80;
@@ -105,7 +105,7 @@ s32 RR_objFindCell(Obj *o) {
         return 0;
     }
     c = &g_grid_cells[cx * width + cy];
-    if (c->type != 5) {
+    if (c->type != LOAD_STATE_LOADED) {
         return 0;
     }
     data = c->data;

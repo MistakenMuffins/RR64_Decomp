@@ -68,14 +68,16 @@ void RR_propContactForces(Prop *p) {
 
     if (p->depth[0] > p->depth[1]) {
         RR_vec3Copy(&p->obj[0].normal, &n);
-        mu = g_surface_props[p->obj[0].surface].friction[1] * g_physics.slide_friction[b->params.friction_kind];
+        mu = g_surface_props[p->obj[0].surface].friction[FRICTION_SLIDE]
+            * g_physics.slide_friction[b->params.friction_kind];
         r.x = p->obj[0].x * 0.25f - b->pos_next.x;
         r.y = p->obj[0].y * 0.25f - b->pos_next.y;
         r.z = p->obj[0].z * 0.25f - b->pos_next.z;
         RR_vec3Copy(&p->body.vel_next, &v);
     } else {
         RR_vec3Copy(&p->obj[1].normal, &n);
-        mu = g_surface_props[p->obj[1].surface].friction[1] * g_physics.slide_friction[b->params.friction_kind];
+        mu = g_surface_props[p->obj[1].surface].friction[FRICTION_SLIDE]
+            * g_physics.slide_friction[b->params.friction_kind];
         r.x = p->obj[1].x * 0.25f - b->pos_next.x;
         r.y = p->obj[1].y * 0.25f - b->pos_next.y;
         r.z = p->obj[1].z * 0.25f - b->pos_next.z;
@@ -149,7 +151,8 @@ void RR_propContactForces(Prop *p) {
             v.y -= d * n.y;
             v.z -= d * n.z;
             RR_vec3Normalize(&v);
-            fric = g_surface_props[p->obj[0].surface].friction[1] * g_physics.slide_friction[b->params.friction_kind] * f;
+            fric = g_surface_props[p->obj[0].surface].friction[FRICTION_SLIDE]
+                * g_physics.slide_friction[b->params.friction_kind] * f;
             RR_vec3Scale(&v, &drag, -fric);
             RR_vec3Add(&b->force, &drag, &b->force);
             RR_vec3Cross(&r, &drag, &drag_torque);
@@ -181,7 +184,8 @@ void RR_propContactForces(Prop *p) {
             v.y -= d * n.y;
             v.z -= d * n.z;
             RR_vec3Normalize(&v);
-            fric = g_surface_props[p->obj[1].surface].friction[1] * g_physics.slide_friction[b->params.friction_kind] * f;
+            fric = g_surface_props[p->obj[1].surface].friction[FRICTION_SLIDE]
+                * g_physics.slide_friction[b->params.friction_kind] * f;
             RR_vec3Scale(&v, &drag, -fric);
             RR_vec3Add(&b->force, &drag, &b->force);
             RR_vec3Cross(&r, &drag, &drag_torque);
@@ -197,12 +201,12 @@ void RR_propForces(Prop *p) {
     f32 len;
     f32 f;
 
-    if (p->state == 4) {
+    if (p->state == PROP_STATE_AIR) {
         b->force.z -= p->body.params.mass * g_physics.air_gravity;
     } else {
         b->force.z -= p->body.params.mass * g_physics.gravity;
     }
-    if (p->state == 1 || p->state == 3 || p->state == 4) {
+    if (p->state == PROP_STATE_STANDING || p->state == PROP_STATE_WALKING || p->state == PROP_STATE_AIR) {
         return;
     }
     v.x = b->vel_next.x;
@@ -223,13 +227,13 @@ void RR_propForces(Prop *p) {
     b->torque.x -= f * v.x;
     b->torque.y -= f * v.y;
     b->torque.z -= f * v.z;
-    if (p->state != 4) {
+    if (p->state != PROP_STATE_AIR) {
         RR_propContactForces(p);
     }
 }
 
 // Lifts a prop out of the ground and bounces it off when it is more than 0.15 deep; also finds out
-// whether it left the ground (state 4) or came back to it (state 2).
+// whether it left the ground or came back to it.
 void RR_propKeepOnGround(Prop *p) {
     Body *b = &p->body;
     Vec3f a;
@@ -257,13 +261,13 @@ void RR_propKeepOnGround(Prop *p) {
         p->off_world = 1;
         h0 = 0.0f - a.z;
     }
-    if (p->state == 1 || p->state == 3) {
+    if (p->state == PROP_STATE_STANDING || p->state == PROP_STATE_WALKING) {
         if (p->off_world != was) {
             b->pos.z += h0;
         } else {
             if (h0 < -0.3f) {
                 h0 = 0.0f;
-                p->new_state = 4;
+                p->new_state = PROP_STATE_AIR;
                 p->health = 0.0f;
             }
             if (h0 > 0.15f) {
@@ -323,9 +327,9 @@ void RR_propKeepOnGround(Prop *p) {
     if (depth < -0.3f) {
         p->health = 0.0f;
         depth = p->health;
-        p->new_state = 4;
-    } else if (p->state == 4 && depth > 0.0f) {
-        p->new_state = 2;
+        p->new_state = PROP_STATE_AIR;
+    } else if (p->state == PROP_STATE_AIR && depth > 0.0f) {
+        p->new_state = PROP_STATE_DOWN;
         p->health = 0.0f;
     }
     if (depth < 0.15f) {
@@ -353,7 +357,7 @@ void RR_propFindGround(Prop *p) {
     p->obj[0].z = (a.z + b->params.max_radius) * 4.0f;
     RR_objUpdateGround(&p->obj[0]);
     p->depth[0] = p->obj[0].z * 0.25f - (a.z - 0.3f);
-    if (p->state == 1 || p->state == 3) {
+    if (p->state == PROP_STATE_STANDING || p->state == PROP_STATE_WALKING) {
         p->depth[1] = 0.0f;
         RR_objInit(&p->obj[1]);
     } else {
@@ -385,7 +389,7 @@ void RR_propStandUpright(Prop *p) {
     f32 f;
     f32 m;
 
-    if (p->state == 1 || p->state == 3) {
+    if (p->state == PROP_STATE_STANDING || p->state == PROP_STATE_WALKING) {
         RR_vec3Scale(&p->obj[0].normal, &a, RR_vec3Dot(&b->impulse, &p->obj[0].normal));
         RR_vec3Sub(&b->impulse, &a, &v);
         f = RR_vec3Normalize(&v);
@@ -408,7 +412,7 @@ void RR_propUpdate(Prop *p) {
 
     RR_propForces(p);
     RR_propStandUpright(p);
-    if (p->state == 3) {
+    if (p->state == PROP_STATE_WALKING) {
         p->walk_timer += g_frame_dt;
         p->anim_time += g_frame_dt * s_walk_anim_speeds[p->walk_kind];
         if (p->anim_time > 1.0f) {
@@ -425,14 +429,14 @@ void RR_propUpdate(Prop *p) {
         if (p->walk_timer > p->state_time) {
             RR_vec3Scale(&b->vel, &b->vel, 0.25f);
             p->anim_time = 0.0f;
-            p->new_state = 1;
+            p->new_state = PROP_STATE_STANDING;
             p->state_time = RR_randF(2.0f) + 2.0f;
-            b->flags |= 1;
+            b->flags |= BODY_FLAG_AT_REST;
         }
     } else {
         p->walk_timer = 0.0f;
     }
-    if (p->state == 1) {
+    if (p->state == PROP_STATE_STANDING) {
         p->stand_timer += g_frame_dt;
         p->anim_time += g_frame_dt * 0.4f;
         if (p->anim_time > 1.0f) {
@@ -447,12 +451,12 @@ void RR_propUpdate(Prop *p) {
             } else {
                 p->walk_kind = 2;
             }
-            b->flags &= ~1;
-            p->new_state = 3;
+            b->flags &= ~BODY_FLAG_AT_REST;
+            p->new_state = PROP_STATE_WALKING;
             p->anim_time = 0.0f;
             b->euler.x *= 0.5f;
             b->euler.y *= 0.5f;
-            if (p->start_state == 3) {
+            if (p->start_state == PROP_STATE_WALKING) {
                 p->state_time = RR_randF(1.0f) + 2.0f;
                 b->euler.z = RR_angleWrap(b->euler.z + 3.1415927f);
             } else {
@@ -466,49 +470,49 @@ void RR_propUpdate(Prop *p) {
     }
     RR_bodyIntegrateLinear(b);
     RR_bodyIntegrateAngular(b);
-    if (p->state != 4) {
+    if (p->state != PROP_STATE_AIR) {
         RR_vec3Scale(&b->vel, &b->vel, 0.99f);
     }
     state = p->state;
-    if (state == 4) {
+    if (state == PROP_STATE_AIR) {
         RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.99f);
         RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.99f);
         RR_vec3Scale(&b->ang_vel_next, &b->ang_vel_next, 0.99f);
-    } else if (state == 2) {
+    } else if (state == PROP_STATE_DOWN) {
         RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.96f);
         RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.96f);
         RR_vec3Scale(&b->ang_vel_next, &b->ang_vel_next, 0.96f);
     }
     RR_bodyClearImpulses(b);
-    if (b->flags & 1) {
+    if (b->flags & BODY_FLAG_AT_REST) {
         RR_vec3Scale(&b->vel, &b->vel, 0.25f);
         RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.25f);
         RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.25f);
     }
     RR_propKeepOnGround(p);
     p->state = p->new_state;
-    if (p->state == 3) {
-        b->flags &= ~1;
-    } else if (p->state == 1) {
-        b->flags |= 1;
+    if (p->state == PROP_STATE_WALKING) {
+        b->flags &= ~BODY_FLAG_AT_REST;
+    } else if (p->state == PROP_STATE_STANDING) {
+        b->flags |= BODY_FLAG_AT_REST;
     }
     RR_bodyPredictLinear(b);
     RR_bodyPredictAngular(b);
     RR_bodyStepDelta(b);
     RR_bodyClearForces(b);
     RR_propFindGround(p);
-    if (p->state == 2) {
+    if (p->state == PROP_STATE_DOWN) {
         d = RR_vec3Dot(&p->obj[1].normal, &b->axis_x_next);
         if (d > 0.0f) {
             if (d < 0.985f) {
-                b->flags &= ~1;
+                b->flags &= ~BODY_FLAG_AT_REST;
             }
             RR_vec3Cross(&b->axis_x_next, &p->obj[1].normal, &c);
             RR_vec3Scale(&c, &c, 64.0f);
             RR_vec3Add(&b->torque, &c, &b->torque);
         } else if (d < -0.0f) {
             if (d > -0.985f) {
-                b->flags &= ~1;
+                b->flags &= ~BODY_FLAG_AT_REST;
             }
             RR_vec3Cross(&b->axis_x_next, &p->obj[1].normal, &c);
             RR_vec3Scale(&c, &c, -48.0f);
@@ -597,9 +601,9 @@ void RR_propBodyInit(Body *b) {
 void RR_propInit(Prop *p, s32 arg1, s32 arg2) {
     p->kind = arg2;
     p->number = arg1;
-    p->state = 1;
-    p->new_state = 1;
-    p->start_state = 1;
+    p->state = PROP_STATE_STANDING;
+    p->new_state = PROP_STATE_STANDING;
+    p->start_state = PROP_STATE_STANDING;
     RR_propBodyInit(&p->body);
     p->depth[0] = 0.0f;
     p->depth[1] = 0.0f;
@@ -616,10 +620,10 @@ void RR_propInit(Prop *p, s32 arg1, s32 arg2) {
     p->max_health = 100.0f;
     p->health = 100.0f;
     p->height = 1.8f;
-    p->link[0].type = 3;
+    p->link[0].type = COLLIDE_TYPE_PROP;
     p->link[0].owner = p;
     p->link[0].next = NULL;
-    p->link[1].type = 3;
+    p->link[1].type = COLLIDE_TYPE_PROP;
     p->link[1].owner = p;
     p->link[1].next = NULL;
 }
@@ -759,13 +763,13 @@ void RR_trafficUpdate(Traffic *v) {
     info.node_length = v->node_length;
     info.node_dist = v->node_dist;
     switch (v->drive_mode) {
-        case 4:
+        case DRIVE_MODE_EDGE:
             v->target_speed = 15.0f;
             break;
-        case 2:
+        case DRIVE_MODE_OVERTAKE:
             v->target_speed = 50.0f;
             break;
-        case 1:
+        case DRIVE_MODE_LANE:
         default:
             v->target_speed = 30.0f;
             break;
@@ -784,7 +788,7 @@ void RR_trafficUpdate(Traffic *v) {
             x = o_dist - v->dist;
             if (x < 2.0f * brake + v->length * 0.5f + o->length * 0.5f + 3.0f) {
                 if (x < brake + v->length * 0.5f + o->length * 0.5f + 2.0f) {
-                    if (v->drive_mode == 2 && o->drive_mode == 2) {
+                    if (v->drive_mode == DRIVE_MODE_OVERTAKE && o->drive_mode == DRIVE_MODE_OVERTAKE) {
                         v->target_speed = o->body.speed * 0.5f;
                         if (x < v->length * 0.5f + o->length * 0.5f + 10.0f) {
                             f32 d = v->body.speed - o->dir * o->body.speed;
@@ -838,8 +842,8 @@ void RR_trafficUpdate(Traffic *v) {
                         }
                     }
                 }
-                if (v->drive_mode == 2 && (o->kind != 4 || !(o->dir > 0.0f))) {
-                    o->new_drive_mode = 4;
+                if (v->drive_mode == DRIVE_MODE_OVERTAKE && (o->kind != TRAFFIC_KIND_POLICE_CAR || !(o->dir > 0.0f))) {
+                    o->new_drive_mode = DRIVE_MODE_EDGE;
                 }
                 if (o->offset < v->offset) {
                     left = RR_maxF(left, o->offset + 1.0f + (v->width + o->width) * 0.5f);
@@ -849,15 +853,15 @@ void RR_trafficUpdate(Traffic *v) {
                 }
             }
         }
-        if (v->kind == 4 && v->chase_time > 0.0f) {
+        if (v->kind == TRAFFIC_KIND_POLICE_CAR && v->chase_time > 0.0f) {
             if (v->dist - 10.0f < g_race_order[g_race.front].dist) {
-                if (v->new_drive_mode != 2) {
-                    v->new_drive_mode = 2;
+                if (v->new_drive_mode != DRIVE_MODE_OVERTAKE) {
+                    v->new_drive_mode = DRIVE_MODE_OVERTAKE;
                 }
             } else if (g_race_order[g_race.front].dist < v->dist - 30.0f) {
-                v->new_drive_mode = 1;
+                v->new_drive_mode = DRIVE_MODE_LANE;
             }
-            if (v->new_drive_mode == 2) {
+            if (v->new_drive_mode == DRIVE_MODE_OVERTAKE) {
                 v->target_speed = g_race_order[g_race.front].racer->bike->body.speed + 5.0f;
                 if (v->target_speed > g_class_top_speed[g_speed_class] + 10.0f) {
                     v->target_speed = g_class_top_speed[g_speed_class] + 10.0f;
@@ -911,15 +915,15 @@ void RR_trafficUpdate(Traffic *v) {
         }
     }
     if (v->dir > 0.0f) {
-        if (g_path_nodes[info.node].type != 1) {
-            if (v->drive_mode == 2) {
+        if (g_path_nodes[info.node].type != PATH_NODE_POINT) {
+            if (v->drive_mode == DRIVE_MODE_OVERTAKE) {
                 v->target_speed = 30.0f;
             } else {
                 v->target_speed = 0.0f;
             }
         }
     } else {
-        if (g_path_nodes[info.node].type != 1 && g_path_nodes[info.node + 2].type != 1) {
+        if (g_path_nodes[info.node].type != PATH_NODE_POINT && g_path_nodes[info.node + 2].type != PATH_NODE_POINT) {
             v->target_speed = 0.0f;
         }
     }
@@ -984,37 +988,37 @@ void RR_trafficUpdate(Traffic *v) {
         RR_vec2Copy(&g_path_nodes[node + 2].pos, &p2);
         RR_bezier2Point(&p0, &p2, &p1, &point, t);
         RR_bezier2Normal(&p0, &p2, &p1, &normal, t);
-        lanes_left = (g_path_nodes[node].lanes >> 3) & 7;
-        lanes_right = (g_path_nodes[node].lanes & 7) + 2;
+        lanes_left = (g_path_nodes[node].lanes >> PATH_LANES_LEFT_SHIFT) & PATH_LANES_MASK;
+        lanes_right = (g_path_nodes[node].lanes & PATH_LANES_MASK) + 2;
         lanes = lanes_left + lanes_right;
-        if (g_path_nodes[node].lanes & 0x80) {
+        if (g_path_nodes[node].lanes & PATH_LANES_EXTRA) {
             lanes++;
         }
         wl = g_path_nodes[node].left_width * 0.15f;
         wr = g_path_nodes[node].right_width * 0.15f;
         lane = wl + wr;
         lane /= lanes;
-        if (v->drive_mode == 1) {
+        if (v->drive_mode == DRIVE_MODE_LANE) {
             if (v->dir > 0.0f) {
                 v->lane_side = 1.0f;
             } else {
                 v->lane_side = -1.0f;
             }
             x = lane * v->lane_side;
-            if (g_path_nodes[node].lanes & 0x80) {
+            if (g_path_nodes[node].lanes & PATH_LANES_EXTRA) {
                 x += lane * 0.5f * v->dir;
             }
             x -= lane * 0.5f * v->dir;
-        } else if (v->drive_mode == 2) {
+        } else if (v->drive_mode == DRIVE_MODE_OVERTAKE) {
             x = (left + right - 1.5f + (v->number % 3) * 1.5f) * 0.1f + dist * 0.5f;
             if (x > wr - (v->width * 0.5f + 0.5f)) {
                 x = wr - (v->width * 0.5f + 0.5f);
             } else if (x < -wl + (v->width * 0.5f + 0.5f)) {
                 x = -wl + (v->width * 0.5f + 0.5f);
             }
-        } else if (v->drive_mode == 3) {
+        } else if (v->drive_mode == DRIVE_MODE_MIDDLE) {
             x = 0.0f;
-        } else if (v->drive_mode == 4) {
+        } else if (v->drive_mode == DRIVE_MODE_EDGE) {
             if (v->dir > 0.0f) {
                 x = wr - (v->width * 0.5f + 0.5f);
             } else {
@@ -1066,7 +1070,7 @@ void RR_trafficUpdate(Traffic *v) {
     RR_vec3Normalize(&v->level_side);
     RR_sfxTraffic(v);
     if (v->off_world) {
-        if (v->is_driving && v->kind == 4) {
+        if (v->is_driving && v->kind == TRAFFIC_KIND_POLICE_CAR) {
             g_police_car_count--;
             if (g_police_car_count < 0) {
                 g_police_car_count = 0;
@@ -1156,8 +1160,8 @@ void RR_trafficInit(Traffic *v, s32 arg1, s32 kind) {
     v->height = 1.0f;
     v->width = 3.0f;
     v->length = 6.0f;
-    v->drive_mode = 1;
-    v->new_drive_mode = 1;
+    v->drive_mode = DRIVE_MODE_LANE;
+    v->new_drive_mode = DRIVE_MODE_LANE;
     RR_trafficBodyInit(&v->body);
     v->ground_normal.x = 0.0f;
     v->ground_normal.y = 0.0f;
@@ -1167,7 +1171,7 @@ void RR_trafficInit(Traffic *v, s32 arg1, s32 kind) {
     v->level_side.z = 0.0f;
     v->target_speed = 0.0f;
     v->accel = 0.0f;
-    if (kind == 4) {
+    if (kind == TRAFFIC_KIND_POLICE_CAR) {
         v->chase_time = 60.0f;
     } else {
         v->chase_time = 0.0f;
@@ -1175,14 +1179,14 @@ void RR_trafficInit(Traffic *v, s32 arg1, s32 kind) {
     v->off_world = 0;
     RR_objInit(&v->obj[0]);
     RR_objInit(&v->obj[1]);
-    v->link[0].type = 4;
+    v->link[0].type = COLLIDE_TYPE_TRAFFIC;
     v->link[0].owner = v;
     v->link[0].next = NULL;
-    v->link[1].type = 4;
+    v->link[1].type = COLLIDE_TYPE_TRAFFIC;
     v->link[1].owner = v;
     v->link[1].next = NULL;
     v->engine_sound = -1;
-    v->engine_sound_id = -1;
+    v->engine_sound_id = SOUND_NONE;
     if (RR_randI(100) < 30) {
         d = RR_randF(100.0f);
         v->pass_dist_sq = d * d;
@@ -1195,8 +1199,8 @@ void RR_trafficInit(Traffic *v, s32 arg1, s32 kind) {
 void RR_trafficPlaceAt(Traffic *v, Vec2f *pos, Vec2f *dir) {
     Body *b = &v->body;
 
-    v->drive_mode = 1;
-    v->new_drive_mode = 1;
+    v->drive_mode = DRIVE_MODE_LANE;
+    v->new_drive_mode = DRIVE_MODE_LANE;
     b->speed = 30.0f;
     b->speed_next = 30.0f;
     b->vel.x = dir->x * 30.0f;

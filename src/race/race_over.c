@@ -11,30 +11,30 @@ s32 RR_raceIsOver(void) {
     s32 over = 0;
 
     switch (g_race_setup.mode) {
-    case 8:
+    case GAME_MODE_COP:
         if (g_race.racers_left == 0 || g_race.finished > 0 || g_racers[0].bike->health <= 0.0f) {
             over = 1;
         }
         break;
-    case 6:
+    case GAME_MODE_DEATHMATCH:
         if (g_score_order[0].score == 7) {
             over = 1;
         }
         break;
-    case 7:
+    case GAME_MODE_TAG:
         if (g_score_order[0].score == 3) {
             over = 1;
         }
         break;
-    case 5:
+    case GAME_MODE_PED_HUNT:
         if (g_race.finished > 0) {
             over = 1;
         }
         break;
-    case 1:
-    case 2:
-    case 3:
-    case 4:
+    case GAME_MODE_THRASH:
+    case GAME_MODE_1_LAP:
+    case GAME_MODE_3_LAPS:
+    case GAME_MODE_7_LAPS:
     default:
         if (g_race.racers_left == 0) {
             over = 1;

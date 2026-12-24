@@ -27,7 +27,7 @@ extern char s_str_pak_new_found[];
 extern char s_str_pak_is_corrupted[];
 extern char s_str_pak_a_repair[];
 extern s32 s_pak_repair_timer;          // frames left to show the repair's result
-extern s32 s_save_state[6];     // 0: no room, 1: can be saved to, 2: saved game on the pak
+extern s32 s_save_state[6];     // SAVE_SLOT_...
 extern s32 s_pak_menu_cursor;
 extern s32 s_pak_menu_deleting;          // delete prompt open (0x8000: A still held from opening it)
 extern u16 g_pak_pages_full;     // no free pages on the pak
@@ -92,59 +92,59 @@ void RR_pakMenuRender(void) {
     box[3] = 1.0f;
     RR_boxQueue(0.0f, 0.0f, g_screen_width / 320.0f * 320.0f, g_screen_height / 240.0f * 240.0f, box);
     sel = -1;
-    if (g_pak_error[0] != 0) {
+    if (g_pak_error[0] != PAK_OK) {
         switch (g_pak_error[0]) {
-        case 1:
-            RR_textDraw(s_str_pak_not_found, 50.0f, 80.0f, rgba, 3, 1.0f);
-            RR_textDraw(s_str_pak_a_retry, 50.0f, 110.0f, rgba, 3, 1.0f);
-            RR_textDraw(s_str_pak_b_continue, 50.0f, 130.0f, rgba, 3, 1.0f);
-            if (PAD_HIT(0x8000)) {
+        case PAK_ERROR_NO_PAK:
+            RR_textDraw(s_str_pak_not_found, 50.0f, 80.0f, rgba, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_a_retry, 50.0f, 110.0f, rgba, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_b_continue, 50.0f, 130.0f, rgba, FONT_LARGE, 1.0f);
+            if (PAD_HIT(CONTROLLER_BUTTON_A)) {
                 RR_pakDetect();
                 s_pak_scanned = 0;
                 s_pak_menu_deleting = 0;
                 s_pak_menu_top = 0;
                 s_pak_menu_cursor = 0;
-            } else if (PAD_HIT(0x4000)) {
+            } else if (PAD_HIT(CONTROLLER_BUTTON_B)) {
                 g_intro_skip = 0;
-                g_pak_error[0] = 0;
+                g_pak_error[0] = PAK_OK;
             }
             return;
-        case 2:
-            RR_textDraw(s_str_pak_new_found, 50.0f, 90.0f, rgba, 3, 1.0f);
-            RR_textDraw(s_str_pak_a_retry, 50.0f, 110.0f, rgba, 3, 1.0f);
-            RR_textDraw(s_str_pak_b_continue, 50.0f, 130.0f, rgba, 3, 1.0f);
-            if (PAD_HIT(0x8000)) {
+        case PAK_ERROR_NEW_PAK:
+            RR_textDraw(s_str_pak_new_found, 50.0f, 90.0f, rgba, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_a_retry, 50.0f, 110.0f, rgba, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_b_continue, 50.0f, 130.0f, rgba, FONT_LARGE, 1.0f);
+            if (PAD_HIT(CONTROLLER_BUTTON_A)) {
                 RR_pakDetect();
                 s_pak_scanned = 0;
                 s_pak_menu_deleting = 0;
                 s_pak_menu_top = 0;
                 s_pak_menu_cursor = 0;
-            } else if (PAD_HIT(0x4000)) {
+            } else if (PAD_HIT(CONTROLLER_BUTTON_B)) {
                 g_intro_skip = 0;
-                g_pak_error[0] = 0;
+                g_pak_error[0] = PAK_OK;
             }
             return;
-        case 5:
-        case 10:
-            RR_textDraw(s_str_pak_is_corrupted, 50.0f, 50.0f, rgba, 3, 1.0f);
-            RR_textDraw(s_str_pak_a_repair, 50.0f, 80.0f, rgba, 3, 1.0f);
-            RR_textDraw("(Data May Be Lost!)", 50.0f, 100.0f, rgba, 3, 1.0f);
-            RR_textDraw("B-Button to Continue", 50.0f, 130.0f, rgba, 3, 1.0f);
-            RR_textDraw("Without Saving", 50.0f, 150.0f, rgba, 3, 1.0f);
-            if (PAD_HIT(0x8000)) {
+        case PAK_ERROR_INVALID:
+        case PAK_ERROR_ID_BROKEN:
+            RR_textDraw(s_str_pak_is_corrupted, 50.0f, 50.0f, rgba, FONT_LARGE, 1.0f);
+            RR_textDraw(s_str_pak_a_repair, 50.0f, 80.0f, rgba, FONT_LARGE, 1.0f);
+            RR_textDraw("(Data May Be Lost!)", 50.0f, 100.0f, rgba, FONT_LARGE, 1.0f);
+            RR_textDraw("B-Button to Continue", 50.0f, 130.0f, rgba, FONT_LARGE, 1.0f);
+            RR_textDraw("Without Saving", 50.0f, 150.0f, rgba, FONT_LARGE, 1.0f);
+            if (PAD_HIT(CONTROLLER_BUTTON_A)) {
                 err = RR_pakRepairId(0);
-                if (err != 0) {
+                if (err != PAK_OK) {
                     RR_pakSetError(err);
                 } else {
                     g_has_controller_pak[0] = 1;
-                    g_pak_error[0] = 0;
+                    g_pak_error[0] = PAK_OK;
                     s_pak_scanned = 0;
                     s_pak_menu_deleting = 0;
                     s_pak_menu_top = 0;
                     s_pak_menu_cursor = 0;
                 }
                 s_pak_repair_timer = 90;
-            } else if (PAD_HIT(0x4000)) {
+            } else if (PAD_HIT(CONTROLLER_BUTTON_B)) {
                 g_intro_skip = 0;
                 s_pak_scanned = 0;
                 s_pak_menu_deleting = 0;
@@ -156,10 +156,10 @@ void RR_pakMenuRender(void) {
                 if (s_pak_repair_timer < 0) {
                     s_pak_repair_timer = 0;
                 }
-                if (g_pak_error[0] != 0) {
-                    RR_textDraw("Repair Failed", 50.0f, 170.0f, rgba, 3, 1.0f);
+                if (g_pak_error[0] != PAK_OK) {
+                    RR_textDraw("Repair Failed", 50.0f, 170.0f, rgba, FONT_LARGE, 1.0f);
                 } else {
-                    RR_textDraw("Repair Successful", 50.0f, 170.0f, rgba, 3, 1.0f);
+                    RR_textDraw("Repair Successful", 50.0f, 170.0f, rgba, FONT_LARGE, 1.0f);
                 }
             }
             return;
@@ -167,11 +167,11 @@ void RR_pakMenuRender(void) {
     }
     s_pak_repair_timer = 0;
     if (g_has_controller_pak[0] == 0) {
-        RR_textDraw(s_str_pak_not_found, 50.0f, 70.0f, rgba, 3, 1.0f);
-        RR_textDraw(s_str_pak_insert, 50.0f, 90.0f, rgba, 3, 1.0f);
-        RR_textDraw(s_str_pak_a_retry, 50.0f, 110.0f, rgba, 3, 1.0f);
-        RR_textDraw(s_str_pak_b_continue, 50.0f, 130.0f, rgba, 3, 1.0f);
-        if (PAD_HIT(0x8000)) {
+        RR_textDraw(s_str_pak_not_found, 50.0f, 70.0f, rgba, FONT_LARGE, 1.0f);
+        RR_textDraw(s_str_pak_insert, 50.0f, 90.0f, rgba, FONT_LARGE, 1.0f);
+        RR_textDraw(s_str_pak_a_retry, 50.0f, 110.0f, rgba, FONT_LARGE, 1.0f);
+        RR_textDraw(s_str_pak_b_continue, 50.0f, 130.0f, rgba, FONT_LARGE, 1.0f);
+        if (PAD_HIT(CONTROLLER_BUTTON_A)) {
             RR_pakDetect();
             if (g_has_controller_pak[0] == 0) {
                 s_pak_missing_timer = 90;
@@ -180,7 +180,7 @@ void RR_pakMenuRender(void) {
             s_pak_menu_deleting = 0;
             s_pak_menu_top = 0;
             s_pak_menu_cursor = 0;
-        } else if (PAD_HIT(0x4000)) {
+        } else if (PAD_HIT(CONTROLLER_BUTTON_B)) {
             g_intro_skip = 0;
         }
         if (s_pak_missing_timer != 0) {
@@ -188,32 +188,32 @@ void RR_pakMenuRender(void) {
             if (s_pak_missing_timer < 0) {
                 s_pak_missing_timer = 0;
             }
-            RR_textDraw(s_str_pak_not_found, 50.0f, 150.0f, rgba, 3, 1.0f);
+            RR_textDraw(s_str_pak_not_found, 50.0f, 150.0f, rgba, FONT_LARGE, 1.0f);
         }
         return;
     }
     if (s_pak_scanned == 0) {
         err = RR_pakNumFiles(0, &s_pak_max_files, &s_pak_file_count);
-        if (err == 0) {
+        if (err == PAK_OK) {
             err = RR_pakFreeBytes(0, &s_pak_free);
-            if (err == 7 || s_pak_free == 0) {
+            if (err == PAK_ERROR_FULL || s_pak_free == 0) {
                 g_pak_pages_full = 1;
-                err = 0;
+                err = PAK_OK;
             }
-            if (err == 0) {
+            if (err == PAK_OK) {
                 err = RR_pakFileStates(0, s_pak_states, s_pak_errs, s_pak_max_files);
             }
         }
-        if (err != 0) {
+        if (err != PAK_OK) {
             RR_pakSetError(err);
         } else {
             s_pak_scanned = 1;
         }
     }
-    RR_textDraw(s_str_pak_erase_note, 40.0f, 22.0f, rgba, 3, 0.8f);
-    RR_textDraw(s_str_pak_note_name, 40.0f, 38.0f, rgba, 3, 0.6f);
-    RR_textDraw("Ext", 176.0f, 38.0f, rgba, 3, 0.6f);
-    RR_textDraw("Size", 220.0f, 38.0f, rgba, 3, 0.6f);
+    RR_textDraw(s_str_pak_erase_note, 40.0f, 22.0f, rgba, FONT_LARGE, 0.8f);
+    RR_textDraw(s_str_pak_note_name, 40.0f, 38.0f, rgba, FONT_LARGE, 0.6f);
+    RR_textDraw("Ext", 176.0f, 38.0f, rgba, FONT_LARGE, 0.6f);
+    RR_textDraw("Size", 220.0f, 38.0f, rgba, FONT_LARGE, 0.6f);
     if (s_pak_scanned != 0) {
         n = 0;
         for (i = 0; i < s_pak_max_files; i++) {
@@ -227,17 +227,17 @@ void RR_pakMenuRender(void) {
                 rgba[1] = 127;
                 rgba[2] = 255;
             }
-            if (s_pak_errs[i] == 0) {
+            if (s_pak_errs[i] == PAK_OK) {
                 if (n >= s_pak_menu_top && n - s_pak_menu_top < 11) {
                     sprintf(buf, "%ld", i + 1);
-                    RR_textDraw(buf, 46.0f, PAK_LINE_Y(n), rgba, 3, 0.6f);
+                    RR_textDraw(buf, 46.0f, PAK_LINE_Y(n), rgba, FONT_LARGE, 0.6f);
                     RR_pakNameToAscii(s_pak_states[i].game_name, (u8 *)buf, 16);
-                    RR_textDraw(buf, 60.0f, PAK_LINE_Y(n), rgba, 3, 0.6f);
+                    RR_textDraw(buf, 60.0f, PAK_LINE_Y(n), rgba, FONT_LARGE, 0.6f);
                     RR_pakNameToAscii(s_pak_states[i].ext_name, (u8 *)buf, 1);
                     buf[1] = '\0';
-                    RR_textDraw(buf, 180.0f, PAK_LINE_Y(n), rgba, 3, 0.6f);
+                    RR_textDraw(buf, 180.0f, PAK_LINE_Y(n), rgba, FONT_LARGE, 0.6f);
                     sprintf(buf, "%d", (s_pak_states[i].file_size >> 8) & 0xFFFF);
-                    RR_textDraw(buf, 224.0f, PAK_LINE_Y(n), rgba, 3, 0.6f);
+                    RR_textDraw(buf, 224.0f, PAK_LINE_Y(n), rgba, FONT_LARGE, 0.6f);
                 }
                 n++;
             }
@@ -245,13 +245,13 @@ void RR_pakMenuRender(void) {
         rgba[0] = 127;
         rgba[1] = 127;
         rgba[2] = 255;
-        if (PAD_HIT(0x8000)) {
-            if (s_pak_menu_deleting == 0 && sel >= 0 && s_pak_errs[sel] == 0) {
+        if (PAD_HIT(CONTROLLER_BUTTON_A)) {
+            if (s_pak_menu_deleting == 0 && sel >= 0 && s_pak_errs[sel] == PAK_OK) {
                 s_pak_menu_deleting = 0x8001;
             } else if (s_pak_menu_deleting != 0 && !(s_pak_menu_deleting & 0x8000)) {
                 err = RR_pakFileDelete(0, s_pak_states[sel].company_code, s_pak_states[sel].game_code,
                                     s_pak_states[sel].game_name, s_pak_states[sel].ext_name);
-                if (err != 0) {
+                if (err != PAK_OK) {
                     RR_pakSetError(err);
                 } else {
                     s_pak_scanned = 0;
@@ -262,22 +262,22 @@ void RR_pakMenuRender(void) {
             } else {
                 RR_pakDetect();
             }
-        } else if (PAD_HIT(0x1000) && s_pak_menu_wait == 0) {
+        } else if (PAD_HIT(CONTROLLER_BUTTON_START) && s_pak_menu_wait == 0) {
             if (s_pak_menu_deleting == 0) {
                 g_intro_skip = 0;
             }
-        } else if (PAD_HIT(0x4000)) {
+        } else if (PAD_HIT(CONTROLLER_BUTTON_B)) {
             if (s_pak_menu_deleting != 0) {
                 s_pak_menu_deleting = 0;
             }
-        } else if (s_pak_menu_deleting == 0 && PAD_HIT(0x800)) {
+        } else if (s_pak_menu_deleting == 0 && PAD_HIT(CONTROLLER_BUTTON_D_UP)) {
             if (s_pak_menu_cursor != 0) {
                 s_pak_menu_cursor--;
                 if (s_pak_menu_top != 0 && s_pak_menu_top == s_pak_menu_cursor) {
                     s_pak_menu_top = s_pak_menu_cursor - 1;
                 }
             }
-        } else if (s_pak_menu_deleting == 0 && PAD_HIT(0x400)) {
+        } else if (s_pak_menu_deleting == 0 && PAD_HIT(CONTROLLER_BUTTON_D_DOWN)) {
             if (s_pak_menu_cursor < n - 1) {
                 s_pak_menu_cursor++;
                 if (s_pak_menu_top + 10 == s_pak_menu_cursor) {
@@ -289,15 +289,15 @@ void RR_pakMenuRender(void) {
             s_pak_menu_deleting &= 0x7FFF;
         }
     }
-    RR_textDraw("Unused Pages", 180.0f, 210.0f, rgba, 3, 0.6f);
+    RR_textDraw("Unused Pages", 180.0f, 210.0f, rgba, FONT_LARGE, 0.6f);
     sprintf(buf, "%3d", (s_pak_free >> 8) & 0xFFFF);
-    RR_textDraw(buf, 250.0f, 210.0f, rgba, 3, 0.6f);
+    RR_textDraw(buf, 250.0f, 210.0f, rgba, FONT_LARGE, 0.6f);
     if (s_pak_menu_deleting != 0) {
-        RR_textDraw("A-Button Confirms", 40.0f, 190.0f, rgba, 3, 0.6f);
-        RR_textDraw("B-Button Cancels", 40.0f, 210.0f, rgba, 3, 0.6f);
+        RR_textDraw("A-Button Confirms", 40.0f, 190.0f, rgba, FONT_LARGE, 0.6f);
+        RR_textDraw("B-Button Cancels", 40.0f, 210.0f, rgba, FONT_LARGE, 0.6f);
     } else {
-        RR_textDraw("A-Button Deletes", 40.0f, 190.0f, rgba, 3, 0.6f);
-        RR_textDraw("Start Continues", 40.0f, 210.0f, rgba, 3, 0.6f);
+        RR_textDraw("A-Button Deletes", 40.0f, 190.0f, rgba, FONT_LARGE, 0.6f);
+        RR_textDraw("Start Continues", 40.0f, 210.0f, rgba, FONT_LARGE, 0.6f);
     }
 }
 
@@ -307,11 +307,11 @@ void RR_pakStateClear(void) {
     s_pak_menu_cursor = 0;
     s_pak_menu_deleting = 0;
     s_pak_menu_top = 0;
-    g_pak_error[0] = 0;
+    g_pak_error[0] = PAK_OK;
 }
 
 s32 RR_saveSlotInfo(s32 slot, char *name, s32 *a, s32 *b) {
-    if (s_save_state[slot] == 2) {
+    if (s_save_state[slot] == SAVE_SLOT_USED) {
         sprintf(name, s_save_slots[slot].name);
         *a = s_save_slots[slot].level;
         *b = s_save_slots[slot].money;
@@ -331,46 +331,46 @@ s32 RR_pakScan(void) {
             return g_pak_error[0];
         }
     }
-    if (g_pak_error[0] != 0) {
+    if (g_pak_error[0] != PAK_OK) {
         return g_pak_error[0];
     }
     if (s_pak_scanned != 0) {
-        return 0;
+        return PAK_OK;
     }
     s_save_state[0] = s_save_state[1] = s_save_state[2] = s_save_state[3] = s_save_state[4] =
-        s_save_state[5] = 0;
+        s_save_state[5] = SAVE_SLOT_NO_ROOM;
     err = RR_pakNumFiles(0, &s_pak_max_files, &s_pak_file_count);
-    if (err != 0) {
+    if (err != PAK_OK) {
         RR_pakSetError(err);
     } else {
         err = RR_pakFreeBytes(0, &s_pak_free);
-        if (err == 7 || s_pak_free == 0) {
+        if (err == PAK_ERROR_FULL || s_pak_free == 0) {
             g_pak_pages_full = 1;
-            err = 0;
+            err = PAK_OK;
         } else {
             g_pak_pages_full = 0;
         }
-        if (err == 0) {
+        if (err == PAK_OK) {
             err = RR_pakFileStates(0, s_pak_states, s_pak_errs, s_pak_max_files);
         }
-        if (err != 0) {
+        if (err != PAK_OK) {
             RR_pakSetError(err);
         } else {
             s_pak_scanned = 1;
             others = 0;
             s_pak_our_files = 0;
             for (i = 0; i < s_pak_max_files; i++) {
-                if (s_pak_errs[i] == 0 && s_pak_states[i].company_code == 0x3738 &&
-                    s_pak_states[i].game_code == 0x4E524F45) {
+                if (s_pak_errs[i] == PAK_OK && s_pak_states[i].company_code == COMPANY_CODE &&
+                    s_pak_states[i].game_code == GAME_CODE) {
                     s32 slot;
 
                     s_pak_our_files++;
                     RR_pakNameToAscii(s_pak_states[i].ext_name, letter, 1);
                     slot = letter[0] - 'A';
-                    s_save_state[slot] = 2;
+                    s_save_state[slot] = SAVE_SLOT_USED;
                     err = RR_pakFileRead(0, s_pak_states[i].game_name, s_pak_states[i].ext_name, 0x100,
                                         s_pak_buffer);
-                    if (err != 0) {
+                    if (err != PAK_OK) {
                         RR_pakSetError(err);
                     } else {
                         s32 sum = s_save_slots[slot].checksum;
@@ -379,25 +379,25 @@ s32 RR_pakScan(void) {
                         s_save_slots[slot].checksum = 0;
                         calc = RR_saveChecksum(&s_save_slots[slot]);
                         _bcopy(s_pak_buffer, &s_save_slots[slot], 0xF8);
-                        if (s_save_slots[slot].version != 4) {
+                        if (s_save_slots[slot].version != SAVE_VERSION) {
                             err = RR_pakFileDelete(0, s_pak_states[i].company_code, s_pak_states[i].game_code,
                                                 s_pak_states[i].game_name, s_pak_states[i].ext_name);
-                            s_save_state[slot] = 1;
-                            if (err != 0) {
+                            s_save_state[slot] = SAVE_SLOT_FREE;
+                            if (err != PAK_OK) {
                                 RR_pakSetError(err);
                                 return err;
                             }
                         } else if (sum != calc) {
                             err = RR_pakFileDelete(0, s_pak_states[i].company_code, s_pak_states[i].game_code,
                                                 s_pak_states[i].game_name, s_pak_states[i].ext_name);
-                            s_save_state[slot] = 1;
-                            if (err != 0) {
+                            s_save_state[slot] = SAVE_SLOT_FREE;
+                            if (err != PAK_OK) {
                                 RR_pakSetError(err);
                                 return err;
                             }
                         }
                     }
-                } else if (s_pak_errs[i] != 0) {
+                } else if (s_pak_errs[i] != PAK_OK) {
                     others++;
                 }
             }
@@ -405,17 +405,17 @@ s32 RR_pakScan(void) {
     }
     s_pak_free >>= 8;
     for (i = 0; i < 6; i++) {
-        if (s_save_state[i] != 2) {
+        if (s_save_state[i] != SAVE_SLOT_USED) {
             if (others != 0 && s_pak_free != 0) {
                 others--;
-                s_save_state[i] = 1;
+                s_save_state[i] = SAVE_SLOT_FREE;
                 s_pak_free--;
             } else {
-                s_save_state[i] = 0;
+                s_save_state[i] = SAVE_SLOT_NO_ROOM;
             }
         }
     }
-    return 0;
+    return PAK_OK;
 }
 
 s32 RR_saveWrite(s32 slot, PlayerInfo *data) {
@@ -424,24 +424,24 @@ s32 RR_saveWrite(s32 slot, PlayerInfo *data) {
     s32 err;
     s32 i;
 
-    if (s_save_state[slot] == 0) {
+    if (s_save_state[slot] == SAVE_SLOT_NO_ROOM) {
         return -1;
     }
     RR_pakDetect();
-    if (g_pak_error[0] != 0) {
+    if (g_pak_error[0] != PAK_OK) {
         return g_pak_error[0];
     }
     err = RR_pakScan();
-    if (err == 0 && (err = RR_pakNumFiles(0, &s_pak_max_files, &s_pak_file_count)) == 0) {
+    if (err == PAK_OK && (err = RR_pakNumFiles(0, &s_pak_max_files, &s_pak_file_count)) == PAK_OK) {
         err = RR_pakFreeBytes(0, &s_pak_free);
-        if (err == 7 || s_pak_free == 0) {
+        if (err == PAK_ERROR_FULL || s_pak_free == 0) {
             g_pak_pages_full = 1;
-            err = 0;
+            err = PAK_OK;
         }
-        if (err == 0) {
+        if (err == PAK_OK) {
             err = RR_pakFileStates(0, s_pak_states, s_pak_errs, s_pak_max_files);
         }
-        if (err != 0) {
+        if (err != PAK_OK) {
             RR_pakSetError(err);
         } else {
             s_pak_scanned = 1;
@@ -449,18 +449,18 @@ s32 RR_saveWrite(s32 slot, PlayerInfo *data) {
             RR_pakNameFromAscii((u8 *)s_str_pak_game_name, game_name, 0xD);
             ext[0] = slot + 0x1A;
             for (i = 0; i < s_pak_max_files; i++) {
-                if (s_pak_errs[i] == 0 && s_pak_states[i].company_code == 0x3738 &&
-                    s_pak_states[i].game_code == 0x4E524F45 && s_pak_states[i].ext_name[0] == ext[0]) {
-                    err = RR_pakFileDelete(0, s_pak_states[i].company_code, 0x4E524F45,
+                if (s_pak_errs[i] == PAK_OK && s_pak_states[i].company_code == COMPANY_CODE &&
+                    s_pak_states[i].game_code == GAME_CODE && s_pak_states[i].ext_name[0] == ext[0]) {
+                    err = RR_pakFileDelete(0, s_pak_states[i].company_code, GAME_CODE,
                                         s_pak_states[i].game_name, s_pak_states[i].ext_name);
-                    s_save_state[slot] = 1;
-                    if (err != 0) {
+                    s_save_state[slot] = SAVE_SLOT_FREE;
+                    if (err != PAK_OK) {
                         goto fail;
                     }
                 }
             }
             _bzero(s_pak_buffer, 0x100);
-            data->version = 4;
+            data->version = SAVE_VERSION;
             data->checksum = 0;
             data->checksum = RR_saveChecksum(data);
             _bcopy(data, s_pak_buffer, 0xF8);
@@ -469,9 +469,9 @@ s32 RR_saveWrite(s32 slot, PlayerInfo *data) {
             s_pak_menu_cursor = 0;
             s_pak_menu_deleting = 0;
             s_pak_menu_top = 0;
-            g_pak_error[0] = 0;
+            g_pak_error[0] = PAK_OK;
         }
-        if (err == 0) {
+        if (err == PAK_OK) {
             return 1;
         }
     }
@@ -484,15 +484,15 @@ s32 RR_saveRead(s32 slot, PlayerInfo *data) {
     s32 err;
     s32 ret;
 
-    if (s_save_state[slot] == 0) {
+    if (s_save_state[slot] == SAVE_SLOT_NO_ROOM) {
         return -1;
     }
     ret = g_pak_error[0];
-    if (ret != 0) {
+    if (ret != PAK_OK) {
         return ret;
     }
     err = RR_pakScan();
-    if (err != 0) {
+    if (err != PAK_OK) {
         RR_pakSetError(err);
         return err;
     }
@@ -503,13 +503,13 @@ s32 RR_saveRead(s32 slot, PlayerInfo *data) {
 void RR_pakReinit(void) {
     s32 err = RR_pakRepairId(0);
 
-    if (err != 0) {
+    if (err != PAK_OK) {
         RR_pakSetError(err);
         RR_pakDetect();
         return;
     }
     g_has_controller_pak[0] = 1;
-    g_pak_error[0] = 0;
+    g_pak_error[0] = PAK_OK;
     s_pak_scanned = 0;
     s_pak_menu_deleting = 0;
     s_pak_menu_top = 0;

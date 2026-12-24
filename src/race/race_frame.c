@@ -20,7 +20,7 @@
 
 extern s32 g_screen_change_delay;          // frames until a new screen size is set
 extern u16 g_paused;
-extern s32 g_split_screen;          // view layout (0: one view, 1: two, 2: four)
+extern s32 g_split_screen;          // view layout
 extern Vec3f g_scene_origin;        // origin the scene is drawn from
 extern u16 g_can_put_back;          // a racer may be put back on the road (one a frame)
 extern u16 g_cells_load_skip[];
@@ -89,32 +89,32 @@ void RR_raceEventsRun(void) {
 #define SHOW_RACER(r)                                                                              \
     {                                                                                              \
         Inst *inst_ = (r).bike->inst;                                                              \
-        inst_->model->flags &= ~1;                                                                 \
+        inst_->model->flags &= ~NODE_FLAG_HIDDEN;                                                  \
         inst_ = (r).rider->inst;                                                                   \
-        inst_->model->flags &= ~1;                                                                 \
+        inst_->model->flags &= ~NODE_FLAG_HIDDEN;                                                  \
     }
 
-#define DRAW_DECALS()                                                                              \
-    s_decal_drawn = g_decals;                                                                      \
-    while (s_decal_drawn != NULL) {                                                                \
-        RR_vec4Copy(&s_decal_drawn->rot, &s_decal_drawn->model->xform->rot);                       \
-        RR_vec3Sub(&s_decal_drawn->pos, &g_camera_at, &s_decal_drawn->model->xform->pos);          \
+#define DRAW_DECALS()                                                                                      \
+    s_decal_drawn = g_decals;                                                                              \
+    while (s_decal_drawn != NULL) {                                                                        \
+        RR_vec4Copy(&s_decal_drawn->rot, &s_decal_drawn->model->xform->rot);                               \
+        RR_vec3Sub(&s_decal_drawn->pos, &g_camera_at, &s_decal_drawn->model->xform->pos);                  \
         RR_vec3Sub(&s_decal_drawn->model->xform->pos, &g_scene_origin, &s_decal_drawn->model->xform->pos); \
-        RR_vec3Scale(&s_decal_drawn->model->xform->pos, &s_decal_drawn->model->xform->pos, 100.0f); \
-        if (RR_vec3Length(&s_decal_drawn->model->xform->pos) < 6500.0f) {                          \
-            RR_modelDraw(s_decal_drawn->model, 0x1000000);                                         \
-        }                                                                                          \
-        if (--s_decal_drawn->frames_left == 0) {                                                   \
-            next = s_decal_drawn->next;                                                            \
-            if (s_decal_drawn->prev != NULL) {                                                     \
-                RR_decalRemove(&s_decal_drawn);                                                    \
-            } else {                                                                               \
-                RR_decalRemove(&g_decals);                                                         \
-            }                                                                                      \
-            s_decal_drawn = next;                                                                  \
-        } else {                                                                                   \
-            s_decal_drawn = s_decal_drawn->next;                                                   \
-        }                                                                                          \
+        RR_vec3Scale(&s_decal_drawn->model->xform->pos, &s_decal_drawn->model->xform->pos, 100.0f);        \
+        if (RR_vec3Length(&s_decal_drawn->model->xform->pos) < 6500.0f) {                                  \
+            RR_modelDraw(s_decal_drawn->model, TEXTURE_AS_SHADOW);                                         \
+        }                                                                                                  \
+        if (--s_decal_drawn->frames_left == 0) {                                                           \
+            next = s_decal_drawn->next;                                                                    \
+            if (s_decal_drawn->prev != NULL) {                                                             \
+                RR_decalRemove(&s_decal_drawn);                                                            \
+            } else {                                                                                       \
+                RR_decalRemove(&g_decals);                                                                 \
+            }                                                                                              \
+            s_decal_drawn = next;                                                                          \
+        } else {                                                                                           \
+            s_decal_drawn = s_decal_drawn->next;                                                           \
+        }                                                                                                  \
     }
 
 #define DRAW_INSTS()                                                                               \
@@ -144,7 +144,7 @@ void RR_raceRender(void) {
     u32 i;
 
     RR_viewSetLayout(g_split_screen);
-    if (g_split_screen != 0) {
+    if (g_split_screen != SPLIT_SCREEN_1_VIEW) {
         for (view = 0; view < g_view_count; view++) {
             RR_cameraUpdateDirs(view);
             RR_viewSelect(view, 0, 0);
@@ -180,8 +180,9 @@ void RR_raceRender(void) {
             for (i = 0; i < g_racer_count; i++) {
                 if (racers[i].info->is_it && i != view) {
                     if (RR_posToScene(&racers[i].rider->body.pos, &pos)) {
-                        RR_spriteDraw(g_ui_sprites, 0xC5, pos.x, pos.y, pos.z + 10.0f, 0, 0, 2.0f, 2.0f, 0.75f,
-                                      1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x1018,
+                        RR_spriteDraw(g_ui_sprites, UI_SPRITE_ARROW_DOWN, pos.x, pos.y, pos.z + 10.0f, 0, 0, 2.0f, 2.0f,
+                                      0.75f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+                                      SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH | SPRITE_FLAG_SHRINK,
                                       (u16)(view - 1) + (1 << g_split_screen));
                     }
                     break;
@@ -224,20 +225,23 @@ void RR_raceRender(void) {
         for (i = 0; i < g_racer_count; i++) {
             if (racers[i].info->is_it && i != 0) {
                 if (RR_posToScene(&racers[i].rider->body.pos, &pos)) {
-                    RR_spriteDraw(g_ui_sprites, 0xC5, pos.x, pos.y, pos.z + 10.0f, 0, 0, 2.0f, 2.0f, 0.75f,
-                                  1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x1018, 0);
+                    RR_spriteDraw(g_ui_sprites, UI_SPRITE_ARROW_DOWN, pos.x, pos.y, pos.z + 10.0f, 0, 0, 2.0f, 2.0f,
+                                  0.75f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+                                  SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH | SPRITE_FLAG_SHRINK, SCREEN_PART_ALL);
                 }
                 break;
             }
         }
     }
     g_scene_ready = 0;
-    if (g_state == 18 || g_state == 19 || g_state == 23 || g_state == 24 || g_state == 28 || g_state == 29) {
-        RR_raceHudRender(0x7F);
+    if (g_state == GAME_STATE_SINGLE_RACE || g_state == GAME_STATE_SINGLE_COUNTDOWN ||
+        g_state == GAME_STATE_LEVEL_RACE || g_state == GAME_STATE_LEVEL_COUNTDOWN ||
+        g_state == GAME_STATE_MULTI_RACE || g_state == GAME_STATE_MULTI_COUNTDOWN) {
+        RR_raceHudRender(HUD_PART_ALL);
     }
     if (!g_paused && (u32)g_countdown < 3) {
-        RR_spriteDraw(g_ui_sprites, s_countdown_sprites[g_countdown], g_screen_width >> 1, g_screen_height >> 1, 0.0f, 0, 0,
-                      1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0, 0);
+        RR_spriteDraw(g_ui_sprites, s_countdown_sprites[g_countdown], g_screen_width >> 1, g_screen_height >> 1, 0.0f,
+                      0, 0, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0, SCREEN_PART_ALL);
     }
     RR_spriteRenderQueue();
     RR_boxQueueFlush();
@@ -320,7 +324,7 @@ void RR_raceUpdate(void) {
         for (inst = g_prop_insts; inst != NULL; inst = next) {
             next = inst->next;
             RR_propUpdate(inst->owner.prop);
-            if (!inst->owner.prop->can_be_hit && (inst->model->flags & 1)) {
+            if (!inst->owner.prop->can_be_hit && (inst->model->flags & NODE_FLAG_HIDDEN)) {
                 if (!inst->shared) {
                     for (other = g_prop_insts; other != NULL; other = other->next) {
                         if (other != inst && other->owner.prop->can_be_hit && other->list[0] == inst->list[0]) {
@@ -343,7 +347,7 @@ void RR_raceUpdate(void) {
         for (inst = g_traffic_insts; inst != NULL; inst = next) {
             next = inst->next;
             RR_trafficUpdate(inst->owner.traffic);
-            if (!inst->owner.traffic->is_driving && (inst->model->flags & 1)) {
+            if (!inst->owner.traffic->is_driving && (inst->model->flags & NODE_FLAG_HIDDEN)) {
                 if (!inst->shared) {
                     s32 last = 1;
 
@@ -388,9 +392,9 @@ void RR_raceUpdate(void) {
             SHOW_RACER(racers[i]);
         }
     }
-    if (g_split_screen == 0) {
+    if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
         if (!g_scene_ready) {
-            RR_viewSetLayout(0);
+            RR_viewSetLayout(SPLIT_SCREEN_1_VIEW);
         }
         RR_cameraUpdateDirs(0);
         RR_viewSelect(0, 2, 0);

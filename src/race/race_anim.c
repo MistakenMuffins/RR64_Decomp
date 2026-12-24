@@ -92,7 +92,7 @@ void RR_ridersAnimate(void) {
             }
         }
         n = p->model;
-        if (n->flags & 1) {
+        if (n->flags & NODE_FLAG_HIDDEN) {
             p = p->next;
             continue;
         }
@@ -116,74 +116,81 @@ void RR_ridersAnimate(void) {
                 }
             }
             if (r->blind_time != 0.0f) {
-                RR_animPose(n, s_rider_anim_ids[kind].blinded, 0x100, r->daze_timer / r->blind_time, 0.0f);
+                RR_animPose(n, s_rider_anim_ids[kind].blinded, ANIM_FLAG_T_IS_PART, r->daze_timer / r->blind_time,
+                            0.0f);
             } else if (r->stun_time != 0.0f) {
-                RR_animPose(n, s_rider_anim_ids[kind].stunned, 0x100, r->daze_timer / r->stun_time, 0.0f);
+                RR_animPose(n, s_rider_anim_ids[kind].stunned, ANIM_FLAG_T_IS_PART, r->daze_timer / r->stun_time, 0.0f);
             } else if (r->attack_time != 0.0f) {
-                RR_animPose(n, r->move->anim, 0x100, r->attack_side * r->attack_anim_time, 0.0f);
+                RR_animPose(n, r->move->anim, ANIM_FLAG_T_IS_PART, r->attack_side * r->attack_anim_time, 0.0f);
             } else if (k->start_timer != 0.0f) {
-                RR_animPose(n, s_rider_anim_ids[kind].start, 0x100, k->start_timer * 0.5f, 0.0f);
+                RR_animPose(n, s_rider_anim_ids[kind].start, ANIM_FLAG_T_IS_PART, k->start_timer * 0.5f, 0.0f);
             } else if (racers[p->index].info != NULL && racers[p->index].info->pose_time != 0.0f) {
                 RacerInfo *info = racers[p->index].info;
 
                 if (info->pose != -1) {
                     if (info->pose < 4) {
-                        RR_animPose(n, s_rider_anim_ids[kind].finish + info->pose, 0x100, info->pose_time * 0.75f, 0.0f);
+                        RR_animPose(n, s_rider_anim_ids[kind].finish + info->pose, ANIM_FLAG_T_IS_PART,
+                                    info->pose_time * 0.75f, 0.0f);
                     } else {
-                        RR_animPose(n, s_rider_anim_ids[kind].finish_b + info->pose - 4, 0x100, info->pose_time, 0.0f);
+                        RR_animPose(n, s_rider_anim_ids[kind].finish_b + info->pose - 4, ANIM_FLAG_T_IS_PART,
+                                    info->pose_time, 0.0f);
                     }
                 } else if (k->body.speed < 10.0f) {
                     if (k->body.speed > 1.5f) {
-                        RR_animPoseBlend(n, s_rider_anim_ids[kind].slow, 0x100, 1.0f - k->body.speed * 0.1f, 0.0f,
-                                      1.0f - k->body.speed * 0.05f);
+                        RR_animPoseBlend(n, s_rider_anim_ids[kind].slow, ANIM_FLAG_T_IS_PART,
+                                         1.0f - k->body.speed * 0.1f, 0.0f, 1.0f - k->body.speed * 0.05f);
                     } else {
-                        RR_animPoseBlend(n, s_rider_anim_ids[kind].slow, 0x100, 1.0f, 0.0f, 1.0f);
+                        RR_animPoseBlend(n, s_rider_anim_ids[kind].slow, ANIM_FLAG_T_IS_PART, 1.0f, 0.0f, 1.0f);
                     }
                 }
                 p = p->next;
                 continue;
             } else if (k->slide_timer != 0.0f) {
-                RR_animPose(n, s_rider_anim_ids[kind].slide + k->slide_anim, 0x100, k->slide_timer * 2.0f, 0.0f);
+                RR_animPose(n, s_rider_anim_ids[kind].slide + k->slide_anim, ANIM_FLAG_T_IS_PART, k->slide_timer * 2.0f,
+                            0.0f);
             } else {
                 k->anim_lean = k->anim_lean * 0.6f + k->desired_roll * 0.4f;
                 lean = -k->anim_lean * 1.193f;
-                RR_animPose(n, s_rider_anim_ids[kind].lean, 0x100, lean, 0.0f);
+                RR_animPose(n, s_rider_anim_ids[kind].lean, ANIM_FLAG_T_IS_PART, lean, 0.0f);
                 if (g_lod_dists.base.z < dist) {
                     p = p->next;
                     continue;
                 }
-                RR_animPoseBlend(n, s_rider_anim_ids[kind].pitch, 0x100, k->stick_pitch, 0.0f,
+                RR_animPoseBlend(n, s_rider_anim_ids[kind].pitch, ANIM_FLAG_T_IS_PART, k->stick_pitch, 0.0f,
                               (1.0f - fabsf(lean)) * k->stick_pitch * 0.5f);
                 if (g_lod_dists.base.z < dist) {
                     p = p->next;
                     continue;
                 }
                 if (k->airborne_timer > 0.0f) {
-                    RR_animPoseBlend(n, s_rider_anim_ids[kind].airborne, 0x100, k->airborne_timer * 2.0f, 0.0f, k->airborne_timer);
+                    RR_animPoseBlend(n, s_rider_anim_ids[kind].airborne, ANIM_FLAG_T_IS_PART, k->airborne_timer * 2.0f,
+                                     0.0f, k->airborne_timer);
                 } else if (k->wheelie_timer > 0.0f) {
-                    RR_animPoseBlend(n, s_rider_anim_ids[kind].wheelie, 0x100, k->wheelie_timer * 2.0f, 0.0f, k->airborne_timer);
+                    RR_animPoseBlend(n, s_rider_anim_ids[kind].wheelie, ANIM_FLAG_T_IS_PART, k->wheelie_timer * 2.0f,
+                                     0.0f, k->airborne_timer);
                 } else if (k->body.speed < 10.0f) {
                     if (k->body.speed > 1.5f) {
-                        RR_animPoseBlend(n, s_rider_anim_ids[kind].slow, 0x100, 1.0f - k->body.speed * 0.1f, 0.0f,
-                                      1.0f - k->body.speed * 0.05f);
+                        RR_animPoseBlend(n, s_rider_anim_ids[kind].slow, ANIM_FLAG_T_IS_PART,
+                                         1.0f - k->body.speed * 0.1f, 0.0f, 1.0f - k->body.speed * 0.05f);
                     } else {
-                        RR_animPoseBlend(n, s_rider_anim_ids[kind].slow, 0x100, 1.0f, 0.0f, 1.0f);
+                        RR_animPoseBlend(n, s_rider_anim_ids[kind].slow, ANIM_FLAG_T_IS_PART, 1.0f, 0.0f, 1.0f);
                     }
                 } else if (k->brake_timer > 0.0f) {
-                    RR_animPoseAdd(n, s_rider_anim_ids[kind].brake, 0x100, k->brake_timer * 0.5f, 0.0f);
+                    RR_animPoseAdd(n, s_rider_anim_ids[kind].brake, ANIM_FLAG_T_IS_PART, k->brake_timer * 0.5f, 0.0f);
                 }
                 p = p->next;
                 continue;
             }
-        } else if (r->fall_pose != 0) {
-            if (r->fall_pose < 4) {
-                RR_animPose(n, s_rider_anim_ids[kind].fall + r->fall_pose, 0x100, 0.0f, 0.0f);
+        } else if (r->fall_pose != FALL_POSE_FLYING) {
+            if (r->fall_pose < FALL_POSE_AT_REST) {
+                RR_animPose(n, s_rider_anim_ids[kind].fall + r->fall_pose, ANIM_FLAG_T_IS_PART, 0.0f, 0.0f);
                 k->crash_anim_timer = 0.0f;
             } else {
-                RR_animPose(n, s_rider_anim_ids[kind].fall + r->fall_pose - 3, 0x100, k->crash_anim_timer * 1.33f, 0.0f);
+                RR_animPose(n, s_rider_anim_ids[kind].fall + r->fall_pose - 3, ANIM_FLAG_T_IS_PART,
+                            k->crash_anim_timer * 1.33f, 0.0f);
             }
         } else {
-            RR_animPose(n, s_rider_anim_ids[kind].fall, 0x900, k->crash_timer, 0.0f);
+            RR_animPose(n, s_rider_anim_ids[kind].fall, ANIM_FLAG_T_IS_PART | ANIM_FLAG_WRAP, k->crash_timer, 0.0f);
         }
         p = p->next;
     }
@@ -199,7 +206,7 @@ void RR_weaponsAnimate(void) {
 
     for (p = g_rider_insts; p != NULL; p = p->next) {
         r = p->owner.rider;
-        if (p->model->flags & 1) {
+        if (p->model->flags & NODE_FLAG_HIDDEN) {
             continue;
         }
         if (r->attack_time != 0.0f) {
@@ -225,7 +232,8 @@ void RR_weaponsAnimate(void) {
                             r->weapon_node = RR_nodeListBuild(g_weapon_models[id]);
                         }
                     }
-                    RR_weaponAnimPose(r->weapon_node, r->move->weapon_anim, 0x100, r->attack_side * r->attack_anim_time, 0.0f);
+                    RR_weaponAnimPose(r->weapon_node, r->move->weapon_anim, ANIM_FLAG_T_IS_PART,
+                                      r->attack_side * r->attack_anim_time, 0.0f);
                     continue;
                 }
             }
@@ -256,7 +264,7 @@ void RR_skidMarksAdd(Vec3f *a, Vec3f *b, f32 len, Vec4f *rot, s32 model, f32 ste
         RR_vec3Copy(&pos, &e->pos);
         RR_vec4Copy(rot, &e->rot);
         e->frames_left = -1;
-        e->type = 2;
+        e->type = DECAL_TYPE_SKID_MARK;
         RR_decalPush(&g_decals, e);
     }
 }
@@ -266,8 +274,8 @@ static inline s32 wheelSkids(Bike *k, BikeWheel *pt) {
     s32 skid = 0;
 
     if (k->racer->is_cpu) {
-        skid = pt->state == 3;
-    } else if (pt->state == 3 || (pt->state == 2 && pt->sliding_fract > 0.0f)) {
+        skid = pt->state == WHEEL_STATE_SLIDING;
+    } else if (pt->state == WHEEL_STATE_SLIDING || (pt->state == WHEEL_STATE_ROLLING && pt->sliding_fract > 0.0f)) {
         skid = 1;
     }
     return skid;
@@ -294,7 +302,8 @@ void RR_wheelsAnimate(void) {
     }
     while (p != NULL) {
         k = p->owner.bike;
-        if (g_skid_marks_on == 0 || k->body.speed < 10.0f || (p->model->flags & 1) || k->hop_step || k->airborne_timer > 0.0f) {
+        if (g_skid_marks_on == 0 || k->body.speed < 10.0f || (p->model->flags & NODE_FLAG_HIDDEN) || k->hop_step ||
+            k->airborne_timer > 0.0f) {
             p = p->next;
             continue;
         }
@@ -303,9 +312,10 @@ void RR_wheelsAnimate(void) {
             p = p->next;
             continue;
         }
-        pt = &k->wheel[1];
-        if (k->obj[1].surface != 13 && k->vehicle_under[1] == NULL && k->on_top[1] == 0 && wheelSkids(k, pt)) {
-            if (pt->state == 3) {
+        pt = &k->wheel[WHEEL_REAR];
+        if (k->obj[BIKE_POINT_REAR_WHEEL].surface != SURFACE_WATER && k->vehicle_under[BIKE_POINT_REAR_WHEEL] == NULL &&
+            k->on_top[BIKE_POINT_REAR_WHEEL] == 0 && wheelSkids(k, pt)) {
+            if (pt->state == WHEEL_STATE_SLIDING) {
                 if (racers[p->index].is_cpu == 0) {
                     g_rumble[racers[p->index].view] = 1;
                 }
@@ -331,9 +341,11 @@ void RR_wheelsAnimate(void) {
             p = p->next;
             continue;
         }
-        pt = &k->wheel[0];
-        if (k->obj[0].surface != 13 && k->vehicle_under[0] == NULL && k->on_top[0] == 0 && wheelSkids(k, pt)) {
-            if (pt->state == 3) {
+        pt = &k->wheel[WHEEL_FRONT];
+        if (k->obj[BIKE_POINT_FRONT_WHEEL].surface != SURFACE_WATER &&
+            k->vehicle_under[BIKE_POINT_FRONT_WHEEL] == NULL && k->on_top[BIKE_POINT_FRONT_WHEEL] == 0 &&
+            wheelSkids(k, pt)) {
+            if (pt->state == WHEEL_STATE_SLIDING) {
                 if (racers[p->index].is_cpu == 0) {
                     g_rumble[racers[p->index].view] = 1;
                 }
@@ -359,7 +371,7 @@ void RR_wheelsAnimate(void) {
     }
 }
 
-// Poses the props that move (states 1 and 3), up to a distance of 6000.
+// Poses the props that move (standing and walking), up to a distance of 6000.
 void RR_propsAnimate(void) {
     Inst *p = g_prop_insts;
     Prop *q;
@@ -377,14 +389,14 @@ void RR_propsAnimate(void) {
             step = 0.1f;
         }
         q = p->owner.prop;
-        if (q->state == 3) {
+        if (q->state == PROP_STATE_WALKING) {
             if (q->walk_kind == 1) {
-                RR_animPoseScaled(p->model, 0x53, 0x100, q->anim_time, 0.0f, step);
+                RR_animPoseScaled(p->model, 0x53, ANIM_FLAG_T_IS_PART, q->anim_time, 0.0f, step);
             } else {
-                RR_animPoseScaled(p->model, 0x52, 0x100, q->anim_time, 0.0f, step);
+                RR_animPoseScaled(p->model, 0x52, ANIM_FLAG_T_IS_PART, q->anim_time, 0.0f, step);
             }
-        } else if (q->state == 1) {
-            RR_animPoseScaled(p->model, 0x54, 0x100, q->anim_time, 0.0f, step);
+        } else if (q->state == PROP_STATE_STANDING) {
+            RR_animPoseScaled(p->model, 0x54, ANIM_FLAG_T_IS_PART, q->anim_time, 0.0f, step);
         }
         p = p->next;
     }

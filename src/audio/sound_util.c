@@ -45,17 +45,17 @@ s32 RR_sfxPickCopShout(s32 voice) {
     if (v->num_shouts > 0) {
         return v->shouts[RR_randI(v->num_shouts)];
     }
-    return -1;
+    return SOUND_NONE;
 }
 
 s32 RR_sfxPickBusted(s32 kind) {
     s32 i;
     s32 v;
 
-    if (kind == 0) {
+    if (kind == COP_PICTURE_NONE) {
         i = RR_randI(6);
         v = s_busted_sounds[i];
-    } else if (kind == 1) {
+    } else if (kind == COP_PICTURE_MALE) {
         i = RR_randI(4);
         v = s_busted_cop1_sounds[i];
     } else {
@@ -125,11 +125,11 @@ void RR_riderRiderSoundVolume(Rider *a, Rider *b, f32 *vol, f32 *pan, s32 *prior
     if (a->racer->view >= 0 || b->racer->view >= 0) {
         *vol = 140.8f;
         *pan = 128.0f;
-        *priority = -1;
+        *priority = SOUND_PRIORITY_PLAYER;
     } else {
         *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&g_racers[0].rider->body.pos, (Vec2f *)&a->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
         *pan = 128.0f;
-        *priority = 50;
+        *priority = SOUND_PRIORITY_OTHER;
     }
 }
 
@@ -137,11 +137,11 @@ void RR_riderBikeSoundVolume(Rider *a, Bike *b, f32 *vol, f32 *pan, s32 *priorit
     if (a->racer->view >= 0 || b->racer->view >= 0) {
         *vol = 140.8f;
         *pan = 128.0f;
-        *priority = -1;
+        *priority = SOUND_PRIORITY_PLAYER;
     } else {
         *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&g_racers[0].rider->body.pos, (Vec2f *)&a->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
         *pan = 128.0f;
-        *priority = 50;
+        *priority = SOUND_PRIORITY_OTHER;
     }
 }
 
@@ -149,11 +149,11 @@ void RR_bikeBikeSoundVolume(Bike *a, Bike *b, f32 *vol, f32 *pan, s32 *priority)
     if (a->racer->view >= 0 || b->racer->view >= 0) {
         *vol = 140.8f;
         *pan = 128.0f;
-        *priority = -1;
+        *priority = SOUND_PRIORITY_PLAYER;
     } else {
         *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&g_racers[0].rider->body.pos, (Vec2f *)&a->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
         *pan = 128.0f;
-        *priority = 50;
+        *priority = SOUND_PRIORITY_OTHER;
     }
 }
 
@@ -161,11 +161,11 @@ void RR_riderSoundVolume(Rider *r, f32 *vol, f32 *pan, s32 *priority) {
     if (r->racer->view >= 0) {
         *vol = 140.8f;
         *pan = 128.0f;
-        *priority = -1;
+        *priority = SOUND_PRIORITY_PLAYER;
     } else {
         *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&g_racers[0].rider->body.pos, (Vec2f *)&r->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
         *pan = 128.0f;
-        *priority = 50;
+        *priority = SOUND_PRIORITY_OTHER;
     }
 }
 
@@ -173,18 +173,18 @@ void RR_bikeSoundVolume(Bike *k, f32 *vol, f32 *pan, s32 *priority) {
     if (k->racer->view >= 0) {
         *vol = 140.8f;
         *pan = 128.0f;
-        *priority = -1;
+        *priority = SOUND_PRIORITY_PLAYER;
     } else {
         *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&g_racers[0].rider->body.pos, (Vec2f *)&k->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
         *pan = 128.0f;
-        *priority = 50;
+        *priority = SOUND_PRIORITY_OTHER;
     }
 }
 
 void RR_trafficSoundVolume(Traffic *v, f32 *vol, f32 *pan, s32 *priority) {
     *vol = RR_clampF((1.0f - RR_vec2Distance((Vec2f *)&g_racers[0].rider->body.pos, (Vec2f *)&v->body.pos) * (1.0f / 130.0f)) * 98.56f, 0.0f, 255.0f);
     *pan = 128.0f;
-    *priority = -1;
+    *priority = SOUND_PRIORITY_PLAYER;
 }
 
 void RR_bikeSoundsReset(Bike *k) {
@@ -194,7 +194,7 @@ void RR_bikeSoundsReset(Bike *k) {
     for (i = 0; i < 13; i++) {
         s = &g_sfx_slots[k->racer->id][i];
         s->handle = -1;
-        s->id = -1;
+        s->id = SOUND_NONE;
         s->time = -1.0f;
         s->frame = g_frame_count;
     }
@@ -219,7 +219,7 @@ void RR_bikeSoundsUpdate(Bike *k) {
                 MusHandleStop(s->handle, 0);
             }
             s->handle = -1;
-            s->id = -1;
+            s->id = SOUND_NONE;
             s->time = -1.0f;
             s->frame = 0;
         }

@@ -19,7 +19,7 @@ typedef struct FontGlyph {
 #define GLYPH_TAB 'c'       // what a tab becomes
 
 extern s32 g_screen_height;
-extern s32 s_font_loaded;           // font in texture memory, -1 none
+extern s32 s_font_loaded;           // font in texture memory (FONT_...), -1 none
 extern s32 s_font_sheet;            // the large font's image that is loaded
 extern FontGlyph s_font_glyphs_medium[];
 extern FontGlyph s_font_glyphs_small[];
@@ -42,7 +42,7 @@ void RR_fontLoadSmall(void) {
     Texture *tex;
     u8 *pixels;
 
-    s_font_loaded = 0;
+    s_font_loaded = FONT_SMALL;
     gSPDisplayList(g_gfx_head++, s_text_setup_dl);
     tex = &g_font_image_small->tex;
     pixels = g_font_image_small->tex.texels;
@@ -56,21 +56,21 @@ void RR_fontSelect(s8 font, s8 sheet, FontGlyph **glyphs, s16 *cell_w, s16 *cell
     Texture *tex = &g_font_image_small->tex;
     u8 *pixels = g_font_image_small->tex.texels;
 
-    if (font == 0) {
+    if (font == FONT_SMALL) {
         *cell_w = 12;
         *cell_h = 12;
         *glyphs = s_font_glyphs_small;
-    } else if (font == 1) {
+    } else if (font == FONT_MEDIUM) {
         *cell_w = 16;
         *cell_h = 16;
         *glyphs = s_font_glyphs_medium;
         tex = &g_font_image_medium->tex;
         pixels = g_font_image_medium->tex.texels;
-    } else if (font == 2) {
+    } else if (font == FONT_SMALL_2) {
         *cell_w = 12;
         *cell_h = 12;
         *glyphs = s_font_glyphs_small;
-    } else if (font == 3) {
+    } else if (font == FONT_LARGE) {
         *cell_w = 16;
         *cell_h = 20;
         *glyphs = s_font_glyphs_large;
@@ -204,7 +204,7 @@ void RR_textDrawString(u8 *str, s16 font, f32 x, f32 y, f32 scale, u16 box, u16 
         gDPSetPrimColor(g_gfx_head++, 0, 0, 0, s_text_color_a);
         for (width = x; *p != 0; p++) {
             if (*p != GLYPH_TAB) {
-                if (font == 2) {
+                if (font == FONT_SMALL_2) {
                     if (glyphs[*p].used) {
                         RR_fontDrawGlyph(*p, width + 1.0f, y + 1.0f, scale, glyphs, cell_w, cell_h);
                     }
@@ -230,7 +230,7 @@ void RR_textDrawString(u8 *str, s16 font, f32 x, f32 y, f32 scale, u16 box, u16 
     width = x;
     for (; *str != 0; str++) {
         if (*str != GLYPH_TAB) {
-            if (font == 2) {
+            if (font == FONT_SMALL_2) {
                 if (glyphs[*str].used) {
                     RR_fontDrawGlyph(*str, width, y, scale, glyphs, cell_w, cell_h);
                 }

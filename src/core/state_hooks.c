@@ -4,7 +4,7 @@
 void RR_stateRequest(s32 state);
 
 void RR_multiLoadRequest(void) {
-    RR_stateRequest(27);
+    RR_stateRequest(GAME_STATE_MULTI_LOAD);
 }
 
 void RR_multiSetupPost(void) {

@@ -14,6 +14,8 @@ typedef double f64;
 
 #define NULL ((void *)0)
 
+#include "constants.h"
+
 typedef struct Vec2f {
     f32 x, y;
 } Vec2f;

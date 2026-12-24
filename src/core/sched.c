@@ -63,10 +63,10 @@ void RR_schedRetraceThread(void *arg) {
     OSMesg msg = 0;
     Sched *sc = arg;
 
-    osRecvMesg(&sc->retraceQ, &msg, 1);
+    osRecvMesg(&sc->retraceQ, &msg, OS_MESG_BLOCK);
     s_retrace_count = 0;
     for (;;) {
-        osRecvMesg(&sc->retraceQ, &msg, 1);
+        osRecvMesg(&sc->retraceQ, &msg, OS_MESG_BLOCK);
         switch ((s32)msg) {
             case 0x4004:
                 s_retrace_count++;
@@ -87,7 +87,7 @@ void RR_schedNotifyClients(Sched *sc) {
     SchedClient *c;
 
     for (c = sc->clients; c != NULL; c = c->next) {
-        osSendMesg(c->mq, sc, 0);
+        osSendMesg(c->mq, sc, OS_MESG_NOBLOCK);
     }
 }
 
@@ -135,13 +135,13 @@ void RR_schedAudioThread(void *arg) {
     s32 state;
 
     for (;;) {
-        osRecvMesg(&sc->audioQ, (OSMesg *)&t, 1);
+        osRecvMesg(&sc->audioQ, (OSMesg *)&t, OS_MESG_BLOCK);
         osWritebackDCacheAll();
         state = 0;
         if (sc->curGfx != NULL) {
             osSpTaskYield();
             state = 2;
-            osRecvMesg(&sc->spQ, NULL, 1);
+            osRecvMesg(&sc->spQ, NULL, OS_MESG_BLOCK);
             if (osSpTaskYielded(sc->curGfx->task)) {
                 state = 1;
             }
@@ -149,17 +149,17 @@ void RR_schedAudioThread(void *arg) {
         sc->curAudio = t;
         osSpTaskLoad(t->task);
         osSpTaskStartGo(t->task);
-        osRecvMesg(&sc->spQ, NULL, 1);
+        osRecvMesg(&sc->spQ, NULL, OS_MESG_BLOCK);
         sc->curAudio = NULL;
-        osSendMesg(t->msgQ, t->msg, 1);
+        osSendMesg(t->msgQ, t->msg, OS_MESG_BLOCK);
         if (sc->gfxWaiting != NULL) {
-            osSendMesg(&sc->audioDoneQ, &done, 1);
+            osSendMesg(&sc->audioDoneQ, &done, OS_MESG_BLOCK);
         }
         if (state == 1) {
             osSpTaskLoad(sc->curGfx->task);
             osSpTaskStartGo(sc->curGfx->task);
         } else if (state == 2) {
-            osSendMesg(&sc->spQ, &done, 1);
+            osSendMesg(&sc->spQ, &done, OS_MESG_BLOCK);
         }
     }
 }
@@ -170,40 +170,40 @@ void RR_schedGfxThread(void *arg) {
     SchedTask *t;
 
     for (;;) {
-        osRecvMesg(&sc->gfxQ, (OSMesg *)&t, 1);
+        osRecvMesg(&sc->gfxQ, (OSMesg *)&t, OS_MESG_BLOCK);
         if (sc->curAudio != NULL) {
             sc->gfxWaiting = t;
-            osRecvMesg(&sc->audioDoneQ, NULL, 1);
+            osRecvMesg(&sc->audioDoneQ, NULL, OS_MESG_BLOCK);
             sc->gfxWaiting = NULL;
         }
         sc->curGfx = t;
         osSpTaskLoad(t->task);
         osSpTaskStartGo(t->task);
-        osRecvMesg(&sc->spQ, NULL, 1);
+        osRecvMesg(&sc->spQ, NULL, OS_MESG_BLOCK);
         sc->curGfx = NULL;
         if (t->flags & 1) {
-            osSendMesg(t->msgQ, t->msg, 0);
+            osSendMesg(t->msgQ, t->msg, OS_MESG_NOBLOCK);
         }
         if (!(t->flags & 0x10)) {
             continue;
         }
-        osRecvMesg(&sc->dpQ, NULL, 1);
+        osRecvMesg(&sc->dpQ, NULL, OS_MESG_BLOCK);
         if (t->flags & 2) {
-            osSendMesg(t->msgQ, t->msg, 0);
+            osSendMesg(t->msgQ, t->msg, OS_MESG_NOBLOCK);
         }
         if (!(t->flags & 8)) {
             continue;
         }
         osViSwapBuffer(t->fb);
         if (t->flags & 4) {
-            osSendMesg(t->msgQ, t->msg, 0);
+            osSendMesg(t->msgQ, t->msg, OS_MESG_NOBLOCK);
         }
         if (sc->black) {
             sc->black = 0;
             osViBlack(0);
         }
         RR_schedAddClient(sc, &client, &sc->vsyncQ);
-        osRecvMesg(&sc->vsyncQ, NULL, 1);
+        osRecvMesg(&sc->vsyncQ, NULL, OS_MESG_BLOCK);
         RR_schedRemoveClient(sc, &client);
     }
 }

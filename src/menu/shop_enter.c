@@ -1,4 +1,5 @@
-// Going into the bike shop (0x80073930 - 0x80073A6C): states 45 and 46.
+// Going into the bike shop (0x80073930 - 0x80073A6C): GAME_STATE_GANG_SHOP and
+// GAME_STATE_BIKE_SHOP.
 #include "common.h"
 #include "race.h"
 #include "event.h"

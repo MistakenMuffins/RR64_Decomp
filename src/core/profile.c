@@ -95,7 +95,7 @@ void RR_gridMapDraw(void) {
     gDPPipeSync(gfx++);
     for (i = 0; i < g_grid_width; i++) {
         for (j = 0; j < g_grid_width; j++) {
-            if (g_grid_cells[i * g_grid_width + j].type != 2) {
+            if (g_grid_cells[i * g_grid_width + j].type != LOAD_STATE_EMPTY) {
                 gCmd(gfx++, 0xF7000000, 0x00010001);
                 gDPFillRectangle(gfx++, i + 220, 90 - j, i + 220, 90 - j);
                 gDPPipeSync(gfx++);
@@ -140,5 +140,5 @@ void RR_speedometerDraw(f32 x, f32 y, f32 scale, f32 rpm, s32 speed, s32 gear) {
     RR_modelDrawOrtho(needle, 0);
     RR_modelDrawOrtho(dial, 0);
     sprintf(buf, "%.3ld", speed);
-    RR_textDrawEx(buf, x + 2.0f, y + 20.0f / sy, 0, 255, 50, 255, 0, 0, 0, 64, 1, 1, 1, 0.85f);
+    RR_textDrawEx(buf, x + 2.0f, y + 20.0f / sy, 0, 255, 50, 255, 0, 0, 0, 64, FONT_MEDIUM, 1, 1, 0.85f);
 }

@@ -116,7 +116,7 @@ void RR_collideStaticRun(void);
 void RR_collideNone(void *a, void *b) {
 }
 
-// a jams the front wheel of b's bike (event 0x19).
+// a jams the front wheel of b's bike (RACER_EVENT_JAMMED).
 void RR_racerJamWheel(Racer *a, Racer *b) {
     Bike *k = b->bike;
     Rider *r = a->rider;
@@ -124,19 +124,19 @@ void RR_racerJamWheel(Racer *a, Racer *b) {
     Vec3f v;
     f32 s;
 
-    RR_racerEventAdd(&a->events, 0x19, b->name, 0);
-    RR_racerEventAdd(&b->events, 0x1A, a->name, 0);
-    k->wheel[0].jammed = 1;
-    k->wheel[0].jam_timer = 0.0f;
-    k->wheel[0].omega = 0.0f;
-    if (k->wheel[0].state == 2) {
-        RR_bikeWheelStartSlide(&k->wheel[0]);
+    RR_racerEventAdd(&a->events, RACER_EVENT_JAMMED, b->name, 0);
+    RR_racerEventAdd(&b->events, RACER_EVENT_WAS_JAMMED, a->name, 0);
+    k->wheel[WHEEL_FRONT].jammed = 1;
+    k->wheel[WHEEL_FRONT].jam_timer = 0.0f;
+    k->wheel[WHEEL_FRONT].omega = 0.0f;
+    if (k->wheel[WHEEL_FRONT].state == WHEEL_STATE_ROLLING) {
+        RR_bikeWheelStartSlide(&k->wheel[WHEEL_FRONT]);
     }
-    k->wheel[1].new_state = 4;
-    if (k->state == 2) {
-        if (r->power_up == 1 || g_damage_x2_all) {
+    k->wheel[WHEEL_REAR].new_state = WHEEL_STATE_AIR;
+    if (k->state == BIKE_STATE_RIDING) {
+        if (r->power_up == POWER_UP_DOUBLE_DAMAGE || g_damage_x2_all) {
             s = 1.25f;
-        } else if (r->power_up == 2 || g_damage_x4_all) {
+        } else if (r->power_up == POWER_UP_QUAD_DAMAGE || g_damage_x4_all) {
             s = 1.5f;
         } else {
             s = 1.0f;
@@ -214,7 +214,7 @@ void RR_collideBikeRider(Bike *k, Rider *r) {
         d = RR_vec3Normalize(&n);
         if (RR_bikeNearRider(&k->body, &r->body, &n, d)) {
             hit = RR_bikeHitBody(k, &r->body);
-            if (k->state != 8 && k->state != 9) {
+            if (k->state != BIKE_STATE_AIRBORNE && k->state != BIKE_STATE_WHEELIE) {
                 hit = 0.0f;
             }
             if (hit > 40.0f) {
@@ -229,7 +229,7 @@ void RR_collideBikeRider(Bike *k, Rider *r) {
         }
     }
     if (r->bike != self && r->blow_live && !r->has_hit) {
-        if (r->move->id == 5) {
+        if (r->move->id == ATTACK_MOVE_KICK_TAP) {
             d = RR_vec3Distance(&r->attack.weapon.pos, &k->body.pos);
             if (RR_bodyNearBody(&r->attack.weapon, &k->body, d) && RR_bodyFindHit(&r->attack.weapon, &k->body, &h)) {
                 hit = RR_bodyPairImpulse(&r->attack.weapon, &k->body, &h);
@@ -248,8 +248,8 @@ void RR_collideBikeRider(Bike *k, Rider *r) {
                     r->bike->weapon_count[r->weapon]--;
                     while (r->bike->weapon_count[r->weapon_selected] == 0) {
                         r->weapon_selected++;
-                        if (r->weapon_selected >= 15u) {
-                            r->weapon_selected = 1;
+                        if (r->weapon_selected >= (u32)WEAPON_COUNT) {
+                            r->weapon_selected = WEAPON_HANDS;
                             break;
                         }
                     }
@@ -261,9 +261,9 @@ void RR_collideBikeRider(Bike *k, Rider *r) {
 
 // A racer's blow lands on a prop.
 void RR_attackHitProp(Racer *r, Prop *p, f32 hit) {
-    p->new_state = 2;
+    p->new_state = PROP_STATE_DOWN;
     if (hit > 0.0f && p->health > 0.0f) {
-        RR_racerEventAdd(&r->events, 0x17, r->name, r->rider->weapon);
+        RR_racerEventAdd(&r->events, RACER_EVENT_PED_HIT, r->name, r->rider->weapon);
         RR_scorePedHit(r);
         p->health = 0.0f;
     }
@@ -272,10 +272,10 @@ void RR_attackHitProp(Racer *r, Prop *p, f32 hit) {
 // A racer runs a prop over.
 void RR_racerRunOverProp(Racer *r, Prop *p) {
     if (p->health > 0.0f) {
-        RR_racerEventAdd(&r->events, 0x18, r->name, 0);
+        RR_racerEventAdd(&r->events, RACER_EVENT_PED_RUN_OVER, r->name, 0);
         RR_scorePedHit(r);
         p->health = 0.0f;
-        p->new_state = 2;
+        p->new_state = PROP_STATE_DOWN;
     }
 }
 
@@ -288,7 +288,7 @@ void RR_collideBikeProp(Bike *k, Prop *p) {
     n.z = 0.0f;
     d = RR_vec3Normalize(&n);
     if (RR_bikeNearProp(&k->body, p, &n, d)) {
-        if (p->state == 1 || p->state == 3) {
+        if (p->state == PROP_STATE_STANDING || p->state == PROP_STATE_WALKING) {
             hit = RR_bikeHitProp(k, p);
             if (hit > 0.0f) {
                 RR_sfxBikeHitProp(k, p, hit);
@@ -344,12 +344,12 @@ void RR_collideRiderTraffic(Rider *r, Traffic *v) {
     height = v->height;
     hit = RR_bodyHitVehicle(&r->body, v, &v0, &v1, height, width);
     if (!r->on_bike && hit > 100.0f) {
-        RR_racerEventAdd(&r->racer->events, 0x1C, r->racer->name, v->kind);
+        RR_racerEventAdd(&r->racer->events, RACER_EVENT_ROADKILL, r->racer->name, v->kind);
         RR_sfxRiderImpact(r, hit);
     }
     if (r->blow_live && !r->has_hit) {
         if (RR_bodyHitVehicle(&r->attack.weapon, v, &v0, &v1, height, width) != 0.0f) {
-            RR_racerEventAdd(&r->racer->events, 0x1B, r->racer->name, v->kind);
+            RR_racerEventAdd(&r->racer->events, RACER_EVENT_HIT_VEHICLE, r->racer->name, v->kind);
             r->has_hit = 1;
         }
     }
@@ -369,26 +369,26 @@ void RR_collidePropTraffic(Prop *p, Traffic *v) {
     hit = RR_bodyHitVehicle(&p->body, v, &v0, &v1, v->height, v->width);
     if (hit > 0.0f && hit > p->body.params.mass) {
         p->health = 0.0f;
-        p->new_state = 2;
+        p->new_state = PROP_STATE_DOWN;
     }
 }
 
 // a takes weapon n from b.
 void RR_riderTakeWeapon(Rider *a, Rider *b, s32 n) {
     RR_riderAddWeapon(a, n);
-    RR_sfxWeaponGet(2, a);
+    RR_sfxWeaponGet(WEAPON_GET_STOLEN, a);
     a->has_hit = 1;
     b->bike->weapon_count[n]--;
     while (b->bike->weapon_count[b->weapon_selected] == 0) {
         b->weapon_selected++;
-        if (b->weapon_selected >= 15u) {
-            b->weapon_selected = 1;
+        if (b->weapon_selected >= (u32)WEAPON_COUNT) {
+            b->weapon_selected = WEAPON_HANDS;
             break;
         }
     }
     b->has_hit = 1;
-    RR_racerEventAdd(&a->racer->events, 0x27, b->racer->name, n);
-    RR_racerEventAdd(&b->racer->events, 0x28, a->racer->name, n);
+    RR_racerEventAdd(&a->racer->events, RACER_EVENT_STOLE_WEAPON, b->racer->name, n);
+    RR_racerEventAdd(&b->racer->events, RACER_EVENT_LOST_WEAPON, a->racer->name, n);
 }
 
 // The parameters are copied first and used once more themselves; the ROM's address reuse shows the two apart.
@@ -434,12 +434,17 @@ void RR_collideRiderRider(Rider *first, Rider *second) {
         a->body.params.mass *= 4.0f;
         b->body.params.mass *= 4.0f;
     }
-    if (a->blow_live && !a->has_hit && b->blow_live && !b->has_hit && (a->weapon_selected == 1 || b->weapon_selected == 1)) {
+    if (a->blow_live && !a->has_hit && b->blow_live && !b->has_hit &&
+        (a->weapon_selected == WEAPON_HANDS || b->weapon_selected == WEAPON_HANDS)) {
         d = RR_vec3Distance(&b->attack.weapon.pos, &a->attack.weapon.pos);
         if (RR_bodyNearBody(&b->attack.weapon, &a->attack.weapon, d) && RR_bodyFindHit(&b->attack.weapon, &a->attack.weapon, &h)) {
-            if (a->weapon_selected == 1 && (a->attack.move == 1 || a->attack.move == 3) && b->attack.move >= 7) {
+            if (a->weapon_selected == WEAPON_HANDS &&
+                (a->attack.move == ATTACK_MOVE_PUNCH_TAP || a->attack.move == ATTACK_MOVE_PUNCH) &&
+                b->attack.move >= ATTACK_MOVE_WEAPON) {
                 RR_riderTakeWeapon(a, b, b->weapon);
-            } else if (b->weapon_selected == 1 && (b->attack.move == 1 || b->attack.move == 3) && a->attack.move >= 7) {
+            } else if (b->weapon_selected == WEAPON_HANDS &&
+                       (b->attack.move == ATTACK_MOVE_PUNCH_TAP || b->attack.move == ATTACK_MOVE_PUNCH) &&
+                       a->attack.move >= ATTACK_MOVE_WEAPON) {
                 RR_riderTakeWeapon(b, a, a->weapon);
             }
         }
@@ -449,9 +454,9 @@ void RR_collideRiderRider(Rider *first, Rider *second) {
         if (RR_bodyNearBody(&a->attack.weapon, &b->body, d) && RR_bodyFindHit(&a->attack.weapon, &b->body, &h)) {
             RR_racerRamRider(a->racer, b->racer, s_attack_impulse_scale * RR_bodyPairImpulse(&a->attack.weapon, &b->body, &h));
             RR_attackPushBody(a, &a->attack.weapon, &b->body, &h);
-            if (a->power_up == 1 || g_damage_x2_all) {
+            if (a->power_up == POWER_UP_DOUBLE_DAMAGE || g_damage_x2_all) {
                 s = 2.0f;
-            } else if (a->power_up == 2 || g_damage_x4_all) {
+            } else if (a->power_up == POWER_UP_QUAD_DAMAGE || g_damage_x4_all) {
                 s = 4.0f;
             } else {
                 s = 1.0f;
@@ -469,9 +474,9 @@ void RR_collideRiderRider(Rider *first, Rider *second) {
         if (RR_bodyNearBody(&b->attack.weapon, &a->body, d) && RR_bodyFindHit(&b->attack.weapon, &a->body, &h)) {
             RR_racerRamRider(b->racer, a->racer, s_attack_impulse_scale * RR_bodyPairImpulse(&b->attack.weapon, &a->body, &h));
             RR_attackPushBody(b, &b->attack.weapon, &a->body, &h);
-            if (b->power_up == 1 || g_damage_x2_all) {
+            if (b->power_up == POWER_UP_DOUBLE_DAMAGE || g_damage_x2_all) {
                 s = 2.0f;
-            } else if (b->power_up == 2 || g_damage_x4_all) {
+            } else if (b->power_up == POWER_UP_QUAD_DAMAGE || g_damage_x4_all) {
                 s = 4.0f;
             } else {
                 s = 1.0f;
@@ -511,7 +516,7 @@ void RR_collideRiderProp(Rider *r, Prop *p) {
 void RR_collidePropProp(Prop *a, Prop *b) {
     f32 d;
 
-    if (a->state != 1 || b->state != 1) {
+    if (a->state != PROP_STATE_STANDING || b->state != PROP_STATE_STANDING) {
         d = RR_vec3Distance(&a->body.pos, &b->body.pos);
         if (RR_bodyNearBody(&a->body, &b->body, d)) {
             RR_bodyHitBody(&a->body, &b->body);
@@ -638,27 +643,27 @@ void RR_attackHitRacer(Racer *a, Racer *b, f32 hit) {
     AttackMove *move = a->rider->move;
     Rider *r = b->rider;
 
-    RR_racerEventAdd(&a->events, 1, b->name, a->rider->weapon);
-    if (b->gang == 7) {
-        RR_racerEventAdd(&a->events, 0x1E, b->name, a->rider->weapon);
+    RR_racerEventAdd(&a->events, RACER_EVENT_HIT, b->name, a->rider->weapon);
+    if (b->gang == GANG_COPS) {
+        RR_racerEventAdd(&a->events, RACER_EVENT_HIT_COP, b->name, a->rider->weapon);
     }
-    RR_racerEventAdd(&b->events, 2, a->name, a->rider->weapon);
-    if (a->gang == 7) {
-        RR_racerEventAdd(&b->events, 0x1F, a->name, a->rider->weapon);
+    RR_racerEventAdd(&b->events, RACER_EVENT_WAS_HIT, a->name, a->rider->weapon);
+    if (a->gang == GANG_COPS) {
+        RR_racerEventAdd(&b->events, RACER_EVENT_HIT_BY_COP, a->name, a->rider->weapon);
     }
     if (!b->is_cpu) {
         g_rumble[b->view] = 15;
     }
     if (b->rider->on_bike && r->health > 0.0f) {
         if (move->stuns) {
-            RR_racerEventAdd(&b->events, 0x24, a->name, a->rider->weapon);
+            RR_racerEventAdd(&b->events, RACER_EVENT_STUNNED, a->name, a->rider->weapon);
             r->stun_time = hit;
             r->daze_timer = g_frame_dt;
             RR_sfxRiderStruck(a->rider, r);
             hit = 0.0f;
         }
         if (move->blinds) {
-            RR_racerEventAdd(&b->events, 0x25, a->name, a->rider->weapon);
+            RR_racerEventAdd(&b->events, RACER_EVENT_BLINDED, a->name, a->rider->weapon);
             r->blind_time = hit;
             r->daze_timer = g_frame_dt;
             RR_sfxRiderStruck(a->rider, r);
@@ -673,19 +678,19 @@ void RR_attackHitRacer(Racer *a, Racer *b, f32 hit) {
             r->health = 0.0f;
         }
         if (r->health == 0.0f) {
-            RR_racerEventAdd(&a->events, 3, b->name, a->rider->weapon);
+            RR_racerEventAdd(&a->events, RACER_EVENT_KO, b->name, a->rider->weapon);
             RR_scoreKnockout(a, b);
-            if (b->gang == 7) {
-                RR_racerEventAdd(&a->events, 0x20, b->name, a->rider->weapon);
+            if (b->gang == GANG_COPS) {
+                RR_racerEventAdd(&a->events, RACER_EVENT_KO_COP, b->name, a->rider->weapon);
             } else if (b->gang == a->gang) {
-                RR_racerEventAdd(&a->events, 0x22, b->name, a->rider->weapon);
+                RR_racerEventAdd(&a->events, RACER_EVENT_DOWNED_OWN_GANG, b->name, a->rider->weapon);
             } else {
-                RR_racerEventAdd(&a->events, 0x23, b->name, a->rider->weapon);
+                RR_racerEventAdd(&a->events, RACER_EVENT_DOWNED_OTHER_GANG, b->name, a->rider->weapon);
             }
-            RR_racerEventAdd(&b->events, 4, a->name, a->rider->weapon);
+            RR_racerEventAdd(&b->events, RACER_EVENT_WAS_KO, a->name, a->rider->weapon);
             RR_grudgeKnockout(a, b);
-            if (a->gang == 7) {
-                RR_racerEventAdd(&b->events, 0x16, a->name, a->rider->weapon);
+            if (a->gang == GANG_COPS) {
+                RR_racerEventAdd(&b->events, RACER_EVENT_BUSTED, a->name, a->rider->weapon);
                 if (b->info->racing) {
                     b->info->busted = 1;
                     b->info->racing = 0;
@@ -693,9 +698,9 @@ void RR_attackHitRacer(Racer *a, Racer *b, f32 hit) {
                     if (!b->is_cpu) {
                         g_race.players_left--;
                         if (g_skins[a->skin].is_male) {
-                            g_cop_picture = 1;
+                            g_cop_picture = COP_PICTURE_MALE;
                         } else {
-                            g_cop_picture = 2;
+                            g_cop_picture = COP_PICTURE_FEMALE;
                         }
                     }
                     g_race.racers_left--;
@@ -704,7 +709,7 @@ void RR_attackHitRacer(Racer *a, Racer *b, f32 hit) {
             }
             if (r->blame.time > 0.0f) {
                 if (r->blame.last_hitter != a) {
-                    RR_racerEventAdd(&r->blame.last_hitter->events, 8, b->name, a->rider->weapon);
+                    RR_racerEventAdd(&r->blame.last_hitter->events, RACER_EVENT_TAG_TEAM, b->name, a->rider->weapon);
                 }
             }
             b->bike->blame.racer = a;
@@ -744,29 +749,29 @@ void RR_racerRamRider(Racer *a, Racer *b, f32 hit) {
             r->health = 0.0f;
         }
         if (r->health == 0.0f) {
-            RR_racerEventAdd(&b->events, 4, a->name, 0);
+            RR_racerEventAdd(&b->events, RACER_EVENT_WAS_KO, a->name, 0);
             RR_grudgeKnockout(a, b);
             if (b->rider->blame.time > 0.0f) {
                 if (b->rider->blame.last_hitter != a) {
-                    RR_racerEventAdd(&b->rider->blame.last_hitter->events, 8, b->name, 0);
+                    RR_racerEventAdd(&b->rider->blame.last_hitter->events, RACER_EVENT_TAG_TEAM, b->name, 0);
                 }
             }
             b->bike->blame.last_hitter = a;
             b->rider->blame.last_hitter = a;
             if (a->bike->blame.racer != NULL) {
                 if (a->bike->blame.racer != a) {
-                    RR_racerEventAdd(&a->bike->blame.racer->events, 3, b->name, 0);
+                    RR_racerEventAdd(&a->bike->blame.racer->events, RACER_EVENT_KO, b->name, 0);
                     RR_scoreKnockout(a, b);
-                    RR_racerEventAdd(&a->bike->blame.racer->events, 9, b->name, 0);
+                    RR_racerEventAdd(&a->bike->blame.racer->events, RACER_EVENT_CHAIN_KO, b->name, 0);
                     n = a->bike->blame.chain + 1;
-                    RR_racerEventRaise(&a->bike->blame.racer->events, 0xB, n);
+                    RR_racerEventRaise(&a->bike->blame.racer->events, RACER_EVENT_CASCADE, n);
                     b->bike->blame.racer = a->bike->blame.racer;
                     b->bike->blame.chain = n;
                     b->rider->blame.racer = a->bike->blame.racer;
                     b->rider->blame.chain = n;
                 } else {
-                    RR_racerEventAdd(&a->events, 3, b->name, 0);
-                    RR_racerEventAdd(&a->events, 0xC, b->name, 0);
+                    RR_racerEventAdd(&a->events, RACER_EVENT_KO, b->name, 0);
+                    RR_racerEventAdd(&a->events, RACER_EVENT_OUCH, b->name, 0);
                     RR_scoreKnockout(a, b);
                     b->bike->blame.racer = a;
                     b->bike->blame.chain = 0;
@@ -774,7 +779,7 @@ void RR_racerRamRider(Racer *a, Racer *b, f32 hit) {
                     b->rider->blame.chain = 0;
                 }
             } else {
-                RR_racerEventAdd(&a->events, 3, b->name, 0);
+                RR_racerEventAdd(&a->events, RACER_EVENT_KO, b->name, 0);
                 RR_scoreKnockout(a, b);
                 b->bike->blame.racer = a;
                 b->bike->blame.chain = 0;
@@ -891,11 +896,11 @@ void RR_collidePlacedRun(void) {
              + (s32)((inst->owner.link->pos.y * 4.0f + ((g_grid_width * g_cell_size) >> 1)) / g_cell_size);
         taken = 0;
         next = inst->next;
-        if (g_grid_cells[cell].type != 5) {
+        if (g_grid_cells[cell].type != LOAD_STATE_LOADED) {
             inst = next;
             continue;
         }
-        if (inst->type == 5) {
+        if (inst->type == INST_TYPE_SIGN) {
             d = &g_road_object_defs[inst->index]->sub;
         } else {
             d = &s_pickup_size;
@@ -915,7 +920,7 @@ void RR_collidePlacedRun(void) {
             depth = d->depth * 0.01f;
             for (i = 0; i < s_static_cell_count; i++) {
                 cell = s_static_cells[i].cell;
-                if (g_grid_cells[cell].type == 5) {
+                if (g_grid_cells[cell].type == LOAD_STATE_LOADED) {
                     cx = cell / g_grid_width;
                     cy = cell % g_grid_width;
                     x = g_cell_size * cx - ((g_grid_width * g_cell_size) >> 1);
@@ -928,7 +933,7 @@ void RR_collidePlacedRun(void) {
                         && !(inst->owner.link->pos.y + 10.0f < y) && !(inst->owner.link->pos.y - 10.0f > y + 31.25f)) {
                         n = s_static_cells[i].head;
                         while (n != NULL) {
-                            if (n->type == 1) {
+                            if (n->type == COLLIDE_TYPE_BIKE) {
                                 k = n->owner;
                                 hit = RR_bikeHitBox(k, &v0, &v1, hgt, depth);
                                 if (hit > 100.0f) {
@@ -936,14 +941,14 @@ void RR_collidePlacedRun(void) {
                                     RR_sfxCrash(k, hit);
                                     g_rumble[k->racer->view] = 10;
                                 }
-                            } else if (n->type == 2) {
+                            } else if (n->type == COLLIDE_TYPE_RIDER) {
                                 r = n->owner;
                                 hit = RR_bodyHitBox(&r->body, &v0, &v1, hgt, depth);
                                 if (r->blow_live && !r->has_hit && RR_bodyHitBox(&r->attack.weapon, &v0, &v1, hgt, depth) != 0.0f) {
                                     r->has_hit = 1;
                                     RR_sfxRiderImpact(r, hit);
                                 }
-                            } else if (n->type == 3) {
+                            } else if (n->type == COLLIDE_TYPE_PROP) {
                                 prop = n->owner;
                                 RR_bodyHitBox(&prop->body, &v0, &v1, hgt, depth);
                             }
@@ -955,7 +960,7 @@ void RR_collidePlacedRun(void) {
         } else {
             for (i = 0; i < s_static_cell_count; i++) {
                 cell = s_static_cells[i].cell;
-                if (g_grid_cells[cell].type == 5) {
+                if (g_grid_cells[cell].type == LOAD_STATE_LOADED) {
                     cx = cell / g_grid_width;
                     cy = cell % g_grid_width;
                     x = g_cell_size * cx - ((g_grid_width * g_cell_size) >> 1);
@@ -968,8 +973,8 @@ void RR_collidePlacedRun(void) {
                         && !(inst->owner.link->pos.y + 10.0f < y) && !(inst->owner.link->pos.y - 10.0f > y + 31.25f)) {
                         n = s_static_cells[i].head;
                         while (n != NULL) {
-                            if (n->type == 1) {
-                                if (d->tag != 0xDEAD) {
+                            if (n->type == COLLIDE_TYPE_BIKE) {
+                                if (d->tag != ROAD_OBJECT_TAG_PICKUP) {
                                     k = n->owner;
                                     hit = RR_bikeHitPost(k, &inst->owner.link->pos, d->width * 0.005f, d->height * 0.01f, 1.0f);
                                     if (hit > 100.0f) {
@@ -978,8 +983,8 @@ void RR_collidePlacedRun(void) {
                                         g_rumble[k->racer->view] = 10;
                                     }
                                 }
-                            } else if (n->type == 2) {
-                                if (d->tag != 0xDEAD) {
+                            } else if (n->type == COLLIDE_TYPE_RIDER) {
+                                if (d->tag != ROAD_OBJECT_TAG_PICKUP) {
                                     r = n->owner;
                                     RR_bodyHitPost(&r->body, &inst->owner.link->pos, d->width * 0.005f, d->height * 0.01f, 1.0f);
                                     if (r->blow_live && !r->has_hit && RR_bodyHitPost(&r->attack.weapon, &inst->owner.link->pos, d->width * 0.005f, d->height * 0.01f, 1.0f) != 0.0f) {
@@ -991,8 +996,8 @@ void RR_collidePlacedRun(void) {
                                         taken = 1;
                                     }
                                 }
-                            } else if (n->type == 3) {
-                                if (d->tag != 0xDEAD) {
+                            } else if (n->type == COLLIDE_TYPE_PROP) {
+                                if (d->tag != ROAD_OBJECT_TAG_PICKUP) {
                                     prop = n->owner;
                                     RR_bodyHitPost(&prop->body, &inst->owner.link->pos, d->width * 0.005f, d->height * 0.01f, 1.02f);
                                 }
@@ -1050,7 +1055,7 @@ void RR_collideStaticRun(void) {
 
     for (i = 0; i < s_static_cell_count; i++) {
         cell = s_static_cells[i].cell;
-        if (g_grid_cells[cell].type != 5) {
+        if (g_grid_cells[cell].type != LOAD_STATE_LOADED) {
             continue;
         }
         sub = s_static_cells[i].x * 8 + s_static_cells[i].y;
@@ -1080,27 +1085,27 @@ void RR_collideStaticRun(void) {
                         depth = d->depth * 0.01f;
                         n = s_static_cells[i].head;
                         while (n != NULL) {
-                            if (n->type == 1) {
+                            if (n->type == COLLIDE_TYPE_BIKE) {
                                 k = n->owner;
                                 hit = RR_bikeHitBox(k, &v0, &v1, hgt, depth);
                                 if (hit > 100.0f) {
                                     k->hit_hard = 1;
-                                    if (item->kind == 0x7D || item->kind == 0x83) {
+                                    if (item->kind == ROAD_OBJECT_COW || item->kind == ROAD_OBJECT_COW_2) {
                                         RR_sfxCowHit(k, hit);
-                                    } else if (item->kind == 0x82) {
+                                    } else if (item->kind == ROAD_OBJECT_HORSE) {
                                         RR_sfxHorseHit(k, hit);
                                     }
                                     RR_sfxCrash(k, hit);
                                     g_rumble[k->racer->view] = 10;
                                 }
-                            } else if (n->type == 2) {
+                            } else if (n->type == COLLIDE_TYPE_RIDER) {
                                 r = n->owner;
                                 hit = RR_bodyHitBox(&r->body, &v0, &v1, hgt, depth);
                                 if (r->blow_live && !r->has_hit && RR_bodyHitBox(&r->attack.weapon, &v0, &v1, hgt, depth) != 0.0f) {
                                     r->has_hit = 1;
                                     RR_sfxRiderImpact(r, hit);
                                 }
-                            } else if (n->type == 3) {
+                            } else if (n->type == COLLIDE_TYPE_PROP) {
                                 prop = n->owner;
                                 RR_bodyHitBox(&prop->body, &v0, &v1, hgt, depth);
                             }
@@ -1108,13 +1113,13 @@ void RR_collideStaticRun(void) {
                         }
                     } else {
                         depth = 1.0f;
-                        if (ent->model_group == 1 && item->height < 2.0f) {
+                        if (ent->model_group == MODEL_GROUP_TREES && item->height < 2.0f) {
                             depth = 0.33f;
                         }
                         hgt = d->width * 1.41f * 0.005f;
                         n = s_static_cells[i].head;
                         while (n != NULL) {
-                            if (n->type == 1) {
+                            if (n->type == COLLIDE_TYPE_BIKE) {
                                 k = n->owner;
                                 hit = RR_bikeHitPost(k, &item->pos, hgt, item->height, depth);
                                 if (hit > 100.0f) {
@@ -1122,13 +1127,13 @@ void RR_collideStaticRun(void) {
                                     RR_sfxCrashScenery(k, hit);
                                     g_rumble[k->racer->view] = 10;
                                 }
-                            } else if (n->type == 2) {
+                            } else if (n->type == COLLIDE_TYPE_RIDER) {
                                 r = n->owner;
                                 RR_bodyHitPost(&r->body, &item->pos, hgt, item->height, depth);
                                 if (r->blow_live && !r->has_hit && RR_bodyHitPost(&r->attack.weapon, &item->pos, hgt, item->height, depth) != 0.0f) {
                                     r->has_hit = 1;
                                 }
-                            } else if (n->type == 3) {
+                            } else if (n->type == COLLIDE_TYPE_PROP) {
                                 prop = n->owner;
                                 RR_bodyHitPost(&prop->body, &item->pos, hgt, item->height, depth);
                             }
@@ -1156,7 +1161,7 @@ void RR_collideStaticRun(void) {
                         v1.z = w->u.edge.z1 * 0.25f * 0.5f;
                         hgt = w->u.edge.h * 0.25f * 0.5f;
                         while (n != NULL) {
-                            if (n->type == 1) {
+                            if (n->type == COLLIDE_TYPE_BIKE) {
                                 k = n->owner;
                                 hit = RR_bikeHitWall(k, &v0, &v1, hgt);
                                 if (hit > 100.0f) {
@@ -1164,13 +1169,13 @@ void RR_collideStaticRun(void) {
                                     RR_sfxCrashWall(k, hit);
                                     g_rumble[k->racer->view] = 10;
                                 }
-                            } else if (n->type == 2) {
+                            } else if (n->type == COLLIDE_TYPE_RIDER) {
                                 r = n->owner;
                                 RR_bodyHitWall(&r->body, &v0, &v1, hgt);
                                 if (r->blow_live && !r->has_hit && RR_bodyHitWall(&r->attack.weapon, &v0, &v1, hgt) != 0.0f) {
                                     r->has_hit = 1;
                                 }
-                            } else if (n->type == 3) {
+                            } else if (n->type == COLLIDE_TYPE_PROP) {
                                 prop = n->owner;
                                 RR_bodyHitWall(&prop->body, &v0, &v1, hgt);
                             }
@@ -1192,7 +1197,7 @@ void RR_collideStaticRun(void) {
                         hgt = w->u.box.h * 0.25f * 0.5f;
                         depth = w->thickness;
                         while (n != NULL) {
-                            if (n->type == 1) {
+                            if (n->type == COLLIDE_TYPE_BIKE) {
                                 k = n->owner;
                                 hit = RR_bikeHitWallBox(k, &v0, &v1, hgt, depth);
                                 if (hit > 100.0f) {
@@ -1200,14 +1205,14 @@ void RR_collideStaticRun(void) {
                                     RR_sfxCrash(k, hit);
                                     g_rumble[k->racer->view] = 10;
                                 }
-                            } else if (n->type == 2) {
+                            } else if (n->type == COLLIDE_TYPE_RIDER) {
                                 r = n->owner;
                                 hit = RR_bodyHitBox(&r->body, &v0, &v1, hgt, depth);
                                 if (r->blow_live && !r->has_hit && RR_bodyHitBox(&r->attack.weapon, &v0, &v1, hgt, depth) != 0.0f) {
                                     r->has_hit = 1;
                                     RR_sfxRiderImpact(r, hit);
                                 }
-                            } else if (n->type == 3) {
+                            } else if (n->type == COLLIDE_TYPE_PROP) {
                                 prop = n->owner;
                                 RR_bodyHitBox(&prop->body, &v0, &v1, hgt, depth);
                             }
@@ -1230,7 +1235,7 @@ void RR_collideStaticRun(void) {
                         v2.y = (w->u.tri.y2 + data->origin_y) * 0.25f;
                         v2.z = w->u.tri.z2 * 0.25f * 0.5f;
                         while (n != NULL) {
-                            if (n->type == 1) {
+                            if (n->type == COLLIDE_TYPE_BIKE) {
                                 k = n->owner;
                                 hit = RR_bodyHitTri(&k->body, &v0, &v1, &v2);
                                 if (hit > 100.0f) {
@@ -1238,14 +1243,14 @@ void RR_collideStaticRun(void) {
                                     RR_sfxCrash(k, hit);
                                     g_rumble[k->racer->view] = 10;
                                 }
-                            } else if (n->type == 2) {
+                            } else if (n->type == COLLIDE_TYPE_RIDER) {
                                 r = n->owner;
                                 hit = RR_bodyHitTri(&r->body, &v0, &v1, &v2);
                                 if (r->blow_live && !r->has_hit && RR_bodyHitTri(&r->attack.weapon, &v0, &v1, &v2) != 0.0f) {
                                     r->has_hit = 1;
                                     RR_sfxRiderImpact(r, hit);
                                 }
-                            } else if (n->type == 3) {
+                            } else if (n->type == COLLIDE_TYPE_PROP) {
                                 prop = n->owner;
                                 RR_bodyHitTri(&prop->body, &v0, &v1, &v2);
                             }
@@ -1296,7 +1301,7 @@ void RR_collideStaticAll(void) {
     }
     for (p = g_prop_insts; p != NULL; p = p->next) {
         q = p->owner.prop;
-        if (q->can_be_hit && (q->state == 2 || q->state == 4)) {
+        if (q->can_be_hit && (q->state == PROP_STATE_DOWN || q->state == PROP_STATE_AIR)) {
             RR_collideStaticAdd(&q->link[1], q->body.pos_next.x, q->body.pos_next.y);
         }
     }

@@ -1,10 +1,10 @@
 // Animation: poses a model's nodes from keyframes (0x80018020 - 0x80019B2C).
 // The five pose functions share their arguments and most of their code:
-//   node    the model's node list; each type-0x12 node is one bone, a type-0x13 node starts a model
+//   node    the model's node list; each NODE_TYPE_GROUP node is one bone, a NODE_TYPE_ENTITY node starts a model
 //   anim    which animation
-//   flags   1: don't touch bones 0-6, 2: don't touch the others (blend and add only), 4: mirror (set by
-//           t < 0), 0x100: t is the place in the animation (0 to 1), else each cursor runs by 1/600
-//           a call, 0x800: t wraps instead of stopping at 1
+//   flags   1: don't touch bones 0-6, 2: don't touch the others (blend and add only), ANIM_FLAG_MIRRORED (set
+//           by t < 0), ANIM_FLAG_T_IS_PART: t is the place in the animation (0 to 1), else each cursor runs by
+//           1/600 a call, ANIM_FLAG_WRAP: t wraps instead of stopping at 1
 //   unused  every caller passes something, nothing reads it
 #include "common.h"
 #include "model.h"
@@ -67,23 +67,23 @@ void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
 
     while (node != NULL) {
         switch (node->type) {
-        case 0x13:
+        case NODE_TYPE_ENTITY:
             bone = -1;
             if (t < 0.0f) {
-                flags |= 4;
+                flags |= ANIM_FLAG_MIRRORED;
                 t = -t;
             }
             if (t > 1.0f) {
-                if (flags & 0x800) {
+                if (flags & ANIM_FLAG_WRAP) {
                     t -= (s32)t;
                 } else {
                     t = 1.0f;
                 }
             }
             break;
-        case 0x12:
+        case NODE_TYPE_GROUP:
             bone++;
-            if (flags & 4) {
+            if (flags & ANIM_FLAG_MIRRORED) {
                 track = &g_anims[g_anim_set][anim][s_mirror_bones[bone]];
             } else {
                 track = &g_anims[g_anim_set][anim][bone];
@@ -95,7 +95,7 @@ void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
 
                 *cur_time += 0.0016666667f;
                 rot = track->rot;
-                if (flags & 0x100) {
+                if (flags & ANIM_FLAG_T_IS_PART) {
                     time = rot[*n - 1].time * t;
                 } else {
                     time = *cur_time;
@@ -135,7 +135,7 @@ void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
 
                 *cur_time += 0.0016666667f;
                 pos = track->pos;
-                if (flags & 0x100) {
+                if (flags & ANIM_FLAG_T_IS_PART) {
                     time = pos[*n - 1].time * t;
                 } else {
                     time = *cur_time;
@@ -166,7 +166,7 @@ void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
             } else {
                 node->xform->pos.x = node->xform->pos.y = node->xform->pos.z = 0.0f;
             }
-            if (flags & 4) {
+            if (flags & ANIM_FLAG_MIRRORED) {
                 node->xform->rot.x = -node->xform->rot.x;
                 node->xform->rot.z = -node->xform->rot.z;
                 node->xform->pos.y = -node->xform->pos.y;
@@ -189,23 +189,23 @@ void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 s
 
     while (node != NULL) {
         switch (node->type) {
-        case 0x13:
+        case NODE_TYPE_ENTITY:
             bone = -1;
             if (t < 0.0f) {
-                flags |= 4;
+                flags |= ANIM_FLAG_MIRRORED;
                 t = -t;
             }
             if (t > 1.0f) {
-                if (flags & 0x800) {
+                if (flags & ANIM_FLAG_WRAP) {
                     t -= (s32)t;
                 } else {
                     t = 1.0f;
                 }
             }
             break;
-        case 0x12:
+        case NODE_TYPE_GROUP:
             bone++;
-            if (flags & 4) {
+            if (flags & ANIM_FLAG_MIRRORED) {
                 track = &g_anims[g_anim_set][anim][s_mirror_bones[bone]];
             } else {
                 track = &g_anims[g_anim_set][anim][bone];
@@ -217,7 +217,7 @@ void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 s
 
                 *cur_time += 0.0016666667f;
                 rot = track->rot;
-                if (flags & 0x100) {
+                if (flags & ANIM_FLAG_T_IS_PART) {
                     time = rot[*n - 1].time * t;
                 } else {
                     time = *cur_time;
@@ -257,7 +257,7 @@ void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 s
 
                 *cur_time += 0.0016666667f;
                 pos = track->pos;
-                if (flags & 0x100) {
+                if (flags & ANIM_FLAG_T_IS_PART) {
                     time = pos[*n - 1].time * t;
                 } else {
                     time = *cur_time;
@@ -289,7 +289,7 @@ void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 s
             } else {
                 node->xform->pos.x = node->xform->pos.y = node->xform->pos.z = 0.0f;
             }
-            if (flags & 4) {
+            if (flags & ANIM_FLAG_MIRRORED) {
                 node->xform->rot.x = -node->xform->rot.x;
                 node->xform->rot.z = -node->xform->rot.z;
                 node->xform->pos.y = -node->xform->pos.y;
@@ -314,23 +314,23 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
 
     while (node != NULL) {
         switch (node->type) {
-        case 0x13:
+        case NODE_TYPE_ENTITY:
             bone = -1;
             if (t < 0.0f) {
-                flags |= 4;
+                flags |= ANIM_FLAG_MIRRORED;
                 t = -t;
             }
             if (t > 1.0f) {
-                if (flags & 0x800) {
+                if (flags & ANIM_FLAG_WRAP) {
                     t -= (s32)t;
                 } else {
                     t = 1.0f;
                 }
             }
             break;
-        case 0x12:
+        case NODE_TYPE_GROUP:
             bone++;
-            if (flags & 4) {
+            if (flags & ANIM_FLAG_MIRRORED) {
                 track = &g_anims[g_anim_set][anim][s_mirror_bones[bone]];
             } else {
                 track = &g_anims[g_anim_set][anim][bone];
@@ -342,7 +342,7 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
 
                 *cur_time += 0.0016666667f;
                 rot = track->rot;
-                if (flags & 0x100) {
+                if (flags & ANIM_FLAG_T_IS_PART) {
                     time = rot[*n - 1].time * t;
                 } else {
                     time = *cur_time;
@@ -381,7 +381,7 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
 
                 *cur_time += 0.0016666667f;
                 pos = track->pos;
-                if (flags & 0x100) {
+                if (flags & ANIM_FLAG_T_IS_PART) {
                     time = pos[*n - 1].time * t;
                 } else {
                     time = *cur_time;
@@ -411,7 +411,7 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
             } else {
                 p.x = p.y = p.z = 0.0f;
             }
-            if (flags & 4) {
+            if (flags & ANIM_FLAG_MIRRORED) {
                 q.x = -q.x;
                 q.z = -q.z;
                 p.y = -p.y;
@@ -422,12 +422,12 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
                 weight = 1.0f;
             }
             if (bone >= 0 && bone < 7) {
-                if (!(flags & 1)) {
+                if (!(flags & ANIM_FLAG_SKIP_BONES_0_6)) {
                     RR_quatSlerp(weight, &node->xform->rot, &q, &node->xform->rot);
                     RR_vec3Lerp(&node->xform->pos, &p, &node->xform->pos, weight);
                 }
             } else {
-                if (!(flags & 2)) {
+                if (!(flags & ANIM_FLAG_SKIP_OTHER_BONES)) {
                     RR_quatSlerp(weight, &node->xform->rot, &q, &node->xform->rot);
                     RR_vec3Lerp(&node->xform->pos, &p, &node->xform->pos, weight);
                 }
@@ -452,23 +452,23 @@ void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
 
     while (node != NULL) {
         switch (node->type) {
-        case 0x13:
+        case NODE_TYPE_ENTITY:
             bone = -1;
             if (t < 0.0f) {
-                flags |= 4;
+                flags |= ANIM_FLAG_MIRRORED;
                 t = -t;
             }
             if (t > 1.0f) {
-                if (flags & 0x800) {
+                if (flags & ANIM_FLAG_WRAP) {
                     t -= (s32)t;
                 } else {
                     t = 1.0f;
                 }
             }
             break;
-        case 0x12:
+        case NODE_TYPE_GROUP:
             bone++;
-            if (flags & 4) {
+            if (flags & ANIM_FLAG_MIRRORED) {
                 track = &g_anims[g_anim_set][anim][s_mirror_bones[bone]];
             } else {
                 track = &g_anims[g_anim_set][anim][bone];
@@ -480,7 +480,7 @@ void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
 
                 *cur_time += 0.0016666667f;
                 rot = track->rot;
-                if (flags & 0x100) {
+                if (flags & ANIM_FLAG_T_IS_PART) {
                     time = rot[*n - 1].time * t;
                 } else {
                     time = *cur_time;
@@ -519,7 +519,7 @@ void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
 
                 *cur_time += 0.0016666667f;
                 pos = track->pos;
-                if (flags & 0x100) {
+                if (flags & ANIM_FLAG_T_IS_PART) {
                     time = pos[*n - 1].time * t;
                 } else {
                     time = *cur_time;
@@ -549,18 +549,18 @@ void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
             } else {
                 p.x = p.y = p.z = 0.0f;
             }
-            if (flags & 4) {
+            if (flags & ANIM_FLAG_MIRRORED) {
                 q.x = -q.x;
                 q.z = -q.z;
                 p.y = -p.y;
             }
             if (bone >= 0 && bone < 7) {
-                if (!(flags & 1)) {
+                if (!(flags & ANIM_FLAG_SKIP_BONES_0_6)) {
                     RR_quatMul(&node->xform->rot, &q, &node->xform->rot);
                     RR_vec3Add(&node->xform->pos, &p, &node->xform->pos);
                 }
             } else {
-                if (!(flags & 2)) {
+                if (!(flags & ANIM_FLAG_SKIP_OTHER_BONES)) {
                     RR_quatMul(&node->xform->rot, &q, &node->xform->rot);
                     RR_vec3Add(&node->xform->pos, &p, &node->xform->pos);
                 }
@@ -583,13 +583,13 @@ void RR_weaponAnimPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
 
     while (node != NULL) {
         switch (node->type) {
-        case 0x13:
+        case NODE_TYPE_ENTITY:
             if (t < 0.0f) {
-                flags |= 4;
+                flags |= ANIM_FLAG_MIRRORED;
                 t = -t;
             }
             if (t > 1.0f) {
-                if (flags & 0x800) {
+                if (flags & ANIM_FLAG_WRAP) {
                     t -= (s32)t;
                 } else {
                     t = 1.0f;
@@ -597,9 +597,9 @@ void RR_weaponAnimPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
             }
             bone = 0;
             break;
-        case 0x12:
+        case NODE_TYPE_GROUP:
             // Both branches are the same. Inferred: the ROM keeps the traces of a test here.
-            if (flags & 4) {
+            if (flags & ANIM_FLAG_MIRRORED) {
                 track = &g_weapon_anims[anim][bone];
             } else {
                 track = &g_weapon_anims[anim][bone];
@@ -612,7 +612,7 @@ void RR_weaponAnimPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
 
                 *cur_time += 0.0016666667f;
                 rot = track->rot;
-                if (flags & 0x100) {
+                if (flags & ANIM_FLAG_T_IS_PART) {
                     time = rot[*n - 1].time * t;
                 } else {
                     time = *cur_time;
@@ -652,7 +652,7 @@ void RR_weaponAnimPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
 
                 *cur_time += 0.0016666667f;
                 pos = track->pos;
-                if (flags & 0x100) {
+                if (flags & ANIM_FLAG_T_IS_PART) {
                     time = pos[*n - 1].time * t;
                 } else {
                     time = *cur_time;
@@ -683,7 +683,7 @@ void RR_weaponAnimPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
             } else {
                 node->xform->pos.x = node->xform->pos.y = node->xform->pos.z = 0.0f;
             }
-            if (flags & 4) {
+            if (flags & ANIM_FLAG_MIRRORED) {
                 node->xform->rot.x = -node->xform->rot.x;
                 node->xform->rot.z = -node->xform->rot.z;
                 node->xform->pos.y = -node->xform->pos.y;

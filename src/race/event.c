@@ -9,7 +9,7 @@ void RR_eventPoolReset(void) {
     s32 i;
 
     for (i = 0; i < 20; i++) {
-        s_event_pool[i].kind = 0;
+        s_event_pool[i].kind = EVENT_KIND_NONE;
         if (i != 19) {
             s_event_pool[i].next = &s_event_pool[i + 1];
         } else {
@@ -55,27 +55,27 @@ void RR_eventFree(Event *e) {
     Event *old = s_event_free;
 
     s_event_free = e;
-    e->kind = 0;
+    e->kind = EVENT_KIND_NONE;
     e->next = old;
 }
 
 void RR_eventFire(Event *e) {
     switch (e->kind) {
-        case 0:
+        case EVENT_KIND_NONE:
             break;
-        case 1:
+        case EVENT_KIND_SET_S32:
             *(s32 *)e->target = e->arg.i;
             break;
-        case 2:
+        case EVENT_KIND_SET_F32:
             *(f32 *)e->target = e->arg.f;
             break;
-        case 3:
+        case EVENT_KIND_CALL:
             ((void (*)(void))e->target)();
             break;
-        case 4:
+        case EVENT_KIND_CALL_S32:
             ((void (*)(s32))e->target)(e->arg.i);
             break;
-        case 5:
+        case EVENT_KIND_CALL_F32:
             ((void (*)(f32))e->target)(e->arg.f);
             break;
     }

@@ -18,7 +18,8 @@ void RR_roadObjectDefsLoad(void) {
     s32 i;
     DfEnt *ent;
 
-    RR_loadAlloc(&s_road_object_file, 0, &g_spawn_points_rom - &s_road_object_file_rom, (u32)&s_road_object_file_rom);
+    RR_loadAlloc(&s_road_object_file, HEAP_GENERAL, &g_spawn_points_rom - &s_road_object_file_rom,
+                 (u32)&s_road_object_file_rom);
     ent = &s_road_object_file->first;
     s_road_object_def_count = s_road_object_file->count;
     for (i = 0; i < s_road_object_def_count; i++) {
@@ -36,20 +37,20 @@ void RR_cheatInput(void) {
 
     buttons = g_menu_buttons[0];
     code = 0;
-    if (buttons & 1) {
-        code = 8;
-    } else if (buttons & 2) {
-        code = 4;
-    } else if (buttons & 8) {
-        code = 1;
-    } else if (buttons & 4) {
-        code = 2;
-    } else if (buttons & 0x10) {
-        code = 0x20;
-    } else if (buttons & 0x20) {
-        code = 0x10;
-    } else if (buttons & 0x2000) {
-        code = 0x40;
+    if (buttons & CONTROLLER_BUTTON_C_RIGHT) {
+        code = CHEAT_BUTTON_C_RIGHT;
+    } else if (buttons & CONTROLLER_BUTTON_C_LEFT) {
+        code = CHEAT_BUTTON_C_LEFT;
+    } else if (buttons & CONTROLLER_BUTTON_C_UP) {
+        code = CHEAT_BUTTON_C_UP;
+    } else if (buttons & CONTROLLER_BUTTON_C_DOWN) {
+        code = CHEAT_BUTTON_C_DOWN;
+    } else if (buttons & CONTROLLER_BUTTON_R) {
+        code = CHEAT_BUTTON_R;
+    } else if (buttons & CONTROLLER_BUTTON_L) {
+        code = CHEAT_BUTTON_L;
+    } else if (buttons & CONTROLLER_BUTTON_Z) {
+        code = CHEAT_BUTTON_Z;
     }
     if (code != 0) {
         s_cheat_buttons[s_cheat_button_count % 8] = code;
@@ -68,14 +69,14 @@ void RR_cheatInput(void) {
                 if (hit) {
                     g_cheats[i] = hit;
                     s_cheat_button_count = 0;
-                    s_cheat_buttons[7] = 0x80;
-                    s_cheat_buttons[6] = 0x80;
-                    s_cheat_buttons[5] = 0x80;
-                    s_cheat_buttons[4] = 0x80;
-                    s_cheat_buttons[3] = 0x80;
-                    s_cheat_buttons[2] = 0x80;
-                    s_cheat_buttons[1] = 0x80;
-                    s_cheat_buttons[0] = 0x80;
+                    s_cheat_buttons[7] = CHEAT_BUTTON_NONE;
+                    s_cheat_buttons[6] = CHEAT_BUTTON_NONE;
+                    s_cheat_buttons[5] = CHEAT_BUTTON_NONE;
+                    s_cheat_buttons[4] = CHEAT_BUTTON_NONE;
+                    s_cheat_buttons[3] = CHEAT_BUTTON_NONE;
+                    s_cheat_buttons[2] = CHEAT_BUTTON_NONE;
+                    s_cheat_buttons[1] = CHEAT_BUTTON_NONE;
+                    s_cheat_buttons[0] = CHEAT_BUTTON_NONE;
                     RR_sfxNotice();
                     break;
                 }
@@ -89,29 +90,29 @@ void RR_cheatCodeToText(u8 *code, u8 *text) {
 
     for (i = 0; i < 8; i++) {
         switch (code[i]) {
-            case 0xFF:
+            case CHEAT_BUTTON_END:
                 text[i] = 0;
                 return;
-            case 0x40:
-                text[i] = 0x5A;
+            case CHEAT_BUTTON_Z:
+                text[i] = 'Z';
                 break;
-            case 0x10:
-                text[i] = 0x4C;
+            case CHEAT_BUTTON_L:
+                text[i] = 'L';
                 break;
-            case 0x20:
-                text[i] = 0x52;
+            case CHEAT_BUTTON_R:
+                text[i] = 'R';
                 break;
-            case 1:
-                text[i] = 0x5E;
+            case CHEAT_BUTTON_C_UP:
+                text[i] = '^';
                 break;
-            case 4:
-                text[i] = 0x3C;
+            case CHEAT_BUTTON_C_LEFT:
+                text[i] = '<';
                 break;
-            case 8:
-                text[i] = 0x3E;
+            case CHEAT_BUTTON_C_RIGHT:
+                text[i] = '>';
                 break;
-            case 2:
-                text[i] = 0x76;
+            case CHEAT_BUTTON_C_DOWN:
+                text[i] = 'v';
                 break;
         }
     }

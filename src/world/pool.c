@@ -41,13 +41,13 @@ extern Emitter s_emitter_pool[10];
 extern Particle s_particle_pool[35];
 
 void RR_poolsAlloc(void) {
-    s_bike_pool = RR_heapAlloc(0, g_bike_pool_size * sizeof(Bike));
+    s_bike_pool = RR_heapAlloc(HEAP_GENERAL, g_bike_pool_size * sizeof(Bike));
     _bzero(s_bike_pool, g_bike_pool_size * sizeof(Bike));
-    s_rider_pool = RR_heapAlloc(0, g_bike_pool_size * sizeof(Rider));
+    s_rider_pool = RR_heapAlloc(HEAP_GENERAL, g_bike_pool_size * sizeof(Rider));
     _bzero(s_rider_pool, g_bike_pool_size * sizeof(Rider));
-    s_prop_pool = RR_heapAlloc(0, g_prop_pool_size * sizeof(Prop));
+    s_prop_pool = RR_heapAlloc(HEAP_GENERAL, g_prop_pool_size * sizeof(Prop));
     _bzero(s_prop_pool, g_prop_pool_size * sizeof(Prop));
-    s_traffic_pool = RR_heapAlloc(0, g_traffic_pool_size * sizeof(Traffic));
+    s_traffic_pool = RR_heapAlloc(HEAP_GENERAL, g_traffic_pool_size * sizeof(Traffic));
     _bzero(s_traffic_pool, g_traffic_pool_size * sizeof(Traffic));
     g_bikes = s_bike_pool;
     g_riders = s_rider_pool;
@@ -280,7 +280,7 @@ void RR_particlePoolInit(void) {
     s32 i;
 
     for (i = 0; i < 35; i++) {
-        s_particle_pool[i].kind = 0;
+        s_particle_pool[i].kind = PARTICLE_HIDDEN;
         if (i != 34) {
             s_particle_pool[i].next = &s_particle_pool[i + 1];
         } else {
@@ -306,7 +306,7 @@ void RR_particleFree(Particle *p) {
     s32 n = g_particle_used;
 
     s_particle_free = p;
-    p->kind = 0;
+    p->kind = PARTICLE_HIDDEN;
     p->next = old;
     g_particle_used = n - 1;
 }

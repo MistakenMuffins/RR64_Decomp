@@ -15,7 +15,7 @@ extern s32 g_name_index;          // letter being entered
 extern u8 s_name_letter;           // first letter offered; never read
 extern s32 g_repair_costs[];
 extern s32 g_busted_fines[];        // fine per level
-extern s32 g_cop_picture;          // which cop picture (1 or 2), 0 = pick one
+extern s32 g_cop_picture;          // COP_PICTURE_; NONE: pick one
 extern f32 s_end_line_time;          // time between two lines of the screen
 extern s32 g_race_index;          // race, index in the level's list
 extern s32 g_race_shown;
@@ -64,10 +64,10 @@ s32 sprintf(char *buf, const char *fmt, ...);
 s16 RR_combatBonus(Racer *r) {
     s16 n;
 
-    n = r->events.count[35] * 10;
-    n += r->events.count[32] * 20;
-    n += r->events.count[23];
-    n += r->events.count[24];
+    n = r->events.count[RACER_EVENT_DOWNED_OTHER_GANG] * 10;
+    n += r->events.count[RACER_EVENT_KO_COP] * 20;
+    n += r->events.count[RACER_EVENT_PED_HIT];
+    n += r->events.count[RACER_EVENT_PED_RUN_OVER];
     return n;
 }
 
@@ -120,8 +120,8 @@ void RR_wreckedPost(void) {
 
 void RR_bustedEnter(void) {
     RR_screenReset();
-    if (g_cop_picture == 0) {
-        g_cop_picture = RR_randI(100) < 50 ? 1 : 2;
+    if (g_cop_picture == COP_PICTURE_NONE) {
+        g_cop_picture = RR_randI(100) < 50 ? COP_PICTURE_MALE : COP_PICTURE_FEMALE;
     }
     RR_sfxBusted(g_cop_picture);
     g_player_info.times_busted++;
@@ -169,38 +169,38 @@ void RR_raceEndRender(void) {
 
     if (!RR_lineWaiting(0)) {
         sprintf(buf, "You placed %s", g_place_names[r->info->place]);
-        RR_textDraw(buf, 44.0f, 64.0f, g_menu_text_color, 3, 1.0f);
+        RR_textDraw(buf, 44.0f, 64.0f, g_menu_text_color, FONT_LARGE, 1.0f);
     }
     if (g_race_setup.prize[r->info->place] > 0) {
         if (!RR_lineWaiting(1)) {
             sprintf(buf, "You get $%ld", s_prize_money);
-            RR_textDraw(buf, 44.0f, 86.0f, g_menu_text_color, 3, 0.75f);
+            RR_textDraw(buf, 44.0f, 86.0f, g_menu_text_color, FONT_LARGE, 0.75f);
             if (bonus > 0) {
                 sprintf(buf, "+ $%d combat bonus", bonus);
-                RR_textDraw(buf, 161.0f, 86.0f, g_menu_text_color, 3, 0.75f);
+                RR_textDraw(buf, 161.0f, 86.0f, g_menu_text_color, FONT_LARGE, 0.75f);
             }
         }
     } else {
         if (!RR_lineWaiting(1)) {
             if (bonus > 0) {
                 sprintf(buf, "You get $%d combat bonus", bonus);
-                RR_textDraw(buf, 44.0f, 86.0f, g_menu_text_color, 3, 0.75f);
+                RR_textDraw(buf, 44.0f, 86.0f, g_menu_text_color, FONT_LARGE, 0.75f);
             } else {
-                RR_textDraw("You get no money.", 44.0f, 86.0f, g_menu_text_color, 3, 0.75f);
+                RR_textDraw("You get no money.", 44.0f, 86.0f, g_menu_text_color, FONT_LARGE, 0.75f);
             }
         }
         last = 2;
         if (!RR_lineWaiting(1)) {
-            RR_textDraw("Received consolation prize:", 44.0f, 112.0f, g_menu_text_color, 3, 0.75f);
-            RR_textDraw(s_consolation_prizes[s_consolation_prize], 44.0f, 128.0f, g_money_color, 3, 1.0f);
+            RR_textDraw("Received consolation prize:", 44.0f, 112.0f, g_menu_text_color, FONT_LARGE, 0.75f);
+            RR_textDraw(s_consolation_prizes[s_consolation_prize], 44.0f, 128.0f, g_money_color, FONT_LARGE, 1.0f);
         }
     }
     if (!RR_lineWaiting(last)) {
         sprintf(buf, "Your total funds are $%ld", g_player_info.money);
-        RR_textDraw(buf, 44.0f, 162.0f, g_menu_text_color, 3, 0.75f);
+        RR_textDraw(buf, 44.0f, 162.0f, g_menu_text_color, FONT_LARGE, 0.75f);
     }
     RR_buttonHintsDraw(NULL, NULL, " CONTINUE");
-    if (g_menu_buttons[0] & 0x9000) {
+    if (g_menu_buttons[0] & MENU_BUTTONS_CONTINUE) {
         RR_musicFadeIn();
         RR_stateRequest(g_state_links[g_state].next);
     }
@@ -246,41 +246,41 @@ s32 RR_bikeLevel(u32 bike) {
     case 12:
     case 13:
     case 27:
-        return 0;
+        return LEVEL_1;
     case 2:
     case 3:
     case 10:
     case 14:
     case 15:
     case 28:
-        return 1;
+        return LEVEL_2;
     case 4:
     case 5:
     case 11:
     case 16:
     case 17:
     case 29:
-        return 2;
+        return LEVEL_3;
     case 6:
     case 7:
     case 18:
     case 19:
     case 30:
-        return 3;
+        return LEVEL_4;
     case 8:
     case 9:
     case 20:
     case 21:
     case 22:
-    case 23:
-    case 24:
-    case 25:
-    case 26:
+    case BIKE_KIND_SCOOTSTER_125:
+    case BIKE_KIND_DMG_750:
+    case BIKE_KIND_EXECUTIONER:
+    case BIKE_KIND_HAMMERHEAD:
     case 31:
-        return 4;
-    case 32:
+        return LEVEL_5;
+    case BIKE_KIND_COUNT:
     default:
-        return 4;
+        return LEVEL_5;
     }
 }
 
@@ -296,18 +296,18 @@ void RR_qualifiedRender(void) {
     s32 step;
 
     sprintf(buf, "You placed %s", g_place_names[r->info->place]);
-    RR_textDraw(buf, 44.0f, 60.0f, g_menu_text_color, 3, 1.0f);
+    RR_textDraw(buf, 44.0f, 60.0f, g_menu_text_color, FONT_LARGE, 1.0f);
     sprintf(buf, "You get $%ld", s_prize_money);
-    RR_textDraw(buf, 44.0f, 88.0f, g_money_color, 3, 1.0f);
+    RR_textDraw(buf, 44.0f, 88.0f, g_money_color, FONT_LARGE, 1.0f);
     if (bonus > 0) {
         sprintf(buf, "+ $%d combat bonus", bonus);
-        RR_textDraw(buf, 159.0f, 93.0f, g_menu_text_color, 3, 0.75f);
+        RR_textDraw(buf, 159.0f, 93.0f, g_menu_text_color, FONT_LARGE, 0.75f);
     }
     sprintf(buf, "Your total funds are $%ld", g_player_info.money);
-    RR_textDraw(buf, 44.0f, 112.0f, g_menu_text_color, 2, 1.0f);
+    RR_textDraw(buf, 44.0f, 112.0f, g_menu_text_color, FONT_SMALL_2, 1.0f);
     y = 132.0f;
     if (r->info->place < 3) {
-        RR_textDraw("Qualified on this race", 44.0f, y, g_highlight_color, 3, 1.0f);
+        RR_textDraw("Qualified on this race", 44.0f, y, g_highlight_color, FONT_LARGE, 1.0f);
     }
     RR_buttonHintsDraw(NULL, NULL, " CONTINUE");
     y = 156.0f;
@@ -318,40 +318,40 @@ void RR_qualifiedRender(void) {
     }
     y += 8.0f;
     if (all) {
-        RR_textDraw("All races qualified on this level!", 47.0f, y, g_highlight_color, 2, 1.0f);
+        RR_textDraw("All races qualified on this level!", 47.0f, y, g_highlight_color, FONT_SMALL_2, 1.0f);
         top = y;
         y += 18.0f;
-        if (RR_bikeLevel(g_player_info.bike) != g_player_info.level + 1 && g_player_info.level != 4) {
-            RR_textDraw("Buy a new bike to advance", 47.0f, y, g_highlight_color, 2, 1.0f);
+        if (RR_bikeLevel(g_player_info.bike) != g_player_info.level + 1 && g_player_info.level != LEVEL_5) {
+            RR_textDraw("Buy a new bike to advance", 47.0f, y, g_highlight_color, FONT_SMALL_2, 1.0f);
             y += 16.0f;
         }
         RR_boxQueue(44.0f, top - 3.0f, 230.0f, y - top + 3.0f, g_panel_color);
-        if (g_menu_buttons[0] & 0x9000) {
-            if (g_player_info.level == 4) {
-                RR_stateRequest(56);
+        if (g_menu_buttons[0] & MENU_BUTTONS_CONTINUE) {
+            if (g_player_info.level == LEVEL_5) {
+                RR_stateRequest(GAME_STATE_CODE_REWARD);
             } else {
                 n = RR_bikeLevel(g_player_info.bike);
                 if (n == g_player_info.level + 1) {
                     g_player_info.level = n;
                     RR_levelUnlock(n, 1);
                     g_race_index = 0;
-                    if (g_player_info.bike < 12) {
-                        step = g_level_weapon[g_player_info.level][0];
+                    if (g_player_info.bike < BIKE_KIND_SPORT_END) {
+                        step = g_level_weapon[g_player_info.level][RIDER_KIND_SPORT];
                     } else {
-                        step = g_level_weapon[g_player_info.level][1];
+                        step = g_level_weapon[g_player_info.level][RIDER_KIND_CRUISER];
                     }
-                    if (g_player_info.weapon_count[step] < 4) {
+                    if (g_player_info.weapon_count[step] < WEAPON_MAX_CARRIED) {
                         g_player_info.weapon_count[step]++;
                     }
                     g_player_info.weapon = step;
-                    RR_stateRequest(55);
+                    RR_stateRequest(GAME_STATE_LEVEL_WELCOME);
                 } else {
                     g_menu_cursor = 2;
-                    RR_stateRequest(47);
+                    RR_stateRequest(GAME_STATE_RACE_SELECT);
                 }
             }
         }
-    } else if (g_menu_buttons[0] & 0x9000) {
+    } else if (g_menu_buttons[0] & MENU_BUTTONS_CONTINUE) {
         RR_stateAdvance();
     }
 }
@@ -361,7 +361,7 @@ void RR_gameOverPost(void) {
         RR_sfxGameOver();
         s_game_over_sounded++;
     }
-    if (g_menu_buttons[0] & 0x9000) {
+    if (g_menu_buttons[0] & MENU_BUTTONS_CONTINUE) {
         RR_stateRequest(g_state_links[g_state].next);
         s_game_over_sounded = 0;
     }
@@ -377,7 +377,7 @@ void RR_levelWelcomePost(void) {
 void RR_codeRewardPost(void) {
 }
 
-// The results: state 26's post hook.
+// The results: GAME_STATE_LEVEL_STATS' post hook.
 void RR_levelStatsPost(void) {
     f32 x;
     f32 y;
@@ -393,8 +393,8 @@ void RR_levelStatsPost(void) {
     RR_statsSoloDraw(&x, &y, &line);
     RR_statsAwardsDraw(&x, &y, &line);
     RR_buttonHintsDraw(NULL, NULL, " CONTINUE");
-    if (g_menu_buttons[0] & 0x9000) {
-        RR_stateRequest(g_racers[0].info->place < 3 ? 53 : 52);
+    if (g_menu_buttons[0] & MENU_BUTTONS_CONTINUE) {
+        RR_stateRequest(g_racers[0].info->place < 3 ? GAME_STATE_QUALIFIED : GAME_STATE_NOT_QUALIFIED);
     }
 }
 

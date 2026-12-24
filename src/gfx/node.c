@@ -59,12 +59,12 @@ void RR_nodePoolInit(void) {
     s16 i;
 
     if (s_node_pool != NULL) {
-        RR_heapFree(0, s_node_pool);
+        RR_heapFree(HEAP_GENERAL, s_node_pool);
     }
-    s_node_pool = RR_heapAlloc(0, g_node_pool_size * sizeof(Node));
+    s_node_pool = RR_heapAlloc(HEAP_GENERAL, g_node_pool_size * sizeof(Node));
     s_node_free = s_node_pool;
     for (i = 0; i < g_node_pool_size - 1; i++) {
-        s_node_pool[i].type = 0;
+        s_node_pool[i].type = NODE_TYPE_NONE;
         s_node_pool[i].flags = 0;
         s_node_pool[i].texture = NULL;
         s_node_pool[i].xform = NULL;
@@ -74,7 +74,7 @@ void RR_nodePoolInit(void) {
         s_node_pool[i].prev = 0;
         s_node_pool[i].next = RR_nodeLink(&s_node_pool[i], &s_node_pool[i + 1]);
     }
-    s_node_pool[g_node_pool_size - 1].type = 0;
+    s_node_pool[g_node_pool_size - 1].type = NODE_TYPE_NONE;
     s_node_pool[g_node_pool_size - 1].prev = 0;
     s_node_pool[g_node_pool_size - 1].next = 0;
     s_node_pool[g_node_pool_size - 1].next_same_depth = 0;
@@ -88,14 +88,14 @@ void RR_nodeFree(Node *n) {
     Node *head;
 
     s_node_used--;
-    if (n == NULL || n->type == 0) {
+    if (n == NULL || n->type == NODE_TYPE_NONE) {
         return;
     }
-    if (n->type == 0x13) {
-        RR_heapFree(0, n->xform);
+    if (n->type == NODE_TYPE_ENTITY) {
+        RR_heapFree(HEAP_GENERAL, n->xform);
     }
     head = s_node_free;
-    n->type = 0;
+    n->type = NODE_TYPE_NONE;
     n->data = NULL;
     n->prev = 0;
     n->next = RR_nodeLink(n, head);
@@ -163,7 +163,7 @@ Node *RR_nodeListBuild(ModelObj *obj) {
     }
     for (n = s_node_list_first; n != NULL; n = m) {
         for (m = RR_nodeFollow(n, n->next); m != NULL; m = RR_nodeFollow(m, m->next)) {
-            if (m->type == 0x12) {
+            if (m->type == NODE_TYPE_GROUP) {
                 break;
             }
         }
@@ -174,7 +174,7 @@ Node *RR_nodeListBuild(ModelObj *obj) {
         }
     }
     count = RR_nodeCountXforms(s_node_list_first);
-    buf = RR_heapAlloc(0, count * sizeof(Xform));
+    buf = RR_heapAlloc(HEAP_GENERAL, count * sizeof(Xform));
     RR_xformBufInit(buf, count);
     RR_xformBufFill(obj, 0, buf);
     RR_nodeAssignXforms(s_node_list_first, buf);
@@ -205,7 +205,7 @@ Node *RR_nodeListBuildB(ModelObj *obj) {
     }
     for (n = s_node_list_first; n != NULL; n = m) {
         for (m = RR_nodeFollow(n, n->next); m != NULL; m = RR_nodeFollow(m, m->next)) {
-            if (m->type == 0x12 && ((N64Group *)m->data)->is_wheel == 1) {
+            if (m->type == NODE_TYPE_GROUP && ((N64Group *)m->data)->is_wheel == 1) {
                 break;
             }
         }
@@ -216,7 +216,7 @@ Node *RR_nodeListBuildB(ModelObj *obj) {
         }
     }
     count = RR_nodeCountXforms(s_node_list_first);
-    buf = RR_heapAlloc(0, count * sizeof(Xform));
+    buf = RR_heapAlloc(HEAP_GENERAL, count * sizeof(Xform));
     RR_xformBufInit(buf, count);
     RR_xformBufFill(obj, 0, buf);
     RR_nodeAssignXforms(s_node_list_first, buf);
@@ -227,21 +227,21 @@ void RR_nodeSetObj(ModelObj *obj, Node *n) {
     u32 type = obj->type;
 
     switch (type) {
-        case 0x13:
-            n->flags = 0x1000;
+        case NODE_TYPE_ENTITY:
+            n->flags = NODE_FLAG_ENTITY;
             n->type = type;
             n->data = obj;
             break;
-        case 0x12:
-            n->flags = 0x2000;
+        case NODE_TYPE_GROUP:
+            n->flags = NODE_FLAG_GROUP;
             n->type = type;
             n->data = obj;
             break;
-        case 0x11:
+        case NODE_TYPE_SHAPE:
             n->type = type;
             n->data = obj;
             break;
-        case 0x10:
+        case NODE_TYPE_POLYSET:
             n->type = type;
             n->data = obj;
             break;
@@ -255,7 +255,7 @@ void RR_nodeAddObj(ModelObj *obj, s32 depth) {
     s32 count;
 
     switch (obj->type) {
-        case 0x13:
+        case NODE_TYPE_ENTITY:
             n = RR_nodeAlloc();
             ref = ((N64Entity *)obj)->children;
             s_node_list_first = n;
@@ -268,7 +268,7 @@ void RR_nodeAddObj(ModelObj *obj, s32 depth) {
                 RR_nodeAddObj(ref[i].ptr, depth + 1);
             }
             break;
-        case 0x12:
+        case NODE_TYPE_GROUP:
             n = RR_nodeAlloc();
             RR_nodeSetObj(obj, n);
             n->next_same_depth = depth;
@@ -282,9 +282,9 @@ void RR_nodeAddObj(ModelObj *obj, s32 depth) {
                 ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
                 RR_nodeAddObj(ref[i].ptr, depth + 1);
             }
-            s_node_list_last->flags |= 0x4000;
+            s_node_list_last->flags |= NODE_FLAG_LAST_IN_GROUP;
             break;
-        case 0x11:
+        case NODE_TYPE_SHAPE:
             ref = ((N64Shape *)obj)->children;
             count = ((N64Shape *)obj)->count;
             for (i = 0; i < count; i++) {
@@ -292,7 +292,7 @@ void RR_nodeAddObj(ModelObj *obj, s32 depth) {
                 RR_nodeAddObj(ref[i].ptr, depth + 1);
             }
             break;
-        case 0x10:
+        case NODE_TYPE_POLYSET:
             n = RR_nodeAlloc();
             RR_nodeSetObj(obj, n);
             n->next_same_depth = depth;
@@ -307,7 +307,7 @@ s32 RR_nodeCountXforms(Node *n) {
     s32 count = 0;
 
     for (; n != NULL; n = RR_nodeFollow(n, n->next)) {
-        if (n->type == 0x12 || n->type == 0x13) {
+        if (n->type == NODE_TYPE_GROUP || n->type == NODE_TYPE_ENTITY) {
             count++;
         }
     }
@@ -330,7 +330,7 @@ void RR_xformBufFill(ModelObj *obj, s32 depth, Xform *buf) {
     s32 count;
 
     switch (obj->type) {
-        case 0x13:
+        case NODE_TYPE_ENTITY:
             ref = ((N64Entity *)obj)->children;
             s_xform_fill_count = 0;
             RR_vec3Copy(&((N64Entity *)obj)->pos, &buf->pos);
@@ -342,7 +342,7 @@ void RR_xformBufFill(ModelObj *obj, s32 depth, Xform *buf) {
                 RR_xformBufFill(ref[i].ptr, depth + 1, buf);
             }
             break;
-        case 0x12:
+        case NODE_TYPE_GROUP:
             RR_vec3Copy(&((N64Group *)obj)->pos, &buf[s_xform_fill_count].pos);
             RR_vec4Copy(&((N64Group *)obj)->rot, &buf[s_xform_fill_count].rot);
             ref = (ObjRef *)((u8 *)obj + (sizeof(N64Group) + ((N64Group *)obj)->unk18 * 0x18
@@ -354,7 +354,7 @@ void RR_xformBufFill(ModelObj *obj, s32 depth, Xform *buf) {
                 RR_xformBufFill(ref[i].ptr, depth + 1, buf);
             }
             break;
-        case 0x11:
+        case NODE_TYPE_SHAPE:
             ref = ((N64Shape *)obj)->children;
             count = ((N64Shape *)obj)->count;
             for (i = 0; i < count; i++) {
@@ -362,7 +362,7 @@ void RR_xformBufFill(ModelObj *obj, s32 depth, Xform *buf) {
                 RR_xformBufFill(ref[i].ptr, depth + 1, buf);
             }
             break;
-        case 0x10:
+        case NODE_TYPE_POLYSET:
             break;
     }
 }
@@ -373,7 +373,7 @@ void RR_nodeAssignXforms(Node *n, Xform *buf) {
     if (n != NULL) {
         p = buf;
         do {
-            if (n->type == 0x12 || n->type == 0x13) {
+            if (n->type == NODE_TYPE_GROUP || n->type == NODE_TYPE_ENTITY) {
                 n->xform = p;
                 p++;
             }

@@ -78,7 +78,7 @@ void RR_audioInit(void) {
 
     if (g_low_memory) {
         s_audio_heap_size = 0x17C00;
-        s_audio_heap = RR_heapAlloc(0, 0x17C00);
+        s_audio_heap = RR_heapAlloc(HEAP_GENERAL, 0x17C00);
         config.control_flag = 0;
         config.channels = 8;
         config.sched = &g_sched;
@@ -97,7 +97,7 @@ void RR_audioInit(void) {
         config.syn_dma_buf_size = 0x200;
     } else {
         s_audio_heap_size = 0x1E828;
-        s_audio_heap = RR_heapAlloc(0, 0x1E828);
+        s_audio_heap = RR_heapAlloc(HEAP_GENERAL, 0x1E828);
         config.control_flag = 0;
         config.channels = 16;
         config.sched = &g_sched;
@@ -136,7 +136,7 @@ void RR_romDma(u32 rom, u8 *ram, s32 size) {
         }
         osInvalDCache(d, n);
         osPiStartDma(&io, 0, 0, r, d, n, &g_pi_dma_queue);
-        osRecvMesg(&g_pi_dma_queue, &msg, 1);
+        osRecvMesg(&g_pi_dma_queue, &msg, OS_MESG_BLOCK);
         r += n;
         size -= n;
         d += n;
@@ -155,8 +155,8 @@ void RR_audioWaitRetrace(void) {
     OSMesg msg;
 
     do {
-        osRecvMesg(&s_audio_retrace_queue, &msg, 1);
-        osRecvMesg(&s_audio_retrace_queue, NULL, 0);
+        osRecvMesg(&s_audio_retrace_queue, &msg, OS_MESG_BLOCK);
+        osRecvMesg(&s_audio_retrace_queue, NULL, OS_MESG_NOBLOCK);
     } while (((SchedMsg *)msg)->type != 1);
 }
 
@@ -188,6 +188,6 @@ void RR_audioRunTask(MusTask *mt) {
     t.output_buff_size = NULL;
     t.yield_data_ptr = NULL;
     t.yield_data_size = 0;
-    osSendMesg(RR_schedGetAudioQ(&g_sched), &st, 1);
-    osRecvMesg(&s_audio_done_queue, NULL, 1);
+    osSendMesg(RR_schedGetAudioQ(&g_sched), &st, OS_MESG_BLOCK);
+    osRecvMesg(&s_audio_done_queue, NULL, OS_MESG_BLOCK);
 }

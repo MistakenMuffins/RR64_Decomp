@@ -15,9 +15,9 @@ void RR_decalPoolInit(void) {
     s16 i;
 
     if (s_decal_pool != NULL) {
-        RR_heapFree(0, s_decal_pool);
+        RR_heapFree(HEAP_GENERAL, s_decal_pool);
     }
-    s_decal_pool = RR_heapAlloc(0, g_decal_pool_size * sizeof(Decal));
+    s_decal_pool = RR_heapAlloc(HEAP_GENERAL, g_decal_pool_size * sizeof(Decal));
     s_decal_free = s_decal_pool;
     for (i = 0; i < g_decal_pool_size - 1; i++) {
         s_decal_pool[i].type = 0;

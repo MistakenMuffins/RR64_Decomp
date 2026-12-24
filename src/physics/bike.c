@@ -94,7 +94,7 @@ f32 RR_bikeBrakeTorque(Bike *k) {
         }
         return k->params.max_braking_torque * v / max;
     }
-    if (k->wheel[0].jammed) {
+    if (k->wheel[WHEEL_FRONT].jammed) {
         ret = k->params.max_braking_torque * 12.0f;
     }
     return ret;
@@ -166,7 +166,7 @@ void RR_bikeUpdateAxes(Bike *bk) {
     bk->level_side.y = cb * cy;
     bk->level_side.z = 0.0f;
     RR_vec3Normalize(&bk->level_side);
-    RR_vec3Add(&bk->wheel[0].normal_axis, &bk->wheel[1].normal_axis, &dir);
+    RR_vec3Add(&bk->wheel[WHEEL_FRONT].normal_axis, &bk->wheel[WHEEL_REAR].normal_axis, &dir);
     RR_vec3Normalize(&dir);
     dz = dir.z;
     bk->bank_angle = -RR_angleWrap(RR_atan2Fast(RR_vec3Dot(&dir, &bk->level_side), dz));
@@ -176,21 +176,21 @@ void RR_bikeUpdateAxes(Bike *bk) {
     bk->normal_axis.y = sb * sy * bk->cos_bank_angle - bk->sin_bank_angle * cb;
     bk->normal_axis.z = cy * bk->cos_bank_angle;
     RR_vec3Cross(&bk->normal_axis, &bk->forward_axis, &bk->side_axis);
-    RR_vec3Copy(&bk->normal_axis, &bk->wheel[0].normal_axis);
-    RR_vec3Copy(&bk->normal_axis, &bk->wheel[1].normal_axis);
-    RR_bikeWheelUpdateSideAxis(bk, &bk->wheel[0]);
-    RR_bikeWheelUpdateSideAxis(bk, &bk->wheel[1]);
+    RR_vec3Copy(&bk->normal_axis, &bk->wheel[WHEEL_FRONT].normal_axis);
+    RR_vec3Copy(&bk->normal_axis, &bk->wheel[WHEEL_REAR].normal_axis);
+    RR_bikeWheelUpdateSideAxis(bk, &bk->wheel[WHEEL_FRONT]);
+    RR_bikeWheelUpdateSideAxis(bk, &bk->wheel[WHEEL_REAR]);
 
     x1 = bk->params.wheelbase * 0.5f;
     z1 = bk->params.cg_height;
-    bk->wheel[0].arm.x = x1 * b->axis_x.x - z1 * b->axis_z.x;
-    bk->wheel[0].arm.y = x1 * b->axis_x.y - z1 * b->axis_z.y;
-    bk->wheel[0].arm.z = x1 * b->axis_x.z - z1 * b->axis_z.z;
-    bk->wheel[0].arm_next.x = x1 * b->axis_x_next.x - z1 * b->axis_z_next.x;
-    bk->wheel[0].arm_next.y = x1 * b->axis_x_next.y - z1 * b->axis_z_next.y;
-    bk->wheel[0].arm_next.z = x1 * b->axis_x_next.z - z1 * b->axis_z_next.z;
-    RR_vec3Add(&b->pos, &bk->wheel[0].arm, &bk->wheel[0].pos);
-    RR_vec3Add(&b->pos_next, &bk->wheel[0].arm_next, &bk->wheel[0].pos_next);
+    bk->wheel[WHEEL_FRONT].arm.x = x1 * b->axis_x.x - z1 * b->axis_z.x;
+    bk->wheel[WHEEL_FRONT].arm.y = x1 * b->axis_x.y - z1 * b->axis_z.y;
+    bk->wheel[WHEEL_FRONT].arm.z = x1 * b->axis_x.z - z1 * b->axis_z.z;
+    bk->wheel[WHEEL_FRONT].arm_next.x = x1 * b->axis_x_next.x - z1 * b->axis_z_next.x;
+    bk->wheel[WHEEL_FRONT].arm_next.y = x1 * b->axis_x_next.y - z1 * b->axis_z_next.y;
+    bk->wheel[WHEEL_FRONT].arm_next.z = x1 * b->axis_x_next.z - z1 * b->axis_z_next.z;
+    RR_vec3Add(&b->pos, &bk->wheel[WHEEL_FRONT].arm, &bk->wheel[WHEEL_FRONT].pos);
+    RR_vec3Add(&b->pos_next, &bk->wheel[WHEEL_FRONT].arm_next, &bk->wheel[WHEEL_FRONT].pos_next);
 
     x2 = bk->params.wheelbase * 0.5f;
     z2 = bk->params.nose_height;
@@ -206,20 +206,20 @@ void RR_bikeUpdateAxes(Bike *bk) {
     bk->rear_arm.z = x3 * b->axis_x_next.z + z3 * b->axis_z_next.z;
     RR_vec3Add(&b->pos_next, &bk->rear_arm, &bk->rear_pos);
 
-    RR_vec3Cross(&b->ang_vel, &bk->wheel[0].arm, &bk->wheel[0].vel);
-    RR_vec3Add(&bk->wheel[0].vel, &b->vel, &bk->wheel[0].vel);
-    RR_vec3Cross(&b->ang_vel_next, &bk->wheel[0].arm_next, &bk->wheel[0].vel_next);
-    RR_vec3Add(&bk->wheel[0].vel_next, &b->vel_next, &bk->wheel[0].vel_next);
-    bk->wheel[0].speed_next = RR_vec3Length(&bk->wheel[0].vel_next);
+    RR_vec3Cross(&b->ang_vel, &bk->wheel[WHEEL_FRONT].arm, &bk->wheel[WHEEL_FRONT].vel);
+    RR_vec3Add(&bk->wheel[WHEEL_FRONT].vel, &b->vel, &bk->wheel[WHEEL_FRONT].vel);
+    RR_vec3Cross(&b->ang_vel_next, &bk->wheel[WHEEL_FRONT].arm_next, &bk->wheel[WHEEL_FRONT].vel_next);
+    RR_vec3Add(&bk->wheel[WHEEL_FRONT].vel_next, &b->vel_next, &bk->wheel[WHEEL_FRONT].vel_next);
+    bk->wheel[WHEEL_FRONT].speed_next = RR_vec3Length(&bk->wheel[WHEEL_FRONT].vel_next);
 
     x4 = bk->params.wheelbase * -0.5f;
     z4 = bk->params.cg_height;
-    bk->wheel[1].arm.x = x4 * b->axis_x.x - z4 * b->axis_z.x;
-    bk->wheel[1].arm.y = x4 * b->axis_x.y - z4 * b->axis_z.y;
-    bk->wheel[1].arm.z = x4 * b->axis_x.z - z4 * b->axis_z.z;
-    RR_vec3Add(&b->pos, &bk->wheel[1].arm, &bk->draw_rear_pos);
-    bk->draw_rear_pos.z -= bk->wheel[1].hit_radius;
-    if (bk->state == 9) {
+    bk->wheel[WHEEL_REAR].arm.x = x4 * b->axis_x.x - z4 * b->axis_z.x;
+    bk->wheel[WHEEL_REAR].arm.y = x4 * b->axis_x.y - z4 * b->axis_z.y;
+    bk->wheel[WHEEL_REAR].arm.z = x4 * b->axis_x.z - z4 * b->axis_z.z;
+    RR_vec3Add(&b->pos, &bk->wheel[WHEEL_REAR].arm, &bk->draw_rear_pos);
+    bk->draw_rear_pos.z -= bk->wheel[WHEEL_REAR].hit_radius;
+    if (bk->state == BIKE_STATE_WHEELIE) {
         bk->rear_dx = bk->params.cg_height * __sinf(RR_angleDiff(bk->terrain_pitch, b->euler.y));
         bk->rear_dz = bk->params.cg_height * __cosf(RR_angleDiff(bk->terrain_pitch, b->euler.y));
     } else {
@@ -229,19 +229,19 @@ void RR_bikeUpdateAxes(Bike *bk) {
 
     x5 = bk->params.wheelbase * -0.5f - bk->rear_dx;
     z5 = bk->rear_dz;
-    bk->wheel[1].arm.x = x5 * b->axis_x.x - z5 * b->axis_z.x;
-    bk->wheel[1].arm.y = x5 * b->axis_x.y - z5 * b->axis_z.y;
-    bk->wheel[1].arm.z = x5 * b->axis_x.z - z5 * b->axis_z.z;
-    bk->wheel[1].arm_next.x = x5 * b->axis_x_next.x - z5 * b->axis_z_next.x;
-    bk->wheel[1].arm_next.y = x5 * b->axis_x_next.y - z5 * b->axis_z_next.y;
-    bk->wheel[1].arm_next.z = x5 * b->axis_x_next.z - z5 * b->axis_z_next.z;
-    RR_vec3Add(&b->pos, &bk->wheel[1].arm, &bk->wheel[1].pos);
-    RR_vec3Add(&b->pos_next, &bk->wheel[1].arm_next, &bk->wheel[1].pos_next);
-    RR_vec3Cross(&b->ang_vel, &bk->wheel[1].arm, &bk->wheel[1].vel);
-    RR_vec3Add(&bk->wheel[1].vel, &b->vel, &bk->wheel[1].vel);
-    RR_vec3Cross(&b->ang_vel_next, &bk->wheel[1].arm_next, &bk->wheel[1].vel_next);
-    RR_vec3Add(&bk->wheel[1].vel_next, &b->vel_next, &bk->wheel[1].vel_next);
-    bk->wheel[1].speed_next = RR_vec3Length(&bk->wheel[1].vel_next);
+    bk->wheel[WHEEL_REAR].arm.x = x5 * b->axis_x.x - z5 * b->axis_z.x;
+    bk->wheel[WHEEL_REAR].arm.y = x5 * b->axis_x.y - z5 * b->axis_z.y;
+    bk->wheel[WHEEL_REAR].arm.z = x5 * b->axis_x.z - z5 * b->axis_z.z;
+    bk->wheel[WHEEL_REAR].arm_next.x = x5 * b->axis_x_next.x - z5 * b->axis_z_next.x;
+    bk->wheel[WHEEL_REAR].arm_next.y = x5 * b->axis_x_next.y - z5 * b->axis_z_next.y;
+    bk->wheel[WHEEL_REAR].arm_next.z = x5 * b->axis_x_next.z - z5 * b->axis_z_next.z;
+    RR_vec3Add(&b->pos, &bk->wheel[WHEEL_REAR].arm, &bk->wheel[WHEEL_REAR].pos);
+    RR_vec3Add(&b->pos_next, &bk->wheel[WHEEL_REAR].arm_next, &bk->wheel[WHEEL_REAR].pos_next);
+    RR_vec3Cross(&b->ang_vel, &bk->wheel[WHEEL_REAR].arm, &bk->wheel[WHEEL_REAR].vel);
+    RR_vec3Add(&bk->wheel[WHEEL_REAR].vel, &b->vel, &bk->wheel[WHEEL_REAR].vel);
+    RR_vec3Cross(&b->ang_vel_next, &bk->wheel[WHEEL_REAR].arm_next, &bk->wheel[WHEEL_REAR].vel_next);
+    RR_vec3Add(&bk->wheel[WHEEL_REAR].vel_next, &b->vel_next, &bk->wheel[WHEEL_REAR].vel_next);
+    bk->wheel[WHEEL_REAR].speed_next = RR_vec3Length(&bk->wheel[WHEEL_REAR].vel_next);
 
     if (2.0f < b->speed_next) {
         w = RR_vec3Dot(&bk->body.ang_vel_next, &b->axis_x);
@@ -370,7 +370,7 @@ void RR_bikeIntegrateAngular(Bike *k) {
     f32 len;
     f32 h;
 
-    if (b->flags & 1) {
+    if (b->flags & BODY_FLAG_AT_REST) {
         RR_vec3Copy(&b->ang_impulse, &dmom);
     } else {
         dmom.x = g_frame_dt * (b->torque.x + b->ang_impulse.x * g_frame_rate);
@@ -393,13 +393,13 @@ void RR_bikeIntegrateAngular(Bike *k) {
         RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.9f);
         RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.9f);
     }
-    if (k->state != 3 && k->state != 6 && k->state != 10 && k->state != 9 &&
-        b->speed < 0.375f && len < 0.75f && !(b->flags & 2)) {
+    if (k->state != BIKE_STATE_REAR_SLIDE && k->state != BIKE_STATE_BURNOUT && k->state != BIKE_STATE_STOPPIE &&
+        k->state != BIKE_STATE_WHEELIE && b->speed < 0.375f && len < 0.75f && !(b->flags & BODY_FLAG_NO_REST)) {
         RR_vec3Zero(&b->vel);
         b->speed = 0.0f;
         RR_vec3Zero(&b->ang_vel);
         RR_vec3Zero(&b->ang_mom);
-        b->flags |= 1;
+        b->flags |= BODY_FLAG_AT_REST;
     }
     h = g_frame_dt * 0.5f;
     spin.x = h * b->ang_vel.x;
@@ -464,7 +464,7 @@ void RR_bikeIntegrateAngularSlow(Bike *bk) {
     } else {
         s = 0.0f;
         if (n < -0.375f) {
-            bk->wheel[1].new_state = 3;
+            bk->wheel[WHEEL_REAR].new_state = WHEEL_STATE_SLIDING;
         }
     }
     b->ang_vel.x += s * c.x;
@@ -480,11 +480,11 @@ void RR_bikeIntegrateAngularSlow(Bike *bk) {
     b->ang_mom.y = m.x * b->axis_x.y + m.y * b->axis_y.y + m.z * b->axis_z.y;
     b->ang_mom.z = m.x * b->axis_x.z + m.y * b->axis_y.z + m.z * b->axis_z.z;
     len = RR_vec3Length(&b->ang_vel);
-    if (b->speed < 0.375f && len < 0.75f && !(b->flags & 2)) {
+    if (b->speed < 0.375f && len < 0.75f && !(b->flags & BODY_FLAG_NO_REST)) {
         RR_vec3Zero(&b->vel);
         RR_vec3Zero(&b->ang_vel);
         RR_vec3Zero(&b->ang_mom);
-        b->flags |= 1;
+        b->flags |= BODY_FLAG_AT_REST;
     }
     h = g_frame_dt * 0.5f;
     spin.x = h * b->ang_vel.x;
@@ -536,7 +536,7 @@ void RR_bikeIntegrateAngularSkid(Bike *bk) {
     } else {
         s = 0.0f;
         if (n < -0.375f) {
-            bk->wheel[1].new_state = 3;
+            bk->wheel[WHEEL_REAR].new_state = WHEEL_STATE_SLIDING;
         }
     }
     b->ang_vel.x += s * c.x;
@@ -565,12 +565,12 @@ void RR_bikeIntegrateAngularSkid(Bike *bk) {
     b->ang_vel.y = w.x * b->axis_x.y + w.y * b->axis_y.y + w.z * b->axis_z.y;
     b->ang_vel.z = w.x * b->axis_x.z + w.y * b->axis_y.z + w.z * b->axis_z.z;
     len = RR_vec3Length(&b->ang_vel);
-    if (b->speed < 0.375f && len < 0.75f && !(b->flags & 2)) {
+    if (b->speed < 0.375f && len < 0.75f && !(b->flags & BODY_FLAG_NO_REST)) {
         RR_vec3Zero(&b->vel);
         b->speed = 0.0f;
         RR_vec3Zero(&b->ang_vel);
         RR_vec3Zero(&b->ang_mom);
-        b->flags |= 1;
+        b->flags |= BODY_FLAG_AT_REST;
     }
     h = g_frame_dt * 0.5f;
     spin.x = h * b->ang_vel.x;
@@ -636,7 +636,7 @@ void RR_bikeIntegrateAngularGrip(Bike *bk) {
     } else {
         k = 0.0f;
         if (n < -0.375f) {
-            bk->wheel[1].new_state = 3;
+            bk->wheel[WHEEL_REAR].new_state = WHEEL_STATE_SLIDING;
         }
     }
     RR_clampF(k, 0.0f, 62.831856f);
@@ -653,12 +653,12 @@ void RR_bikeIntegrateAngularGrip(Bike *bk) {
     b->ang_mom.y = m.x * b->axis_x.y + m.y * b->axis_y.y + m.z * b->axis_z.y;
     b->ang_mom.z = m.x * b->axis_x.z + m.y * b->axis_y.z + m.z * b->axis_z.z;
     len = RR_vec3Length(&b->ang_vel);
-    if (b->speed < 0.375f && len < 0.75f && !(b->flags & 2)) {
+    if (b->speed < 0.375f && len < 0.75f && !(b->flags & BODY_FLAG_NO_REST)) {
         RR_vec3Zero(&b->vel);
         b->speed = 0.0f;
         RR_vec3Zero(&b->ang_vel);
         RR_vec3Zero(&b->ang_mom);
-        b->flags |= 1;
+        b->flags |= BODY_FLAG_AT_REST;
     }
     h = g_frame_dt * 0.5f;
     spin.x = h * b->ang_vel.x;
@@ -761,16 +761,16 @@ void RR_bikeWheelSpinSliding(Bike *k, BikeWheel *p) {
 
 void RR_bikeWheelSpinUpdate(Bike *k, BikeWheel *p) {
     switch (p->state) {
-        case 1:
+        case WHEEL_STATE_STOPPED:
             RR_bikeWheelSpinStopped(k, p);
             break;
-        case 2:
+        case WHEEL_STATE_ROLLING:
             RR_bikeWheelSpinRolling(k, p);
             break;
-        case 4:
+        case WHEEL_STATE_AIR:
             RR_bikeWheelSpinAir(k, p);
             break;
-        case 3:
+        case WHEEL_STATE_SLIDING:
             RR_bikeWheelSpinSliding(k, p);
             break;
     }
@@ -788,44 +788,44 @@ void RR_bikeWheelUpdateState(Bike *k, BikeWheel *p) {
     RR_vec3Dot(&k->body.vel_next, &k->forward_axis);
     ratio = p->radius * k->speed_scale;
     switch (p->new_state) {
-        case 2:
+        case WHEEL_STATE_ROLLING:
             if (p->omega * ratio < 1.0f && 0.0f < k->brake_timer) {
                 if (RR_vec3Length(&k->body.impulse) == 0.0f) {
                     p->omega = 0.0f;
-                    p->new_state = 1;
+                    p->new_state = WHEEL_STATE_STOPPED;
                 }
             }
             break;
-        case 1:
+        case WHEEL_STATE_STOPPED:
             if (p->jammed && 3.0f < p->jam_timer) {
                 p->jammed = 0;
                 p->jam_timer = 0.0f;
             }
             if (0.375f < p->omega * (p->radius * k->speed_scale)) {
-                p->new_state = 2;
+                p->new_state = WHEEL_STATE_ROLLING;
             }
             break;
-        case 3:
+        case WHEEL_STATE_SLIDING:
             if (p->speed_next < 3.0f && p->omega * ratio < 1.5f) {
                 if (0.0f < k->brake_timer) {
-                    p->new_state = 1;
+                    p->new_state = WHEEL_STATE_STOPPED;
                     p->omega = 0.0f;
                 } else {
-                    p->new_state = 2;
+                    p->new_state = WHEEL_STATE_ROLLING;
                 }
             }
             break;
     }
     p->state = p->new_state;
-    if (p->new_state == 3) {
+    if (p->new_state == WHEEL_STATE_SLIDING) {
         p->sliding_fract = 1.0f;
-    } else if (p->new_state != 2) {
+    } else if (p->new_state != WHEEL_STATE_ROLLING) {
         p->sliding_fract = 0.0f;
     }
 }
 
 void RR_bikeWheelStartSlide(BikeWheel *p) {
-    p->new_state = 3;
+    p->new_state = WHEEL_STATE_SLIDING;
     p->sliding_fract = 1.0f;
 }
 
@@ -839,16 +839,16 @@ void RR_bikeUpdateState(Bike *k) {
     Vec3f push;
     f32 a;
 
-    RR_bikeWheelUpdateState(k, &k->wheel[0]);
-    RR_bikeWheelUpdateState(k, &k->wheel[1]);
-    if (!(2.0f < k->wheel[1].omega * k->wheel[1].radius) && k->engine_off != 0) {
+    RR_bikeWheelUpdateState(k, &k->wheel[WHEEL_FRONT]);
+    RR_bikeWheelUpdateState(k, &k->wheel[WHEEL_REAR]);
+    if (!(2.0f < k->wheel[WHEEL_REAR].omega * k->wheel[WHEEL_REAR].radius) && k->engine_off != 0) {
         if (0.0f < k->rpm) {
             k->rpm = k->rpm + (k->desired_rpm - k->rpm) * 0.1f;
         } else {
             k->rpm = 0.0f;
         }
     } else {
-        k->rpm = k->params.reduction * k->params.gear_ratio[k->gear] * k->wheel[1].omega * 9.549296f;
+        k->rpm = k->params.reduction * k->params.gear_ratio[k->gear] * k->wheel[WHEEL_REAR].omega * 9.549296f;
     }
     if (k->rpm < 0.0f) {
         k->rpm = 0.0f;
@@ -873,108 +873,108 @@ void RR_bikeUpdateState(Bike *k) {
             }
         }
     }
-    if (k->state == 8) {
+    if (k->state == BIKE_STATE_AIRBORNE) {
         k->speed_factor = 1.0f;
     } else {
-        k->speed_factor = 1.0f - g_surface_props[k->obj[1].surface].friction[2];
+        k->speed_factor = 1.0f - g_surface_props[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_ROLL];
         k->speed_factor *= __sinf(k->terrain_pitch) * 0.2f + 1.0f;
     }
     k->avg_rpm += s_rpm_smoothing * RR_clampF(k->speed_factor * k->rpm - k->avg_rpm, -s_rpm_max_step, s_rpm_max_step);
     if (k->tumbling) {
-        if (k->wheel[0].state != 4) {
-            k->wheel[0].state = 3;
+        if (k->wheel[WHEEL_FRONT].state != WHEEL_STATE_AIR) {
+            k->wheel[WHEEL_FRONT].state = WHEEL_STATE_SLIDING;
         }
-        if (k->wheel[1].state != 4) {
-            k->wheel[1].state = 3;
+        if (k->wheel[WHEEL_REAR].state != WHEEL_STATE_AIR) {
+            k->wheel[WHEEL_REAR].state = WHEEL_STATE_SLIDING;
         }
         if (k->on_side) {
             k->state = k->new_state;
             return;
         }
     }
-    switch (k->wheel[0].state) {
-        case 1:
-            switch (k->wheel[1].state) {
-                case 1:
-                    k->new_state = 1;
+    switch (k->wheel[WHEEL_FRONT].state) {
+        case WHEEL_STATE_STOPPED:
+            switch (k->wheel[WHEEL_REAR].state) {
+                case WHEEL_STATE_STOPPED:
+                    k->new_state = BIKE_STATE_STOPPED;
                     RR_vec3Zero(&k->body.vel);
                     RR_vec3Zero(&k->body.vel_next);
-                    RR_vec3Zero(&k->wheel[0].vel);
-                    RR_vec3Zero(&k->wheel[1].vel);
-                    RR_vec3Zero(&k->wheel[0].vel_next);
-                    RR_vec3Zero(&k->wheel[1].vel_next);
+                    RR_vec3Zero(&k->wheel[WHEEL_FRONT].vel);
+                    RR_vec3Zero(&k->wheel[WHEEL_REAR].vel);
+                    RR_vec3Zero(&k->wheel[WHEEL_FRONT].vel_next);
+                    RR_vec3Zero(&k->wheel[WHEEL_REAR].vel_next);
                     k->body.speed = 0.0f;
                     k->body.speed_next = 0.0f;
-                    k->wheel[0].speed_next = 0.0f;
-                    k->wheel[1].speed_next = 0.0f;
+                    k->wheel[WHEEL_FRONT].speed_next = 0.0f;
+                    k->wheel[WHEEL_REAR].speed_next = 0.0f;
                     break;
-                case 2:
-                    k->new_state = 2;
+                case WHEEL_STATE_ROLLING:
+                    k->new_state = BIKE_STATE_RIDING;
                     break;
-                case 3:
-                    k->new_state = 6;
+                case WHEEL_STATE_SLIDING:
+                    k->new_state = BIKE_STATE_BURNOUT;
                     break;
-                case 4:
-                    k->new_state = 10;
-                    break;
-            }
-            break;
-        case 2:
-            switch (k->wheel[1].state) {
-                case 1:
-                    k->new_state = 2;
-                    break;
-                case 2:
-                    k->new_state = 2;
-                    break;
-                case 3:
-                    k->new_state = 3;
-                    break;
-                case 4:
-                    k->new_state = 10;
+                case WHEEL_STATE_AIR:
+                    k->new_state = BIKE_STATE_STOPPIE;
                     break;
             }
             break;
-        case 3:
-            switch (k->wheel[1].state) {
-                case 1:
-                    k->new_state = 4;
+        case WHEEL_STATE_ROLLING:
+            switch (k->wheel[WHEEL_REAR].state) {
+                case WHEEL_STATE_STOPPED:
+                    k->new_state = BIKE_STATE_RIDING;
                     break;
-                case 2:
-                    k->new_state = 4;
+                case WHEEL_STATE_ROLLING:
+                    k->new_state = BIKE_STATE_RIDING;
                     break;
-                case 3:
-                    k->new_state = 5;
+                case WHEEL_STATE_SLIDING:
+                    k->new_state = BIKE_STATE_REAR_SLIDE;
                     break;
-                case 4:
-                    k->new_state = 12;
+                case WHEEL_STATE_AIR:
+                    k->new_state = BIKE_STATE_STOPPIE;
                     break;
             }
             break;
-        case 4:
-            switch (k->wheel[1].state) {
-                case 1:
-                    k->new_state = 9;
+        case WHEEL_STATE_SLIDING:
+            switch (k->wheel[WHEEL_REAR].state) {
+                case WHEEL_STATE_STOPPED:
+                    k->new_state = BIKE_STATE_FRONT_SLIDE;
                     break;
-                case 2:
-                    k->new_state = 9;
+                case WHEEL_STATE_ROLLING:
+                    k->new_state = BIKE_STATE_FRONT_SLIDE;
                     break;
-                case 3:
-                    k->new_state = 11;
+                case WHEEL_STATE_SLIDING:
+                    k->new_state = BIKE_STATE_SLIDING;
                     break;
-                case 4:
-                    k->new_state = 8;
+                case WHEEL_STATE_AIR:
+                    k->new_state = BIKE_STATE_STOPPIE_SLIDE;
+                    break;
+            }
+            break;
+        case WHEEL_STATE_AIR:
+            switch (k->wheel[WHEEL_REAR].state) {
+                case WHEEL_STATE_STOPPED:
+                    k->new_state = BIKE_STATE_WHEELIE;
+                    break;
+                case WHEEL_STATE_ROLLING:
+                    k->new_state = BIKE_STATE_WHEELIE;
+                    break;
+                case WHEEL_STATE_SLIDING:
+                    k->new_state = BIKE_STATE_WHEELIE_SLIDE;
+                    break;
+                case WHEEL_STATE_AIR:
+                    k->new_state = BIKE_STATE_AIRBORNE;
                     break;
             }
             break;
     }
     k->state = k->new_state;
-    if (k->state == 8) {
-        k->body.flags |= 2;
+    if (k->state == BIKE_STATE_AIRBORNE) {
+        k->body.flags |= BODY_FLAG_NO_REST;
     } else {
-        k->body.flags &= ~2;
+        k->body.flags &= ~BODY_FLAG_NO_REST;
     }
-    if (k->state == 2) {
+    if (k->state == BIKE_STATE_RIDING) {
         if (RR_vec3Dot(&k->forward_axis, &b->vel) < 1.0f) {
             RR_vec3Scale(&k->forward_axis, &push, 1.0f);
             RR_vec3Add(&b->vel, &push, &b->vel);
@@ -1033,8 +1033,8 @@ void RR_bikeLiftOutOfGround(Bike *k, f32 a, f32 b, f32 c) {
             c = c + 0.075f - 0.15f;
         }
         RR_vec3Scale(&k->normal_axis, &vc, c / k->normal_axis.z);
-        RR_vec3Add(&k->wheel[0].pos, &vc, &k->wheel[0].pos);
-        RR_vec3Add(&k->wheel[1].pos, &vc, &k->wheel[1].pos);
+        RR_vec3Add(&k->wheel[WHEEL_FRONT].pos, &vc, &k->wheel[WHEEL_FRONT].pos);
+        RR_vec3Add(&k->wheel[WHEEL_REAR].pos, &vc, &k->wheel[WHEEL_REAR].pos);
         RR_vec3Add(&k->draw_rear_pos, &vc, &k->draw_rear_pos);
         RR_vec3Add(&bd->pos, &vc, &bd->pos);
         return;
@@ -1059,12 +1059,12 @@ void RR_bikeLiftOutOfGround(Bike *k, f32 a, f32 b, f32 c) {
     RR_vec3Scale(&k->normal_axis, &va, a / k->normal_axis.z);
     RR_vec3Scale(&k->normal_axis, &vb, b / k->normal_axis.z);
     RR_vec3Scale(&bd->axis_z, &vc, k->params.cg_height);
-    RR_vec3Add(&k->wheel[0].pos, &va, &k->wheel[0].pos);
-    RR_vec3Add(&k->wheel[1].pos, &vb, &k->wheel[1].pos);
+    RR_vec3Add(&k->wheel[WHEEL_FRONT].pos, &va, &k->wheel[WHEEL_FRONT].pos);
+    RR_vec3Add(&k->wheel[WHEEL_REAR].pos, &vb, &k->wheel[WHEEL_REAR].pos);
     RR_vec3Add(&k->draw_rear_pos, &vb, &k->draw_rear_pos);
-    bd->pos.x = (k->wheel[0].pos.x + k->draw_rear_pos.x) * 0.5f;
-    bd->pos.y = (k->wheel[0].pos.y + k->draw_rear_pos.y) * 0.5f;
-    bd->pos.z = (k->wheel[0].pos.z + k->draw_rear_pos.z) * 0.5f;
+    bd->pos.x = (k->wheel[WHEEL_FRONT].pos.x + k->draw_rear_pos.x) * 0.5f;
+    bd->pos.y = (k->wheel[WHEEL_FRONT].pos.y + k->draw_rear_pos.y) * 0.5f;
+    bd->pos.z = (k->wheel[WHEEL_FRONT].pos.z + k->draw_rear_pos.z) * 0.5f;
     RR_vec3Add(&bd->pos, &vc, &bd->pos);
     if (bd->axis_z.z != 0.0f) {
         k->front_sus_travel = a / bd->axis_z.z;
@@ -1073,24 +1073,27 @@ void RR_bikeLiftOutOfGround(Bike *k, f32 a, f32 b, f32 c) {
         k->front_sus_travel = 0.15f;
         k->rear_sus_travel = 0.15f;
     }
-    if (0.0f < k->wheelie_timer || (k->state == 9 && k->body.euler.y < -k->params.wheelie_angle)) {
+    if (0.0f < k->wheelie_timer || (k->state == BIKE_STATE_WHEELIE && k->body.euler.y < -k->params.wheelie_angle)) {
         RR_bikeWheelieAlign(k);
         return;
     }
-    if (k->wheel[0].state == 4 || k->wheel[1].state == 4) {
+    if (k->wheel[WHEEL_FRONT].state == WHEEL_STATE_AIR || k->wheel[WHEEL_REAR].state == WHEEL_STATE_AIR) {
         return;
     }
-    bd->euler.z = RR_angleWrap(RR_atan2Fast(k->wheel[0].pos.y - k->wheel[1].pos.y,
-                                            k->wheel[0].pos.x - k->wheel[1].pos.x));
-    d = sqrtf((k->wheel[0].pos.x - k->wheel[1].pos.x) * (k->wheel[0].pos.x - k->wheel[1].pos.x) +
-              (k->wheel[0].pos.y - k->wheel[1].pos.y) * (k->wheel[0].pos.y - k->wheel[1].pos.y));
-    bd->euler.y = -RR_angleWrap(RR_atan2Fast(k->wheel[0].pos.z - k->wheel[1].pos.z, d));
-    if (k->state == 2) {
-        if (!k->hit_hard && k->wheel[1].slide_timer < k->params.max_slide_time && k->wheel[0].slide_timer < k->params.max_slide_time &&
-            k->wheel[1].sliding_fract == 0.0f && k->wheel[0].sliding_fract == 0.0f) {
+    bd->euler.z = RR_angleWrap(RR_atan2Fast(k->wheel[WHEEL_FRONT].pos.y - k->wheel[WHEEL_REAR].pos.y,
+                                            k->wheel[WHEEL_FRONT].pos.x - k->wheel[WHEEL_REAR].pos.x));
+    d = sqrtf((k->wheel[WHEEL_FRONT].pos.x - k->wheel[WHEEL_REAR].pos.x) *
+              (k->wheel[WHEEL_FRONT].pos.x - k->wheel[WHEEL_REAR].pos.x) +
+              (k->wheel[WHEEL_FRONT].pos.y - k->wheel[WHEEL_REAR].pos.y) *
+              (k->wheel[WHEEL_FRONT].pos.y - k->wheel[WHEEL_REAR].pos.y));
+    bd->euler.y = -RR_angleWrap(RR_atan2Fast(k->wheel[WHEEL_FRONT].pos.z - k->wheel[WHEEL_REAR].pos.z, d));
+    if (k->state == BIKE_STATE_RIDING) {
+        if (!k->hit_hard && k->wheel[WHEEL_REAR].slide_timer < k->params.max_slide_time &&
+            k->wheel[WHEEL_FRONT].slide_timer < k->params.max_slide_time &&
+            k->wheel[WHEEL_REAR].sliding_fract == 0.0f && k->wheel[WHEEL_FRONT].sliding_fract == 0.0f) {
             RR_bikeYawToVelocity(k, 1.0f);
         }
-        if (k->state == 2) {
+        if (k->state == BIKE_STATE_RIDING) {
             bd->euler.x = RR_clampF(bd->euler.x, -1.4660766f, 1.4660766f);
         }
     }
@@ -1166,20 +1169,20 @@ void RR_bikeGroundContacts(Bike *bk) {
         bk->prev_surface[i] = bk->obj[i].surface;
     }
     bk->on_side = 0;
-    RR_vec3Copy(&bk->wheel[0].pos, &bk->wheel[0].prev_pos);
-    RR_vec3Copy(&bk->wheel[1].pos, &bk->wheel[1].prev_pos);
-    RR_vec3Copy(&b->pos, &bk->wheel[0].pos);
+    RR_vec3Copy(&bk->wheel[WHEEL_FRONT].pos, &bk->wheel[WHEEL_FRONT].prev_pos);
+    RR_vec3Copy(&bk->wheel[WHEEL_REAR].pos, &bk->wheel[WHEEL_REAR].prev_pos);
+    RR_vec3Copy(&b->pos, &bk->wheel[WHEEL_FRONT].pos);
     a0 = bk->params.wheelbase * 0.5f;
     c0 = bk->params.cg_height;
-    bk->wheel[0].pos.x += a0 * b->axis_x.x - c0 * b->axis_z.x;
-    bk->wheel[0].pos.y += a0 * b->axis_x.y - c0 * b->axis_z.y;
-    bk->wheel[0].pos.z += a0 * b->axis_x.z - c0 * b->axis_z.z;
-    RR_vec3Copy(&b->pos, &bk->wheel[1].pos);
+    bk->wheel[WHEEL_FRONT].pos.x += a0 * b->axis_x.x - c0 * b->axis_z.x;
+    bk->wheel[WHEEL_FRONT].pos.y += a0 * b->axis_x.y - c0 * b->axis_z.y;
+    bk->wheel[WHEEL_FRONT].pos.z += a0 * b->axis_x.z - c0 * b->axis_z.z;
+    RR_vec3Copy(&b->pos, &bk->wheel[WHEEL_REAR].pos);
     a1 = bk->params.wheelbase * -0.5f - bk->rear_dx;
     c1 = bk->rear_dz;
-    bk->wheel[1].pos.x += a1 * b->axis_x.x - c1 * b->axis_z.x;
-    bk->wheel[1].pos.y += a1 * b->axis_x.y - c1 * b->axis_z.y;
-    bk->wheel[1].pos.z += a1 * b->axis_x.z - c1 * b->axis_z.z;
+    bk->wheel[WHEEL_REAR].pos.x += a1 * b->axis_x.x - c1 * b->axis_z.x;
+    bk->wheel[WHEEL_REAR].pos.y += a1 * b->axis_x.y - c1 * b->axis_z.y;
+    bk->wheel[WHEEL_REAR].pos.z += a1 * b->axis_x.z - c1 * b->axis_z.z;
     RR_vec3Copy(&b->pos, &bk->draw_rear_pos);
     a2 = bk->params.wheelbase * -0.5f;
     c2 = bk->params.cg_height;
@@ -1198,199 +1201,205 @@ void RR_bikeGroundContacts(Bike *bk) {
     rear_arm.z = a4 * b->axis_x.z + c4 * b->axis_z.z;
 
     // The front wheel.
-    bk->obj[0].x = bk->wheel[0].pos.x * 4.0f;
-    bk->obj[0].y = bk->wheel[0].pos.y * 4.0f;
-    bk->obj[0].z = (b->pos.z + b->params.max_radius) * 4.0f;
-    if (!bk->off_world && RR_objUpdateGround(&bk->obj[0])) {
-        h0 = bk->obj[0].z * 0.25f;
+    bk->obj[BIKE_POINT_FRONT_WHEEL].x = bk->wheel[WHEEL_FRONT].pos.x * 4.0f;
+    bk->obj[BIKE_POINT_FRONT_WHEEL].y = bk->wheel[WHEEL_FRONT].pos.y * 4.0f;
+    bk->obj[BIKE_POINT_FRONT_WHEEL].z = (b->pos.z + b->params.max_radius) * 4.0f;
+    if (!bk->off_world && RR_objUpdateGround(&bk->obj[BIKE_POINT_FRONT_WHEEL])) {
+        h0 = bk->obj[BIKE_POINT_FRONT_WHEEL].z * 0.25f;
         h0 -= RR_clampF(bk->water_depth, 0.0f, 1.3f);
-        RR_vec3Copy(&bk->obj[0].normal, &bk->wheel[0].normal_axis);
-        depth[0] = h0 - (bk->wheel[0].pos.z - bk->wheel[0].hit_radius);
-        RR_objCopy(&bk->obj[0], &bk->obj[3]);
-        RR_objCopy(&bk->obj[0], &bk->obj[2]);
+        RR_vec3Copy(&bk->obj[BIKE_POINT_FRONT_WHEEL].normal, &bk->wheel[WHEEL_FRONT].normal_axis);
+        depth[BIKE_POINT_FRONT_WHEEL] = h0 - (bk->wheel[WHEEL_FRONT].pos.z - bk->wheel[WHEEL_FRONT].hit_radius);
+        RR_objCopy(&bk->obj[BIKE_POINT_FRONT_WHEEL], &bk->obj[BIKE_POINT_FRONT_END]);
+        RR_objCopy(&bk->obj[BIKE_POINT_FRONT_WHEEL], &bk->obj[BIKE_POINT_BODY]);
     } else {
-        bk->wheel[0].normal_axis.x = 0.0f;
-        bk->wheel[0].normal_axis.y = 0.0f;
-        bk->wheel[0].normal_axis.z = 1.0f;
-        depth[0] = 0.0f;
-        h0 = bk->wheel[0].pos.z - bk->wheel[0].hit_radius;
-        RR_objReset(&bk->obj[3]);
-        RR_objReset(&bk->obj[2]);
+        bk->wheel[WHEEL_FRONT].normal_axis.x = 0.0f;
+        bk->wheel[WHEEL_FRONT].normal_axis.y = 0.0f;
+        bk->wheel[WHEEL_FRONT].normal_axis.z = 1.0f;
+        depth[BIKE_POINT_FRONT_WHEEL] = 0.0f;
+        h0 = bk->wheel[WHEEL_FRONT].pos.z - bk->wheel[WHEEL_FRONT].hit_radius;
+        RR_objReset(&bk->obj[BIKE_POINT_FRONT_END]);
+        RR_objReset(&bk->obj[BIKE_POINT_BODY]);
     }
-    if (bk->vehicle_under[0] != NULL) {
-        h0 = bk->vehicle_under[0]->body.pos.z + bk->vehicle_under[0]->height;
-        bk->wheel[0].normal_axis.x = 0.0f;
-        bk->wheel[0].normal_axis.y = 0.0f;
-        bk->wheel[0].normal_axis.z = 1.0f;
-        depth[0] = h0 - (bk->wheel[0].pos.z - bk->wheel[0].hit_radius);
-    } else if (bk->on_top[0]) {
+    if (bk->vehicle_under[BIKE_POINT_FRONT_WHEEL] != NULL) {
+        h0 = bk->vehicle_under[BIKE_POINT_FRONT_WHEEL]->body.pos.z + bk->vehicle_under[BIKE_POINT_FRONT_WHEEL]->height;
+        bk->wheel[WHEEL_FRONT].normal_axis.x = 0.0f;
+        bk->wheel[WHEEL_FRONT].normal_axis.y = 0.0f;
+        bk->wheel[WHEEL_FRONT].normal_axis.z = 1.0f;
+        depth[BIKE_POINT_FRONT_WHEEL] = h0 - (bk->wheel[WHEEL_FRONT].pos.z - bk->wheel[WHEEL_FRONT].hit_radius);
+    } else if (bk->on_top[BIKE_POINT_FRONT_WHEEL]) {
         h0 = bk->front_wheel_top;
-        bk->wheel[0].normal_axis.x = 0.0f;
-        bk->wheel[0].normal_axis.y = 0.0f;
-        bk->wheel[0].normal_axis.z = 1.0f;
-        depth[0] = h0 - (bk->wheel[0].pos.z - bk->wheel[0].hit_radius);
+        bk->wheel[WHEEL_FRONT].normal_axis.x = 0.0f;
+        bk->wheel[WHEEL_FRONT].normal_axis.y = 0.0f;
+        bk->wheel[WHEEL_FRONT].normal_axis.z = 1.0f;
+        depth[BIKE_POINT_FRONT_WHEEL] = h0 - (bk->wheel[WHEEL_FRONT].pos.z - bk->wheel[WHEEL_FRONT].hit_radius);
     }
 
     // The front end.
-    bk->obj[3].normal.x = 0.0f;
-    bk->obj[3].normal.y = 0.0f;
-    bk->obj[3].normal.z = 1.0f;
+    bk->obj[BIKE_POINT_FRONT_END].normal.x = 0.0f;
+    bk->obj[BIKE_POINT_FRONT_END].normal.y = 0.0f;
+    bk->obj[BIKE_POINT_FRONT_END].normal.z = 1.0f;
     RR_vec3Add(&b->pos, &front_arm, &front);
-    if (RR_vec3Dot(&bk->wheel[0].normal_axis, &front_arm) < bk->front_reach * 0.25f) {
-        bk->obj[3].x = front.x * 4.0f;
-        bk->obj[3].y = front.y * 4.0f;
-        bk->obj[3].z = (b->pos.z + b->params.max_radius) * 4.0f;
-        if (!bk->off_world && RR_objUpdateGround(&bk->obj[3])) {
-            depth[3] = bk->obj[3].z * 0.25f - (front.z - bk->params.nose_radius);
-            depth[3] -= RR_clampF(bk->water_depth, 0.0f, 1.3f);
-            RR_objCopy(&bk->obj[3], &bk->obj[2]);
+    if (RR_vec3Dot(&bk->wheel[WHEEL_FRONT].normal_axis, &front_arm) < bk->front_reach * 0.25f) {
+        bk->obj[BIKE_POINT_FRONT_END].x = front.x * 4.0f;
+        bk->obj[BIKE_POINT_FRONT_END].y = front.y * 4.0f;
+        bk->obj[BIKE_POINT_FRONT_END].z = (b->pos.z + b->params.max_radius) * 4.0f;
+        if (!bk->off_world && RR_objUpdateGround(&bk->obj[BIKE_POINT_FRONT_END])) {
+            depth[BIKE_POINT_FRONT_END] = bk->obj[BIKE_POINT_FRONT_END].z * 0.25f - (front.z - bk->params.nose_radius);
+            depth[BIKE_POINT_FRONT_END] -= RR_clampF(bk->water_depth, 0.0f, 1.3f);
+            RR_objCopy(&bk->obj[BIKE_POINT_FRONT_END], &bk->obj[BIKE_POINT_BODY]);
         } else {
-            depth[3] = 0.0f;
-            RR_objReset(&bk->obj[2]);
+            depth[BIKE_POINT_FRONT_END] = 0.0f;
+            RR_objReset(&bk->obj[BIKE_POINT_BODY]);
         }
-        if (bk->vehicle_under[3] != NULL) {
-            depth[3] = bk->vehicle_under[3]->body.pos.z;
-            depth[3] -= front.z - bk->params.nose_radius;
-        } else if (bk->on_top[3]) {
-            depth[3] = bk->front_top;
-            depth[3] -= front.z - bk->params.nose_radius;
+        if (bk->vehicle_under[BIKE_POINT_FRONT_END] != NULL) {
+            depth[BIKE_POINT_FRONT_END] = bk->vehicle_under[BIKE_POINT_FRONT_END]->body.pos.z;
+            depth[BIKE_POINT_FRONT_END] -= front.z - bk->params.nose_radius;
+        } else if (bk->on_top[BIKE_POINT_FRONT_END]) {
+            depth[BIKE_POINT_FRONT_END] = bk->front_top;
+            depth[BIKE_POINT_FRONT_END] -= front.z - bk->params.nose_radius;
         }
     } else {
-        depth[3] = -10.0f;
-        RR_objInit(&bk->obj[3]);
+        depth[BIKE_POINT_FRONT_END] = -10.0f;
+        RR_objInit(&bk->obj[BIKE_POINT_FRONT_END]);
     }
 
     // The body.
-    bk->obj[2].x = b->pos.x * 4.0f;
-    bk->obj[2].y = b->pos.y * 4.0f;
-    bk->obj[2].z = (b->pos.z + b->params.max_radius) * 4.0f;
-    if (RR_objUpdateGround(&bk->obj[2])) {
-        depth[2] = bk->obj[2].z * 0.25f - (b->pos.z - b->params.radius);
-        depth[2] -= RR_clampF(bk->water_depth, 0.0f, 1.3f);
+    bk->obj[BIKE_POINT_BODY].x = b->pos.x * 4.0f;
+    bk->obj[BIKE_POINT_BODY].y = b->pos.y * 4.0f;
+    bk->obj[BIKE_POINT_BODY].z = (b->pos.z + b->params.max_radius) * 4.0f;
+    if (RR_objUpdateGround(&bk->obj[BIKE_POINT_BODY])) {
+        depth[BIKE_POINT_BODY] = bk->obj[BIKE_POINT_BODY].z * 0.25f - (b->pos.z - b->params.radius);
+        depth[BIKE_POINT_BODY] -= RR_clampF(bk->water_depth, 0.0f, 1.3f);
         if (bk->off_world) {
-            h0 = bk->obj[2].z * 0.25f;
-            depth[0] = h0 - (bk->wheel[0].pos.z - bk->wheel[0].hit_radius);
+            h0 = bk->obj[BIKE_POINT_BODY].z * 0.25f;
+            depth[BIKE_POINT_FRONT_WHEEL] = h0 - (bk->wheel[WHEEL_FRONT].pos.z - bk->wheel[WHEEL_FRONT].hit_radius);
         }
         bk->off_world = 0;
-        RR_objCopy(&bk->obj[2], &bk->obj[4]);
-        RR_objCopy(&bk->obj[2], &bk->obj[1]);
+        RR_objCopy(&bk->obj[BIKE_POINT_BODY], &bk->obj[BIKE_POINT_REAR_END]);
+        RR_objCopy(&bk->obj[BIKE_POINT_BODY], &bk->obj[BIKE_POINT_REAR_WHEEL]);
     } else {
         bk->off_world = 1;
         h0 = 0.0f;
-        bk->wheel[0].normal_axis.x = 0.0f;
-        bk->wheel[0].normal_axis.y = 0.0f;
-        bk->wheel[0].normal_axis.z = 1.0f;
-        depth[0] = 0.0f - (bk->wheel[0].pos.z - bk->wheel[0].hit_radius);
-        depth[3] = 0.0f - (front.z - bk->params.nose_radius);
-        depth[2] = 0.0f - (b->pos.z - b->params.radius);
-        RR_objReset(&bk->obj[4]);
-        RR_objReset(&bk->obj[1]);
+        bk->wheel[WHEEL_FRONT].normal_axis.x = 0.0f;
+        bk->wheel[WHEEL_FRONT].normal_axis.y = 0.0f;
+        bk->wheel[WHEEL_FRONT].normal_axis.z = 1.0f;
+        depth[BIKE_POINT_FRONT_WHEEL] = 0.0f - (bk->wheel[WHEEL_FRONT].pos.z - bk->wheel[WHEEL_FRONT].hit_radius);
+        depth[BIKE_POINT_FRONT_END] = 0.0f - (front.z - bk->params.nose_radius);
+        depth[BIKE_POINT_BODY] = 0.0f - (b->pos.z - b->params.radius);
+        RR_objReset(&bk->obj[BIKE_POINT_REAR_END]);
+        RR_objReset(&bk->obj[BIKE_POINT_REAR_WHEEL]);
     }
-    if (bk->vehicle_under[2] != NULL) {
-        depth[2] = bk->vehicle_under[2]->body.pos.z + bk->vehicle_under[2]->height;
-        depth[2] -= b->pos.z - b->params.radius;
-    } else if (bk->on_top[2]) {
-        depth[2] = bk->body_top;
-        depth[2] -= b->pos.z - b->params.radius;
+    if (bk->vehicle_under[BIKE_POINT_BODY] != NULL) {
+        depth[BIKE_POINT_BODY] = bk->vehicle_under[BIKE_POINT_BODY]->body.pos.z +
+            bk->vehicle_under[BIKE_POINT_BODY]->height;
+        depth[BIKE_POINT_BODY] -= b->pos.z - b->params.radius;
+    } else if (bk->on_top[BIKE_POINT_BODY]) {
+        depth[BIKE_POINT_BODY] = bk->body_top;
+        depth[BIKE_POINT_BODY] -= b->pos.z - b->params.radius;
     }
 
     // The rear end.
-    bk->obj[4].normal.x = 0.0f;
-    bk->obj[4].normal.y = 0.0f;
-    bk->obj[4].normal.z = 1.0f;
+    bk->obj[BIKE_POINT_REAR_END].normal.x = 0.0f;
+    bk->obj[BIKE_POINT_REAR_END].normal.y = 0.0f;
+    bk->obj[BIKE_POINT_REAR_END].normal.z = 1.0f;
     RR_vec3Add(&b->pos, &rear_arm, &rear);
     if (RR_vec3Dot(&bk->normal_axis, &rear_arm) < bk->rear_reach * 0.25f) {
-        bk->obj[4].x = rear.x * 4.0f;
-        bk->obj[4].y = rear.y * 4.0f;
-        bk->obj[4].z = (b->pos.z + b->params.max_radius) * 4.0f;
+        bk->obj[BIKE_POINT_REAR_END].x = rear.x * 4.0f;
+        bk->obj[BIKE_POINT_REAR_END].y = rear.y * 4.0f;
+        bk->obj[BIKE_POINT_REAR_END].z = (b->pos.z + b->params.max_radius) * 4.0f;
         if (bk->off_world) {
-            depth[4] = 0.0f - (rear.z - bk->params.tail_radius);
-        } else if (RR_objUpdateGround(&bk->obj[4])) {
-            depth[4] = bk->obj[4].z * 0.25f - (rear.z - bk->params.tail_radius);
-            depth[4] -= RR_clampF(bk->water_depth, 0.0f, 1.3f);
+            depth[BIKE_POINT_REAR_END] = 0.0f - (rear.z - bk->params.tail_radius);
+        } else if (RR_objUpdateGround(&bk->obj[BIKE_POINT_REAR_END])) {
+            depth[BIKE_POINT_REAR_END] = bk->obj[BIKE_POINT_REAR_END].z * 0.25f - (rear.z - bk->params.tail_radius);
+            depth[BIKE_POINT_REAR_END] -= RR_clampF(bk->water_depth, 0.0f, 1.3f);
         } else {
-            depth[4] = 0.0f;
+            depth[BIKE_POINT_REAR_END] = 0.0f;
         }
-        RR_objCopy(&bk->obj[4], &bk->obj[1]);
-        if (bk->vehicle_under[4] != NULL) {
-            depth[4] = bk->vehicle_under[4]->body.pos.z + bk->vehicle_under[4]->height;
-            depth[4] -= rear.z - bk->params.tail_radius;
-        } else if (bk->on_top[4]) {
-            depth[4] = bk->rear_top;
-            depth[4] -= rear.z - bk->params.tail_radius;
+        RR_objCopy(&bk->obj[BIKE_POINT_REAR_END], &bk->obj[BIKE_POINT_REAR_WHEEL]);
+        if (bk->vehicle_under[BIKE_POINT_REAR_END] != NULL) {
+            depth[BIKE_POINT_REAR_END] = bk->vehicle_under[BIKE_POINT_REAR_END]->body.pos.z +
+                bk->vehicle_under[BIKE_POINT_REAR_END]->height;
+            depth[BIKE_POINT_REAR_END] -= rear.z - bk->params.tail_radius;
+        } else if (bk->on_top[BIKE_POINT_REAR_END]) {
+            depth[BIKE_POINT_REAR_END] = bk->rear_top;
+            depth[BIKE_POINT_REAR_END] -= rear.z - bk->params.tail_radius;
         }
     } else {
-        depth[4] = -10.0f;
-        RR_objInit(&bk->obj[4]);
+        depth[BIKE_POINT_REAR_END] = -10.0f;
+        RR_objInit(&bk->obj[BIKE_POINT_REAR_END]);
     }
 
     // The rear wheel.
-    bk->obj[1].x = bk->wheel[1].pos.x * 4.0f;
-    bk->obj[1].y = bk->wheel[1].pos.y * 4.0f;
-    bk->obj[1].z = (b->pos.z + b->params.max_radius) * 4.0f;
+    bk->obj[BIKE_POINT_REAR_WHEEL].x = bk->wheel[WHEEL_REAR].pos.x * 4.0f;
+    bk->obj[BIKE_POINT_REAR_WHEEL].y = bk->wheel[WHEEL_REAR].pos.y * 4.0f;
+    bk->obj[BIKE_POINT_REAR_WHEEL].z = (b->pos.z + b->params.max_radius) * 4.0f;
     if (bk->off_world) {
         h1 = 0.0f;
-        depth[1] = 0.0f - (bk->wheel[1].pos.z - bk->wheel[1].hit_radius);
+        depth[BIKE_POINT_REAR_WHEEL] = 0.0f - (bk->wheel[WHEEL_REAR].pos.z - bk->wheel[WHEEL_REAR].hit_radius);
         bk->rear_ground_z = h1;
-        bk->wheel[1].normal_axis.x = 0.0f;
-        bk->wheel[1].normal_axis.y = 0.0f;
-        bk->wheel[1].normal_axis.z = 1.0f;
-        bk->obj[1].normal.x = 0.0f;
-        bk->obj[1].normal.y = 0.0f;
-        bk->obj[1].normal.z = 1.0f;
-    } else if (RR_objUpdateGround(&bk->obj[1])) {
-        h1 = bk->obj[1].z * 0.25f;
+        bk->wheel[WHEEL_REAR].normal_axis.x = 0.0f;
+        bk->wheel[WHEEL_REAR].normal_axis.y = 0.0f;
+        bk->wheel[WHEEL_REAR].normal_axis.z = 1.0f;
+        bk->obj[BIKE_POINT_REAR_WHEEL].normal.x = 0.0f;
+        bk->obj[BIKE_POINT_REAR_WHEEL].normal.y = 0.0f;
+        bk->obj[BIKE_POINT_REAR_WHEEL].normal.z = 1.0f;
+    } else if (RR_objUpdateGround(&bk->obj[BIKE_POINT_REAR_WHEEL])) {
+        h1 = bk->obj[BIKE_POINT_REAR_WHEEL].z * 0.25f;
         h1 -= RR_clampF(bk->water_depth, 0.0f, 1.3f);
         bk->rear_ground_z = h1;
-        RR_vec3Copy(&bk->obj[1].normal, &bk->wheel[1].normal_axis);
-        depth[1] = h1 - (bk->wheel[1].pos.z - bk->wheel[1].hit_radius);
+        RR_vec3Copy(&bk->obj[BIKE_POINT_REAR_WHEEL].normal, &bk->wheel[WHEEL_REAR].normal_axis);
+        depth[BIKE_POINT_REAR_WHEEL] = h1 - (bk->wheel[WHEEL_REAR].pos.z - bk->wheel[WHEEL_REAR].hit_radius);
     } else {
-        h1 = bk->wheel[1].pos.z - bk->wheel[1].hit_radius;
-        bk->wheel[1].normal_axis.x = 0.0f;
-        bk->wheel[1].normal_axis.y = 0.0f;
-        bk->wheel[1].normal_axis.z = 1.0f;
-        depth[1] = 0.0f;
+        h1 = bk->wheel[WHEEL_REAR].pos.z - bk->wheel[WHEEL_REAR].hit_radius;
+        bk->wheel[WHEEL_REAR].normal_axis.x = 0.0f;
+        bk->wheel[WHEEL_REAR].normal_axis.y = 0.0f;
+        bk->wheel[WHEEL_REAR].normal_axis.z = 1.0f;
+        depth[BIKE_POINT_REAR_WHEEL] = 0.0f;
         bk->rear_ground_z = h1;
     }
-    if (bk->vehicle_under[1] != NULL) {
-        h1 = bk->vehicle_under[1]->body.pos.z + bk->vehicle_under[1]->height;
-        bk->wheel[1].normal_axis.x = 0.0f;
-        bk->wheel[1].normal_axis.y = 0.0f;
-        bk->wheel[1].normal_axis.z = 1.0f;
-        depth[1] = h1 - (bk->wheel[1].pos.z - bk->wheel[1].hit_radius);
-    } else if (bk->on_top[1]) {
+    if (bk->vehicle_under[BIKE_POINT_REAR_WHEEL] != NULL) {
+        h1 = bk->vehicle_under[BIKE_POINT_REAR_WHEEL]->body.pos.z + bk->vehicle_under[BIKE_POINT_REAR_WHEEL]->height;
+        bk->wheel[WHEEL_REAR].normal_axis.x = 0.0f;
+        bk->wheel[WHEEL_REAR].normal_axis.y = 0.0f;
+        bk->wheel[WHEEL_REAR].normal_axis.z = 1.0f;
+        depth[BIKE_POINT_REAR_WHEEL] = h1 - (bk->wheel[WHEEL_REAR].pos.z - bk->wheel[WHEEL_REAR].hit_radius);
+    } else if (bk->on_top[BIKE_POINT_REAR_WHEEL]) {
         h1 = bk->rear_wheel_top;
-        bk->wheel[1].normal_axis.x = 0.0f;
-        bk->wheel[1].normal_axis.y = 0.0f;
-        bk->wheel[1].normal_axis.z = 1.0f;
-        depth[1] = h1 - (bk->wheel[1].pos.z - bk->wheel[1].hit_radius);
+        bk->wheel[WHEEL_REAR].normal_axis.x = 0.0f;
+        bk->wheel[WHEEL_REAR].normal_axis.y = 0.0f;
+        bk->wheel[WHEEL_REAR].normal_axis.z = 1.0f;
+        depth[BIKE_POINT_REAR_WHEEL] = h1 - (bk->wheel[WHEEL_REAR].pos.z - bk->wheel[WHEEL_REAR].hit_radius);
     }
 
     for (i = 0; i < 5; i++) {
-        if (10.0f < depth[i] && depth[2] < 8.0f) {
+        if (10.0f < depth[i] && depth[BIKE_POINT_BODY] < 8.0f) {
             depth[i] = 0.0f;
         }
         if (bk->hop_step && depth[i] < 0.0f) {
             depth[i] = 0.0f;
         }
     }
-    d = sqrtf((bk->wheel[0].pos.x - bk->wheel[1].pos.x) * (bk->wheel[0].pos.x - bk->wheel[1].pos.x) +
-              (bk->wheel[0].pos.y - bk->wheel[1].pos.y) * (bk->wheel[0].pos.y - bk->wheel[1].pos.y));
+    d = sqrtf((bk->wheel[WHEEL_FRONT].pos.x - bk->wheel[WHEEL_REAR].pos.x) *
+              (bk->wheel[WHEEL_FRONT].pos.x - bk->wheel[WHEEL_REAR].pos.x) +
+              (bk->wheel[WHEEL_FRONT].pos.y - bk->wheel[WHEEL_REAR].pos.y) *
+              (bk->wheel[WHEEL_FRONT].pos.y - bk->wheel[WHEEL_REAR].pos.y));
     bk->terrain_pitch = -RR_angleWrap(RR_atan2Fast(h0 - h1, d));
 
     // Just went off the ground's edge, or came back: move there and stop.
     if (bk->off_world != was_off) {
-        depth[2] = (depth[0] + depth[1]) * 0.5f;
-        b->pos.z += depth[2];
-        bk->wheel[0].pos.z += depth[2];
-        bk->wheel[1].pos.z += depth[2];
-        if (bk->wheel[0].state != 4 && bk->wheel[1].state != 4) {
-            if (bk->state == 2 && bk->wheel[0].sliding_fract == 0.0f && bk->wheel[1].sliding_fract == 0.0f) {
+        depth[BIKE_POINT_BODY] = (depth[BIKE_POINT_FRONT_WHEEL] + depth[BIKE_POINT_REAR_WHEEL]) * 0.5f;
+        b->pos.z += depth[BIKE_POINT_BODY];
+        bk->wheel[WHEEL_FRONT].pos.z += depth[BIKE_POINT_BODY];
+        bk->wheel[WHEEL_REAR].pos.z += depth[BIKE_POINT_BODY];
+        if (bk->wheel[WHEEL_FRONT].state != WHEEL_STATE_AIR && bk->wheel[WHEEL_REAR].state != WHEEL_STATE_AIR) {
+            if (bk->state == BIKE_STATE_RIDING && bk->wheel[WHEEL_FRONT].sliding_fract == 0.0f &&
+                bk->wheel[WHEEL_REAR].sliding_fract == 0.0f) {
                 RR_bikeAlignToTravel(bk);
             } else {
                 RR_bikePitchToGround(bk);
             }
-        } else if (0.0f < bk->wheelie_timer || (bk->state == 9 && bk->body.euler.y < -bk->params.wheelie_angle)) {
+        } else if (0.0f < bk->wheelie_timer ||
+                   (bk->state == BIKE_STATE_WHEELIE && bk->body.euler.y < -bk->params.wheelie_angle)) {
             RR_bikeWheelieAlign(bk);
         }
         RR_eulerToQuat(&b->euler, &b->quat);
@@ -1399,18 +1408,18 @@ void RR_bikeGroundContacts(Bike *bk) {
     }
 
     // The body hits the ground.
-    if (0.05f < depth[2]) {
-        RR_vec3Copy(&bk->obj[2].normal, &n);
-        arm.x = bk->obj[2].x * 0.25f - b->pos.x;
-        arm.y = bk->obj[2].y * 0.25f - b->pos.y;
-        arm.z = bk->obj[2].z * 0.25f - b->pos.z;
-        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[bk->obj[2].surface].bounce * 1.05f, 0);
+    if (0.05f < depth[BIKE_POINT_BODY]) {
+        RR_vec3Copy(&bk->obj[BIKE_POINT_BODY].normal, &n);
+        arm.x = bk->obj[BIKE_POINT_BODY].x * 0.25f - b->pos.x;
+        arm.y = bk->obj[BIKE_POINT_BODY].y * 0.25f - b->pos.y;
+        arm.z = bk->obj[BIKE_POINT_BODY].z * 0.25f - b->pos.z;
+        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[bk->obj[BIKE_POINT_BODY].surface].bounce * 1.05f, 0);
         if (hit < 0.0f) {
             hit = 0.0f;
         }
         max_hit = (hit < max_hit) ? max_hit : hit;
     }
-    if (0.15f < depth[2]) {
+    if (0.15f < depth[BIKE_POINT_BODY]) {
         RR_vec3Scale(&n, &imp, hit);
         RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
         RR_vec3Cross(&arm, &imp, &ang);
@@ -1422,8 +1431,9 @@ void RR_bikeGroundContacts(Bike *bk) {
         RR_vec3Reject(&vel, &n, &vel);
         RR_vec3Normalize(&vel);
         k = 0.8f;
-        RR_vec3Scale(&vel, &imp, -g_physics.slide_friction[b->params.friction_kind] * tbl[bk->obj[2].surface].friction[1]);
-        if (bk->obj[2].surface != bk->prev_surface[2] && RR_rand01() < k) {
+        RR_vec3Scale(&vel, &imp, -g_physics.slide_friction[b->params.friction_kind] *
+                     tbl[bk->obj[BIKE_POINT_BODY].surface].friction[FRICTION_SLIDE]);
+        if (bk->obj[BIKE_POINT_BODY].surface != bk->prev_surface[BIKE_POINT_BODY] && RR_rand01() < k) {
             RR_vec3Cross(&arm, &vel, &side);
             if (b->speed < 10.0f) {
                 k = b->speed * 0.1f * k;
@@ -1438,23 +1448,24 @@ void RR_bikeGroundContacts(Bike *bk) {
         if (RR_instNearView(bk->inst)) {
             RR_vec3Copy(&b->pos, &pos);
             pos.z -= b->params.radius;
-            if (1.0f <= tbl[bk->obj[2].surface].bounce) {
-                RR_hitSparksAdd(&pos, &b->vel, &bk->obj[2].normal, bk->racer->is_cpu);
+            if (1.0f <= tbl[bk->obj[BIKE_POINT_BODY].surface].bounce) {
+                RR_hitSparksAdd(&pos, &b->vel, &bk->obj[BIKE_POINT_BODY].normal, bk->racer->is_cpu);
             } else {
-                RR_hitDebrisAdd(&pos, &b->vel, &bk->obj[2].normal, bk->obj[2].surface, bk->racer->is_cpu);
+                RR_hitDebrisAdd(&pos, &b->vel, &bk->obj[BIKE_POINT_BODY].normal, bk->obj[BIKE_POINT_BODY].surface,
+                                bk->racer->is_cpu);
             }
         }
     }
     // The front end hits the ground.
-    if (0.05f < depth[3]) {
-        RR_vec3Copy(&bk->obj[3].normal, &n);
-        arm.x = bk->obj[3].x * 0.25f - b->pos.x;
-        arm.y = bk->obj[3].y * 0.25f - b->pos.y;
-        arm.z = bk->obj[3].z * 0.25f - b->pos.z;
-        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[bk->obj[3].surface].bounce * 1.05f, 0);
+    if (0.05f < depth[BIKE_POINT_FRONT_END]) {
+        RR_vec3Copy(&bk->obj[BIKE_POINT_FRONT_END].normal, &n);
+        arm.x = bk->obj[BIKE_POINT_FRONT_END].x * 0.25f - b->pos.x;
+        arm.y = bk->obj[BIKE_POINT_FRONT_END].y * 0.25f - b->pos.y;
+        arm.z = bk->obj[BIKE_POINT_FRONT_END].z * 0.25f - b->pos.z;
+        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[bk->obj[BIKE_POINT_FRONT_END].surface].bounce * 1.05f, 0);
         max_hit = (hit < max_hit) ? max_hit : hit;
     }
-    if (0.15f < depth[3]) {
+    if (0.15f < depth[BIKE_POINT_FRONT_END]) {
         RR_vec3Scale(&n, &imp, hit);
         RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
         RR_vec3Cross(&arm, &imp, &ang);
@@ -1466,8 +1477,9 @@ void RR_bikeGroundContacts(Bike *bk) {
         RR_vec3Reject(&vel, &n, &vel);
         RR_vec3Normalize(&vel);
         k = 0.8f;
-        RR_vec3Scale(&vel, &imp, -g_physics.slide_friction[b->params.friction_kind] * tbl[bk->obj[3].surface].friction[1]);
-        if (bk->obj[3].surface != bk->prev_surface[3] && RR_rand01() < k) {
+        RR_vec3Scale(&vel, &imp, -g_physics.slide_friction[b->params.friction_kind] *
+                     tbl[bk->obj[BIKE_POINT_FRONT_END].surface].friction[FRICTION_SLIDE]);
+        if (bk->obj[BIKE_POINT_FRONT_END].surface != bk->prev_surface[BIKE_POINT_FRONT_END] && RR_rand01() < k) {
             RR_vec3Cross(&arm, &vel, &side);
             if (b->speed < 10.0f) {
                 k = b->speed * 0.1f * k;
@@ -1481,23 +1493,24 @@ void RR_bikeGroundContacts(Bike *bk) {
         RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
         if (RR_instNearView(bk->inst)) {
             RR_vec3Add(&arm, &b->pos, &pos);
-            if (1.0f <= tbl[bk->obj[3].surface].bounce) {
-                RR_hitSparksAdd(&pos, &b->vel, &bk->obj[3].normal, bk->racer->is_cpu);
+            if (1.0f <= tbl[bk->obj[BIKE_POINT_FRONT_END].surface].bounce) {
+                RR_hitSparksAdd(&pos, &b->vel, &bk->obj[BIKE_POINT_FRONT_END].normal, bk->racer->is_cpu);
             } else {
-                RR_hitDebrisAdd(&pos, &b->vel, &bk->obj[3].normal, bk->obj[3].surface, bk->racer->is_cpu);
+                RR_hitDebrisAdd(&pos, &b->vel, &bk->obj[BIKE_POINT_FRONT_END].normal,
+                                bk->obj[BIKE_POINT_FRONT_END].surface, bk->racer->is_cpu);
             }
         }
     }
     // The rear end hits the ground.
-    if (0.05f < depth[4]) {
-        RR_vec3Copy(&bk->obj[4].normal, &n);
-        arm.x = bk->obj[4].x * 0.25f - b->pos.x;
-        arm.y = bk->obj[4].y * 0.25f - b->pos.y;
-        arm.z = bk->obj[4].z * 0.25f - b->pos.z;
-        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[bk->obj[4].surface].bounce * 1.05f, 0);
+    if (0.05f < depth[BIKE_POINT_REAR_END]) {
+        RR_vec3Copy(&bk->obj[BIKE_POINT_REAR_END].normal, &n);
+        arm.x = bk->obj[BIKE_POINT_REAR_END].x * 0.25f - b->pos.x;
+        arm.y = bk->obj[BIKE_POINT_REAR_END].y * 0.25f - b->pos.y;
+        arm.z = bk->obj[BIKE_POINT_REAR_END].z * 0.25f - b->pos.z;
+        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[bk->obj[BIKE_POINT_REAR_END].surface].bounce * 1.05f, 0);
         max_hit = (hit < max_hit) ? max_hit : hit;
     }
-    if (0.15f < depth[4]) {
+    if (0.15f < depth[BIKE_POINT_REAR_END]) {
         RR_vec3Scale(&n, &imp, hit);
         RR_vec3AddMaxLength(&b->impulse, &imp, &b->impulse);
         RR_vec3Cross(&arm, &imp, &ang);
@@ -1509,8 +1522,9 @@ void RR_bikeGroundContacts(Bike *bk) {
         RR_vec3Reject(&vel, &n, &vel);
         RR_vec3Normalize(&vel);
         k = 0.8f;
-        RR_vec3Scale(&vel, &imp, -g_physics.slide_friction[b->params.friction_kind] * tbl[bk->obj[4].surface].friction[1]);
-        if (bk->obj[4].surface != bk->prev_surface[4] && RR_rand01() < k) {
+        RR_vec3Scale(&vel, &imp, -g_physics.slide_friction[b->params.friction_kind] *
+                     tbl[bk->obj[BIKE_POINT_REAR_END].surface].friction[FRICTION_SLIDE]);
+        if (bk->obj[BIKE_POINT_REAR_END].surface != bk->prev_surface[BIKE_POINT_REAR_END] && RR_rand01() < k) {
             RR_vec3Cross(&arm, &vel, &side);
             if (b->speed < 10.0f) {
                 k = b->speed * 0.1f * k;
@@ -1524,17 +1538,18 @@ void RR_bikeGroundContacts(Bike *bk) {
         RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
         if (RR_instNearView(bk->inst)) {
             RR_vec3Add(&arm, &b->pos, &pos);
-            if (1.0f <= tbl[bk->obj[4].surface].bounce) {
-                RR_hitSparksAdd(&pos, &b->vel, &bk->obj[4].normal, bk->racer->is_cpu);
+            if (1.0f <= tbl[bk->obj[BIKE_POINT_REAR_END].surface].bounce) {
+                RR_hitSparksAdd(&pos, &b->vel, &bk->obj[BIKE_POINT_REAR_END].normal, bk->racer->is_cpu);
             } else {
-                RR_hitDebrisAdd(&pos, &b->vel, &bk->obj[4].normal, bk->obj[4].surface, bk->racer->is_cpu);
+                RR_hitDebrisAdd(&pos, &b->vel, &bk->obj[BIKE_POINT_REAR_END].normal,
+                                bk->obj[BIKE_POINT_REAR_END].surface, bk->racer->is_cpu);
             }
         }
     }
 
     // Which part is deepest?
-    which = 0;
-    max = depth[0];
+    which = BIKE_POINT_FRONT_WHEEL;
+    max = depth[BIKE_POINT_FRONT_WHEEL];
     for (i = 1; i < 5; i++) {
         if (max < depth[i]) {
             which = i;
@@ -1544,35 +1559,39 @@ void RR_bikeGroundContacts(Bike *bk) {
     if (25.0f < max_hit) {
         RR_sfxBikeHitGround(bk, max_hit);
     }
-    if (which != 0 && which != 1) {
+    if (which != BIKE_POINT_FRONT_WHEEL && which != BIKE_POINT_REAR_WHEEL) {
         if (max < -0.3f) {
-            bk->wheel[0].new_state = 4;
-            bk->wheel[1].new_state = 4;
+            bk->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_AIR;
+            bk->wheel[WHEEL_REAR].new_state = WHEEL_STATE_AIR;
             bk->front_sus_travel = -0.3f;
             bk->rear_sus_travel = -0.3f;
-            bk->new_state = 8;
+            bk->new_state = BIKE_STATE_AIRBORNE;
             return;
         }
-        if (which == 2 && (bk->wheel[0].state == 2 || bk->wheel[1].state == 2 || bk->vehicle_under[0] != NULL ||
-                           bk->vehicle_under[1] != NULL || bk->on_top[0] || bk->on_top[1])) {
+        if (which == BIKE_POINT_BODY &&
+            (bk->wheel[WHEEL_FRONT].state == WHEEL_STATE_ROLLING || bk->wheel[WHEEL_REAR].state == WHEEL_STATE_ROLLING ||
+             bk->vehicle_under[BIKE_POINT_FRONT_WHEEL] != NULL || bk->vehicle_under[BIKE_POINT_REAR_WHEEL] != NULL ||
+             bk->on_top[BIKE_POINT_FRONT_WHEEL] || bk->on_top[BIKE_POINT_REAR_WHEEL])) {
             b->ang_impulse.x -= b->axis_x.x * b->params.inertia.x * b->euler.x;
             b->ang_impulse.y -= b->axis_x.y * b->params.inertia.x * b->euler.x;
             b->ang_impulse.z -= b->axis_x.z * b->params.inertia.x * b->euler.x;
             RR_vec3Copy(&b->pos, &pos);
             pos.z -= b->params.radius;
             if (RR_instNearView(bk->inst) && (g_frame_count + bk->racer->id) % (g_split_screen + 1) == 0) {
-                if (1.0f <= tbl[bk->obj[2].surface].bounce) {
-                    RR_scrapeSparksAdd(&pos, &b->vel, &bk->obj[2].normal, bk->racer->is_cpu);
+                if (1.0f <= tbl[bk->obj[BIKE_POINT_BODY].surface].bounce) {
+                    RR_scrapeSparksAdd(&pos, &b->vel, &bk->obj[BIKE_POINT_BODY].normal, bk->racer->is_cpu);
                 } else {
-                    RR_slideDebrisAdd(&pos, &b->vel, &bk->obj[2].normal, bk->obj[2].surface, bk->racer->is_cpu);
+                    RR_slideDebrisAdd(&pos, &b->vel, &bk->obj[BIKE_POINT_BODY].normal, bk->obj[BIKE_POINT_BODY].surface,
+                                      bk->racer->is_cpu);
                 }
             }
             RR_sfxScrape(bk);
         } else {
             bk->on_side = 1;
-            bk->wheel[0].new_state = 4;
-            bk->wheel[1].new_state = 4;
-            // Inferred: max isn't read again, so egcs drops this, but it separates the two uses of 4 below.
+            bk->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_AIR;
+            bk->wheel[WHEEL_REAR].new_state = WHEEL_STATE_AIR;
+            // Inferred: max isn't read again, so egcs drops this, but it separates the two uses of 4 below
+            // (BIKE_POINT_REAR_END and WHEEL_STATE_AIR).
             if (bk->tumbling) {
                 max = 0.0f;
             }
@@ -1580,96 +1599,100 @@ void RR_bikeGroundContacts(Bike *bk) {
                 RR_racerCrashCount(bk->racer);
                 RR_bikeCrash(bk);
             }
-            if (which == 2) {
+            if (which == BIKE_POINT_BODY) {
                 if (bk->tumbling == 1) {
-                    bk->new_state = 13;
+                    bk->new_state = BIKE_STATE_DOWN_BODY;
                 }
-                RR_vec3Copy(&bk->obj[2].normal, &n);
+                RR_vec3Copy(&bk->obj[BIKE_POINT_BODY].normal, &n);
                 RR_vec3Scale(&n, &arm, -bk->body.params.radius);
                 if (RR_instNearView(bk->inst) && (g_frame_count + bk->racer->id) % (g_split_screen + 1) == 0) {
                     // The offset, not the position: the original's mistake.
                     RR_vec3Add(&b->pos, &arm, &pos);
-                    if (1.0f <= tbl[bk->obj[2].surface].bounce) {
+                    if (1.0f <= tbl[bk->obj[BIKE_POINT_BODY].surface].bounce) {
                         RR_scrapeSparksAdd(&arm, &b->vel, &n, bk->racer->is_cpu);
                     } else {
-                        RR_slideDebrisAdd(&arm, &b->vel, &n, bk->obj[2].surface, bk->racer->is_cpu);
+                        RR_slideDebrisAdd(&arm, &b->vel, &n, bk->obj[BIKE_POINT_BODY].surface, bk->racer->is_cpu);
                     }
                 }
-            } else if (which == 4) {
+            } else if (which == BIKE_POINT_REAR_END) {
                 if (bk->tumbling == 1) {
-                    bk->new_state = 15;
+                    bk->new_state = BIKE_STATE_DOWN_REAR;
                 }
-                depth[2] = depth[4];
-                RR_vec3Copy(&bk->obj[4].normal, &n);
+                depth[BIKE_POINT_BODY] = depth[BIKE_POINT_REAR_END];
+                RR_vec3Copy(&bk->obj[BIKE_POINT_REAR_END].normal, &n);
                 RR_vec3Copy(&rear_arm, &arm);
                 if (RR_instNearView(bk->inst) && (g_frame_count + bk->racer->id) % (g_split_screen + 1) == 0) {
                     RR_vec3Add(&rear_arm, &b->pos, &pos);
-                    if (1.0f <= tbl[bk->obj[4].surface].bounce) {
+                    if (1.0f <= tbl[bk->obj[BIKE_POINT_REAR_END].surface].bounce) {
                         RR_scrapeSparksAdd(&pos, &b->vel, &n, bk->racer->is_cpu);
                     } else {
-                        RR_slideDebrisAdd(&pos, &b->vel, &n, bk->obj[4].surface, bk->racer->is_cpu);
+                        RR_slideDebrisAdd(&pos, &b->vel, &n, bk->obj[BIKE_POINT_REAR_END].surface, bk->racer->is_cpu);
                     }
                 }
-            } else if (which == 3) {
+            } else if (which == BIKE_POINT_FRONT_END) {
                 if (bk->tumbling == 1) {
-                    bk->new_state = 14;
+                    bk->new_state = BIKE_STATE_DOWN_FRONT;
                 }
-                depth[2] = depth[3];
-                RR_vec3Copy(&bk->obj[3].normal, &n);
+                depth[BIKE_POINT_BODY] = depth[BIKE_POINT_FRONT_END];
+                RR_vec3Copy(&bk->obj[BIKE_POINT_FRONT_END].normal, &n);
                 RR_vec3Copy(&front_arm, &arm);
                 if (RR_instNearView(bk->inst) && (g_frame_count + bk->racer->id) % (g_split_screen + 1) == 0) {
                     RR_vec3Add(&front_arm, &b->pos, &pos);
-                    if (1.0f <= tbl[bk->obj[3].surface].bounce) {
+                    if (1.0f <= tbl[bk->obj[BIKE_POINT_FRONT_END].surface].bounce) {
                         RR_scrapeSparksAdd(&pos, &b->vel, &n, bk->racer->is_cpu);
                     } else {
-                        RR_slideDebrisAdd(&pos, &b->vel, &n, bk->obj[3].surface, bk->racer->is_cpu);
+                        RR_slideDebrisAdd(&pos, &b->vel, &n, bk->obj[BIKE_POINT_FRONT_END].surface, bk->racer->is_cpu);
                     }
                 }
             }
         }
     } else {
-        if (depth[0] < -0.3f) {
-            bk->wheel[0].new_state = 4;
-            depth[0] = 0.0f;
-        } else if (0.0f < depth[0] || which == 0) {
-            if (bk->wheel[0].new_state == 4) {
-                if (bk->wheel[0].max_sin_slip_angle < fabsf(bk->sin_slip_angle) || bk->wheel[0].jammed) {
-                    RR_bikeWheelStartSlide(&bk->wheel[0]);
+        if (depth[BIKE_POINT_FRONT_WHEEL] < -0.3f) {
+            bk->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_AIR;
+            depth[BIKE_POINT_FRONT_WHEEL] = 0.0f;
+        } else if (0.0f < depth[BIKE_POINT_FRONT_WHEEL] || which == BIKE_POINT_FRONT_WHEEL) {
+            if (bk->wheel[WHEEL_FRONT].new_state == WHEEL_STATE_AIR) {
+                if (bk->wheel[WHEEL_FRONT].max_sin_slip_angle < fabsf(bk->sin_slip_angle) ||
+                    bk->wheel[WHEEL_FRONT].jammed) {
+                    RR_bikeWheelStartSlide(&bk->wheel[WHEEL_FRONT]);
                 } else {
-                    bk->wheel[0].new_state = 2;
+                    bk->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_ROLLING;
                 }
-                if (bk->obj[0].surface == 13) {
-                    RR_vec3Copy(&bk->wheel[0].pos, &pos);
-                    RR_hitDebrisAdd(&pos, &b->vel, &bk->obj[0].normal, bk->obj[0].surface, bk->racer->is_cpu);
+                if (bk->obj[BIKE_POINT_FRONT_WHEEL].surface == SURFACE_WATER) {
+                    RR_vec3Copy(&bk->wheel[WHEEL_FRONT].pos, &pos);
+                    RR_hitDebrisAdd(&pos, &b->vel, &bk->obj[BIKE_POINT_FRONT_WHEEL].normal,
+                                    bk->obj[BIKE_POINT_FRONT_WHEEL].surface, bk->racer->is_cpu);
                 }
             }
         } else if (0.0f < bk->wheelie_timer) {
-            bk->wheel[0].new_state = 4;
-            depth[0] = 0.0f;
+            bk->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_AIR;
+            depth[BIKE_POINT_FRONT_WHEEL] = 0.0f;
         }
-        if (depth[1] < -0.3f) {
-            bk->wheel[1].new_state = 4;
-            depth[1] = 0.0f;
-        } else if (0.0f < depth[1] || which == 1) {
-            if (bk->wheel[1].new_state == 4) {
-                if (bk->wheel[1].max_sin_slip_angle < fabsf(bk->sin_slip_angle) || bk->wheel[1].jammed) {
-                    RR_bikeWheelStartSlide(&bk->wheel[1]);
+        if (depth[BIKE_POINT_REAR_WHEEL] < -0.3f) {
+            bk->wheel[WHEEL_REAR].new_state = WHEEL_STATE_AIR;
+            depth[BIKE_POINT_REAR_WHEEL] = 0.0f;
+        } else if (0.0f < depth[BIKE_POINT_REAR_WHEEL] || which == BIKE_POINT_REAR_WHEEL) {
+            if (bk->wheel[WHEEL_REAR].new_state == WHEEL_STATE_AIR) {
+                if (bk->wheel[WHEEL_REAR].max_sin_slip_angle < fabsf(bk->sin_slip_angle) ||
+                    bk->wheel[WHEEL_REAR].jammed) {
+                    RR_bikeWheelStartSlide(&bk->wheel[WHEEL_REAR]);
                 } else {
-                    bk->wheel[1].new_state = 2;
+                    bk->wheel[WHEEL_REAR].new_state = WHEEL_STATE_ROLLING;
                 }
-                if (bk->obj[1].surface == 13) {
-                    RR_vec3Copy(&bk->wheel[1].pos, &pos);
-                    RR_hitDebrisAdd(&pos, &b->vel, &bk->obj[1].normal, bk->obj[1].surface, bk->racer->is_cpu);
+                if (bk->obj[BIKE_POINT_REAR_WHEEL].surface == SURFACE_WATER) {
+                    RR_vec3Copy(&bk->wheel[WHEEL_REAR].pos, &pos);
+                    RR_hitDebrisAdd(&pos, &b->vel, &bk->obj[BIKE_POINT_REAR_WHEEL].normal,
+                                    bk->obj[BIKE_POINT_REAR_WHEEL].surface, bk->racer->is_cpu);
                 }
             }
         }
     }
 
-    if (0.15f < depth[0]) {
-        RR_vec3Copy(&bk->wheel[0].arm, &arm);
-        RR_vec3Copy(&bk->wheel[0].normal_axis, &n);
-        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[bk->obj[0].surface].bounce * 0.85f, 0);
-        if (bk->wheel[0].state == 4) {
+    if (0.15f < depth[BIKE_POINT_FRONT_WHEEL]) {
+        RR_vec3Copy(&bk->wheel[WHEEL_FRONT].arm, &arm);
+        RR_vec3Copy(&bk->wheel[WHEEL_FRONT].normal_axis, &n);
+        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[bk->obj[BIKE_POINT_FRONT_WHEEL].surface].bounce * 0.85f, 0);
+        if (bk->wheel[WHEEL_FRONT].state == WHEEL_STATE_AIR) {
             max_hit = RR_maxF(max_hit, hit);
         }
         RR_vec3Scale(&n, &imp, hit);
@@ -1687,8 +1710,9 @@ void RR_bikeGroundContacts(Bike *bk) {
         RR_vec3Reject(&vel, &n, &vel);
         RR_vec3Reject(&vel, &bk->forward_axis, &vel);
         RR_vec3Normalize(&vel);
-        RR_vec3Scale(&vel, &imp, -bk->wheel[0].slide_friction * tbl[bk->obj[0].surface].friction[1]);
-        if (bk->obj[0].surface != bk->prev_surface[0] && RR_rand01() < k) {
+        RR_vec3Scale(&vel, &imp, -bk->wheel[WHEEL_FRONT].slide_friction *
+                     tbl[bk->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE]);
+        if (bk->obj[BIKE_POINT_FRONT_WHEEL].surface != bk->prev_surface[BIKE_POINT_FRONT_WHEEL] && RR_rand01() < k) {
             RR_vec3Cross(&arm, &vel, &side);
             if (b->speed < 10.0f) {
                 k *= b->speed * 0.1f;
@@ -1702,21 +1726,22 @@ void RR_bikeGroundContacts(Bike *bk) {
         RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
         if (RR_instNearView(bk->inst)) {
             RR_vec3Add(&b->pos, &arm, &pos);
-            if (1.0f <= tbl[bk->obj[0].surface].bounce && bk->wheel[0].state == 4) {
-                RR_tireSmokeAdd(&pos, &b->vel, &bk->obj[0].normal, bk->racer->is_cpu);
+            if (1.0f <= tbl[bk->obj[BIKE_POINT_FRONT_WHEEL].surface].bounce &&
+                bk->wheel[WHEEL_FRONT].state == WHEEL_STATE_AIR) {
+                RR_tireSmokeAdd(&pos, &b->vel, &bk->obj[BIKE_POINT_FRONT_WHEEL].normal, bk->racer->is_cpu);
             }
         }
-        if (b->params.mass * 10.0f < hit && bk->obj[0].surface == 13 && !bk->tumbling) {
+        if (b->params.mass * 10.0f < hit && bk->obj[BIKE_POINT_FRONT_WHEEL].surface == SURFACE_WATER && !bk->tumbling) {
             RR_racerCrashCount(bk->racer);
             RR_bikeCrash(bk);
             bk->water_depth = 1.25f;
         }
     }
-    if (0.15f < depth[1]) {
-        RR_vec3Copy(&bk->wheel[1].arm, &arm);
-        RR_vec3Copy(&bk->wheel[1].normal_axis, &n);
-        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[bk->obj[1].surface].bounce * 0.85f, 0);
-        if (bk->wheel[1].state == 4) {
+    if (0.15f < depth[BIKE_POINT_REAR_WHEEL]) {
+        RR_vec3Copy(&bk->wheel[WHEEL_REAR].arm, &arm);
+        RR_vec3Copy(&bk->wheel[WHEEL_REAR].normal_axis, &n);
+        hit = RR_bodyContactImpulse(b, &n, &arm, tbl[bk->obj[BIKE_POINT_REAR_WHEEL].surface].bounce * 0.85f, 0);
+        if (bk->wheel[WHEEL_REAR].state == WHEEL_STATE_AIR) {
             max_hit = RR_maxF(max_hit, hit);
         }
         RR_vec3Scale(&n, &imp, hit);
@@ -1734,8 +1759,9 @@ void RR_bikeGroundContacts(Bike *bk) {
         RR_vec3Reject(&vel, &n, &vel);
         RR_vec3Reject(&vel, &bk->forward_axis, &vel);
         RR_vec3Normalize(&vel);
-        RR_vec3Scale(&vel, &imp, -bk->wheel[1].slide_friction * tbl[bk->obj[1].surface].friction[1]);
-        if (bk->obj[1].surface != bk->prev_surface[1] && RR_rand01() < k) {
+        RR_vec3Scale(&vel, &imp, -bk->wheel[WHEEL_REAR].slide_friction *
+                     tbl[bk->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE]);
+        if (bk->obj[BIKE_POINT_REAR_WHEEL].surface != bk->prev_surface[BIKE_POINT_REAR_WHEEL] && RR_rand01() < k) {
             RR_vec3Cross(&arm, &vel, &side);
             if (b->speed < 10.0f) {
                 k *= b->speed * 0.1f;
@@ -1749,11 +1775,12 @@ void RR_bikeGroundContacts(Bike *bk) {
         RR_vec3AddMaxLength(&b->ang_impulse, &ang, &b->ang_impulse);
         if (RR_instNearView(bk->inst)) {
             RR_vec3Add(&b->pos, &arm, &pos);
-            if (1.0f <= tbl[bk->obj[1].surface].bounce && bk->wheel[1].state == 4) {
-                RR_tireSmokeAdd(&pos, &b->vel, &bk->obj[1].normal, bk->racer->is_cpu);
+            if (1.0f <= tbl[bk->obj[BIKE_POINT_REAR_WHEEL].surface].bounce &&
+                bk->wheel[WHEEL_REAR].state == WHEEL_STATE_AIR) {
+                RR_tireSmokeAdd(&pos, &b->vel, &bk->obj[BIKE_POINT_REAR_WHEEL].normal, bk->racer->is_cpu);
             }
         }
-        if (b->params.mass * 10.0f < hit && bk->obj[1].surface == 13 && !bk->tumbling) {
+        if (b->params.mass * 10.0f < hit && bk->obj[BIKE_POINT_REAR_WHEEL].surface == SURFACE_WATER && !bk->tumbling) {
             RR_racerCrashCount(bk->racer);
             RR_bikeCrash(bk);
             bk->water_depth = 1.25f;
@@ -1762,33 +1789,41 @@ void RR_bikeGroundContacts(Bike *bk) {
     if (150.0f < max_hit) {
         RR_sfxWheelsLand(bk, max_hit);
     }
-    RR_bikeLiftOutOfGround(bk, depth[0], depth[1], depth[2]);
+    RR_bikeLiftOutOfGround(bk, depth[BIKE_POINT_FRONT_WHEEL], depth[BIKE_POINT_REAR_WHEEL], depth[BIKE_POINT_BODY]);
     RR_eulerToQuat(&b->euler, &b->quat);
     RR_quatToAxes(&b->quat, &b->axis_x, &b->axis_y, &b->axis_z);
     if (RR_instNearView(bk->inst) && (g_frame_count + bk->racer->id) % (g_split_screen + 1) == 0) {
-        if (bk->wheel[0].state == 3) {
+        if (bk->wheel[WHEEL_FRONT].state == WHEEL_STATE_SLIDING) {
             if (RR_randI(100) < 7) {
-                RR_vec3Scale(&bk->forward_axis, &spray, bk->wheel[0].omega * -0.5f * bk->wheel[0].radius);
+                RR_vec3Scale(&bk->forward_axis, &spray, bk->wheel[WHEEL_FRONT].omega * -0.5f *
+                             bk->wheel[WHEEL_FRONT].radius);
                 RR_vec3Add(&b->vel, &spray, &spray);
-                RR_wheelSprayAdd(&bk->wheel[0].pos, &spray, &bk->wheel[0].normal_axis, bk->obj[0].surface, bk->racer->is_cpu);
+                RR_wheelSprayAdd(&bk->wheel[WHEEL_FRONT].pos, &spray, &bk->wheel[WHEEL_FRONT].normal_axis,
+                                 bk->obj[BIKE_POINT_FRONT_WHEEL].surface, bk->racer->is_cpu);
             }
-        } else if (bk->wheel[0].state == 2 && bk->obj[0].surface != 5 && RR_randI(100) < 4) {
-            RR_wheelSprayAdd(&bk->wheel[0].pos, &b->vel, &bk->wheel[0].normal_axis, bk->obj[0].surface, bk->racer->is_cpu);
+        } else if (bk->wheel[WHEEL_FRONT].state == WHEEL_STATE_ROLLING &&
+                   bk->obj[BIKE_POINT_FRONT_WHEEL].surface != SURFACE_ROAD && RR_randI(100) < 4) {
+            RR_wheelSprayAdd(&bk->wheel[WHEEL_FRONT].pos, &b->vel, &bk->wheel[WHEEL_FRONT].normal_axis,
+                             bk->obj[BIKE_POINT_FRONT_WHEEL].surface, bk->racer->is_cpu);
         }
-        if (bk->wheel[1].state == 3) {
+        if (bk->wheel[WHEEL_REAR].state == WHEEL_STATE_SLIDING) {
             if (RR_randI(100) < 7) {
-                RR_vec3Scale(&bk->forward_axis, &spray, bk->wheel[1].omega * -0.5f * bk->wheel[1].radius);
+                RR_vec3Scale(&bk->forward_axis, &spray, bk->wheel[WHEEL_REAR].omega * -0.5f *
+                             bk->wheel[WHEEL_REAR].radius);
                 RR_vec3Add(&b->vel, &spray, &spray);
-                RR_wheelSprayAdd(&bk->wheel[1].pos, &spray, &bk->wheel[1].normal_axis, bk->obj[1].surface, bk->racer->is_cpu);
+                RR_wheelSprayAdd(&bk->wheel[WHEEL_REAR].pos, &spray, &bk->wheel[WHEEL_REAR].normal_axis,
+                                 bk->obj[BIKE_POINT_REAR_WHEEL].surface, bk->racer->is_cpu);
             }
-        } else if (bk->wheel[1].state == 2 && bk->obj[1].surface != 5 && RR_randI(100) < 4) {
-            RR_wheelSprayAdd(&bk->wheel[1].pos, &b->vel, &bk->wheel[1].normal_axis, bk->obj[1].surface, bk->racer->is_cpu);
+        } else if (bk->wheel[WHEEL_REAR].state == WHEEL_STATE_ROLLING &&
+                   bk->obj[BIKE_POINT_REAR_WHEEL].surface != SURFACE_ROAD && RR_randI(100) < 4) {
+            RR_wheelSprayAdd(&bk->wheel[WHEEL_REAR].pos, &b->vel, &bk->wheel[WHEEL_REAR].normal_axis,
+                             bk->obj[BIKE_POINT_REAR_WHEEL].surface, bk->racer->is_cpu);
         }
     }
 }
 
 void RR_bikeWheelNoPull(BikeWheel *p) {
-    if (p->state != 4 && p->force.z < 0.0f) {
+    if (p->state != WHEEL_STATE_AIR && p->force.z < 0.0f) {
         p->force.x = p->force.y = p->force.z = 0.0f;
     }
 }
@@ -1808,8 +1843,10 @@ f32 RR_bikeWheelGrip(Bike *k, BikeWheel *p, f32 *force, f32 *limit) {
     f32 mu;
     s32 slip;
 
-    slide = p->is_front ? p->slide_friction * tbl[k->obj[0].surface].friction[1] : p->slide_friction * tbl[k->obj[1].surface].friction[1];
-    grip = p->is_front ? p->grip_friction * tbl[k->obj[0].surface].friction[0] : p->grip_friction * tbl[k->obj[1].surface].friction[0];
+    slide = p->is_front ? p->slide_friction * tbl[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE]
+        : p->slide_friction * tbl[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE];
+    grip = p->is_front ? p->grip_friction * tbl[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_GRIP]
+        : p->grip_friction * tbl[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_GRIP];
     max = grip * p->force.z;
     if (max < k->body.params.mass) {
         max = k->body.params.mass;
@@ -1853,7 +1890,7 @@ f32 RR_bikeWheelGrip(Bike *k, BikeWheel *p, f32 *force, f32 *limit) {
     return mu;
 }
 
-// A wheel that is gripping or rolling (states 1 and 2): rolling resistance, braking
+// A wheel that is rolling or standing (not WHEEL_STATE_SLIDING): rolling resistance, braking
 // and the sideways grip limit.
 void RR_bikeWheelRollForces(Bike *k, BikeWheel *p) {
     SurfaceInfo *tbl = g_surface_props;
@@ -1874,9 +1911,12 @@ void RR_bikeWheelRollForces(Bike *k, BikeWheel *p) {
     f32 ks;
     f32 km;
 
-    roll = p->is_front ? tbl[k->obj[0].surface].friction[2] : tbl[k->obj[1].surface].friction[2];
-    slide = p->is_front ? p->slide_friction * tbl[k->obj[0].surface].friction[1] : p->slide_friction * tbl[k->obj[1].surface].friction[1];
-    grip = p->is_front ? p->grip_friction * tbl[k->obj[0].surface].friction[0] : p->grip_friction * tbl[k->obj[1].surface].friction[0];
+    roll = p->is_front ? tbl[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_ROLL]
+        : tbl[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_ROLL];
+    slide = p->is_front ? p->slide_friction * tbl[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_SLIDE]
+        : p->slide_friction * tbl[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_SLIDE];
+    grip = p->is_front ? p->grip_friction * tbl[k->obj[BIKE_POINT_FRONT_WHEEL].surface].friction[FRICTION_GRIP]
+        : p->grip_friction * tbl[k->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_GRIP];
     RR_vec3Copy(&b->vel_next, &d);
     RR_vec3Normalize(&d);
     if (1.0f < b->speed && fabsf(k->turn_angle) < 0.017453292f) {
@@ -1900,7 +1940,7 @@ void RR_bikeWheelRollForces(Bike *k, BikeWheel *p) {
             b->force.z -= roll * d.z * p->force.z;
         }
     }
-    if (k->state == 2 || k->state == 9) {
+    if (k->state == BIKE_STATE_RIDING || k->state == BIKE_STATE_WHEELIE) {
         return;
     }
     max = grip * p->force.z;
@@ -1950,7 +1990,7 @@ void RR_bikeWheelRollForces(Bike *k, BikeWheel *p) {
     p->sliding_fract = 0.0f;
 }
 
-// A wheel that is sliding (state 3): back to gripping (2) or rolling (1) when it slows.
+// A wheel that is sliding: back to rolling or stopped when it slows.
 void RR_bikeWheelSlideEnd(Bike *bk, BikeWheel *p) {
     Body *b = &bk->body;
     f32 v;
@@ -1972,7 +2012,7 @@ void RR_bikeWheelSlideEnd(Bike *bk, BikeWheel *p) {
                 t = -tanf(lean) * g_physics.gravity * bk->gravity_scale / v;
                 if (fabsf(bk->sin_slip_angle) < p->max_sin_slip_angle && fabsf(b->ang_vel.z - t) < bk->params.wheelbase * 0.7f &&
                     p->jammed == 0) {
-                    p->new_state = 2;
+                    p->new_state = WHEEL_STATE_ROLLING;
                     p->omega = ratio;
                     p->sliding_fract = 0.0f;
                     return;
@@ -1983,7 +2023,7 @@ void RR_bikeWheelSlideEnd(Bike *bk, BikeWheel *p) {
                     p->jam_timer = 0.0f;
                 }
                 if (0.0f < bk->brake_timer) {
-                    p->new_state = 1;
+                    p->new_state = WHEEL_STATE_STOPPED;
                     p->omega = 0.0f;
                     p->sliding_fract = 0.0f;
                 }
@@ -1995,13 +2035,13 @@ void RR_bikeWheelSlideEnd(Bike *bk, BikeWheel *p) {
 }
 
 f32 RR_bikeDriveForce(Bike *k) {
-    return k->params.reduction * k->params.gear_ratio[k->gear] * RR_bikeEngineTorque(k) / k->wheel[1].radius;
+    return k->params.reduction * k->params.gear_ratio[k->gear] * RR_bikeEngineTorque(k) / k->wheel[WHEEL_REAR].radius;
 }
 
 void RR_bikeClearForces(Bike *k) {
     RR_bodyClearForces(&k->body);
-    RR_vec3Zero(&k->wheel[0].force);
-    RR_vec3Zero(&k->wheel[1].force);
+    RR_vec3Zero(&k->wheel[WHEEL_FRONT].force);
+    RR_vec3Zero(&k->wheel[WHEEL_REAR].force);
 }
 
 // The body's moment of inertia about axis n (kind != 0: the next step's axes).
@@ -2062,166 +2102,171 @@ void RR_bikeFindGround(Bike *k) {
     f32 h1;
     s32 i;
 
-    if (k->wheel[0].state == 4 || k->wheel[1].state == 4) {
+    if (k->wheel[WHEEL_FRONT].state == WHEEL_STATE_AIR || k->wheel[WHEEL_REAR].state == WHEEL_STATE_AIR) {
         reset = 1;
     }
 
-    k->obj[0].x = k->wheel[0].pos_next.x * 4.0f;
-    k->obj[0].y = k->wheel[0].pos_next.y * 4.0f;
-    k->obj[0].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
-    if (ok && RR_objUpdateGroundReset(&k->obj[0], reset)) {
-        h0 = k->obj[0].z * 0.25f;
+    k->obj[BIKE_POINT_FRONT_WHEEL].x = k->wheel[WHEEL_FRONT].pos_next.x * 4.0f;
+    k->obj[BIKE_POINT_FRONT_WHEEL].y = k->wheel[WHEEL_FRONT].pos_next.y * 4.0f;
+    k->obj[BIKE_POINT_FRONT_WHEEL].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
+    if (ok && RR_objUpdateGroundReset(&k->obj[BIKE_POINT_FRONT_WHEEL], reset)) {
+        h0 = k->obj[BIKE_POINT_FRONT_WHEEL].z * 0.25f;
         h0 -= RR_clampF(k->water_depth, 0.0f, 1.3f);
-        k->depth[0] = h0 - (k->wheel[0].pos_next.z - k->wheel[0].hit_radius);
-        RR_vec3Copy(&k->obj[0].normal, &k->wheel[0].normal_axis);
-        RR_objCopy(&k->obj[0], &k->obj[3]);
-        RR_objCopy(&k->obj[0], &k->obj[2]);
+        k->depth[BIKE_POINT_FRONT_WHEEL] = h0 - (k->wheel[WHEEL_FRONT].pos_next.z - k->wheel[WHEEL_FRONT].hit_radius);
+        RR_vec3Copy(&k->obj[BIKE_POINT_FRONT_WHEEL].normal, &k->wheel[WHEEL_FRONT].normal_axis);
+        RR_objCopy(&k->obj[BIKE_POINT_FRONT_WHEEL], &k->obj[BIKE_POINT_FRONT_END]);
+        RR_objCopy(&k->obj[BIKE_POINT_FRONT_WHEEL], &k->obj[BIKE_POINT_BODY]);
     } else {
         ok = 0;
         h0 = 0.0f;
-        k->wheel[0].normal_axis.x = 0.0f;
-        k->wheel[0].normal_axis.y = 0.0f;
-        k->wheel[0].normal_axis.z = 1.0f;
-        k->depth[0] = h0 - (k->wheel[0].pos_next.z - k->wheel[0].hit_radius);
-        RR_objReset(&k->obj[3]);
-        RR_objReset(&k->obj[2]);
+        k->wheel[WHEEL_FRONT].normal_axis.x = 0.0f;
+        k->wheel[WHEEL_FRONT].normal_axis.y = 0.0f;
+        k->wheel[WHEEL_FRONT].normal_axis.z = 1.0f;
+        k->depth[BIKE_POINT_FRONT_WHEEL] = h0 - (k->wheel[WHEEL_FRONT].pos_next.z - k->wheel[WHEEL_FRONT].hit_radius);
+        RR_objReset(&k->obj[BIKE_POINT_FRONT_END]);
+        RR_objReset(&k->obj[BIKE_POINT_BODY]);
     }
-    if (k->vehicle_under[0] != NULL) {
-        h0 = k->vehicle_under[0]->body.pos_next.z + k->vehicle_under[0]->height;
-        k->wheel[0].normal_axis.x = 0.0f;
-        k->wheel[0].normal_axis.y = 0.0f;
-        k->wheel[0].normal_axis.z = 1.0f;
-        k->depth[0] = h0 - (k->wheel[0].pos_next.z - k->wheel[0].hit_radius);
-    } else if (k->on_top[0]) {
+    if (k->vehicle_under[BIKE_POINT_FRONT_WHEEL] != NULL) {
+        h0 = k->vehicle_under[BIKE_POINT_FRONT_WHEEL]->body.pos_next.z +
+            k->vehicle_under[BIKE_POINT_FRONT_WHEEL]->height;
+        k->wheel[WHEEL_FRONT].normal_axis.x = 0.0f;
+        k->wheel[WHEEL_FRONT].normal_axis.y = 0.0f;
+        k->wheel[WHEEL_FRONT].normal_axis.z = 1.0f;
+        k->depth[BIKE_POINT_FRONT_WHEEL] = h0 - (k->wheel[WHEEL_FRONT].pos_next.z - k->wheel[WHEEL_FRONT].hit_radius);
+    } else if (k->on_top[BIKE_POINT_FRONT_WHEEL]) {
         h0 = k->front_wheel_top;
-        k->wheel[0].normal_axis.x = 0.0f;
-        k->wheel[0].normal_axis.y = 0.0f;
-        k->wheel[0].normal_axis.z = 1.0f;
-        k->depth[0] = h0 - (k->wheel[0].pos_next.z - k->wheel[0].hit_radius);
+        k->wheel[WHEEL_FRONT].normal_axis.x = 0.0f;
+        k->wheel[WHEEL_FRONT].normal_axis.y = 0.0f;
+        k->wheel[WHEEL_FRONT].normal_axis.z = 1.0f;
+        k->depth[BIKE_POINT_FRONT_WHEEL] = h0 - (k->wheel[WHEEL_FRONT].pos_next.z - k->wheel[WHEEL_FRONT].hit_radius);
     }
 
-    if (RR_vec3Dot(&k->wheel[0].normal_axis, &k->front_arm) < k->front_reach * 0.25f) {
-        k->obj[3].x = k->front_pos.x * 4.0f;
-        k->obj[3].y = k->front_pos.y * 4.0f;
-        k->obj[3].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
-        if (ok && RR_objUpdateGroundReset(&k->obj[3], reset)) {
-            k->depth[3] = k->obj[3].z * 0.25f - (k->front_pos.z - k->params.nose_radius);
-            k->depth[3] -= RR_clampF(k->water_depth, 0.0f, 1.3f);
-            RR_objCopy(&k->obj[3], &k->obj[2]);
+    if (RR_vec3Dot(&k->wheel[WHEEL_FRONT].normal_axis, &k->front_arm) < k->front_reach * 0.25f) {
+        k->obj[BIKE_POINT_FRONT_END].x = k->front_pos.x * 4.0f;
+        k->obj[BIKE_POINT_FRONT_END].y = k->front_pos.y * 4.0f;
+        k->obj[BIKE_POINT_FRONT_END].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
+        if (ok && RR_objUpdateGroundReset(&k->obj[BIKE_POINT_FRONT_END], reset)) {
+            k->depth[BIKE_POINT_FRONT_END] = k->obj[BIKE_POINT_FRONT_END].z * 0.25f -
+                (k->front_pos.z - k->params.nose_radius);
+            k->depth[BIKE_POINT_FRONT_END] -= RR_clampF(k->water_depth, 0.0f, 1.3f);
+            RR_objCopy(&k->obj[BIKE_POINT_FRONT_END], &k->obj[BIKE_POINT_BODY]);
         } else {
             ok = 0;
-            k->depth[3] = 0.0f - (k->front_pos.z - k->params.nose_radius);
-            RR_vec3Copy(&s_vec3_up, &k->obj[3].normal);
+            k->depth[BIKE_POINT_FRONT_END] = 0.0f - (k->front_pos.z - k->params.nose_radius);
+            RR_vec3Copy(&s_vec3_up, &k->obj[BIKE_POINT_FRONT_END].normal);
         }
     } else {
-        k->depth[3] = -10.0f;
-        RR_vec3Copy(&s_vec3_up, &k->obj[3].normal);
-        RR_objInit(&k->obj[3]);
+        k->depth[BIKE_POINT_FRONT_END] = -10.0f;
+        RR_vec3Copy(&s_vec3_up, &k->obj[BIKE_POINT_FRONT_END].normal);
+        RR_objInit(&k->obj[BIKE_POINT_FRONT_END]);
     }
-    if (k->vehicle_under[3] != NULL) {
-        k->depth[3] = k->vehicle_under[3]->body.pos_next.z + k->vehicle_under[3]->height;
-        k->depth[3] -= k->front_pos.z - k->params.nose_radius;
-    } else if (k->on_top[3]) {
-        k->depth[3] = k->front_top;
-        k->depth[3] -= k->front_pos.z - k->params.nose_radius;
+    if (k->vehicle_under[BIKE_POINT_FRONT_END] != NULL) {
+        k->depth[BIKE_POINT_FRONT_END] = k->vehicle_under[BIKE_POINT_FRONT_END]->body.pos_next.z +
+            k->vehicle_under[BIKE_POINT_FRONT_END]->height;
+        k->depth[BIKE_POINT_FRONT_END] -= k->front_pos.z - k->params.nose_radius;
+    } else if (k->on_top[BIKE_POINT_FRONT_END]) {
+        k->depth[BIKE_POINT_FRONT_END] = k->front_top;
+        k->depth[BIKE_POINT_FRONT_END] -= k->front_pos.z - k->params.nose_radius;
     }
 
-    k->obj[2].x = b->pos_next.x * 4.0f;
-    k->obj[2].y = b->pos_next.y * 4.0f;
-    k->obj[2].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
-    if (ok && RR_objUpdateGroundReset(&k->obj[2], reset)) {
-        h1 = k->obj[2].z * 0.25f;
+    k->obj[BIKE_POINT_BODY].x = b->pos_next.x * 4.0f;
+    k->obj[BIKE_POINT_BODY].y = b->pos_next.y * 4.0f;
+    k->obj[BIKE_POINT_BODY].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
+    if (ok && RR_objUpdateGroundReset(&k->obj[BIKE_POINT_BODY], reset)) {
+        h1 = k->obj[BIKE_POINT_BODY].z * 0.25f;
         h1 -= RR_clampF(k->water_depth, 0.0f, 1.3f);
-        k->depth[2] = h1 - (b->pos_next.z - b->params.radius);
-        RR_vec3Copy(&k->obj[2].normal, &k->normal_axis);
-        RR_objCopy(&k->obj[2], &k->obj[4]);
-        RR_objCopy(&k->obj[2], &k->obj[1]);
+        k->depth[BIKE_POINT_BODY] = h1 - (b->pos_next.z - b->params.radius);
+        RR_vec3Copy(&k->obj[BIKE_POINT_BODY].normal, &k->normal_axis);
+        RR_objCopy(&k->obj[BIKE_POINT_BODY], &k->obj[BIKE_POINT_REAR_END]);
+        RR_objCopy(&k->obj[BIKE_POINT_BODY], &k->obj[BIKE_POINT_REAR_WHEEL]);
     } else {
         ok = 0;
         h1 = 0.0f;
-        k->depth[2] = h1 - (b->pos_next.z - b->params.radius);
+        k->depth[BIKE_POINT_BODY] = h1 - (b->pos_next.z - b->params.radius);
         k->normal_axis.x = 0.0f;
         k->normal_axis.y = 0.0f;
         k->normal_axis.z = 1.0f;
         h0 = 0.0f;
-        k->wheel[0].normal_axis.x = 0.0f;
-        k->wheel[0].normal_axis.y = 0.0f;
-        k->wheel[0].normal_axis.z = 1.0f;
-        k->depth[0] = h0 - (k->wheel[0].pos_next.z - k->wheel[0].hit_radius);
-        RR_objReset(&k->obj[4]);
-        RR_objReset(&k->obj[1]);
+        k->wheel[WHEEL_FRONT].normal_axis.x = 0.0f;
+        k->wheel[WHEEL_FRONT].normal_axis.y = 0.0f;
+        k->wheel[WHEEL_FRONT].normal_axis.z = 1.0f;
+        k->depth[BIKE_POINT_FRONT_WHEEL] = h0 - (k->wheel[WHEEL_FRONT].pos_next.z - k->wheel[WHEEL_FRONT].hit_radius);
+        RR_objReset(&k->obj[BIKE_POINT_REAR_END]);
+        RR_objReset(&k->obj[BIKE_POINT_REAR_WHEEL]);
     }
-    if (k->vehicle_under[2] != NULL) {
-        h1 = k->vehicle_under[2]->body.pos_next.z + k->vehicle_under[2]->height;
+    if (k->vehicle_under[BIKE_POINT_BODY] != NULL) {
+        h1 = k->vehicle_under[BIKE_POINT_BODY]->body.pos_next.z + k->vehicle_under[BIKE_POINT_BODY]->height;
         k->normal_axis.x = 0.0f;
         k->normal_axis.y = 0.0f;
         k->normal_axis.z = 1.0f;
-        k->depth[2] = h1 - (b->pos_next.z - b->params.radius);
-    } else if (k->on_top[2]) {
+        k->depth[BIKE_POINT_BODY] = h1 - (b->pos_next.z - b->params.radius);
+    } else if (k->on_top[BIKE_POINT_BODY]) {
         h1 = k->body_top;
         k->normal_axis.x = 0.0f;
         k->normal_axis.y = 0.0f;
         k->normal_axis.z = 1.0f;
-        k->depth[2] = h1 - (b->pos_next.z - b->params.radius);
+        k->depth[BIKE_POINT_BODY] = h1 - (b->pos_next.z - b->params.radius);
     }
 
-    k->obj[4].x = k->rear_pos.x * 4.0f;
-    k->obj[4].y = k->rear_pos.y * 4.0f;
-    k->obj[4].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
-    if (RR_vec3Dot(&k->wheel[0].normal_axis, &k->front_arm) < k->front_reach * 0.25f) {
-        if (ok && RR_objUpdateGroundReset(&k->obj[4], reset)) {
-            k->depth[4] = k->obj[4].z * 0.25f - (k->rear_pos.z - k->params.tail_radius);
-            k->depth[4] -= RR_clampF(k->water_depth, 0.0f, 1.3f);
-            RR_objCopy(&k->obj[4], &k->obj[1]);
+    k->obj[BIKE_POINT_REAR_END].x = k->rear_pos.x * 4.0f;
+    k->obj[BIKE_POINT_REAR_END].y = k->rear_pos.y * 4.0f;
+    k->obj[BIKE_POINT_REAR_END].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
+    if (RR_vec3Dot(&k->wheel[WHEEL_FRONT].normal_axis, &k->front_arm) < k->front_reach * 0.25f) {
+        if (ok && RR_objUpdateGroundReset(&k->obj[BIKE_POINT_REAR_END], reset)) {
+            k->depth[BIKE_POINT_REAR_END] = k->obj[BIKE_POINT_REAR_END].z * 0.25f -
+                (k->rear_pos.z - k->params.tail_radius);
+            k->depth[BIKE_POINT_REAR_END] -= RR_clampF(k->water_depth, 0.0f, 1.3f);
+            RR_objCopy(&k->obj[BIKE_POINT_REAR_END], &k->obj[BIKE_POINT_REAR_WHEEL]);
         } else {
             ok = 0;
-            k->depth[4] = 0.0f - (k->rear_pos.z - k->params.tail_radius);
-            RR_vec3Copy(&s_vec3_up, &k->obj[4].normal);
+            k->depth[BIKE_POINT_REAR_END] = 0.0f - (k->rear_pos.z - k->params.tail_radius);
+            RR_vec3Copy(&s_vec3_up, &k->obj[BIKE_POINT_REAR_END].normal);
         }
     } else {
-        k->depth[4] = -10.0f;
-        RR_vec3Copy(&s_vec3_up, &k->obj[4].normal);
-        RR_objInit(&k->obj[4]);
+        k->depth[BIKE_POINT_REAR_END] = -10.0f;
+        RR_vec3Copy(&s_vec3_up, &k->obj[BIKE_POINT_REAR_END].normal);
+        RR_objInit(&k->obj[BIKE_POINT_REAR_END]);
     }
-    if (k->vehicle_under[4] != NULL) {
-        k->depth[4] = k->vehicle_under[4]->body.pos_next.z + k->vehicle_under[4]->height;
-        k->depth[4] -= k->rear_pos.z - k->params.tail_radius;
-    } else if (k->on_top[4]) {
-        k->depth[4] = k->rear_top;
-        k->depth[4] -= k->rear_pos.z - k->params.tail_radius;
+    if (k->vehicle_under[BIKE_POINT_REAR_END] != NULL) {
+        k->depth[BIKE_POINT_REAR_END] = k->vehicle_under[BIKE_POINT_REAR_END]->body.pos_next.z +
+            k->vehicle_under[BIKE_POINT_REAR_END]->height;
+        k->depth[BIKE_POINT_REAR_END] -= k->rear_pos.z - k->params.tail_radius;
+    } else if (k->on_top[BIKE_POINT_REAR_END]) {
+        k->depth[BIKE_POINT_REAR_END] = k->rear_top;
+        k->depth[BIKE_POINT_REAR_END] -= k->rear_pos.z - k->params.tail_radius;
     }
 
-    k->obj[1].x = k->wheel[1].pos_next.x * 4.0f;
-    k->obj[1].y = k->wheel[1].pos_next.y * 4.0f;
-    k->obj[1].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
-    if (ok && RR_objUpdateGroundReset(&k->obj[1], reset)) {
-        h0 = k->obj[1].z * 0.25f;
+    k->obj[BIKE_POINT_REAR_WHEEL].x = k->wheel[WHEEL_REAR].pos_next.x * 4.0f;
+    k->obj[BIKE_POINT_REAR_WHEEL].y = k->wheel[WHEEL_REAR].pos_next.y * 4.0f;
+    k->obj[BIKE_POINT_REAR_WHEEL].z = (b->pos_next.z + b->params.max_radius) * 4.0f;
+    if (ok && RR_objUpdateGroundReset(&k->obj[BIKE_POINT_REAR_WHEEL], reset)) {
+        h0 = k->obj[BIKE_POINT_REAR_WHEEL].z * 0.25f;
         h0 -= RR_clampF(k->water_depth, 0.0f, 1.3f);
-        k->depth[1] = h0 - (k->wheel[1].pos_next.z - k->wheel[1].hit_radius);
-        RR_vec3Copy(&k->obj[1].normal, &k->wheel[1].normal_axis);
+        k->depth[BIKE_POINT_REAR_WHEEL] = h0 - (k->wheel[WHEEL_REAR].pos_next.z - k->wheel[WHEEL_REAR].hit_radius);
+        RR_vec3Copy(&k->obj[BIKE_POINT_REAR_WHEEL].normal, &k->wheel[WHEEL_REAR].normal_axis);
     } else {
         h0 = 0.0f;
-        k->wheel[1].normal_axis.x = 0.0f;
-        k->wheel[1].normal_axis.y = 0.0f;
-        k->wheel[1].normal_axis.z = 1.0f;
-        k->wheel[0].normal_axis.x = 0.0f;
-        k->wheel[0].normal_axis.y = 0.0f;
-        k->wheel[0].normal_axis.z = 1.0f;
-        k->depth[1] = h0 - (k->wheel[1].pos_next.z - k->wheel[1].hit_radius);
-        k->depth[0] = h0 - (k->wheel[0].pos_next.z - k->wheel[0].hit_radius);
+        k->wheel[WHEEL_REAR].normal_axis.x = 0.0f;
+        k->wheel[WHEEL_REAR].normal_axis.y = 0.0f;
+        k->wheel[WHEEL_REAR].normal_axis.z = 1.0f;
+        k->wheel[WHEEL_FRONT].normal_axis.x = 0.0f;
+        k->wheel[WHEEL_FRONT].normal_axis.y = 0.0f;
+        k->wheel[WHEEL_FRONT].normal_axis.z = 1.0f;
+        k->depth[BIKE_POINT_REAR_WHEEL] = h0 - (k->wheel[WHEEL_REAR].pos_next.z - k->wheel[WHEEL_REAR].hit_radius);
+        k->depth[BIKE_POINT_FRONT_WHEEL] = h0 - (k->wheel[WHEEL_FRONT].pos_next.z - k->wheel[WHEEL_FRONT].hit_radius);
     }
-    if (k->vehicle_under[1] != NULL) {
-        h0 = k->vehicle_under[1]->body.pos_next.z + k->vehicle_under[1]->height;
-        k->wheel[1].normal_axis.x = 0.0f;
-        k->wheel[1].normal_axis.y = 0.0f;
-        k->wheel[1].normal_axis.z = 1.0f;
-        k->depth[1] = h0 - (k->wheel[1].pos_next.z - k->wheel[1].hit_radius);
-    } else if (k->on_top[1]) {
+    if (k->vehicle_under[BIKE_POINT_REAR_WHEEL] != NULL) {
+        h0 = k->vehicle_under[BIKE_POINT_REAR_WHEEL]->body.pos_next.z + k->vehicle_under[BIKE_POINT_REAR_WHEEL]->height;
+        k->wheel[WHEEL_REAR].normal_axis.x = 0.0f;
+        k->wheel[WHEEL_REAR].normal_axis.y = 0.0f;
+        k->wheel[WHEEL_REAR].normal_axis.z = 1.0f;
+        k->depth[BIKE_POINT_REAR_WHEEL] = h0 - (k->wheel[WHEEL_REAR].pos_next.z - k->wheel[WHEEL_REAR].hit_radius);
+    } else if (k->on_top[BIKE_POINT_REAR_WHEEL]) {
         h0 = k->rear_wheel_top;
-        k->wheel[1].normal_axis.x = 0.0f;
-        k->wheel[1].normal_axis.y = 0.0f;
-        k->wheel[1].normal_axis.z = 1.0f;
-        k->depth[1] = h0 - (k->wheel[1].pos_next.z - k->wheel[1].hit_radius);
+        k->wheel[WHEEL_REAR].normal_axis.x = 0.0f;
+        k->wheel[WHEEL_REAR].normal_axis.y = 0.0f;
+        k->wheel[WHEEL_REAR].normal_axis.z = 1.0f;
+        k->depth[BIKE_POINT_REAR_WHEEL] = h0 - (k->wheel[WHEEL_REAR].pos_next.z - k->wheel[WHEEL_REAR].hit_radius);
     }
 
     for (i = 0; i < 5; i++) {
@@ -2238,8 +2283,8 @@ void RR_bikeFindGround(Bike *k) {
 }
 // Resets wheel p (front != 0: the front wheel).
 void RR_bikeWheelReset(BikeWheel *p, u16 front) {
-    p->state = 2;
-    p->new_state = 2;
+    p->state = WHEEL_STATE_ROLLING;
+    p->new_state = WHEEL_STATE_ROLLING;
     p->is_front = front;
     if (front) {
         p->radius = 0.28f;
@@ -2325,19 +2370,20 @@ void RR_bikeReset(Bike *k) {
     k->level_side.z = 0.0f;
     RR_vec3Zero(&k->wheel_force);
     RR_vec3Zero(&k->hit_impulse);
-    k->state = 2;
-    k->new_state = 2;
+    k->state = BIKE_STATE_RIDING;
+    k->new_state = BIKE_STATE_RIDING;
     RR_bodyReset(&k->body, k->kind);
     switch (g_race_setup.mode) {
-    case 5:
-    case 6:
-    case 7:
+    case GAME_MODE_PED_HUNT:
+    case GAME_MODE_DEATHMATCH:
+    case GAME_MODE_TAG:
         k->health = k->max_health;
         break;
     }
-    RR_bikeWheelReset(&k->wheel[0], 1);
-    RR_bikeWheelReset(&k->wheel[1], 0);
-    k->grip = k->wheel[0].grip_friction < k->wheel[1].grip_friction ? k->wheel[0].grip_friction : k->wheel[1].grip_friction;
+    RR_bikeWheelReset(&k->wheel[WHEEL_FRONT], 1);
+    RR_bikeWheelReset(&k->wheel[WHEEL_REAR], 0);
+    k->grip = k->wheel[WHEEL_FRONT].grip_friction < k->wheel[WHEEL_REAR].grip_friction
+        ? k->wheel[WHEEL_FRONT].grip_friction : k->wheel[WHEEL_REAR].grip_friction;
     k->gear = 1;
     k->rpm = 0.0f;
     k->desired_rpm = 0.0f;
@@ -2377,31 +2423,31 @@ void RR_bikeReset(Bike *k) {
     k->rear_reach = sqrtf(k->params.wheelbase * 0.25f * k->params.wheelbase + k->params.tail_height * k->params.tail_height);
     k->front_sus_travel = 0.0f;
     k->rear_sus_travel = 0.0f;
-    k->vehicle_under[0] = NULL;
-    k->vehicle_under[1] = NULL;
-    k->vehicle_under[2] = NULL;
-    k->vehicle_under[3] = NULL;
-    k->vehicle_under[4] = NULL;
-    k->on_top[0] = 0;
-    k->on_top[1] = 0;
-    k->on_top[2] = 0;
-    k->on_top[3] = 0;
-    k->on_top[4] = 0;
-    k->depth[0] = 0.0f;
-    k->depth[1] = 0.0f;
-    k->depth[2] = 0.0f;
-    k->depth[3] = 0.0f;
-    k->depth[4] = 0.0f;
-    k->prev_surface[0] = 0.0f;
-    k->prev_surface[1] = 0.0f;
-    k->prev_surface[2] = 0.0f;
-    k->prev_surface[3] = 0.0f;
-    k->prev_surface[4] = 0.0f;
-    RR_objInit(&k->obj[0]);
-    RR_objInit(&k->obj[1]);
-    RR_objInit(&k->obj[2]);
-    RR_objInit(&k->obj[3]);
-    RR_objInit(&k->obj[4]);
+    k->vehicle_under[BIKE_POINT_FRONT_WHEEL] = NULL;
+    k->vehicle_under[BIKE_POINT_REAR_WHEEL] = NULL;
+    k->vehicle_under[BIKE_POINT_BODY] = NULL;
+    k->vehicle_under[BIKE_POINT_FRONT_END] = NULL;
+    k->vehicle_under[BIKE_POINT_REAR_END] = NULL;
+    k->on_top[BIKE_POINT_FRONT_WHEEL] = 0;
+    k->on_top[BIKE_POINT_REAR_WHEEL] = 0;
+    k->on_top[BIKE_POINT_BODY] = 0;
+    k->on_top[BIKE_POINT_FRONT_END] = 0;
+    k->on_top[BIKE_POINT_REAR_END] = 0;
+    k->depth[BIKE_POINT_FRONT_WHEEL] = 0.0f;
+    k->depth[BIKE_POINT_REAR_WHEEL] = 0.0f;
+    k->depth[BIKE_POINT_BODY] = 0.0f;
+    k->depth[BIKE_POINT_FRONT_END] = 0.0f;
+    k->depth[BIKE_POINT_REAR_END] = 0.0f;
+    k->prev_surface[BIKE_POINT_FRONT_WHEEL] = 0.0f;
+    k->prev_surface[BIKE_POINT_REAR_WHEEL] = 0.0f;
+    k->prev_surface[BIKE_POINT_BODY] = 0.0f;
+    k->prev_surface[BIKE_POINT_FRONT_END] = 0.0f;
+    k->prev_surface[BIKE_POINT_REAR_END] = 0.0f;
+    RR_objInit(&k->obj[BIKE_POINT_FRONT_WHEEL]);
+    RR_objInit(&k->obj[BIKE_POINT_REAR_WHEEL]);
+    RR_objInit(&k->obj[BIKE_POINT_BODY]);
+    RR_objInit(&k->obj[BIKE_POINT_FRONT_END]);
+    RR_objInit(&k->obj[BIKE_POINT_REAR_END]);
     RR_vec3Zero(&k->draw_pos);
     k->speedometer = 0.0f;
     k->speed_factor = 1.0f;
@@ -2432,16 +2478,16 @@ void RR_bikeInit(Bike *k, s32 idx, s32 kind) {
         k->max_health = k->max_health + 20.0f;
     }
     k->params.max_slide_time *= s_slide_time_scale[g_speed_class];
-    if (g_race_setup.mode == 8 && k->racer->info->is_cop) {
+    if (g_race_setup.mode == GAME_MODE_COP && k->racer->info->is_cop) {
         k->health = k->max_health = 1.0f;
     } else {
         k->health = k->max_health;
     }
     k->odometer = 0;
-    k->link[0].type = 1;
+    k->link[0].type = COLLIDE_TYPE_BIKE;
     k->link[0].owner = k;
     k->link[0].next = 0;
-    k->link[1].type = 1;
+    k->link[1].type = COLLIDE_TYPE_BIKE;
     k->link[1].owner = k;
     k->link[1].next = 0;
     for (i = 0; i < 15; i++) {
@@ -2520,7 +2566,7 @@ void RR_bikeDampSideImpulse(Bike *bk) {
     f32 k;
     f32 t;
 
-    if (bk->state == 2) {
+    if (bk->state == BIKE_STATE_RIDING) {
         v = RR_vec3Dot(&b->impulse, &bk->side_axis);
         c = RR_vec3Dot(&b->axis_z, &bk->side_axis);
         t = c * c;
@@ -2543,7 +2589,7 @@ void RR_bikeUpdate(Bike *k) {
     Body *b = &k->body;
 
     RR_bikeDampSideImpulse(k);
-    if (k->state == 1) {
+    if (k->state == BIKE_STATE_STOPPED) {
         if (RR_vec3Length(&k->body.impulse) < k->body.params.mass * 0.75f) {
             RR_vec3Zero(&k->body.impulse);
         }
@@ -2558,19 +2604,19 @@ void RR_bikeUpdate(Bike *k) {
     k->spin_angles.z += g_frame_dt * RR_vec3Dot(&b->ang_vel, &b->axis_z);
     k->spin_angles.y += g_frame_dt * RR_vec3Dot(&b->ang_vel, &b->axis_y);
     k->spin_angles.x += g_frame_dt * RR_vec3Dot(&b->ang_vel, &b->axis_x);
-    if (k->state == 1) {
+    if (k->state == BIKE_STATE_STOPPED) {
         if (b->speed < 0.375f) {
-            b->flags |= 1;
+            b->flags |= BODY_FLAG_AT_REST;
         }
         if (fabsf(b->euler.x) > 0.08726646f) {
-            b->flags &= ~1;
+            b->flags &= ~BODY_FLAG_AT_REST;
         }
     }
     switch (k->state) {
-    case 2:
+    case BIKE_STATE_RIDING:
         if (k->hit_hard) {
             RR_bikeIntegrateAngular(k);
-        } else if (k->wheel[0].sliding_fract == 0.0f && k->wheel[1].sliding_fract == 0.0f) {
+        } else if (k->wheel[WHEEL_FRONT].sliding_fract == 0.0f && k->wheel[WHEEL_REAR].sliding_fract == 0.0f) {
             if (b->speed > 2.0f) {
                 RR_bikeIntegrateAngularGrip(k);
             } else {
@@ -2580,24 +2626,24 @@ void RR_bikeUpdate(Bike *k) {
             RR_bikeIntegrateAngularSkid(k);
         }
         break;
-    case 9:
+    case BIKE_STATE_WHEELIE:
         RR_bikeIntegrateAngularGrip(k);
         break;
-    case 3:
-    case 4:
-    case 5:
-    case 6:
+    case BIKE_STATE_REAR_SLIDE:
+    case BIKE_STATE_FRONT_SLIDE:
+    case BIKE_STATE_SLIDING:
+    case BIKE_STATE_BURNOUT:
         RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.98f);
         RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.98f);
         RR_bikeIntegrateAngular(k);
         break;
-    case 1:
+    case BIKE_STATE_STOPPED:
         RR_vec3Reject(&b->ang_mom, &k->normal_axis, &b->ang_mom);
         RR_vec3Reject(&b->ang_vel, &k->normal_axis, &b->ang_vel);
         RR_bikeIntegrateAngular(k);
         break;
     case 7:
-    case 8:
+    case BIKE_STATE_AIRBORNE:
     default:
         RR_bikeIntegrateAngular(k);
         break;
@@ -2606,13 +2652,13 @@ void RR_bikeUpdate(Bike *k) {
     RR_bikeGroundContacts(k);
     RR_vec3Copy(&k->body.pos, &k->draw_pos);
     RR_bikeUpdateState(k);
-    if (b->flags & 1) {
+    if (b->flags & BODY_FLAG_AT_REST) {
         RR_vec3Scale(&b->vel, &b->vel, 0.98f);
         RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.98f);
         RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.98f);
     }
     if (k->tumbling) {
-        if (k->state != 8) {
+        if (k->state != BIKE_STATE_AIRBORNE) {
             if (b->speed < 2.0f) {
                 RR_vec3Scale(&b->vel, &b->vel, 0.98f);
                 RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.98f);
@@ -2630,18 +2676,18 @@ void RR_bikeUpdate(Bike *k) {
         RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.98f);
         RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.98f);
     }
-    if (!k->tumbling && k->state != 1) {
-        b->flags &= ~1;
+    if (!k->tumbling && k->state != BIKE_STATE_STOPPED) {
+        b->flags &= ~BODY_FLAG_AT_REST;
     }
-    if (k->tumbling && k->state != 13) {
-        b->flags &= ~1;
+    if (k->tumbling && k->state != BIKE_STATE_DOWN_BODY) {
+        b->flags &= ~BODY_FLAG_AT_REST;
     }
     if (!RR_bodyPredictLinear(b) && !k->tumbling) {
         RR_racerCrashCount(k->racer);
         RR_bikeCrash(k);
     }
     RR_bodyPredictAngular(b);
-    if (k->state == 2) {
+    if (k->state == BIKE_STATE_RIDING) {
         RR_bikeClampRoll(k);
     }
     RR_bodyStepDelta(b);
@@ -2649,7 +2695,8 @@ void RR_bikeUpdate(Bike *k) {
     RR_bikeUpdateLeanLimits(k);
     RR_bikeClearForces(k);
     RR_bikeFindGround(k);
-    if (fabsf(b->euler_next.x) > 1.5184364f && (k->state < 8 || k->state > 10) && !k->tumbling) {
+    if (fabsf(b->euler_next.x) > 1.5184364f && (k->state < BIKE_STATE_AIRBORNE || k->state > BIKE_STATE_STOPPIE) &&
+        !k->tumbling) {
         RR_racerCrashCount(k->racer);
         RR_bikeCrash(k);
     }
@@ -2657,7 +2704,7 @@ void RR_bikeUpdate(Bike *k) {
         k->crash_timer += g_frame_dt;
         k->crash_anim_timer += g_frame_dt;
     }
-    if (k->state == 8) {
+    if (k->state == BIKE_STATE_AIRBORNE) {
         k->airborne_timer += g_frame_dt;
         k->ground_timer = 0.0f;
         k->lean_spring_fract -= g_frame_dt * 1.25f;
@@ -2673,18 +2720,22 @@ void RR_bikeUpdate(Bike *k) {
         }
     }
     if (k->slide_timer > 0.0f) {
-        if (k->wheel[0].state == 2 || k->wheel[1].state == 2 || k->wheel[0].state == 1 || k->wheel[1].state == 1 ||
+        if (k->wheel[WHEEL_FRONT].state == WHEEL_STATE_ROLLING || k->wheel[WHEEL_REAR].state == WHEEL_STATE_ROLLING ||
+            k->wheel[WHEEL_FRONT].state == WHEEL_STATE_STOPPED || k->wheel[WHEEL_REAR].state == WHEEL_STATE_STOPPED ||
             k->tumbling) {
             k->slide_timer = 0.0f;
             if (!k->tumbling) {
                 if (k->spin_angles.z > 3.926991f || k->spin_angles.z < -3.926991f) {
-                    RR_racerEventAdd(&k->racer->events, 0x10, k->racer->name, fabsf(k->spin_angles.z) * 57.29578f);
+                    RR_racerEventAdd(&k->racer->events, RACER_EVENT_ROTATION, k->racer->name,
+                                     fabsf(k->spin_angles.z) * 57.29578f);
                 } else if (k->spin_angles.y > 3.926991f || k->spin_angles.y < -3.926991f) {
-                    RR_racerEventAdd(&k->racer->events, 0x12, k->racer->name, fabsf(k->spin_angles.y) * 57.29578f);
+                    RR_racerEventAdd(&k->racer->events, RACER_EVENT_ENDO, k->racer->name,
+                                     fabsf(k->spin_angles.y) * 57.29578f);
                 } else if (k->spin_angles.x > 3.6128316f || k->spin_angles.x < -3.6128316f) {
-                    RR_racerEventAdd(&k->racer->events, 0x14, k->racer->name, fabsf(k->spin_angles.x) * 57.29578f);
+                    RR_racerEventAdd(&k->racer->events, RACER_EVENT_BARREL_ROLL, k->racer->name,
+                                     fabsf(k->spin_angles.x) * 57.29578f);
                 } else {
-                    RR_racerEventAdd(&k->racer->events, 0xF, k->racer->name, 0);
+                    RR_racerEventAdd(&k->racer->events, RACER_EVENT_SLIDE_SAVED, k->racer->name, 0);
                 }
             }
         } else {
@@ -2693,15 +2744,16 @@ void RR_bikeUpdate(Bike *k) {
     } else if (!k->tumbling && k->cos_slip_angle <= 0.5566f && k->body.speed > 4.0f) {
         k->slide_timer = g_frame_dt;
         k->slide_anim = g_state_frames & 1;
-        RR_racerEventAdd(&k->racer->events, 0xE, k->racer->name, 0);
+        RR_racerEventAdd(&k->racer->events, RACER_EVENT_SLIDE_START, k->racer->name, 0);
     }
     if (k->ground_timer > 0.0f && k->slide_timer == 0.0f) {
         RR_vec3Zero(&k->spin_angles);
     }
-    if (k->wheel[0].state != 1 && k->wheel[0].state != 2 && (k->wheel[1].state == 1 || k->wheel[1].state == 2)) {
-        k->speedometer = k->wheel[1].omega * k->wheel[1].radius;
+    if (k->wheel[WHEEL_FRONT].state != WHEEL_STATE_STOPPED && k->wheel[WHEEL_FRONT].state != WHEEL_STATE_ROLLING &&
+        (k->wheel[WHEEL_REAR].state == WHEEL_STATE_STOPPED || k->wheel[WHEEL_REAR].state == WHEEL_STATE_ROLLING)) {
+        k->speedometer = k->wheel[WHEEL_REAR].omega * k->wheel[WHEEL_REAR].radius;
     } else {
-        k->speedometer = k->wheel[0].omega * k->wheel[0].radius;
+        k->speedometer = k->wheel[WHEEL_FRONT].omega * k->wheel[WHEEL_FRONT].radius;
     }
     k->odometer += g_frame_dt * k->speedometer * k->speed_scale;
     k->speedometer *= k->speed_factor;
@@ -2728,7 +2780,7 @@ void RR_racerCatchUp(Racer *p) {
     }
 }
 
-// A racer's bike: time spent in water (surface 13: both wheels on it, one wheel on it with the
+// A racer's bike: time spent in water (SURFACE_WATER: both wheels on it, one wheel on it with the
 // other in the air, or lying in it), and whether to put the racer back on the road or, with no
 // health left, take it out of the race.
 void RR_racerCheckRespawn(Racer *p) {
@@ -2739,14 +2791,19 @@ void RR_racerCheckRespawn(Racer *p) {
     if (p->path->off_since > 0.0f && (p->is_cpu || (g_player_count >= 2 && !g_race.is_circuit))) {
         t = g_race.time - p->path->off_since;
     }
-    if (k->wheel[0].state != 4 && k->obj[0].surface == 13 && k->wheel[1].state == 4) {
+    if (k->wheel[WHEEL_FRONT].state != WHEEL_STATE_AIR && k->obj[BIKE_POINT_FRONT_WHEEL].surface == SURFACE_WATER &&
+        k->wheel[WHEEL_REAR].state == WHEEL_STATE_AIR) {
         k->water_depth += g_frame_dt * 0.4f;
-    } else if (k->wheel[1].state != 4 && k->obj[1].surface == 13 && k->wheel[0].state == 4) {
+    } else if (k->wheel[WHEEL_REAR].state != WHEEL_STATE_AIR &&
+               k->obj[BIKE_POINT_REAR_WHEEL].surface == SURFACE_WATER &&
+               k->wheel[WHEEL_FRONT].state == WHEEL_STATE_AIR) {
         k->water_depth += g_frame_dt * 0.4f;
-    } else if (k->wheel[1].state != 4 && k->obj[1].surface == 13 && k->wheel[0].state != 4 &&
-               k->obj[0].surface == 13) {
+    } else if (k->wheel[WHEEL_REAR].state != WHEEL_STATE_AIR &&
+               k->obj[BIKE_POINT_REAR_WHEEL].surface == SURFACE_WATER &&
+               k->wheel[WHEEL_FRONT].state != WHEEL_STATE_AIR &&
+               k->obj[BIKE_POINT_FRONT_WHEEL].surface == SURFACE_WATER) {
         k->water_depth += g_frame_dt * 0.4f;
-    } else if (k->tumbling && k->state != 8 && k->obj[2].surface == 13) {
+    } else if (k->tumbling && k->state != BIKE_STATE_AIRBORNE && k->obj[BIKE_POINT_BODY].surface == SURFACE_WATER) {
         k->water_depth += g_frame_dt * 0.4f;
     } else {
         k->water_depth = 0.0f;
@@ -2771,12 +2828,12 @@ void RR_racerCheckRespawn(Racer *p) {
     if (done) {
         if (p->id == 0 && p->info->busted) {
             if (p->view >= 0) {
-                g_camera_mode[p->view] = 9;
+                g_camera_mode[p->view] = CAMERA_MODE_ORBIT_FAST;
             }
-            if (g_state == 0x12) {
-                RR_stateRequest(0x33);
-            } else if (g_state == 0x17) {
-                RR_stateRequest(0x32);
+            if (g_state == GAME_STATE_SINGLE_RACE) {
+                RR_stateRequest(GAME_STATE_BUSTED_CARD);
+            } else if (g_state == GAME_STATE_LEVEL_RACE) {
+                RR_stateRequest(GAME_STATE_BUSTED_FINE);
             }
         } else if (k->health < 0.0f) {
             if (p->info->racing) {
@@ -2789,17 +2846,17 @@ void RR_racerCheckRespawn(Racer *p) {
                 p->info->wrecked = 1;
                 p->race_time += (u32)(g_race.time * 100.0f);
                 if (p->view >= 0) {
-                    g_camera_mode[p->view] = 9;
+                    g_camera_mode[p->view] = CAMERA_MODE_ORBIT_FAST;
                 }
                 if (!p->is_cpu && g_race.players_left == 0) {
-                    if (g_state == 0x17) {
-                        RR_stateRequest(0x30);
-                    } else if (g_state == 0x12) {
-                        RR_stateRequest(0x31);
+                    if (g_state == GAME_STATE_LEVEL_RACE) {
+                        RR_stateRequest(GAME_STATE_WRECKED_BILL);
+                    } else if (g_state == GAME_STATE_SINGLE_RACE) {
+                        RR_stateRequest(GAME_STATE_WRECKED_CARD);
                     } else if (g_race.finished > 0) {
-                        RR_stateRequest(0x1E);
+                        RR_stateRequest(GAME_STATE_MULTI_FINISH);
                     } else {
-                        RR_stateRequest(0x1F);
+                        RR_stateRequest(GAME_STATE_MULTI_STATS);
                     }
                 }
             }
@@ -2816,10 +2873,10 @@ void RR_bikeAutoShift(Bike *k) {
     f32 k2;
     f32 up;
 
-    if (k->state == 8 || k->wheel[1].state == 3) {
+    if (k->state == BIKE_STATE_AIRBORNE || k->wheel[WHEEL_REAR].state == WHEEL_STATE_SLIDING) {
         return;
     }
-    if (k->state == 1) {
+    if (k->state == BIKE_STATE_STOPPED) {
         if (k->params.min_gear < k->gear) {
             rpm = k->rpm * k->params.gear_ratio[k->gear - 1] / k->params.gear_ratio[k->gear];
             if (rpm <= k->params.peak_rpm) {
@@ -2853,7 +2910,7 @@ void RR_bikeAutoShift(Bike *k) {
 // Controls of a racer that does nothing.
 void RR_racerNoControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer) {
     *pressed = 0;
-    *held = 0x10;
+    *held = CONTROLLER_BUTTON_R;
     *throttle = 0.0f;
     *turn = 0.0f;
     RR_vec3Zero(steer);
@@ -2873,15 +2930,15 @@ void RR_racerControlsRelease(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f
 }
 
 void RR_racerControlsAtStart(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer) {
-    *pressed &= g_buttons_next_weapon | 0xF;
-    *held = (*held & (g_buttons_next_weapon | 0xF)) | 0x10;
+    *pressed &= g_buttons_next_weapon | CONTROLLER_BUTTONS_C;
+    *held = (*held & (g_buttons_next_weapon | CONTROLLER_BUTTONS_C)) | CONTROLLER_BUTTON_R;
     *turn = 0.0f;
     RR_vec3Zero(steer);
 }
 
 void RR_racerControlsRollOut(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f32 *turn, Vec3f *steer) {
-    *pressed &= g_buttons_next_weapon | 0x2F;
-    *held = (*held & (g_buttons_next_weapon | 0x2F)) | 0x10;
+    *pressed &= g_buttons_next_weapon | (CONTROLLER_BUTTONS_C | RACE_BUTTON_TAUNT);
+    *held = (*held & (g_buttons_next_weapon | (CONTROLLER_BUTTONS_C | RACE_BUTTON_TAUNT))) | CONTROLLER_BUTTON_R;
     *throttle = 1000.0f;
     *turn = 0.0f;
     steer->x = RR_clampF(steer->x, -0.08726646f, 0.08726646f);
@@ -2894,8 +2951,8 @@ void RR_racerControlsWaitForPlayer(Racer *p, u16 *pressed, u16 *held, f32 *throt
         p->filter_controls = 0;
         p->bike->engine_off = 0;
     }
-    *pressed &= 0xF;
-    *held = (*held & 0xF) | 0x10;
+    *pressed &= CONTROLLER_BUTTONS_C;
+    *held = (*held & CONTROLLER_BUTTONS_C) | CONTROLLER_BUTTON_R;
     *turn = 0.0f;
     RR_vec3Zero(steer);
 }
@@ -2936,14 +2993,14 @@ void RR_racerPlayerControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f3
     x = RR_clampF(x, -50.0f, 50.0f);
     y = RR_clampF(y, -50.0f, 50.0f);
     k->stick_pitch = (y + 50.0f) * 0.01f;
-    if (*held & 0x2000) {
+    if (*held & RACE_BUTTON_THROTTLE) {
         *throttle = k->params.max_rpm;
     } else {
         *throttle = 0.0f;
     }
     if (x == 0.0f) {
         steer->x = k->safe_center * 0.15f;
-    } else if (k->state != 2) {
+    } else if (k->state != BIKE_STATE_RIDING) {
         steer->x = k->safe_center + x * 0.02f * 0.45f * k->safe_angle;
     } else {
         steer->x = k->safe_center + x * 0.02f * k->safe_angle;
@@ -2954,7 +3011,7 @@ void RR_racerPlayerControls(Racer *p, u16 *pressed, u16 *held, f32 *throttle, f3
 }
 
 // Applies a racer's controls to its bike: throttle and gears, held-button timers, the lean and pitch
-// targets, then the torques that turn the body to them (in the air, state 8, about all three axes).
+// targets, then the torques that turn the body to them (in the air about all three axes).
 // While down (tumbling) the next-weapon button (g_buttons_next_weapon) picks the next weapon the rider has.
 void RR_bikeApplyControls(Racer *p, u16 pressed, u16 held, f32 throttle, f32 turn, Vec3f *steer) {
     Bike *bk = p->bike;
@@ -2989,7 +3046,7 @@ void RR_bikeApplyControls(Racer *p, u16 pressed, u16 held, f32 throttle, f32 tur
     } else {
         bk->brake_timer = 0.0f;
     }
-    if (held & 0x20) {
+    if (held & RACE_BUTTON_TAUNT) {
         bk->extend_crash = 1;
     } else {
         bk->extend_crash = 0;
@@ -2998,19 +3055,19 @@ void RR_bikeApplyControls(Racer *p, u16 pressed, u16 held, f32 throttle, f32 tur
     bk->desired_roll = steer->x;
     if (bk->wheelie_timer > 0.0f) {
         bk->wheelie_timer += g_frame_dt;
-        if (bk->wheelie_timer > 0.15f && !(held & 0x8000)) {
+        if (bk->wheelie_timer > 0.15f && !(held & RACE_BUTTON_WHEELIE)) {
             bk->wheelie_timer = 0.0f;
         }
-    } else if ((held & 0x8000) && b->speed > 6.0f && bk->state == 2) {
+    } else if ((held & RACE_BUTTON_WHEELIE) && b->speed > 6.0f && bk->state == BIKE_STATE_RIDING) {
         bk->wheelie_timer = g_frame_dt;
-        RR_racerEventAdd(&bk->racer->events, 0x26, bk->racer->name, 0);
-        bk->wheel[0].new_state = 4;
-        bk->new_state = 9;
+        RR_racerEventAdd(&bk->racer->events, RACER_EVENT_WHEELIE, bk->racer->name, 0);
+        bk->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_AIR;
+        bk->new_state = BIKE_STATE_WHEELIE;
     }
-    if ((bk->state != 2 && bk->state != 9) || b->speed < 6.0f) {
+    if ((bk->state != BIKE_STATE_RIDING && bk->state != BIKE_STATE_WHEELIE) || b->speed < 6.0f) {
         bk->wheelie_timer = 0.0f;
     }
-    if (bk->state == 8 && !bk->tumbling) {
+    if (bk->state == BIKE_STATE_AIRBORNE && !bk->tumbling) {
         k = bk->params.air_pitch_spring;
         c = 2.0f * sqrtf(k * b->params.inertia.y);
         pitch_vel = RR_vec3Dot(&b->ang_vel, &b->axis_y);
@@ -3037,27 +3094,27 @@ void RR_bikeApplyControls(Racer *p, u16 pressed, u16 held, f32 throttle, f32 tur
     }
     if (!bk->tumbling) {
         switch (bk->state) {
-        case 1:
-        case 2:
+        case BIKE_STATE_STOPPED:
+        case BIKE_STATE_RIDING:
             k = 3600.0f;
             break;
-        case 3:
-        case 4:
-        case 6:
-        case 9:
-        case 10:
+        case BIKE_STATE_REAR_SLIDE:
+        case BIKE_STATE_FRONT_SLIDE:
+        case BIKE_STATE_BURNOUT:
+        case BIKE_STATE_WHEELIE:
+        case BIKE_STATE_STOPPIE:
             k = 1800.0f;
             break;
-        case 5:
+        case BIKE_STATE_SLIDING:
             k = 900.0f;
             break;
         case 7:
-        case 8:
-        case 11:
-        case 12:
-        case 13:
-        case 14:
-        case 15:
+        case BIKE_STATE_AIRBORNE:
+        case BIKE_STATE_WHEELIE_SLIDE:
+        case BIKE_STATE_STOPPIE_SLIDE:
+        case BIKE_STATE_DOWN_BODY:
+        case BIKE_STATE_DOWN_FRONT:
+        case BIKE_STATE_DOWN_REAR:
         default:
             k = 0.0f;
             break;
@@ -3089,8 +3146,8 @@ void RR_bikeApplyControls(Racer *p, u16 pressed, u16 held, f32 throttle, f32 tur
         bk->rider->weapon_selected++;
         while (bk->weapon_count[bk->rider->weapon_selected] == 0) {
             bk->rider->weapon_selected++;
-            if (bk->rider->weapon_selected >= 15u) {
-                bk->rider->weapon_selected = 1;
+            if (bk->rider->weapon_selected >= (u32)WEAPON_COUNT) {
+                bk->rider->weapon_selected = WEAPON_HANDS;
                 break;
             }
         }
@@ -3106,14 +3163,14 @@ void RR_bikeWheelUpdateGrip(Bike *k, BikeWheel *p) {
             p->jam_timer = 0.0f;
         }
     }
-    if (p->new_state != 4) {
-        if (p->state == 3) {
+    if (p->new_state != WHEEL_STATE_AIR) {
+        if (p->state == WHEEL_STATE_SLIDING) {
             RR_bikeWheelSlideEnd(k, p);
-        } else if (p->state == 1 || p->state == 2) {
+        } else if (p->state == WHEEL_STATE_STOPPED || p->state == WHEEL_STATE_ROLLING) {
             RR_bikeWheelRollForces(k, p);
         }
     }
-    if (p->state == 4) {
+    if (p->state == WHEEL_STATE_AIR) {
         p->slide_timer -= g_frame_dt;
         if (p->slide_timer < 0.0f) {
             p->slide_timer = 0.0f;
@@ -3140,20 +3197,22 @@ void RR_bikePlace(Bike *k, Vec2f *pos, f32 yaw, f32 speed) {
     sin_yaw = __sinf(yaw);
     b->pos.x = pos->x;
     b->pos.y = pos->y;
-    k->wheel[0].arm.x = k->params.wheelbase * 0.5f;
-    k->wheel[0].arm.y = 0.0f;
-    k->wheel[0].arm.z = -k->params.cg_height;
-    k->wheel[1].arm.x = -k->params.wheelbase * 0.5f;
-    k->wheel[1].arm.y = 0.0f;
-    k->wheel[1].arm.z = -k->params.cg_height;
-    k->wheel[1].pos.x = b->pos.x + k->wheel[1].arm.x * cos_yaw - k->wheel[1].arm.y * sin_yaw;
-    k->wheel[1].pos.y = b->pos.y + k->wheel[1].arm.y * cos_yaw + k->wheel[1].arm.x * sin_yaw;
-    k->wheel[0].pos.x = b->pos.x + k->wheel[0].arm.x * cos_yaw - k->wheel[0].arm.y * sin_yaw;
-    k->wheel[0].pos.y = b->pos.y + k->wheel[0].arm.y * cos_yaw + k->wheel[0].arm.x * sin_yaw;
+    k->wheel[WHEEL_FRONT].arm.x = k->params.wheelbase * 0.5f;
+    k->wheel[WHEEL_FRONT].arm.y = 0.0f;
+    k->wheel[WHEEL_FRONT].arm.z = -k->params.cg_height;
+    k->wheel[WHEEL_REAR].arm.x = -k->params.wheelbase * 0.5f;
+    k->wheel[WHEEL_REAR].arm.y = 0.0f;
+    k->wheel[WHEEL_REAR].arm.z = -k->params.cg_height;
+    k->wheel[WHEEL_REAR].pos.x = b->pos.x + k->wheel[WHEEL_REAR].arm.x * cos_yaw - k->wheel[WHEEL_REAR].arm.y * sin_yaw;
+    k->wheel[WHEEL_REAR].pos.y = b->pos.y + k->wheel[WHEEL_REAR].arm.y * cos_yaw + k->wheel[WHEEL_REAR].arm.x * sin_yaw;
+    k->wheel[WHEEL_FRONT].pos.x = b->pos.x + k->wheel[WHEEL_FRONT].arm.x * cos_yaw -
+        k->wheel[WHEEL_FRONT].arm.y * sin_yaw;
+    k->wheel[WHEEL_FRONT].pos.y = b->pos.y + k->wheel[WHEEL_FRONT].arm.y * cos_yaw +
+        k->wheel[WHEEL_FRONT].arm.x * sin_yaw;
 
     RR_objInit(&obj);
-    obj.x = k->wheel[1].pos.x * 4.0f;
-    obj.y = k->wheel[1].pos.y * 4.0f;
+    obj.x = k->wheel[WHEEL_REAR].pos.x * 4.0f;
+    obj.y = k->wheel[WHEEL_REAR].pos.y * 4.0f;
     obj.z = -1000.0f;
     if (RR_objUpdateGround(&obj)) {
         h1 = obj.z * 0.25f;
@@ -3162,22 +3221,22 @@ void RR_bikePlace(Bike *k, Vec2f *pos, f32 yaw, f32 speed) {
         h1 = 0.0f;
         k->off_world = 1;
         k->rear_ground_z = h1;
-        k->wheel[1].pos.z = k->wheel[1].hit_radius;
+        k->wheel[WHEEL_REAR].pos.z = k->wheel[WHEEL_REAR].hit_radius;
     }
-    obj.x = k->wheel[0].pos.x * 4.0f;
-    obj.y = k->wheel[0].pos.y * 4.0f;
+    obj.x = k->wheel[WHEEL_FRONT].pos.x * 4.0f;
+    obj.y = k->wheel[WHEEL_FRONT].pos.y * 4.0f;
     obj.z = -1000.0f;
     if (k->off_world == 0 && RR_objUpdateGround(&obj)) {
         h0 = obj.z * 0.25f;
     } else {
         h1 = h0 = 0.0f;
         k->off_world = 1;
-        k->wheel[0].pos.z = k->wheel[0].hit_radius;
+        k->wheel[WHEEL_FRONT].pos.z = k->wheel[WHEEL_FRONT].hit_radius;
         k->rear_ground_z = h0;
-        k->wheel[1].pos.z = k->wheel[1].hit_radius;
+        k->wheel[WHEEL_REAR].pos.z = k->wheel[WHEEL_REAR].hit_radius;
     }
-    k->wheel[1].pos_next.z = k->wheel[1].pos.z = h1 + k->wheel[1].hit_radius;
-    k->wheel[0].pos_next.z = k->wheel[0].pos.z = h0 + k->wheel[0].hit_radius;
+    k->wheel[WHEEL_REAR].pos_next.z = k->wheel[WHEEL_REAR].pos.z = h1 + k->wheel[WHEEL_REAR].hit_radius;
+    k->wheel[WHEEL_FRONT].pos_next.z = k->wheel[WHEEL_FRONT].pos.z = h0 + k->wheel[WHEEL_FRONT].hit_radius;
     b->pos.z = (h0 + h1) * 0.5f;
     b->pos.z += k->params.cg_height;
 
@@ -3198,32 +3257,32 @@ void RR_bikePlace(Bike *k, Vec2f *pos, f32 yaw, f32 speed) {
     b->vel.x = speed * b->axis_x.x;
     b->vel.y = speed * b->axis_x.y;
     b->vel.z = speed * b->axis_x.z;
-    RR_vec3Copy(&b->vel, &k->wheel[0].vel);
-    RR_vec3Copy(&b->vel, &k->wheel[1].vel);
-    RR_vec3Copy(&b->vel_next, &k->wheel[0].vel_next);
-    RR_vec3Copy(&b->vel_next, &k->wheel[1].vel_next);
-    k->wheel[0].speed_next = speed;
-    k->wheel[1].speed_next = speed;
+    RR_vec3Copy(&b->vel, &k->wheel[WHEEL_FRONT].vel);
+    RR_vec3Copy(&b->vel, &k->wheel[WHEEL_REAR].vel);
+    RR_vec3Copy(&b->vel_next, &k->wheel[WHEEL_FRONT].vel_next);
+    RR_vec3Copy(&b->vel_next, &k->wheel[WHEEL_REAR].vel_next);
+    k->wheel[WHEEL_FRONT].speed_next = speed;
+    k->wheel[WHEEL_REAR].speed_next = speed;
     k->speed_scale = 1.0f;
     k->gravity_scale = 1.0f;
-    k->wheel[0].omega = speed / k->wheel[0].radius;
-    k->wheel[1].omega = speed / k->wheel[1].radius;
+    k->wheel[WHEEL_FRONT].omega = speed / k->wheel[WHEEL_FRONT].radius;
+    k->wheel[WHEEL_REAR].omega = speed / k->wheel[WHEEL_REAR].radius;
     if (0.0f < speed) {
-        k->wheel[0].state = 2;
-        k->wheel[1].state = 2;
-        k->wheel[0].new_state = 2;
-        k->wheel[1].new_state = 2;
-        k->state = 2;
-        k->new_state = 2;
+        k->wheel[WHEEL_FRONT].state = WHEEL_STATE_ROLLING;
+        k->wheel[WHEEL_REAR].state = WHEEL_STATE_ROLLING;
+        k->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_ROLLING;
+        k->wheel[WHEEL_REAR].new_state = WHEEL_STATE_ROLLING;
+        k->state = BIKE_STATE_RIDING;
+        k->new_state = BIKE_STATE_RIDING;
         b->flags = 0;
     } else {
-        k->wheel[0].state = 1;
-        k->wheel[1].state = 1;
-        k->wheel[0].new_state = 1;
-        k->wheel[1].new_state = 1;
-        k->state = 1;
-        k->new_state = 1;
-        b->flags = 1;
+        k->wheel[WHEEL_FRONT].state = WHEEL_STATE_STOPPED;
+        k->wheel[WHEEL_REAR].state = WHEEL_STATE_STOPPED;
+        k->wheel[WHEEL_FRONT].new_state = WHEEL_STATE_STOPPED;
+        k->wheel[WHEEL_REAR].new_state = WHEEL_STATE_STOPPED;
+        k->state = BIKE_STATE_STOPPED;
+        k->new_state = BIKE_STATE_STOPPED;
+        b->flags = BODY_FLAG_AT_REST;
     }
     RR_vec3Zero(&b->ang_vel);
     RR_vec3Zero(&b->ang_mom);
@@ -3240,10 +3299,10 @@ void RR_bikePlace(Bike *k, Vec2f *pos, f32 yaw, f32 speed) {
     RR_bodyClearForces(b);
     RR_bodyClearImpulses(b);
 
-    k->rpm = k->params.reduction * k->params.gear_ratio[k->gear] * k->wheel[1].omega * 9.549296f;
+    k->rpm = k->params.reduction * k->params.gear_ratio[k->gear] * k->wheel[WHEEL_REAR].omega * 9.549296f;
     while (k->gear < k->params.max_gear && k->params.max_rpm < k->rpm) {
         k->gear++;
-        k->rpm = k->params.reduction * k->params.gear_ratio[k->gear] * k->wheel[1].omega * 9.549296f;
+        k->rpm = k->params.reduction * k->params.gear_ratio[k->gear] * k->wheel[WHEEL_REAR].omega * 9.549296f;
     }
     k->avg_rpm = k->rpm;
     RR_vec3Copy(&k->body.pos, &k->draw_pos);

@@ -25,7 +25,7 @@ void RR_trackRoadsLoad(void) {
     s32 *count;             // stepped past each count: only matches that way
 
     if (s_track_roads == NULL) {
-        RR_loadAlloc(&s_track_roads, 3, 0x10400, (u32)&s_track_roads_rom);
+        RR_loadAlloc(&s_track_roads, HEAP_TEXTURES, 0x10400, (u32)&s_track_roads_rom);
     }
     r = s_track_roads;
     count = &r->end_count;
@@ -39,7 +39,7 @@ void RR_trackRoadsLoad(void) {
 // Frees the road network.
 void RR_trackRoadsFree(void) {
     if (s_track_roads != NULL) {
-        RR_heapFree(3, s_track_roads);
+        RR_heapFree(HEAP_TEXTURES, s_track_roads);
         s_track_roads = NULL;
     }
     s_road_end_count = 0;
@@ -74,7 +74,7 @@ s32 RR_roadNodeNearest(Vec3f *p, s32 *dir) {
     head.x = __cosf(p->z);
     head.y = __sinf(p->z);
     for (i = 1; i < s_road_node_count; i++) {
-        if (g_road_nodes[i].type == 1 || g_road_nodes[i].type == 2) {
+        if (g_road_nodes[i].type == PATH_NODE_POINT || g_road_nodes[i].type == PATH_NODE_ROAD_START) {
             d = RR_bezier2DistanceRough(&g_road_nodes[i].pos, &g_road_nodes[i + 2].pos, &g_road_nodes[i + 1].pos,
                                         (Vec2f *)p);
             if (d < best || !found) {
@@ -147,13 +147,13 @@ s32 RR_roadDirAt(s32 node, Vec3f *v) {
 
     PathNode *n = &g_road_nodes[node];
 
-    if (g_road_nodes[node].type == 1) {
+    if (g_road_nodes[node].type == PATH_NODE_POINT) {
         d.x = g_road_nodes[node + 1].pos.x - g_road_nodes[node - 1].pos.x;
         d.y = g_road_nodes[node + 1].pos.y - g_road_nodes[node - 1].pos.y;
         d.z = 0.0f;
-    } else if (g_road_nodes[node].type == 2) {
+    } else if (g_road_nodes[node].type == PATH_NODE_ROAD_START) {
         return 1;
-    } else if (g_road_nodes[node].type == 3) {
+    } else if (g_road_nodes[node].type == PATH_NODE_ROAD_END) {
         return -1;
     }
     if (RR_vec3Dot(&d, v) < 0.0f) {
@@ -168,7 +168,7 @@ s32 RR_junctionNext(Route *r, s32 n, Junction *j) {
     s32 i;
 
     for (; n < 24; n++) {
-        if (r->road[n] == 0xFF) {
+        if (r->road[n] == ROUTE_ROAD_END) {
             break;
         }
         for (i = 0; i < 4; i++) {
@@ -188,7 +188,7 @@ s32 RR_junctionNextReverse(Route *r, s32 end, Junction *j) {
     s32 road;
 
     for (i = 1; i < 24; i++) {
-        if (r->road[i] == 0xFF) {
+        if (r->road[i] == ROUTE_ROAD_END) {
             break;
         }
         if (r->road[i] == end) {

@@ -170,7 +170,7 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
     f32 rel;
     Traffic **list = g_traffic_order;
 
-    r->cpu->flip_buttons &= 0x7FFF;
+    r->cpu->flip_buttons &= ~RACE_BUTTON_WHEELIE;
     RR_pathPlaceAt(r->bike->body.speed + pos - r->info->node_dist, g_path_nodes, r->status->node, &node, &t);
     RR_bezier2Point(&g_path_nodes[node].pos, &g_path_nodes[node + 2].pos, &g_path_nodes[node + 1].pos, &p, t);
     RR_bezier2Normal(&g_path_nodes[node].pos, &g_path_nodes[node + 2].pos, &g_path_nodes[node + 1].pos, &dir, t);
@@ -185,11 +185,14 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
     }
     left = dist - g_path_nodes[node].left_width * 0.15f;
     right = dist + g_path_nodes[node].right_width * 0.15f;
-    list_a[0].x = list_b[0].x = left - (g_path_nodes[node].left_shoulder & 0x1F) * 0.3f - (g_path_nodes[node].left_shoulder >> 5);
-    list_a[0].y = list_b[0].y = right + (g_path_nodes[node].right_shoulder & 0x1F) * 0.3f + (g_path_nodes[node].right_shoulder >> 5);
+    list_a[0].x = list_b[0].x = left - (g_path_nodes[node].left_shoulder & PATH_SHOULDER_INNER_MASK) * 0.3f
+        - (g_path_nodes[node].left_shoulder >> PATH_SHOULDER_OUTER_SHIFT);
+    list_a[0].y = list_b[0].y = right + (g_path_nodes[node].right_shoulder & PATH_SHOULDER_INNER_MASK) * 0.3f
+        + (g_path_nodes[node].right_shoulder >> PATH_SHOULDER_OUTER_SHIFT);
     na = nb = 1;
-    if ((g_path_nodes[node].flags & 0x10) || (g_path_nodes[node + 1].flags & 0x10)) {
-        range.x = left - (g_path_nodes[node].left_shoulder & 0x1F) * 0.3f - 0.8f;
+    if ((g_path_nodes[node].flags & PATH_NODE_FLAG_BLOCKED_LEFT)
+        || (g_path_nodes[node + 1].flags & PATH_NODE_FLAG_BLOCKED_LEFT)) {
+        range.x = left - (g_path_nodes[node].left_shoulder & PATH_SHOULDER_INNER_MASK) * 0.3f - 0.8f;
         range.y = range.x + 1.6f;
         for (idx = 0; idx < na; idx++) {
             RR_gapListCut(&range, &na, &idx, list_a);
@@ -200,8 +203,9 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
             RR_gapListCut(&range, &nb, &idx, list_b);
         }
     }
-    if ((g_path_nodes[node].flags & 8) || (g_path_nodes[node + 1].flags & 8)) {
-        range.x = right + (g_path_nodes[node].right_shoulder & 0x1F) * 0.3f - 0.8f;
+    if ((g_path_nodes[node].flags & PATH_NODE_FLAG_BLOCKED_RIGHT)
+        || (g_path_nodes[node + 1].flags & PATH_NODE_FLAG_BLOCKED_RIGHT)) {
+        range.x = right + (g_path_nodes[node].right_shoulder & PATH_SHOULDER_INNER_MASK) * 0.3f - 0.8f;
         range.y = range.x + 1.6f;
         for (idx = 0; idx < na; idx++) {
             RR_gapListCut(&range, &na, &idx, list_a);
@@ -266,7 +270,7 @@ f32 RR_cpuAvoidTraffic(Racer *r, f32 x, f32 want) {
         range.y = dist + v->offset + k * (v->width + 0.8f);
         if (v->number % drive->ignored_traffic == r->id + 8) {
             if (time < 0.75f && range.x <= x && x <= range.y) {
-                r->cpu->flip_buttons |= 0x8000;
+                r->cpu->flip_buttons |= RACE_BUTTON_WHEELIE;
             }
         } else {
             for (idx = 0; idx < na; idx++) {
@@ -356,11 +360,14 @@ void RR_cpuPickOffset(Racer *r) {
     if ((g_frame_count & 0xF) == (r->id & 0xF)) {
         d = -(status->offset - r->path->offset);
         cpu->left_edge = d - g_path_nodes[status->node].left_width * 0.15f;
-        cpu->left_shoulder = cpu->left_edge - (g_path_nodes[status->node].left_shoulder & 0x1F) * 0.3f;
-        cpu->left_verge = cpu->left_shoulder - (g_path_nodes[status->node].left_shoulder >> 5);
+        cpu->left_shoulder = cpu->left_edge
+            - (g_path_nodes[status->node].left_shoulder & PATH_SHOULDER_INNER_MASK) * 0.3f;
+        cpu->left_verge = cpu->left_shoulder - (g_path_nodes[status->node].left_shoulder >> PATH_SHOULDER_OUTER_SHIFT);
         cpu->right_edge = d + g_path_nodes[status->node].right_width * 0.15f;
-        cpu->right_shoulder = cpu->right_edge + (g_path_nodes[status->node].right_shoulder & 0x1F) * 0.3f;
-        cpu->right_verge = cpu->right_shoulder + (g_path_nodes[status->node].right_shoulder >> 5);
+        cpu->right_shoulder = cpu->right_edge
+            + (g_path_nodes[status->node].right_shoulder & PATH_SHOULDER_INNER_MASK) * 0.3f;
+        cpu->right_verge = cpu->right_shoulder
+            + (g_path_nodes[status->node].right_shoulder >> PATH_SHOULDER_OUTER_SHIFT);
     }
     cpu->wanted_offset = cpu->cruise_offset;
     if (r->info != NULL) {

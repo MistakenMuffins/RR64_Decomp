@@ -102,11 +102,11 @@ u32 RR_geometryModeStart(void);
 void RR_videoInit(void) {
     s32 i;
 
-    if (osTvType == 0) {
+    if (osTvType == OS_TV_PAL) {
         for (;;) {
         }
     }
-    if (osTvType == 1) {
+    if (osTvType == OS_TV_NTSC) {
         s_vi_mode_index = 0;
     } else {
         s_vi_mode_index = 28;
@@ -180,20 +180,20 @@ void RR_screenSet512x240(void) {
 
 void RR_renderThread(void *arg) {
     for (;;) {
-        osRecvMesg(&g_render_go_queue, NULL, 1);
+        osRecvMesg(&g_render_go_queue, NULL, OS_MESG_BLOCK);
         RR_frameBegin();
         g_state_table[g_state].render();
-        if (g_cheats[CHEAT_13] != 0) {
-            RR_heapBarDraw(0);
-            RR_heapBarDraw(1);
-            RR_heapBarDraw(2);
-            RR_heapBarDraw(3);
-            RR_heapBarDraw(4);
-            RR_heapBarDraw(5);
+        if (g_cheats[CHEAT_DEBUG_BARS] != 0) {
+            RR_heapBarDraw(HEAP_GENERAL);
+            RR_heapBarDraw(HEAP_CELLS);
+            RR_heapBarDraw(HEAP_CELL_LISTS);
+            RR_heapBarDraw(HEAP_TEXTURES);
+            RR_heapBarDraw(HEAP_SCENERY);
+            RR_heapBarDraw(HEAP_MODELS);
             RR_heapBarDraw(6);
         }
         RR_frameEnd();
-        osSendMesg(&g_render_done_queue, NULL, 0);
+        osSendMesg(&g_render_done_queue, NULL, OS_MESG_NOBLOCK);
     }
 }
 
@@ -209,7 +209,7 @@ void RR_frameBegin(void) {
     Gfx *gfx;
 
     s_frames_begun++;
-    if (g_state == 1 || g_state == 57 || g_state == 32) {
+    if (g_state == GAME_STATE_TITLE || g_state == GAME_STATE_TRANSITION || g_state == GAME_STATE_MAIN_MENU) {
         s_frame_fog_red = s_frame_fog_green = s_frame_fog_blue = 0;
     } else {
         s_frame_fog_red = 123;
@@ -219,7 +219,7 @@ void RR_frameBegin(void) {
     if (s_gfx_waits_to_skip != 0) {
         s_gfx_waits_to_skip--;
     } else if (s_frame_not_sent == 0) {
-        osRecvMesg(&s_gfx_done_queue, NULL, 1);
+        osRecvMesg(&s_gfx_done_queue, NULL, OS_MESG_BLOCK);
     } else {
         s_frame_not_sent = 0;
         if (g_frames_to_skip != 0) {
@@ -243,24 +243,24 @@ void RR_frameBegin(void) {
     gfx = g_gfx_head;
     gCmd(gfx++, 0xFE000000, (u32)g_z_buffer + 0x80000000);
     switch (g_state) {
-        case 9:
-        case 10:
+        case GAME_STATE_ATTRACT_RACE:
+        case GAME_STATE_ATTRACT_COUNTDOWN:
         case 13:
         case 14:
-        case 18:
-        case 19:
-        case 23:
-        case 24:
-        case 28:
-        case 29:
-            if (g_split_screen == 0) {
+        case GAME_STATE_SINGLE_RACE:
+        case GAME_STATE_SINGLE_COUNTDOWN:
+        case GAME_STATE_LEVEL_RACE:
+        case GAME_STATE_LEVEL_COUNTDOWN:
+        case GAME_STATE_MULTI_RACE:
+        case GAME_STATE_MULTI_COUNTDOWN:
+            if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
                 s_screen_setters[g_screen_mode]();
             } else {
-                s_screen_setters[0]();
+                s_screen_setters[RESOLUTION_NORMAL]();
             }
             break;
         default:
-            s_screen_setters[0]();
+            s_screen_setters[RESOLUTION_NORMAL]();
             break;
     }
     gCmd(gfx++, 0xDB060000, 0);
@@ -366,7 +366,7 @@ void RR_frameEnd(void) {
         s_gfx_sched_tasks[g_gfx_buffer].msgQ = &s_gfx_done_queue;
         s_gfx_sched_tasks[g_gfx_buffer].msg = (OSMesg)g_gfx_buffer;
         osWritebackDCacheAll();
-        osSendMesg(RR_schedGetGfxQ(&g_sched), &s_gfx_sched_tasks[g_gfx_buffer], 1);
+        osSendMesg(RR_schedGetGfxQ(&g_sched), &s_gfx_sched_tasks[g_gfx_buffer], OS_MESG_BLOCK);
     } else {
         osWritebackDCacheAll();
         s_frame_not_sent = 1;

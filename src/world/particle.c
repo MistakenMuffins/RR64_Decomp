@@ -7,7 +7,7 @@
 #include "particle.h"
 #include "sprite.h"
 
-extern s32 g_split_screen;          // view layout (0: one view, 1: two, 2: four)
+extern s32 g_split_screen;          // view layout
 extern s32 g_particle_used;
 extern SpriteBank *g_ui_sprites;
 
@@ -104,13 +104,13 @@ void RR_emitterUpdate(Emitter *f) {
         return;
     }
     for (i = 0; i < f->count; i++) {
-        if (p->kind == 0) {
+        if (p->kind == PARTICLE_HIDDEN) {
             p = p->next;
             continue;
         }
         shown++;
         if (p->age > p->life) {
-            p->kind = 0;
+            p->kind = PARTICLE_HIDDEN;
         } else {
             p->vel.z -= g_frame_dt * s_particle_kinds[p->kind].gravity;
             RR_vec3Scale(&p->vel, &p->vel, s_particle_kinds[p->kind].drag);
@@ -154,65 +154,78 @@ void RR_emitterDraw(Emitter *f, s32 view) {
     s32 i;
 
     switch (g_split_screen) {
-        case 0:
+        case SPLIT_SCREEN_1_VIEW:
             break;
-        case 1:
-            view += 1;
+        case SPLIT_SCREEN_2_VIEWS:
+            view += SCREEN_PART_TOP;
             break;
-        case 2:
-            view += 3;
+        case SPLIT_SCREEN_4_VIEWS:
+            view += SCREEN_PART_TOP_LEFT;
             break;
     }
     for (i = 0; i < f->count; i++) {
-        if (p->kind == 0) {
+        if (p->kind == PARTICLE_HIDDEN) {
             p = p->next;
             continue;
         }
         if (RR_posToScene(&p->pos, &s)) {
             t = RR_clampF(p->age / p->life, 0.0f, 1.0f);
             switch (p->kind) {
-                case 1:
-                    DRAW(0x48, * 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x18);
+                case PARTICLE_CLOD:
+                    DRAW(UI_SPRITE_CLOD_FIRST, * 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+                         SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
-                case 2:
-                    DRAW(0x5F, * (t + 0.5f), 0.85 - t * 0.75f, 0.36f, 0.27f, 0.25f, 0.3f, 0.4f, 0.2f, 0x1C);
+                case PARTICLE_CLOD_PUFF:
+                    DRAW(UI_SPRITE_SMOKE_FIRST, * (t + 0.5f), 0.85 - t * 0.75f, 0.36f, 0.27f, 0.25f, 0.3f, 0.4f, 0.2f,
+                         SPRITE_FLAG_SECOND_COLOR | SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
-                case 7:
-                    DRAW(0x50, * 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x18);
+                case PARTICLE_BARK:
+                    DRAW(0x50, * 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+                         SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
                 case 8:
-                    DRAW(0x57, * 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x18);
+                    DRAW(0x57, * 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+                         SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
-                case 5:
-                    DRAW(0x57, * 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x18);
+                case PARTICLE_STONE:
+                    DRAW(0x57, * 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+                         SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
-                case 6:
-                    DRAW(0x57, * 0.5f, 1.0f - t * 0.75f, 0.75f, 1.0f, 0.75f, 1.0f, 1.0f, 1.0f, 0x18);
+                case PARTICLE_WATER:
+                    DRAW(0x57, * 0.5f, 1.0f - t * 0.75f, 0.75f, 1.0f, 0.75f, 1.0f, 1.0f, 1.0f,
+                         SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
-                case 4:
-                    DRAW(0x5F, * (t + 0.5f), 0.8f - t * 0.75f, 0.3f, 0.3f, 0.3f, 0.3f, 0.3f, 0.5f, 0x1C);
+                case PARTICLE_SMOKE:
+                    DRAW(UI_SPRITE_SMOKE_FIRST, * (t + 0.5f), 0.8f - t * 0.75f, 0.3f, 0.3f, 0.3f, 0.3f, 0.3f, 0.5f,
+                         SPRITE_FLAG_SECOND_COLOR | SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
-                case 12:
-                    DRAW(0x5F, * (t + 0.5f), 0.85f - t * 0.75f, 0.8f, 0.35f, 0.35f, 0.3f, 0.3f, 0.5f, 0x1C);
+                case PARTICLE_SPRAY:
+                    DRAW(UI_SPRITE_SMOKE_FIRST, * (t + 0.5f), 0.85f - t * 0.75f, 0.8f, 0.35f, 0.35f, 0.3f, 0.3f, 0.5f,
+                         SPRITE_FLAG_SECOND_COLOR | SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
-                case 3:
-                    DRAW(0x5F, * (t + 0.5f), 0.85f - t * 0.75f, 0.41f, 0.3f, 0.27f, 0.4f, 0.5f, 0.2f, 0x1C);
+                case PARTICLE_DUST:
+                    DRAW(UI_SPRITE_SMOKE_FIRST, * (t + 0.5f), 0.85f - t * 0.75f, 0.41f, 0.3f, 0.27f, 0.4f, 0.5f, 0.2f,
+                         SPRITE_FLAG_SECOND_COLOR | SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
-                case 11:
-                    DRAW(0x47, , 1.0f - t * 0.5f, 1.0f, 1.0f - t, 0.0f, 1.0f, 1.0f, 1.0f, 0x18);
+                case PARTICLE_SPARK:
+                    DRAW(0x47, , 1.0f - t * 0.5f, 1.0f, 1.0f - t, 0.0f, 1.0f, 1.0f, 1.0f,
+                         SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
-                case 13:
+                case PARTICLE_TAZER:
                     DRAW(0x47, , 1.0f - t * t * 0.75f, t * 0.5f + 0.45f, t * 0.5f + 0.45f, 1.0f - t * 0.05f, 1.0f,
-                         1.0f, 1.0f, 0x18);
+                         1.0f, 1.0f, SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
-                case 9:
-                    DRAW(0x47, , 1.0f, 1.0f, 0.75f, 0.25f, 1.0f, 1.0f, 1.0f, 0x18);
+                case PARTICLE_WOOD:
+                    DRAW(0x47, , 1.0f, 1.0f, 0.75f, 0.25f, 1.0f, 1.0f, 1.0f,
+                         SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
-                case 10:
-                    DRAW(0x47, * 1.1f, 1.0f, 0.05f, 0.55f, 0.0f, 1.0f, 1.0f, 1.0f, 0x18);
+                case PARTICLE_GRASS:
+                    DRAW(0x47, * 1.1f, 1.0f, 0.05f, 0.55f, 0.0f, 1.0f, 1.0f, 1.0f,
+                         SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
                 default:
-                    DRAW(0x47, , 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x18);
+                    DRAW(0x47, , 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+                         SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH);
                     break;
             }
         }
@@ -223,7 +236,7 @@ void RR_emitterDraw(Emitter *f, s32 view) {
 s32 RR_instNearView(struct Inst *inst) {
     s32 i;
 
-    if (inst->model->flags & 1) {
+    if (inst->model->flags & NODE_FLAG_HIDDEN) {
         return 0;
     }
     for (i = 0; i < 1 << g_split_screen; i++) {
@@ -260,7 +273,7 @@ void RR_scrapeSparksAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
     n = few ? 2 : 4;
     n -= g_split_screen;
     if (n > 0) {
-        f = RR_emitterNew(11, n);
+        f = RR_emitterNew(PARTICLE_SPARK, n);
         if (f != NULL) {
             RR_vec3Scale(&v, &dir, -1.0f);
             RR_vec3Normalize(&dir);
@@ -278,7 +291,7 @@ void RR_wheelSprayAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 fe
     Vec3f dir;
     Vec3f v;
 
-    if (few || g_split_screen != 0) {
+    if (few || g_split_screen != SPLIT_SCREEN_1_VIEW) {
         return;
     }
     RR_vec3Reject(vel, normal, &v);
@@ -286,17 +299,17 @@ void RR_wheelSprayAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 fe
         return;
     }
     switch (surface) {
-        case 5:
-        case 11:
-            kind = 4;
+        case SURFACE_ROAD:
+        case SURFACE_ROCK:
+            kind = PARTICLE_SMOKE;
             break;
-        case 7:
-        case 10:
-            kind = 10;
+        case SURFACE_SHOULDER_GRASS:
+        case SURFACE_GRASS:
+            kind = PARTICLE_GRASS;
             break;
-        case 6:
-        case 9:
-            kind = 3;
+        case SURFACE_SHOULDER_DIRT:
+        case SURFACE_DIRT:
+            kind = PARTICLE_DUST;
             break;
         default:
             return;
@@ -326,33 +339,33 @@ void RR_slideDebrisAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 f
         return;
     }
     switch (surface) {
-        case 13:
+        case SURFACE_WATER:
             n = RR_randI(2) + 3;
-            kind = 6;
+            kind = PARTICLE_WATER;
             break;
-        case 7:
-        case 10:
+        case SURFACE_SHOULDER_GRASS:
+        case SURFACE_GRASS:
             n = RR_randI(2) + 2;
             life = 1.5f;
             life_rand = 0.5f;
-            kind = 1;
+            kind = PARTICLE_CLOD;
             break;
-        case 6:
-        case 9:
+        case SURFACE_SHOULDER_DIRT:
+        case SURFACE_DIRT:
             n = 1;
-            kind = 3;
+            kind = PARTICLE_DUST;
             break;
-        case 12:
+        case SURFACE_TREES:
             n = RR_randI(2) + 2;
-            kind = 7;
+            kind = PARTICLE_BARK;
             break;
-        case 4:
+        case SURFACE_FENCE_WOOD:
             n = RR_randI(2) + 3;
-            kind = 9;
+            kind = PARTICLE_WOOD;
             break;
         default:
             n = RR_randI(3) + 3;
-            kind = 11;
+            kind = PARTICLE_SPARK;
             break;
     }
     if (few) {
@@ -385,7 +398,7 @@ void RR_hitSparksAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
     n = few ? 1 : 3;
     n -= g_split_screen;
     if (n > 0) {
-        f = RR_emitterNew(11, n);
+        f = RR_emitterNew(PARTICLE_SPARK, n);
         if (f != NULL) {
             RR_vec3Scale(&v, &v, 0.9f);
             RR_vec3Copy(normal, &dir);
@@ -402,14 +415,14 @@ void RR_tireSmokeAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, u16 few) {
     Vec3f dir;
     Vec3f v;
 
-    if (few && g_split_screen != 0) {
+    if (few && g_split_screen != SPLIT_SCREEN_1_VIEW) {
         return;
     }
     RR_vec3Reject(vel, normal, &v);
     if (RR_vec3Length(vel) < 7.5f) {
         return;
     }
-    f = RR_emitterNew(4, 1);
+    f = RR_emitterNew(PARTICLE_SMOKE, 1);
     if (f != NULL) {
         RR_vec3Scale(&v, &v, 0.9f);
         RR_vec3Copy(normal, &dir);
@@ -432,27 +445,27 @@ void RR_hitDebrisAdd(Vec3f *pos, Vec3f *vel, Vec3f *normal, s32 surface, u16 few
         return;
     }
     switch (surface) {
-        case 13:
+        case SURFACE_WATER:
             n = RR_randI(3) + 3;
-            kind = 6;
+            kind = PARTICLE_WATER;
             break;
-        case 7:
-        case 10:
+        case SURFACE_SHOULDER_GRASS:
+        case SURFACE_GRASS:
             n = 1;
-            kind = 1;
+            kind = PARTICLE_CLOD;
             break;
-        case 6:
-        case 9:
+        case SURFACE_SHOULDER_DIRT:
+        case SURFACE_DIRT:
             n = 1;
-            kind = 3;
+            kind = PARTICLE_DUST;
             break;
-        case 4:
+        case SURFACE_FENCE_WOOD:
             n = RR_randI(2) + 2;
-            kind = 9;
+            kind = PARTICLE_WOOD;
             break;
         default:
             n = RR_randI(3) + 3;
-            kind = 11;
+            kind = PARTICLE_SPARK;
             break;
     }
     if (few) {
@@ -481,7 +494,7 @@ Emitter *RR_spraycanEffectNew(void) {
     RR_vec3Zero(&pos);
     RR_vec3Zero(&vel);
     RR_vec3Zero(&dir);
-    f = RR_emitterNew(12, 1);
+    f = RR_emitterNew(PARTICLE_SPRAY, 1);
     if (f == NULL) {
         return NULL;
     }
@@ -500,7 +513,7 @@ Emitter *RR_tazerEffectNew(void) {
     RR_vec3Zero(&pos);
     RR_vec3Zero(&vel);
     RR_vec3Zero(&dir);
-    f = RR_emitterNew(13, 3);
+    f = RR_emitterNew(PARTICLE_TAZER, 3);
     if (f == NULL) {
         return NULL;
     }

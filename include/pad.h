@@ -69,4 +69,8 @@ s32 RR_pakFileDelete(s32 chan, u16 company, u32 game, u8 *game_name, u8 *ext_nam
 s32 RR_pakFileStates(s32 chan, PfsState *states, s32 *errs, s32 count);
 s32 RR_pakRepairId(s32 chan);
 
+// This game's files on a Controller Pak.
+#define COMPANY_CODE 0x3738         // "78"
+#define GAME_CODE 0x4E524F45        // "NROE"
+
 #endif

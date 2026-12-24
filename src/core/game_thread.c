@@ -53,28 +53,28 @@ void RR_gameThreadEntry(void *arg) {
     osCreateMesgQueue(&g_pi_dma_queue, s_pi_dma_msgs, 1);
     RR_heapResetAll();
     if (LOW_MEMORY) {
-        RR_heapInit(0, (HeapBlock *)0x800EA000, 0x1E8000, 64);
+        RR_heapInit(HEAP_GENERAL, (HeapBlock *)0x800EA000, 0x1E8000, 64);
     } else {
-        RR_heapInit(0, (HeapBlock *)0x80100000, 0x460000, 64);
+        RR_heapInit(HEAP_GENERAL, (HeapBlock *)0x80100000, 0x460000, 64);
     }
     RR_audioInit();
     if (LOW_MEMORY) {
         g_draw_distance_min = 450.0f;
         g_draw_distance = 499.0f;
-        RR_heapInit(5, (HeapBlock *)0x802D2000, 0x52000, 64);
-        RR_heapInit(1, (HeapBlock *)0x80324000, 0x86000, 8);
-        RR_heapInit(2, (HeapBlock *)0x803AA000, 0x18000, 8);
-        RR_heapInit(3, (HeapBlock *)0x803C2000, 0x34000, 64);
-        RR_heapInit(4, (HeapBlock *)0x803F6000, 0xA000, 8);
+        RR_heapInit(HEAP_MODELS, (HeapBlock *)0x802D2000, 0x52000, 64);
+        RR_heapInit(HEAP_CELLS, (HeapBlock *)0x80324000, 0x86000, 8);
+        RR_heapInit(HEAP_CELL_LISTS, (HeapBlock *)0x803AA000, 0x18000, 8);
+        RR_heapInit(HEAP_TEXTURES, (HeapBlock *)0x803C2000, 0x34000, 64);
+        RR_heapInit(HEAP_SCENERY, (HeapBlock *)0x803F6000, 0xA000, 8);
         RR_memLayoutInit(0);
     } else {
         g_draw_distance_min = 450.0f;
         g_draw_distance = 900.0f;
-        RR_heapInit(5, (HeapBlock *)0x80560000, 0xB0000, 64);
-        RR_heapInit(1, (HeapBlock *)0x80610000, 0x100000, 8);
-        RR_heapInit(2, (HeapBlock *)0x80710000, 0x20000, 8);
-        RR_heapInit(3, (HeapBlock *)0x80730000, 0xB0000, 64);
-        RR_heapInit(4, (HeapBlock *)0x807E0000, 0x20000, 8);
+        RR_heapInit(HEAP_MODELS, (HeapBlock *)0x80560000, 0xB0000, 64);
+        RR_heapInit(HEAP_CELLS, (HeapBlock *)0x80610000, 0x100000, 8);
+        RR_heapInit(HEAP_CELL_LISTS, (HeapBlock *)0x80710000, 0x20000, 8);
+        RR_heapInit(HEAP_TEXTURES, (HeapBlock *)0x80730000, 0xB0000, 64);
+        RR_heapInit(HEAP_SCENERY, (HeapBlock *)0x807E0000, 0x20000, 8);
         RR_memLayoutInit(1);
     }
     RR_videoInit();

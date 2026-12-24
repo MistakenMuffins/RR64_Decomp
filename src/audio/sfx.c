@@ -27,28 +27,28 @@ void RR_sfxWeaponSelect(s32 event) {
     s32 id;
 
     switch (event) {
-        case 1:
-            id = 0xE8;
+        case WEAPON_HANDS:
+            id = SOUND_SELECT_HANDS;
             break;
-        case 6:
-        case 8:
-        case 9:
-            id = 0xED;
+        case WEAPON_HAMMER:
+        case WEAPON_PIPE_WRENCH:
+        case WEAPON_BANANA:
+            id = SOUND_SELECT_HEAVY;
             break;
-        case 10:
-        case 11:
-            id = 0xE9;
+        case WEAPON_CATTLE_PROD:
+        case WEAPON_TAZER:
+            id = SOUND_SELECT_ELECTRIC;
             break;
-        case 13:
-        case 14:
-            id = 0xEC;
+        case WEAPON_NUNCHAKU:
+        case WEAPON_CHAIN:
+            id = SOUND_SELECT_CHAIN;
             break;
         default:
-            id = 0xEB;
+            id = SOUND_SELECT_CLUB;
             break;
     }
     if (id != 0) {
-        RR_soundPlay(id, 128.0f, 128.0f, 0, -1);
+        RR_soundPlay(id, 128.0f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
     }
 }
 
@@ -63,7 +63,7 @@ void RR_sfxPlayerCopShout(Rider *r) {
     }
     s_player_shout_time = g_clock;
     RR_riderSoundVolume(r, &vol, &pan, &priority);
-    priority = 100;
+    priority = SOUND_PRIORITY_COP;
     if (vol < 18.0f) {
         return;
     }
@@ -78,22 +78,22 @@ void RR_sfxWeaponGet(s32 kind, Rider *r) {
 
     RR_riderSoundVolume(r, &vol, &pan, &priority);
     switch (kind) {
-        case 0:
+        case WEAPON_GET_FOUND:
         default:
-            kind = 0xE6;
+            kind = SOUND_NOTICE;
             break;
-        case 1:
-            kind = 0xE7;
+        case WEAPON_GET_UNUSED:
+            kind = SOUND_WEAPON_GET_UNUSED;
             break;
-        case 2:
-            kind = 0x14;
+        case WEAPON_GET_STOLEN:
+            kind = SOUND_WEAPON_STOLEN;
             break;
     }
     RR_soundPlay(kind, vol, pan, 0, priority);
 }
 
 void RR_sfxNotice(void) {
-    RR_soundPlay(0xE6, 128.0f, 128.0f, 0, -1);
+    RR_soundPlay(SOUND_NOTICE, 128.0f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
 // The swing of an attack move.
@@ -105,54 +105,54 @@ void RR_sfxAttackSwing(Rider *r) {
     s32 priority;
 
     RR_riderSoundVolume(r, &vol, &pan, &priority);
-    id = -1;
+    id = SOUND_NONE;
     switch (move->id) {
-        case 7:
-        case 8:
-            if (r->weapon == 6 || r->weapon == 8) {
-                id = 0x134;
-            } else if (r->weapon == 2) {
-                id = 0x135;
-            } else if (r->weapon != 9) {
+        case ATTACK_MOVE_WEAPON:
+        case ATTACK_MOVE_WEAPON_BACK:
+            if (r->weapon == WEAPON_HAMMER || r->weapon == WEAPON_PIPE_WRENCH) {
+                id = SOUND_SWING_HEAVY;
+            } else if (r->weapon == WEAPON_SPIKED_CLUB) {
+                id = SOUND_SWING_SPIKED_CLUB;
+            } else if (r->weapon != WEAPON_BANANA) {
                 id = RR_sfxPickSwing();
                 vol *= 0.9f;
             } else {
                 id = RR_sfxPickSwing();
             }
             break;
-        case 10:
-        case 11:
-        case 12:
-        case 13:
-            id = 0x2E;
+        case ATTACK_MOVE_NUNCHAKU:
+        case ATTACK_MOVE_NUNCHAKU_BACK:
+        case ATTACK_MOVE_CHAIN:
+        case ATTACK_MOVE_CHAIN_BACK:
+            id = SOUND_CHAIN_SWING;
             break;
-        case 18:
-        case 19:
-        case 20:
-        case 21:
+        case ATTACK_MOVE_CATTLE_PROD:
+        case ATTACK_MOVE_CATTLE_PROD_BACK:
+        case ATTACK_MOVE_TAZER:
+        case ATTACK_MOVE_TAZER_BACK:
             id = RR_sfxPickZap();
             break;
-        case 22:
-        case 23:
+        case ATTACK_MOVE_MACE_SPRAY:
+        case ATTACK_MOVE_MACE_SPRAY_BACK:
             id = RR_sfxPickSpray();
             break;
-        case 1:
-        case 2:
-        case 3:
-        case 4:
-        case 5:
-        case 6:
-        case 9:
-        case 14:
-        case 15:
-        case 16:
-        case 17:
+        case ATTACK_MOVE_PUNCH_TAP:
+        case ATTACK_MOVE_BACKHAND_TAP:
+        case ATTACK_MOVE_PUNCH:
+        case ATTACK_MOVE_BACKHAND:
+        case ATTACK_MOVE_KICK_TAP:
+        case ATTACK_MOVE_KICK:
+        case ATTACK_MOVE_WHEEL_JAM:
+        case ATTACK_MOVE_TAUNT_1:
+        case ATTACK_MOVE_TAUNT_2:
+        case ATTACK_MOVE_TAUNT_3:
+        case ATTACK_MOVE_TAUNT_4:
             break;
         default:
             id = RR_sfxPickSwing();
             break;
     }
-    if (id != -1) {
+    if (id != SOUND_NONE) {
         RR_soundPlay(id, vol, pan, 0, priority);
     }
 }
@@ -167,10 +167,10 @@ void RR_sfxRiderStruck(Rider *a, Rider *r) {
     s32 priority;
 
     RR_riderRiderSoundVolume(a, r, &vol, &pan, &priority);
-    if (move->id == 1) {
+    if (move->id == ATTACK_MOVE_PUNCH_TAP) {
         RR_soundPlay(RR_sfxPickBlow(), vol, pan, 0, priority);
         hard = 0;
-    } else if (move->id == 2) {
+    } else if (move->id == ATTACK_MOVE_BACKHAND_TAP) {
         RR_soundPlay(RR_sfxPickBlow(), vol, pan, 0, priority);
         hard = 0;
     } else {
@@ -199,7 +199,7 @@ void RR_sfxPropStruck(Rider *r, Prop *p) {
 
     RR_riderSoundVolume(r, &vol, &pan, &priority);
     RR_soundPlay(RR_sfxPickSmack(), vol, pan, 0, priority);
-    RR_soundPlayLater(0.4f, RR_sfxPickCryLight(0), vol, pan, 0, priority);
+    RR_soundPlayLater(0.4f, RR_sfxPickCryLight(SKIN_SPORT_MALE_FIRST), vol, pan, 0, priority);
 }
 
 s32 RR_sfxBikeStruck(Rider *r, Bike *k) {
@@ -208,7 +208,7 @@ s32 RR_sfxBikeStruck(Rider *r, Bike *k) {
     s32 priority;
 
     RR_riderBikeSoundVolume(r, k, &vol, &pan, &priority);
-    RR_soundPlay(0x136, vol, pan, 0, priority);
+    RR_soundPlay(SOUND_CRASH_1, vol, pan, 0, priority);
     return 1;
 }
 
@@ -221,18 +221,18 @@ void RR_sfxRiderImpact(Rider *r, f32 hit) {
     if (hit > 50.0f && RR_racerSoundReady(r->racer->id, SFX_RIDER, 0.3f)) {
         RR_riderSoundVolume(r, &vol, &pan, &priority);
         if (hit < 200.0f) {
-            RR_soundPlay(0x3A, vol * RR_clampF(hit * 0.001f, 0.8f, 1.0f), pan, 0, priority);
+            RR_soundPlay(SOUND_BODY_HIT_LIGHT, vol * RR_clampF(hit * 0.001f, 0.8f, 1.0f), pan, 0, priority);
         } else if (hit < 600.0f) {
-            RR_soundPlay(0x38, vol, pan, 0, priority);
+            RR_soundPlay(SOUND_BODY_HIT_MEDIUM, vol, pan, 0, priority);
             RR_soundPlayLater(0.07f, RR_sfxPickBlow(), vol, pan, 0, priority);
         } else {
-            RR_soundPlay(0x39, vol, pan, 0, priority);
+            RR_soundPlay(SOUND_BODY_HIT_HARD, vol, pan, 0, priority);
         }
     }
 }
 
 void RR_sfxWheelsLand(Bike *k, f32 hit) {
-    u16 surface = k->obj[2].surface;
+    u16 surface = k->obj[BIKE_POINT_BODY].surface;
     f32 vol;
     f32 pan;
     s32 priority;
@@ -242,11 +242,11 @@ void RR_sfxWheelsLand(Bike *k, f32 hit) {
     if (hit > 300.0f && RR_racerSoundReady(k->racer->id, SFX_LAND, 0.2f)) {
         RR_bikeSoundVolume(k, &vol, &pan, &priority);
         v = vol * RR_clampF(hit * 0.000625f, 0.65f, 1.0f);
-        if (surface == 13) {
+        if (surface == SURFACE_WATER) {
             if (hit < 1600.0f) {
-                id = 0x5A;
+                id = SOUND_WATER_LAND;
             } else {
-                id = 0x61;
+                id = SOUND_WATER_CRASH;
             }
         } else {
             id = RR_sfxPickLand();
@@ -256,7 +256,7 @@ void RR_sfxWheelsLand(Bike *k, f32 hit) {
 }
 
 void RR_sfxBikeHitGround(Bike *k, f32 hit) {
-    u16 surface = k->obj[2].surface;
+    u16 surface = k->obj[BIKE_POINT_BODY].surface;
     f32 vol;
     f32 pan;
     s32 priority;
@@ -265,12 +265,12 @@ void RR_sfxBikeHitGround(Bike *k, f32 hit) {
 
     if (hit > 500.0f && RR_racerSoundReady(k->racer->id, SFX_LAND, 0.2f)) {
         RR_bikeSoundVolume(k, &vol, &pan, &priority);
-        if (surface == 13) {
+        if (surface == SURFACE_WATER) {
             if (hit < 1600.0f) {
-                id = 0x5A;
+                id = SOUND_WATER_LAND;
                 v = vol * RR_clampF(hit * 0.000625f, 0.65f, 1.0f);
             } else {
-                id = 0x61;
+                id = SOUND_WATER_CRASH;
                 v = vol;
             }
             RR_soundPlay(id, v, pan, 0, priority);
@@ -279,9 +279,9 @@ void RR_sfxBikeHitGround(Bike *k, f32 hit) {
             RR_soundPlay(RR_sfxPickCrash(), v, pan, 0, priority);
         } else {
             if (hit < 8000.0f) {
-                RR_soundPlay(0x63, vol, pan, 0, priority);
+                RR_soundPlay(SOUND_CRASH_2, vol, pan, 0, priority);
             } else {
-                RR_soundPlay(0x5D, vol, pan, 0, priority);
+                RR_soundPlay(SOUND_CRASH_3, vol, pan, 0, priority);
             }
         }
     }
@@ -297,16 +297,16 @@ void RR_sfxBikesBump(Bike *a, Bike *b, f32 hit) {
     if (hit > 200.0f && RR_racerSoundReady(a->racer->id, SFX_BIKES, 0.2f)) {
         RR_bikeBikeSoundVolume(a, b, &vol, &pan, &priority);
         if (hit < 600.0f) {
-            RR_soundPlay(0x136, vol * RR_clampF(hit * 0.002f, 0.7f, 1.0f), pan, 0, priority);
+            RR_soundPlay(SOUND_CRASH_1, vol * RR_clampF(hit * 0.002f, 0.7f, 1.0f), pan, 0, priority);
         } else {
             if (hit < 2000.0f) {
                 RR_soundPlay(RR_sfxPickCrash(), vol, pan, 0, priority);
             } else if (hit < 8000.0f) {
-                RR_soundPlay(0x63, vol, pan, 0, priority);
+                RR_soundPlay(SOUND_CRASH_2, vol, pan, 0, priority);
             } else if (hit < 15000.0f) {
-                RR_soundPlay(0x5D, vol, pan, 0, priority);
+                RR_soundPlay(SOUND_CRASH_3, vol, pan, 0, priority);
             } else {
-                RR_soundPlay(0x5C, vol, pan, 0, priority);
+                RR_soundPlay(SOUND_CRASH_4, vol, pan, 0, priority);
             }
         }
     }
@@ -323,11 +323,11 @@ void RR_sfxCowHit(Bike *k, f32 hit) {
     }
     id = RR_randI(100);
     if (id < 33) {
-        id = 0x24;
+        id = SOUND_COW_1;
     } else if (id < 66) {
-        id = 0x25;
+        id = SOUND_COW_2;
     } else {
-        id = 0x26;
+        id = SOUND_COW_3;
     }
     RR_bikeSoundVolume(k, &vol, &pan, &priority);
     RR_soundPlay(id, vol, pan, 0, priority);
@@ -344,11 +344,11 @@ void RR_sfxHorseHit(Bike *k, f32 hit) {
     }
     id = RR_randI(100);
     if (id < 33) {
-        id = 0x27;
+        id = SOUND_HORSE_1;
     } else if (id < 66) {
-        id = 0x28;
+        id = SOUND_HORSE_2;
     } else {
-        id = 0x29;
+        id = SOUND_HORSE_3;
     }
     RR_bikeSoundVolume(k, &vol, &pan, &priority);
     RR_soundPlay(id, vol, pan, 0, priority);
@@ -361,9 +361,9 @@ s32 RR_sfxWheelJam(Bike *a, Bike *b) {
     s32 id;
 
     RR_bikeBikeSoundVolume(a, b, &vol, &pan, &priority);
-    id = 0x15;
+    id = SOUND_WHEEL_JAM_1;
     if (g_frame_count & 1) {
-        id = 0xCE;
+        id = SOUND_WHEEL_JAM_2;
     }
     RR_soundPlay(id, vol, pan, 0, priority);
     RR_soundPlayLater(0.1f, RR_sfxPickCryKo(b->racer->skin), vol, pan, 0, priority);
@@ -378,7 +378,7 @@ s32 RR_sfxBikeHitProp(Bike *k, Prop *p, f32 hit) {
     if (RR_racerSoundReady(k->racer->id, SFX_PROP, 0.4f)) {
         RR_sfxCrash(k, hit);
         RR_bikeSoundVolume(k, &vol, &pan, &priority);
-        RR_soundPlayLater(0.12f, RR_sfxPickCryLight(0), vol, pan, 0, priority);
+        RR_soundPlayLater(0.12f, RR_sfxPickCryLight(SKIN_SPORT_MALE_FIRST), vol, pan, 0, priority);
         return 1;
     }
     return 0;
@@ -394,14 +394,14 @@ s32 RR_sfxCrash(Bike *k, f32 hit) {
     if (hit > 300.0f && RR_racerSoundReady(k->racer->id, SFX_CRASH, 0.4f)) {
         RR_bikeSoundVolume(k, &vol, &pan, &priority);
         if (hit < 1500.0f) {
-            RR_soundPlay(0x136, vol * RR_clampF(hit * 0.00066666666f, 0.7f, 1.0f), pan, 0, priority);
+            RR_soundPlay(SOUND_CRASH_1, vol * RR_clampF(hit * 0.00066666666f, 0.7f, 1.0f), pan, 0, priority);
         } else if (hit < 8000.0f) {
-            RR_soundPlay(0x63, vol * RR_clampF(hit * 0.000125f, 0.7f, 1.0f), pan, 0, priority);
+            RR_soundPlay(SOUND_CRASH_2, vol * RR_clampF(hit * 0.000125f, 0.7f, 1.0f), pan, 0, priority);
         } else {
             if (hit < 15000.0f) {
-                id = 0x5D;
+                id = SOUND_CRASH_3;
             } else {
-                id = 0x5C;
+                id = SOUND_CRASH_4;
             }
             RR_soundPlay(id, vol, pan, 0, priority);
         }
@@ -422,7 +422,7 @@ s32 RR_sfxCrashScenery(Bike *k, f32 hit) {
 s32 RR_sfxRoll(Bike *k) {
     SfxSlot *slot = &g_sfx_slots[k->racer->id][SFX_ROLL];
     EngineSfx *e = s_engine_sfx[k->kind];
-    u16 surface = k->obj[2].surface;
+    u16 surface = k->obj[BIKE_POINT_BODY].surface;
     f32 pitch;
     f32 vol;
     f32 pan;
@@ -436,41 +436,41 @@ s32 RR_sfxRoll(Bike *k) {
     pitch = 0.0f;
     if (k->tumbling != 0 && k->airborne_timer < 0.12f) {
         switch (surface) {
-            case 6:
-            case 7:
-            case 8:
-            case 9:
-            case 10:
-            case 12:
-            case 14:
+            case SURFACE_SHOULDER_DIRT:
+            case SURFACE_SHOULDER_GRASS:
+            case SURFACE_SHOULDER_ROCK:
+            case SURFACE_DIRT:
+            case SURFACE_GRASS:
+            case SURFACE_TREES:
+            case SURFACE_DIRT_ROAD:
                 id = e->slide_offroad;
                 break;
-            case 11:
+            case SURFACE_ROCK:
             default:
                 pitch = -4.0f;
                 id = e->slide;
                 break;
-            case 13:
-                id = 0xC9;
+            case SURFACE_WATER:
+                id = SOUND_ROLL_WATER;
                 break;
         }
-    } else if (k->state == 2) {
+    } else if (k->state == BIKE_STATE_RIDING) {
         switch (surface) {
-            case 6:
-            case 7:
-            case 8:
-            case 14:
-                id = 0xE1;
+            case SURFACE_SHOULDER_DIRT:
+            case SURFACE_SHOULDER_GRASS:
+            case SURFACE_SHOULDER_ROCK:
+            case SURFACE_DIRT_ROAD:
+                id = SOUND_ROLL_DIRT;
                 break;
-            case 9:
-            case 10:
-            case 12:
-                id = 0xDF;
+            case SURFACE_DIRT:
+            case SURFACE_GRASS:
+            case SURFACE_TREES:
+                id = SOUND_ROLL_GRASS;
                 break;
-            case 13:
-                id = 0xC9;
+            case SURFACE_WATER:
+                id = SOUND_ROLL_WATER;
                 break;
-            case 11:
+            case SURFACE_ROCK:
             default:
                 return 0;
         }
@@ -573,20 +573,20 @@ s32 RR_sfxSkid(Bike *k) {
     f32 pan;
     s32 priority;
 
-    if (k->racer->view < 0 && k->wheel[0].sliding_fract < 0.9f && k->wheel[1].sliding_fract < 0.9f) {
+    if (k->racer->view < 0 && k->wheel[WHEEL_FRONT].sliding_fract < 0.9f && k->wheel[WHEEL_REAR].sliding_fract < 0.9f) {
         return 0;
     }
     if (k->tumbling != 0) {
         return 0;
     }
     RR_bikeSoundVolume(k, &vol, &pan, &priority);
-    vol *= RR_maxF(k->wheel[0].sliding_fract, k->wheel[1].sliding_fract) * 0.8f;
+    vol *= RR_maxF(k->wheel[WHEEL_FRONT].sliding_fract, k->wheel[WHEEL_REAR].sliding_fract) * 0.8f;
     if (vol < 18.0f) {
         return 0;
     }
     slot->frame = g_frame_count;
     if (slot->handle == -1 || !MusHandleAsk(slot->handle)) {
-        slot->handle = RR_soundPlay(0x137, vol, pan, 0, priority);
+        slot->handle = RR_soundPlay(SOUND_SKID, vol, pan, 0, priority);
         slot->time = g_clock;
     } else {
         MusHandleSetVolume(slot->handle, vol);
@@ -601,9 +601,9 @@ void RR_sfxSiren(Bike *k) {
     f32 pan;
     s32 priority;
 
-    if (k->kind >= 0x1B && k->kind <= 0x1F) {
+    if (k->kind >= BIKE_KIND_POLICE_FIRST && k->kind <= BIKE_KIND_POLICE_LAST) {
         RR_bikeSoundVolume(k, &vol, &pan, &priority);
-        priority = 100;
+        priority = SOUND_PRIORITY_COP;
         if (k->racer->is_cpu == 0) {
             if (s_player_shout_time < g_clock - 5.0f) {
                 return;
@@ -614,7 +614,7 @@ void RR_sfxSiren(Bike *k) {
         }
         if (vol > 18.0f && (slot->frame != g_frame_count || s_siren_volume < vol)) {
             if (slot->handle == -1 || !MusHandleAsk(slot->handle)) {
-                slot->handle = RR_soundPlay(0x49, vol, pan, 0, priority);
+                slot->handle = RR_soundPlay(SOUND_POLICE_BIKE_SIREN, vol, pan, 0, priority);
                 slot->time = g_clock;
             } else {
                 MusHandleSetVolume(slot->handle, vol);
@@ -636,7 +636,7 @@ void RR_sfxCopShout(Bike *k) {
     s32 priority;
     s32 id;
 
-    if (k->kind >= 0x1B && k->kind <= 0x1F) {
+    if (k->kind >= BIKE_KIND_POLICE_FIRST && k->kind <= BIKE_KIND_POLICE_LAST) {
         dt = g_clock - slot->time;
         if (dt > -80000.0f && dt < 20.0f) {
             return;
@@ -648,14 +648,14 @@ void RR_sfxCopShout(Bike *k) {
             return;
         }
         RR_bikeSoundVolume(k, &vol, &pan, &priority);
-        priority = 100;
+        priority = SOUND_PRIORITY_COP;
         if (vol < 18.0f) {
             return;
         }
         vol *= 1.3;
         do {
             id = RR_sfxPickCopShout(racer->skin);
-            if (id == -1) {
+            if (id == SOUND_NONE) {
                 slot->time = g_clock;
                 return;
             }
@@ -668,7 +668,8 @@ void RR_sfxCopShout(Bike *k) {
 
 // Cuts a policeman's shout short when he's hit.
 void RR_sfxCopShoutStop(Rider *a, Rider *r) {
-    if (r->character >= 0x28 && r->character <= 0x2C && a->racer->is_cpu == 0 && g_sfx_slots[0][SFX_COP].handle != -1) {
+    if (r->character >= SKIN_COP_FIRST && r->character <= SKIN_COP_LAST
+        && a->racer->is_cpu == 0 && g_sfx_slots[0][SFX_COP].handle != -1) {
         MusHandleStop(g_sfx_slots[0][SFX_COP].handle, 0);
     }
 }
@@ -720,43 +721,43 @@ s32 RR_sfxTraffic(Traffic *v) {
     }
     id = 0;
     switch (v->kind) {
-        case 1:
+        case TRAFFIC_KIND_CAR:
             switch (v->number % 3) {
                 case 0:
-                    id = 0xC6;
+                    id = SOUND_CAR_ENGINE_1;
                     break;
                 case 1:
-                    id = 0xC7;
+                    id = SOUND_CAR_ENGINE_2;
                     break;
                 case 2:
                 default:
-                    id = 0xC8;
+                    id = SOUND_CAR_ENGINE_3;
                     break;
             }
             vol = vol * RR_clampF(v->body.speed / 30.0f, 0.0f, 1.0f) * 0.85f;
             break;
-        case 2:
+        case TRAFFIC_KIND_PICKUP:
             vol = vol * RR_clampF(v->body.speed / 30.0f, 0.0f, 1.0f) * 0.85f;
-            id = 0xEE;
+            id = SOUND_PICKUP_ENGINE;
             break;
-        case 3:
+        case TRAFFIC_KIND_TRUCK:
             vol = vol * RR_clampF(v->body.speed / 30.0f, 0.0f, 1.0f);
-            id = 0xD1;
+            id = SOUND_TRUCK_ENGINE;
             break;
-        case 4:
-            if (v->drive_mode == 2) {
+        case TRAFFIC_KIND_POLICE_CAR:
+            if (v->drive_mode == DRIVE_MODE_OVERTAKE) {
                 vol = (vol - 24.64f) * 1.3f;
-                id = 0x48;
+                id = SOUND_POLICE_CAR_SIREN;
             } else {
                 vol = vol * RR_clampF(v->body.speed / 30.0f, 0.0f, 1.0f) * 0.85f;
-                id = 0xC6;
+                id = SOUND_CAR_ENGINE_1;
             }
             break;
-        case 5:
-            id = 0x4A;
+        case TRAFFIC_KIND_AMBULANCE:
+            id = SOUND_AMBULANCE_SIREN;
             if (v->number & 7) {
                 vol = vol * RR_clampF(v->body.speed / 30.0f, 0.0f, 1.0f);
-                id = 0xEE;
+                id = SOUND_PICKUP_ENGINE;
             }
             break;
     }
@@ -772,28 +773,28 @@ s32 RR_sfxTraffic(Traffic *v) {
     }
     if (pos.x * pos.x + pos.y * pos.y < v->pass_dist_sq) {
         switch (v->kind) {
-            case 1:
+            case TRAFFIC_KIND_CAR:
                 pass = 0xC3;
                 if (g_frame_count & 1) {
                     pass = 0xCC;
                 }
                 break;
-            case 2:
+            case TRAFFIC_KIND_PICKUP:
                 pass = 0xCB;
                 if (g_frame_count & 1) {
                     pass = 0xC3;
                 }
                 break;
-            case 3:
-                pass = 0xD0;
+            case TRAFFIC_KIND_TRUCK:
+                pass = SOUND_TRUCK_PASS;
                 break;
-            case 4:
-            case 5:
+            case TRAFFIC_KIND_POLICE_CAR:
+            case TRAFFIC_KIND_AMBULANCE:
             default:
-                pass = -1;
+                pass = SOUND_NONE;
                 break;
         }
-        if (pass != -1) {
+        if (pass != SOUND_NONE) {
             low = 0;
             if (v->number & 1) {
                 low = -3;
@@ -816,71 +817,71 @@ s32 RR_sfxTraffic(Traffic *v) {
 }
 
 void RR_sfxRaceWon(void) {
-    RR_soundPlayLater(1.0f, 0xE2, 242, 128, 0, -1);
+    RR_soundPlayLater(1.0f, SOUND_RACE_WON, 242, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void RR_sfxRaceQualified(void) {
-    RR_soundPlayLater(1.0f, 0xE5, 242, 128, 0, -1);
+    RR_soundPlayLater(1.0f, SOUND_RACE_QUALIFIED, 242, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void RR_sfxRaceLost(void) {
     if (g_frame_count & 1) {
-        RR_soundPlayLater(1.0f, 0xE3, 242, 128, 0, -1);
+        RR_soundPlayLater(1.0f, SOUND_RACE_LOST_1, 242, 128, 0, SOUND_PRIORITY_PLAYER);
     } else {
-        RR_soundPlayLater(1.0f, 0xE4, 242, 128, 0, -1);
+        RR_soundPlayLater(1.0f, SOUND_RACE_LOST_2, 242, 128, 0, SOUND_PRIORITY_PLAYER);
     }
 }
 
 void RR_sfxBusted(s32 kind) {
-    RR_soundPlayLater(0.75f, RR_sfxPickBusted(kind), 242, 128, 0, -1);
+    RR_soundPlayLater(0.75f, RR_sfxPickBusted(kind), 242, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void RR_sfxWrecked(void) {
-    RR_soundPlayLater(0.75f, RR_sfxPickWrecked(), 242, 128, 0, -1);
+    RR_soundPlayLater(0.75f, RR_sfxPickWrecked(), 242, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void RR_sfxGameOver(void) {
-    RR_soundPlayLater(0.75f, 0x124, 242, 128, 0, -1);
+    RR_soundPlayLater(0.75f, SOUND_GAME_OVER, 242, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void func_800580FC(void) {
-    RR_soundPlay(0xE8, 245.0f, 128.0f, 0, -1);
+    RR_soundPlay(SOUND_SELECT_HANDS, 245.0f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void func_8005812C(void) {
-    RR_soundPlay(0xEA, 245.0f, 128.0f, 0, -1);
+    RR_soundPlay(0xEA, 245.0f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void func_8005815C(void) {
-    RR_soundPlay(0xEC, 245.0f, 128.0f, 0, -1);
+    RR_soundPlay(SOUND_SELECT_CHAIN, 245.0f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void RR_sfxStatBatteries(void) {
     s32 kind;
 
-    RR_soundPlay(RR_sfxPickSmack(), 166.4f, 128.0f, 0, -1);
-    kind = 30;
+    RR_soundPlay(RR_sfxPickSmack(), 166.4f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
+    kind = SKIN_CRUISER_FEMALE_FIRST;
     if (g_frame_count & 1) {
-        kind = 20;
+        kind = SKIN_CRUISER_MALE_FIRST;
     }
-    RR_soundPlayLater(0.2f, RR_sfxPickCryHard(kind), 166, 128, 0, -1);
+    RR_soundPlayLater(0.2f, RR_sfxPickCryHard(kind), 166, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void RR_sfxStatAccidents(void) {
-    s32 kind = 0;
+    s32 kind = SKIN_SPORT_MALE_FIRST;
 
     if (!(g_frame_count & 1)) {
-        kind = 10;
+        kind = SKIN_SPORT_FEMALE_FIRST;
     }
-    RR_soundPlay(RR_sfxPickCryKo(kind), 166.4f, 128.0f, 0, -1);
-    RR_soundPlayLater(0.4f, 0x5C, 166, 128, 0, -1);
+    RR_soundPlay(RR_sfxPickCryKo(kind), 166.4f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
+    RR_soundPlayLater(0.4f, SOUND_CRASH_4, 166, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void RR_sfxStatHitAndRuns(void) {
-    s32 id = RR_sfxPickCryLight(0);
+    s32 id = RR_sfxPickCryLight(SKIN_SPORT_MALE_FIRST);
 
-    RR_soundPlay(0x63, 166.4f, 128.0f, 0, -1);
-    RR_soundPlayLater(0.2f, id, 166, 128, 0, -1);
+    RR_soundPlay(SOUND_CRASH_2, 166.4f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
+    RR_soundPlayLater(0.2f, id, 166, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void RR_sfxStatResisted(void) {
@@ -889,7 +890,7 @@ void RR_sfxStatResisted(void) {
     if (g_frame_count & 1) {
         id = 0x45;
     }
-    RR_soundPlay(id, 166.4f, 128.0f, 0, -1);
+    RR_soundPlay(id, 166.4f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void RR_sfxStatAssaulted(void) {
@@ -904,20 +905,20 @@ void RR_sfxStatMostWanted(void) {
     if (odd) {
         id = 0x47;
     }
-    RR_soundPlay(id, 166.4f, 128.0f, 0, -1);
-    RR_soundPlayLater(0.55f, -1, 166, 128, 0, -1);
-    RR_soundPlayLater(0.6f, RR_sfxPickSmack(), 166, 128, 0, -1);
-    kind = 30;
+    RR_soundPlay(id, 166.4f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
+    RR_soundPlayLater(0.55f, SOUND_NONE, 166, 128, 0, SOUND_PRIORITY_PLAYER);
+    RR_soundPlayLater(0.6f, RR_sfxPickSmack(), 166, 128, 0, SOUND_PRIORITY_PLAYER);
+    kind = SKIN_CRUISER_FEMALE_FIRST;
     if (odd) {
-        kind = 20;
+        kind = SKIN_CRUISER_MALE_FIRST;
     }
-    RR_soundPlayLater(0.8f, RR_sfxPickCryKo(kind), 166, 128, 0, -1);
+    RR_soundPlayLater(0.8f, RR_sfxPickCryKo(kind), 166, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void RR_sfxStatPunchingBag(void) {
-    RR_soundPlay(RR_sfxPickSmack(), 166.4f, 128.0f, 0, -1);
-    RR_soundPlayLater(0.4f, RR_sfxPickSmack(), 166, 128, 0, -1);
-    RR_soundPlayLater(0.6f, RR_sfxPickSmack(), 166, 128, 0, -1);
+    RR_soundPlay(RR_sfxPickSmack(), 166.4f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
+    RR_soundPlayLater(0.4f, RR_sfxPickSmack(), 166, 128, 0, SOUND_PRIORITY_PLAYER);
+    RR_soundPlayLater(0.6f, RR_sfxPickSmack(), 166, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void RR_sfxStatWeapons(void) {
@@ -925,31 +926,31 @@ void RR_sfxStatWeapons(void) {
 }
 
 void RR_sfxStatCageRattler(void) {
-    RR_soundPlay(0xB1, 166.4f, 128.0f, 0, -1);
+    RR_soundPlay(0xB1, 166.4f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
 void RR_sfxStatLightningRod(void) {
     s32 kind;
 
-    RR_soundPlay(RR_sfxPickZap(), 166.4f, 128.0f, 0, -1);
-    kind = 30;
+    RR_soundPlay(RR_sfxPickZap(), 166.4f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
+    kind = SKIN_CRUISER_FEMALE_FIRST;
     if (g_frame_count & 1) {
-        kind = 20;
+        kind = SKIN_CRUISER_MALE_FIRST;
     }
-    RR_soundPlayLater(0.2f, RR_sfxPickCryHard(kind), 166, 128, 0, -1);
+    RR_soundPlayLater(0.2f, RR_sfxPickCryHard(kind), 166, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
 s32 RR_soundStopAll(s32 speed) {
-    MusStop(3, speed);
+    MusStop(MUS_STOP_EFFECTS | MUS_STOP_SONGS, speed);
     return 1;
 }
 
 s32 RR_soundStopSongs(s32 speed) {
-    MusStop(2, speed);
+    MusStop(MUS_STOP_SONGS, speed);
     return 1;
 }
 
 s32 RR_soundStopEffects(s32 speed) {
-    MusStop(1, speed);
+    MusStop(MUS_STOP_EFFECTS, speed);
     return 1;
 }

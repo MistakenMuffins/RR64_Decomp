@@ -27,12 +27,12 @@ void RR_instPoolInit(void) {
     s32 j;
 
     if (s_inst_pool != NULL) {
-        RR_heapFree(0, s_inst_pool);
+        RR_heapFree(HEAP_GENERAL, s_inst_pool);
     }
-    s_inst_pool = RR_heapAlloc(0, g_inst_pool_size * sizeof(Inst));
+    s_inst_pool = RR_heapAlloc(HEAP_GENERAL, g_inst_pool_size * sizeof(Inst));
     s_inst_free = s_inst_pool;
     for (i = 0; i < g_inst_pool_size - 1; i++) {
-        s_inst_pool[i].type = 0;
+        s_inst_pool[i].type = INST_TYPE_NONE;
         s_inst_pool[i].owner.link = NULL;
         RR_vec4Zero(&s_inst_pool[i].unk18);
         s_inst_pool[i].model = NULL;
@@ -53,7 +53,7 @@ void RR_instPoolInit(void) {
         s_inst_pool[i].prev = NULL;
         s_inst_pool[i].next = &s_inst_pool[i + 1];
     }
-    s_inst_pool[g_inst_pool_size - 1].type = 0;
+    s_inst_pool[g_inst_pool_size - 1].type = INST_TYPE_NONE;
     s_inst_pool[g_inst_pool_size - 1].owner.link = NULL;
     RR_vec4Zero(&s_inst_pool[i].unk18);
     s_inst_pool[g_inst_pool_size - 1].model = NULL;
@@ -81,21 +81,21 @@ void RR_instFree(Inst *p) {
     s32 i;
 
     s_inst_used--;
-    if (p == NULL || p->type == 0) {
+    if (p == NULL || p->type == INST_TYPE_NONE) {
         return;
     }
-    p->type = 0;
+    p->type = INST_TYPE_NONE;
     p->owner.link = NULL;
     RR_vec4Zero(&p->unk18);
     p->model = NULL;
     p->lod = 0;
     for (i = 0; i < 4; i++) {
         if (p->mtx_bufs[i].mtx[0] != NULL) {
-            RR_heapFree(1, p->mtx_bufs[i].mtx[0]);
+            RR_heapFree(HEAP_CELLS, p->mtx_bufs[i].mtx[0]);
         }
         p->mtx_bufs[i].mtx[0] = NULL;
         if (p->mtx_bufs[i].mtx[1] != NULL) {
-            RR_heapFree(1, p->mtx_bufs[i].mtx[1]);
+            RR_heapFree(HEAP_CELLS, p->mtx_bufs[i].mtx[1]);
         }
         p->mtx_bufs[i].mtx[1] = NULL;
     }
@@ -105,7 +105,7 @@ void RR_instFree(Inst *p) {
         }
         p->lods[j] = NULL;
         if (!p->shared && p->list[j] != NULL) {
-            RR_heapFree(1, p->list[j]);
+            RR_heapFree(HEAP_CELLS, p->list[j]);
         }
         p->list[j] = NULL;
         p->tex_count[j] = 0;
@@ -198,18 +198,18 @@ void RR_instUpdateLod(Inst *p) {
     u16 old;
     Node *m;
 
-    if (p->model->flags & 1) {
+    if (p->model->flags & NODE_FLAG_HIDDEN) {
         return;
     }
     // Inferred: the same call in both branches. egcs merges them, but no longer derives the second
     // address (.rider) from the first one's register, as in the ROM.
     // The original may have been two f32 [4] arrays, one of them read one past its end (it matches too).
-    if (p->type == 2) {
+    if (p->type == INST_TYPE_RIDER) {
         RR_vec4Add(&g_lod_dists.base, &s_lod_offsets, &d);
     } else {
         RR_vec4Add(&g_lod_dists.base, &s_lod_offsets, &d);
     }
-    if (p->type == 2) {
+    if (p->type == INST_TYPE_RIDER) {
         RR_vec4Add(&d, &g_lod_dists.rider, &d);
     }
     dist = p->lod_dist[g_view_camera];

@@ -19,11 +19,11 @@
 extern s32 g_speed_class;
 extern f32 g_class_top_speed[];
 extern f32 s_put_back_speed_step;
-extern s32 g_game_mode;      // 3, 4: more laps
+extern s32 g_game_mode;
 extern s32 s_turn_count;      // turns noted
 extern f32 s_turn_dist[];    // per junction: distance along the route
 extern f32 s_turn_angle[];    // how far the route turns there
-extern s32 s_turn_kind[];    // and which kind of turn that is (1 - 6)
+extern s32 s_turn_kind[];    // and which kind of turn that is
 extern u16 g_can_put_back;      // a racer may be put back on the road (one a frame)
 extern f32 s_put_back_finish_gap;      // stay this far short of the finish
 extern f32 s_put_back_racer_gap;      // and this far behind the racer ahead
@@ -163,10 +163,10 @@ void RR_pathNodesBuild(void) {
     }
     n++;
     if (g_path_nodes != NULL) {
-        RR_heapFree(0, g_path_nodes);
+        RR_heapFree(HEAP_GENERAL, g_path_nodes);
     }
     g_path_node_count = n * 2 + 3;
-    g_path_nodes = RR_heapAlloc(0, (n * 2 + 4) * sizeof(PathNode));
+    g_path_nodes = RR_heapAlloc(HEAP_GENERAL, (n * 2 + 4) * sizeof(PathNode));
     node = first;
     road = road_first;
     step = 0;
@@ -182,19 +182,19 @@ void RR_pathNodesBuild(void) {
             dst->right_shoulder = g_road_nodes[node].right_shoulder;
             dst->flags = g_road_nodes[node].flags;
         } else {
-            dst->lanes = g_road_nodes[node].lanes & 0x80;
-            dst->lanes |= (g_road_nodes[node].lanes & 7) << 3;
-            dst->lanes |= (g_road_nodes[node].lanes >> 3) & 7;
+            dst->lanes = g_road_nodes[node].lanes & PATH_LANES_EXTRA;
+            dst->lanes |= (g_road_nodes[node].lanes & PATH_LANES_MASK) << PATH_LANES_LEFT_SHIFT;
+            dst->lanes |= (g_road_nodes[node].lanes >> PATH_LANES_LEFT_SHIFT) & PATH_LANES_MASK;
             dst->left_width = g_road_nodes[node].right_width;
             dst->right_width = g_road_nodes[node].left_width;
             dst->left_shoulder = g_road_nodes[node].right_shoulder;
             dst->right_shoulder = g_road_nodes[node].left_shoulder;
             dst->flags = g_road_nodes[node].flags & 0xFF87;
-            if (g_road_nodes[node].flags & 0x10) {
-                dst->flags |= 8;
+            if (g_road_nodes[node].flags & PATH_NODE_FLAG_BLOCKED_LEFT) {
+                dst->flags |= PATH_NODE_FLAG_BLOCKED_RIGHT;
             }
-            if (g_road_nodes[node].flags & 8) {
-                dst->flags |= 0x10;
+            if (g_road_nodes[node].flags & PATH_NODE_FLAG_BLOCKED_RIGHT) {
+                dst->flags |= PATH_NODE_FLAG_BLOCKED_LEFT;
             }
             if (g_road_nodes[node].flags & 0x20) {
                 dst->flags |= 0x40;
@@ -205,7 +205,7 @@ void RR_pathNodesBuild(void) {
         }
         RR_vec2Copy(&g_road_nodes[node].pos, &dst->pos);
         dst = &g_path_nodes[i + 1];
-        dst->type = 4;
+        dst->type = PATH_NODE_CONTROL;
         if (dir > 0) {
             dst->lanes = g_road_nodes[node + dir].lanes;
             dst->left_width = g_road_nodes[node + dir].left_width;
@@ -214,19 +214,19 @@ void RR_pathNodesBuild(void) {
             dst->right_shoulder = g_road_nodes[node + dir].right_shoulder;
             dst->flags = g_road_nodes[node + dir].flags;
         } else {
-            dst->lanes = g_road_nodes[node + dir].lanes & 0x80;
-            dst->lanes |= (g_road_nodes[node + dir].lanes & 7) << 3;
-            dst->lanes |= (g_road_nodes[node + dir].lanes >> 3) & 7;
+            dst->lanes = g_road_nodes[node + dir].lanes & PATH_LANES_EXTRA;
+            dst->lanes |= (g_road_nodes[node + dir].lanes & PATH_LANES_MASK) << PATH_LANES_LEFT_SHIFT;
+            dst->lanes |= (g_road_nodes[node + dir].lanes >> PATH_LANES_LEFT_SHIFT) & PATH_LANES_MASK;
             dst->left_width = g_road_nodes[node + dir].right_width;
             dst->right_width = g_road_nodes[node + dir].left_width;
             dst->left_shoulder = g_road_nodes[node + dir].right_shoulder;
             dst->right_shoulder = g_road_nodes[node + dir].left_shoulder;
             dst->flags = g_road_nodes[node + dir].flags & 0xFF87;
-            if (g_road_nodes[node + dir].flags & 0x10) {
-                dst->flags |= 8;
+            if (g_road_nodes[node + dir].flags & PATH_NODE_FLAG_BLOCKED_LEFT) {
+                dst->flags |= PATH_NODE_FLAG_BLOCKED_RIGHT;
             }
-            if (g_road_nodes[node + dir].flags & 8) {
-                dst->flags |= 0x10;
+            if (g_road_nodes[node + dir].flags & PATH_NODE_FLAG_BLOCKED_RIGHT) {
+                dst->flags |= PATH_NODE_FLAG_BLOCKED_LEFT;
             }
             if (g_road_nodes[node + dir].flags & 0x20) {
                 dst->flags |= 0x40;
@@ -239,7 +239,7 @@ void RR_pathNodesBuild(void) {
         node = RR_roadNodeNext(road, node, dir, &step, &road, &dir);
     }
     dst = &g_path_nodes[n * 2];
-    dst->type = 1;
+    dst->type = PATH_NODE_POINT;
     dst->left_width = g_path_nodes[n * 2 - 1].left_width;
     dst->right_width = g_path_nodes[n * 2 - 1].right_width;
     dst->left_width = g_path_nodes[n * 2 - 1].left_shoulder;
@@ -249,7 +249,7 @@ void RR_pathNodesBuild(void) {
     RR_vec2Copy(&g_road_nodes[node].pos, &dst->pos);
     RR_vec2Sub(&g_path_nodes[n * 2].pos, &g_path_nodes[n * 2 - 1].pos, &d);
     dst = &g_path_nodes[n * 2 + 1];
-    dst->type = 4;
+    dst->type = PATH_NODE_CONTROL;
     dst->left_width = g_path_nodes[n * 2 - 1].left_width;
     dst->right_width = g_path_nodes[n * 2 - 1].right_width;
     dst->left_width = g_path_nodes[n * 2 - 1].left_shoulder;
@@ -258,7 +258,7 @@ void RR_pathNodesBuild(void) {
     dst->lanes = g_path_nodes[n * 2 - 1].lanes;
     RR_vec2Add(&g_path_nodes[n * 2].pos, &d, &g_path_nodes[n * 2 + 1].pos);
     dst = &g_path_nodes[n * 2 + 2];
-    dst->type = 3;
+    dst->type = PATH_NODE_ROAD_END;
     dst->left_width = g_path_nodes[n * 2 - 1].left_width;
     dst->right_width = g_path_nodes[n * 2 - 1].right_width;
     dst->left_width = g_path_nodes[n * 2 - 1].left_shoulder;
@@ -289,9 +289,9 @@ void RR_pathNodesBuild(void) {
         g_race.path_length = RR_pathDistance(g_path_nodes, g_race.end, g_race.finish_t);
         g_race.lap_length = RR_pathDistance(g_path_nodes, g_race.start, g_race.start_t);
         g_race.lap_length -= g_race.start_t * RR_bezier2LengthRough(&g_path_nodes[0].pos, &g_path_nodes[2].pos, &g_path_nodes[1].pos);
-        if (g_game_mode == 4) {
+        if (g_game_mode == GAME_MODE_7_LAPS) {
             g_race.laps = 6;
-        } else if (g_game_mode == 3) {
+        } else if (g_game_mode == GAME_MODE_3_LAPS) {
             g_race.laps = 2;
         } else {
             g_race.laps = 0;
@@ -334,7 +334,7 @@ s32 RR_roadNodeNext(s32 road, s32 node, s32 dir, s32 *step, s32 *road_out, s32 *
     s32 next = road;
     s32 n = node + dir * 2;
 
-    if (dir > 0 && g_road_nodes[n].type == 3) {
+    if (dir > 0 && g_road_nodes[n].type == PATH_NODE_ROAD_END) {
         if (g_race.reverse) {
             next = RR_junctionNextReverse(g_race.route, next + 1, (Junction *)&g_road_nodes[n + 1]);
         } else {
@@ -347,7 +347,7 @@ s32 RR_roadNodeNext(s32 road, s32 node, s32 dir, s32 *step, s32 *road_out, s32 *
             (*step)++;
             n = g_road_ends[next];
         }
-    } else if (dir < 0 && g_road_nodes[n].type == 2) {
+    } else if (dir < 0 && g_road_nodes[n].type == PATH_NODE_ROAD_START) {
         if (g_race.reverse) {
             next = RR_junctionNextReverse(g_race.route, road, (Junction *)&g_road_nodes[n - 1]);
         } else {
@@ -361,9 +361,9 @@ s32 RR_roadNodeNext(s32 road, s32 node, s32 dir, s32 *step, s32 *road_out, s32 *
             n = g_road_ends[next];
         }
     }
-    if (g_road_nodes[n].type == 2) {
+    if (g_road_nodes[n].type == PATH_NODE_ROAD_START) {
         *dir_out = 1;
-    } else if (g_road_nodes[n].type == 3) {
+    } else if (g_road_nodes[n].type == PATH_NODE_ROAD_END) {
         *dir_out = -1;
     } else {
         *dir_out = dir;
@@ -410,7 +410,7 @@ f32 RR_roadPosMove(Route *r, RoadPos *p, s32 to_road, s32 to_node, f32 t) {
         sum += len;
         if (dir < 0) {
             node -= 2;
-            if (g_road_nodes[node].type == 2) {
+            if (g_road_nodes[node].type == PATH_NODE_ROAD_START) {
                 if (g_race.reverse) {
                     road = RR_junctionNextReverse(r, RR_roadOfNode(node), (Junction *)&g_road_nodes[node - 1]);
                 } else {
@@ -432,7 +432,7 @@ f32 RR_roadPosMove(Route *r, RoadPos *p, s32 to_road, s32 to_node, f32 t) {
             }
         } else {
             node += 2;
-            if (g_road_nodes[node].type == 3) {
+            if (g_road_nodes[node].type == PATH_NODE_ROAD_END) {
                 if (g_race.reverse) {
                     road = RR_junctionNextReverse(r, RR_roadOfNode(node) + 1, (Junction *)&g_road_nodes[node + 1]);
                 } else {
@@ -609,7 +609,7 @@ f32 RR_racerInfoAdvance(PathNode *nodes, RacerInfo *info, s32 node, f32 t) {
     return dist;
 }
 
-// Puts a side road marker (a link of kind 1) on either side of a road, facing heading.
+// Puts a side road marker on either side of a road, facing heading.
 void RR_sideRoadMarkersAdd(s32 node, s32 dir, f32 heading) {
     Obj obj;
     Vec2f p;
@@ -636,7 +636,7 @@ void RR_sideRoadMarkersAdd(s32 node, s32 dir, f32 heading) {
     rot.x = rot.y = 0.0f;
     rot.z = heading;
     l = RR_linkAlloc();
-    RR_instAddSign(l, 1);
+    RR_instAddSign(l, SIGN_KIND_SIDE_ROAD);
     RR_vec3Copy(&pos, &l->pos);
     RR_eulerToQuat(&rot, &l->rot);
     RR_vec3SetXy(&p, (Vec2f *)&pos);
@@ -652,12 +652,12 @@ void RR_sideRoadMarkersAdd(s32 node, s32 dir, f32 heading) {
     rot.x = rot.y = 0.0f;
     rot.z = heading;
     l = RR_linkAlloc();
-    RR_instAddSign(l, 1);
+    RR_instAddSign(l, SIGN_KIND_SIDE_ROAD);
     RR_vec3Copy(&pos, &l->pos);
     RR_eulerToQuat(&rot, &l->rot);
 }
 
-// Puts a finish marker (a link of kind 3) on either edge of the road at t.
+// Puts a finish marker on either edge of the road at t.
 // ROM quirk: n is only two floats, and RR_vec3Scale reads three.
 void RR_finishMarkersAdd(s32 node, s32 dir, f32 t) {
     Obj obj;
@@ -679,7 +679,7 @@ void RR_finishMarkersAdd(s32 node, s32 dir, f32 t) {
         RR_vec3Scale((Vec3f *)&n, &off, g_road_nodes[node].left_width * 0.15f * (f32)dir);
     }
     l = RR_linkAlloc();
-    RR_instAddSign(l, 3);
+    RR_instAddSign(l, SIGN_KIND_FINISH);
     RR_vec3Add(&pos, &off, &l->pos);
     RR_objInit(&obj);
     obj.x = l->pos.x * 4.0f;
@@ -696,7 +696,7 @@ void RR_finishMarkersAdd(s32 node, s32 dir, f32 t) {
         RR_vec3Scale((Vec3f *)&n, &off, g_road_nodes[node].right_width * 0.15f * (f32)dir);
     }
     l = RR_linkAlloc();
-    RR_instAddSign(l, 3);
+    RR_instAddSign(l, SIGN_KIND_FINISH);
     RR_vec3Sub(&pos, &off, &l->pos);
     RR_objInit(&obj);
     obj.x = l->pos.x * 4.0f;
@@ -709,7 +709,7 @@ void RR_finishMarkersAdd(s32 node, s32 dir, f32 t) {
     RR_eulerToQuat(&rot, &l->rot);
 }
 
-// The same with start markers (kind 2).
+// The same with start markers.
 void RR_startMarkersAdd(s32 node, s32 dir, f32 t) {
     Obj obj;
     Vec2f n;
@@ -730,7 +730,7 @@ void RR_startMarkersAdd(s32 node, s32 dir, f32 t) {
         RR_vec3Scale((Vec3f *)&n, &off, g_road_nodes[node].left_width * 0.15f * (f32)dir);
     }
     l = RR_linkAlloc();
-    RR_instAddSign(l, 2);
+    RR_instAddSign(l, SIGN_KIND_START);
     RR_eulerToQuat(&rot, &l->rot);
     RR_vec3Add(&pos, &off, &l->pos);
     RR_objInit(&obj);
@@ -747,7 +747,7 @@ void RR_startMarkersAdd(s32 node, s32 dir, f32 t) {
         RR_vec3Scale((Vec3f *)&n, &off, g_road_nodes[node].right_width * 0.15f * (f32)dir);
     }
     l = RR_linkAlloc();
-    RR_instAddSign(l, 2);
+    RR_instAddSign(l, SIGN_KIND_START);
     RR_vec3Sub(&pos, &off, &l->pos);
     RR_objInit(&obj);
     obj.x = l->pos.x * 4.0f;
@@ -760,27 +760,27 @@ void RR_startMarkersAdd(s32 node, s32 dir, f32 t) {
     RR_eulerToQuat(&rot, &l->rot);
 }
 
-// The kind of turn: 1 straight on, 3, 4 one way, 5, 6 the other, 2 sharper than that.
+// The kind of turn (TURN_KIND_...) for an angle.
 s32 RR_turnKind(f32 a) {
     if (fabsf(a) < 0.2617994f) {
-        return 1;
+        return TURN_KIND_STRAIGHT;
     }
     if (a < 0.0f) {
         if (a > -0.9599311f) {
-            return 5;
+            return TURN_KIND_RIGHT;
         }
         if (a > -1.9198622f) {
-            return 6;
+            return TURN_KIND_RIGHT_SHARP;
         }
-        return 2;
+        return TURN_KIND_BACK;
     }
     if (a < 0.9599311f) {
-        return 3;
+        return TURN_KIND_LEFT;
     }
     if (a < 1.9198622f) {
-        return 4;
+        return TURN_KIND_LEFT_SHARP;
     }
-    return 2;
+    return TURN_KIND_BACK;
 }
 
 // Notes a junction of the route: where it is and which way to turn, given the headings of
@@ -795,22 +795,22 @@ void RR_turnAdd(f32 dist, f32 from, f32 to, s32 n, f32 *side) {
     if (n == 1) {
         lo = hi = RR_angleDiff(side[0], from);
         if (s_turn_angle[s_turn_count] < lo) {
-            if (s_turn_kind[s_turn_count] == 2) {
-                s_turn_kind[s_turn_count] = 6;
+            if (s_turn_kind[s_turn_count] == TURN_KIND_BACK) {
+                s_turn_kind[s_turn_count] = TURN_KIND_RIGHT_SHARP;
             }
         } else if (s_turn_angle[s_turn_count] > lo) {
-            if (s_turn_kind[s_turn_count] == 2) {
-                s_turn_kind[s_turn_count] = 4;
+            if (s_turn_kind[s_turn_count] == TURN_KIND_BACK) {
+                s_turn_kind[s_turn_count] = TURN_KIND_LEFT_SHARP;
             }
         }
         if (s_turn_angle[s_turn_count] < 0.0f && lo > 0.0f) {
-            if (s_turn_kind[s_turn_count] == 1) {
-                s_turn_kind[s_turn_count] = 5;
+            if (s_turn_kind[s_turn_count] == TURN_KIND_STRAIGHT) {
+                s_turn_kind[s_turn_count] = TURN_KIND_RIGHT;
             }
         }
         if (s_turn_angle[s_turn_count] > 0.0f && lo < 0.0f) {
-            if (s_turn_kind[s_turn_count] == 1) {
-                s_turn_kind[s_turn_count] = 3;
+            if (s_turn_kind[s_turn_count] == TURN_KIND_STRAIGHT) {
+                s_turn_kind[s_turn_count] = TURN_KIND_LEFT;
             }
         }
     } else if (n == 2) {
@@ -820,15 +820,15 @@ void RR_turnAdd(f32 dist, f32 from, f32 to, s32 n, f32 *side) {
             RR_swapF(&lo, &hi);
         }
         if (s_turn_angle[s_turn_count] < lo) {
-            if (s_turn_kind[s_turn_count] == 2) {
-                s_turn_kind[s_turn_count] = 6;
+            if (s_turn_kind[s_turn_count] == TURN_KIND_BACK) {
+                s_turn_kind[s_turn_count] = TURN_KIND_RIGHT_SHARP;
             }
         } else if (s_turn_angle[s_turn_count] > hi) {
-            if (s_turn_kind[s_turn_count] == 2) {
-                s_turn_kind[s_turn_count] = 4;
+            if (s_turn_kind[s_turn_count] == TURN_KIND_BACK) {
+                s_turn_kind[s_turn_count] = TURN_KIND_LEFT_SHARP;
             }
-        } else if (s_turn_kind[s_turn_count] != 1) {
-            s_turn_kind[s_turn_count] = 1;
+        } else if (s_turn_kind[s_turn_count] != TURN_KIND_STRAIGHT) {
+            s_turn_kind[s_turn_count] = TURN_KIND_STRAIGHT;
         }
     }
     s_turn_count++;
@@ -874,7 +874,7 @@ void RR_routeFindTurns(Route *r, RoadPos *p, s32 to_road, s32 to_node, f32 t) {
         if (dir < 0) {
             node -= 2;
             from = node;
-            if (g_road_nodes[node].type == 2) {
+            if (g_road_nodes[node].type == PATH_NODE_ROAD_START) {
                 j = (Junction *)&g_road_nodes[node - 1];
                 if (g_race.reverse) {
                     road = RR_junctionNextReverse(r, RR_roadOfNode(node), j);
@@ -933,7 +933,7 @@ void RR_routeFindTurns(Route *r, RoadPos *p, s32 to_road, s32 to_node, f32 t) {
         } else {
             node += 2;
             from = node;
-            if (g_road_nodes[node].type == 3) {
+            if (g_road_nodes[node].type == PATH_NODE_ROAD_END) {
                 j = (Junction *)&g_road_nodes[node + 1];
                 if (g_race.reverse) {
                     road = RR_junctionNextReverse(r, RR_roadOfNode(node) + 1, j);
@@ -1091,7 +1091,7 @@ f32 RR_racerInfoDist(RacerInfo *info) {
         RR_racerInfoReset(&tmp);
         info->node_dist -= g_race.lap_length;
         info->lap++;
-        if (g_race_setup.mode == 6) {
+        if (g_race_setup.mode == GAME_MODE_DEATHMATCH) {
             info->lap = 0;
             info->score++;
         } else if (g_race.has_finish == 0) {
@@ -1205,7 +1205,7 @@ s32 RR_racerPutBack(Racer *p, f32 dist, f32 range, u16 keep) {
             if (car->dist > base + dist + top * 0.75f) {
                 break;
             }
-            if (car->drive_mode == 2) {
+            if (car->drive_mode == DRIVE_MODE_OVERTAKE) {
                 if (base + dist < car->dist + car->body.speed * 0.75f && base + dist > car->dist - 18.0f) {
                     return 0;
                 }
@@ -1218,10 +1218,11 @@ s32 RR_racerPutBack(Racer *p, f32 dist, f32 range, u16 keep) {
     if (g_race.is_circuit) {
         safe = 0;
     }
-    if (safe && !force && g_path_nodes[node + 2].type != 1 && g_path_nodes[node].type != 1) {
+    if (safe && !force && g_path_nodes[node + 2].type != PATH_NODE_POINT
+        && g_path_nodes[node].type != PATH_NODE_POINT) {
         return 0;
     }
-    if (safe && (g_path_nodes[node + 1].flags & 2)) {
+    if (safe && (g_path_nodes[node + 1].flags & PATH_NODE_FLAG_NO_PLACING)) {
         return 0;
     }
     from_node = &g_path_nodes[node];
@@ -1230,7 +1231,7 @@ s32 RR_racerPutBack(Racer *p, f32 dist, f32 range, u16 keep) {
     RR_bezier2Point(&from_node->pos, &to_node->pos, &mid_node->pos, &pos, t);
     if (p->view >= 0) {
         if (g_grid_cells[(s32)((pos.x * 4.0f + (g_grid_width * g_cell_size >> 1)) / g_cell_size) * g_grid_width +
-                       (s32)((pos.y * 4.0f + (g_grid_width * g_cell_size >> 1)) / g_cell_size)].type != 5) {
+                       (s32)((pos.y * 4.0f + (g_grid_width * g_cell_size >> 1)) / g_cell_size)].type != LOAD_STATE_LOADED) {
             if (!g_cells_load_ran[p->view]) {
                 RR_worldLoadAround(p->view, pos.x, pos.y, 1, 1);
             } else {
@@ -1274,7 +1275,7 @@ s32 RR_racerPutBack(Racer *p, f32 dist, f32 range, u16 keep) {
         if (g_attract_camera >= 0) {
             g_camera_mode[p->view] = g_attract_camera_modes[g_attract_camera];
         } else {
-            g_camera_mode[p->view] = 1;
+            g_camera_mode[p->view] = CAMERA_MODE_FOLLOW;
         }
         g_camera_raise[p->view] = 0.0f;
         g_camera_back_scales[p->view] = 1.0f;
@@ -1498,7 +1499,7 @@ void RR_obstaclesBuild(void) {
             (s32)((g_path_nodes[i].pos.y * 4.0f + (g_grid_width * g_cell_size >> 1)) / g_cell_size);
         if (cell != last) {
             last = cell;
-            if (g_grid_cells[cell].type != 5) {
+            if (g_grid_cells[cell].type != LOAD_STATE_LOADED) {
                 RR_worldReset(1);
                 RR_worldLoadAround(0, g_path_nodes[i].pos.x, g_path_nodes[i].pos.y, 0, 1);
             }
@@ -1514,7 +1515,7 @@ void RR_obstaclesBuild(void) {
                             q = list->items;
                             for (j = 0; j < list->count; j++, q++) {
                                 item = (SceneryItem *)((u8 *)q - *q);
-                                if (item->kind >= 0xFF && item->kind <= 0x101) {
+                                if (item->kind >= ROAD_OBJECT_TRUCK_FIRST && item->kind <= ROAD_OBJECT_TRUCK_LAST) {
                                     continue;
                                 }
                                 RR_bezier2Normal(&g_path_nodes[i].pos, &g_path_nodes[i + 2].pos, &g_path_nodes[i + 1].pos, &dir, 0.0f);
@@ -1524,10 +1525,12 @@ void RR_obstaclesBuild(void) {
                                     idx = 0;
                                 }
                                 if (RR_pathNodesCrossFar((Vec2f *)&item->pos, &idx, &dist, &t, &out, &dir)) {
-                                    if (dist + item->radius > -(g_path_nodes[idx].left_width * 0.15f + k * ((g_path_nodes[idx].left_shoulder & 0x1F) * 0.3f) +
-                                                                (g_path_nodes[idx].left_shoulder >> 5) * 0.0f) &&
-                                        dist - item->radius < g_path_nodes[idx].right_width * 0.15f + k * ((g_path_nodes[idx].right_shoulder & 0x1F) * 0.3f) +
-                                                                (g_path_nodes[idx].right_shoulder >> 5) * 0.0f) {
+                                    if (dist + item->radius > -(g_path_nodes[idx].left_width * 0.15f +
+                                                                k * ((g_path_nodes[idx].left_shoulder & PATH_SHOULDER_INNER_MASK) * 0.3f) +
+                                                                (g_path_nodes[idx].left_shoulder >> PATH_SHOULDER_OUTER_SHIFT) * 0.0f) &&
+                                        dist - item->radius < g_path_nodes[idx].right_width * 0.15f +
+                                                                k * ((g_path_nodes[idx].right_shoulder & PATH_SHOULDER_INNER_MASK) * 0.3f) +
+                                                                (g_path_nodes[idx].right_shoulder >> PATH_SHOULDER_OUTER_SHIFT) * 0.0f) {
                                         RR_racerInfoReset(&info);
                                         if (t > 0.0f && t < 1.0f) {
                                             if (!RR_obstacleAdd(item, RR_racerInfoMove(g_path_nodes, &info, idx, t))) {
@@ -1572,17 +1575,18 @@ void RR_pickupsPlace(void) {
             if (RR_pathNodesCrossFar((Vec2f *)&pos, &idx, &dist, &t, &out, &dir)) {
                 if (fabsf(dist) < 400.0f) {
                     ok = 1;
-                    if (g_spawn_points[i].kind == 11.0f && g_state == 0x16) {
-                        if (g_cur_level < 4) {
+                    if (g_spawn_points[i].kind == (f32)PICKUP_BANANA && g_state == GAME_STATE_LEVEL_LOAD) {
+                        if (g_cur_level < LEVEL_5) {
                             ok = 0;
                         }
                     }
-                    if (g_cheats[CHEAT_11]) {
-                        if (g_spawn_points[i].kind == 1.0f || g_spawn_points[i].kind == 2.0f) {
+                    if (g_cheats[CHEAT_QUAD_DAMAGE]) {
+                        if (g_spawn_points[i].kind == (f32)PICKUP_DOUBLE_DAMAGE
+                            || g_spawn_points[i].kind == (f32)PICKUP_QUAD_DAMAGE) {
                             ok = 0;
                         }
-                    } else if (g_cheats[CHEAT_10]) {
-                        if (g_spawn_points[i].kind == 1.0f) {
+                    } else if (g_cheats[CHEAT_DOUBLE_DAMAGE]) {
+                        if (g_spawn_points[i].kind == (f32)PICKUP_DOUBLE_DAMAGE) {
                             ok = 0;
                         }
                     }

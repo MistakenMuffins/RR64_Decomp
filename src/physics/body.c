@@ -71,7 +71,7 @@ s32 RR_bodyIntegrateLinear(Body *b) {
     RR_vec3Scale(&b->impulse, &b->impulse, inv_mass * g_frame_rate);
     RR_vec3Scale(&b->force, &accel, inv_mass);
     ok = 1;
-    if (b->flags & 1) {
+    if (b->flags & BODY_FLAG_AT_REST) {
         b->pos.x += b->impulse.x * 0.5f * g_frame_dt_sq;
         b->pos.y += b->impulse.y * 0.5f * g_frame_dt_sq;
         b->pos.z += b->impulse.z * 0.5f * g_frame_dt_sq;
@@ -86,7 +86,7 @@ s32 RR_bodyIntegrateLinear(Body *b) {
     }
     b->speed = RR_vec3Length(&b->vel);
     if (b->speed > 0.375f) {
-        b->flags &= ~1;
+        b->flags &= ~BODY_FLAG_AT_REST;
     }
     if (b->speed > BODY_MAX_SPEED) {
         RR_vec3Scale(&b->vel, &b->vel, BODY_MAX_SPEED / b->speed);
@@ -133,7 +133,7 @@ void RR_bodyIntegrateAngular(Body *b) {
     f32 len;
     f32 h;
 
-    if (b->flags & 1) {
+    if (b->flags & BODY_FLAG_AT_REST) {
         RR_vec3Copy(&b->ang_impulse, &dmom);
     } else {
         dmom.x = g_frame_dt * (b->torque.x + b->ang_impulse.x * g_frame_rate);
@@ -156,14 +156,14 @@ void RR_bodyIntegrateAngular(Body *b) {
         RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.9f);
         RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.9f);
     }
-    if (b->speed < 0.375f && len < 0.75f && !(b->flags & 2)) {
+    if (b->speed < 0.375f && len < 0.75f && !(b->flags & BODY_FLAG_NO_REST)) {
         RR_vec3Zero(&b->vel);
         b->speed = 0.0f;
         RR_vec3Zero(&b->ang_vel);
         RR_vec3Zero(&b->ang_mom);
-        b->flags |= 1;
+        b->flags |= BODY_FLAG_AT_REST;
     } else if (len > 0.75f) {
-        b->flags &= ~1;
+        b->flags &= ~BODY_FLAG_AT_REST;
     }
     h = g_frame_dt * 0.5f;
     spin.x = h * b->ang_vel.x;

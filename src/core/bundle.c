@@ -80,7 +80,7 @@ void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
 
     type = obj->type;
     switch (type) {
-        case 0x44:
+        case NODE_TYPE_ANIMATION_BUNDLE:
             next = (ModelObj *)((Bundle *)obj)->children;
             ref = (ObjRef *)next;
             count = ((Bundle *)obj)->count;
@@ -89,13 +89,13 @@ void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
                 RR_animBundleLoad(ref[i].ptr, obj, depth + 1);
             }
             break;
-        case 0x1A:
+        case NODE_TYPE_ANIMATION:
             s_anim_load_bone = 0;
             g_anim_set = ((AnimObj *)obj)->set;
             g_anim_last++;
             RR_animBundleLoad((ModelObj *)((AnimObj *)obj)->bones, obj, depth + 1);
             break;
-        case 0x19:
+        case NODE_TYPE_BONE:
             cur = (AnimCursor *)obj;
             g_anims[g_anim_set][g_anim_last][s_anim_load_bone].cur = cur;
             g_anims[g_anim_set][g_anim_last][s_anim_load_bone].rot = cur->keys;
@@ -104,7 +104,7 @@ void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
             next = (ModelObj *)((u8 *)cur + (sizeof(AnimCursor) + cur->rot_count * sizeof(RotKey)
                                              + cur->pos_count * sizeof(PosKey)));
             type = next->type;
-            if (type == 0x19) {
+            if (type == NODE_TYPE_BONE) {
                 RR_animBundleLoad(next, obj, depth + 1);
             }
             break;
@@ -121,7 +121,7 @@ void RR_boneAnimBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
 
     type = obj->type;
     switch (type) {
-        case 0x44:
+        case NODE_TYPE_ANIMATION_BUNDLE:
             next = (ModelObj *)((Bundle *)obj)->children;
             ref = (ObjRef *)next;
             count = ((Bundle *)obj)->count;
@@ -130,13 +130,13 @@ void RR_boneAnimBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
                 RR_boneAnimBundleLoad(ref[i].ptr, obj, depth + 1);
             }
             break;
-        case 0x1A:
+        case NODE_TYPE_ANIMATION:
             s_weapon_anim_load_bone = 0;
             g_anim_set = ((AnimObj *)obj)->set;
             s_weapon_anim_last++;
             RR_boneAnimBundleLoad((ModelObj *)((AnimObj *)obj)->bones, obj, depth + 1);
             break;
-        case 0x19:
+        case NODE_TYPE_BONE:
             cur = (AnimCursor *)obj;
             g_weapon_anims[s_weapon_anim_last][s_weapon_anim_load_bone].cur = cur;
             g_weapon_anims[s_weapon_anim_last][s_weapon_anim_load_bone].rot = cur->keys;
@@ -145,7 +145,7 @@ void RR_boneAnimBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
                                              + cur->pos_count * sizeof(PosKey)));
             s_weapon_anim_load_bone++;
             type = next->type;
-            if (type == 0x19) {
+            if (type == NODE_TYPE_BONE) {
                 RR_boneAnimBundleLoad(next, obj, depth + 1);
             }
             break;
@@ -158,7 +158,7 @@ void RR_lodBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out
     s32 i;
 
     switch (obj->type) {
-        case 0x42:
+        case NODE_TYPE_LOD_BUNDLE:
             s_lod_load_count = 0;
             ref = ((LodBundle *)obj)->children;
             count = ((LodBundle *)obj)->count;
@@ -167,7 +167,7 @@ void RR_lodBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out
                 RR_lodBundleLoad(ref[i].ptr, obj, depth + 1, out);
             }
             break;
-        case 0x43:
+        case NODE_TYPE_LOD:
             out[s_lod_load_count] = (ModelObj *)((u8 *)obj + ((BundleItem *)obj)->tree);
             s_lod_load_count++;
             break;
@@ -180,7 +180,7 @@ void RR_objectBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **
     s32 i;
 
     switch (obj->type) {
-        case 0x40:
+        case NODE_TYPE_OBJECT_BUNDLE:
             *n = 0;
             ref = ((ObjectBundle *)obj)->children;
             count = ((ObjectBundle *)obj)->count;
@@ -189,7 +189,7 @@ void RR_objectBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **
                 RR_objectBundleLoad(ref[i].ptr, obj, depth + 1, out, n);
             }
             break;
-        case 0x41:
+        case NODE_TYPE_OBJECT:
             out[*n] = (ModelObj *)((u8 *)obj + ((BundleItem *)obj)->tree * 8);
             (*n)++;
             break;
@@ -201,7 +201,7 @@ void RR_skinBundleLoad(SkinBundle *obj, ModelObj *parent, void **b, void **a) {
     s32 count;
     s32 i;
 
-    if (obj->type == 0x47) {
+    if (obj->type == NODE_TYPE_SKINS) {
         ref = obj->children;
         count = obj->count_a;
         for (i = 0; i < count; i++) {
@@ -219,7 +219,7 @@ void RR_spriteBundleLoad(ModelObj *obj, ModelObj *parent, void **out, s32 *n) {
     s32 count;
     s32 i;
 
-    if (obj->type == 0x45) {
+    if (obj->type == NODE_TYPE_SPRITE_BUNDLE) {
         ref = ((Bundle *)obj)->children;
         count = ((Bundle *)obj)->count;
         *n = count;

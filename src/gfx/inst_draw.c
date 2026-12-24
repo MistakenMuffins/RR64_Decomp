@@ -36,7 +36,7 @@ void RR_textureLoadSegment(Texture *tex, s32 slot, Gfx **gfx, s8 masks, s8 maskt
             gDPLoadTextureMask16((*gfx)++, SEG_ADDR(slot + 7), 0, tex->width, tex->height, masks, maskt);
             break;
         case 8:
-            if (tex->flags & 0x8000) {
+            if (tex->flags & TEXTURE_FLAG_INTENSITY) {
                 gDPLoadTextureMask8((*gfx)++, SEG_ADDR(slot + 7), 4, tex->width, tex->height, masks, maskt);
                 gDPSetTextureLUT((*gfx)++, 0);
             } else {
@@ -46,7 +46,7 @@ void RR_textureLoadSegment(Texture *tex, s32 slot, Gfx **gfx, s8 masks, s8 maskt
             }
             break;
         case 4:
-            if (tex->flags & 0x8000) {
+            if (tex->flags & TEXTURE_FLAG_INTENSITY) {
                 gDPLoadTextureMask4((*gfx)++, SEG_ADDR(slot + 7), 4, tex->width, tex->height, masks, maskt);
             } else {
                 gDPSetTextureLUT((*gfx)++, 0x8000);
@@ -94,7 +94,7 @@ void RR_textureSetMeasure(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, s
 }
 
 void RR_polysetMeasureTextured(N64Polyset *obj, u32 flags, Gfx **gfx, s16 *count) {
-    RR_textureSetMeasure(obj, flags | 0x20000000, NULL, gfx, count);
+    RR_textureSetMeasure(obj, flags | TEXTURE_FROM_OBJECT, NULL, gfx, count);
     RR_polysetAddTris(obj, gfx);
 }
 
@@ -114,7 +114,7 @@ s32 RR_instListSize(Node *node, s32 type, s32 *mtx_count, s16 *tex_count, u32 fl
     g_texture_loaded = NULL;
     while (node != NULL) {
         switch (node->type) {
-            case 0x13:
+            case NODE_TYPE_ENTITY:
                 (*mtx_count)++;
                 gCmd(gfx++, 0xDA380001, 0);
                 (*mtx_count)++;
@@ -122,29 +122,29 @@ s32 RR_instListSize(Node *node, s32 type, s32 *mtx_count, s16 *tex_count, u32 fl
                 (*mtx_count)++;
                 gCmd(gfx++, 0xDA380001, 0);
                 break;
-            case 0x12:
+            case NODE_TYPE_GROUP:
                 (*mtx_count)++;
                 gCmd(gfx++, 0xDA380001, 0);
-                if (node->flags & 0x4000) {
+                if (node->flags & NODE_FLAG_LAST_IN_GROUP) {
                     gSPPopMatrix(gfx++);
                 }
                 break;
-            case 0x11:
-                if (node->flags & 0x4000) {
+            case NODE_TYPE_SHAPE:
+                if (node->flags & NODE_FLAG_LAST_IN_GROUP) {
                     gSPPopMatrix(gfx++);
                 }
                 break;
-            case 0x10:
+            case NODE_TYPE_POLYSET:
                 obj = (N64Polyset *)node->data;
-                if (type == 2 || type == 3) {
-                    RR_textureSetMeasure(NULL, 0x80000000, node->texture, &gfx, tex_count);
+                if (type == INST_TYPE_RIDER || type == INST_TYPE_PROP) {
+                    RR_textureSetMeasure(NULL, TEXTURE_FROM_ARGUMENT, node->texture, &gfx, tex_count);
                     RR_polysetMeasure(obj, flags, &gfx);
-                    if (node->flags & 0x4000) {
+                    if (node->flags & NODE_FLAG_LAST_IN_GROUP) {
                         gSPPopMatrix(gfx++);
                     }
                 } else {
                     RR_polysetMeasureTextured(obj, flags, &gfx, tex_count);
-                    if (node->flags & 0x4000) {
+                    if (node->flags & NODE_FLAG_LAST_IN_GROUP) {
                         gSPPopMatrix(gfx++);
                     }
                 }
@@ -168,7 +168,7 @@ void RR_textureSetBuild(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, Tex
         RR_textureSetCombine(t, gfx, flags);
         if (texels != g_texture_loaded) {
             gDPPipeSync((*gfx)++);
-            if (!(t->flags & 4)) {
+            if (!(t->flags & TEXTURE_FLAG_ANIMATED)) {
                 g_texture_loaded = texels;
             }
             gSPTexture((*gfx)++, 0x8000, 0x8000, 2);
@@ -196,7 +196,7 @@ void RR_textureSetBuild(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, Tex
 }
 
 void RR_polysetBuildTextured(N64Polyset *obj, u32 flags, Gfx **gfx, Texture **list) {
-    RR_textureSetBuild(obj, flags | 0x20000000, NULL, gfx, list);
+    RR_textureSetBuild(obj, flags | TEXTURE_FROM_OBJECT, NULL, gfx, list);
     RR_polysetAddTris(obj, gfx);
 }
 
@@ -214,7 +214,7 @@ void RR_instListBuild(Node *node, s32 type, Gfx *gfx, Texture **list, u32 flags)
     s_inst_texture_count = 0;
     while (node != NULL) {
         switch (node->type) {
-            case 0x13:
+            case NODE_TYPE_ENTITY:
                 gCmd(gfx++, 0xDA380007, SEG_ADDR(5) + n * sizeof(Mtx));
                 n++;
                 gCmd(gfx++, 0xDA380005, SEG_ADDR(5) + n * sizeof(Mtx));
@@ -222,29 +222,29 @@ void RR_instListBuild(Node *node, s32 type, Gfx *gfx, Texture **list, u32 flags)
                 gCmd(gfx++, 0xDA380003, SEG_ADDR(5) + n * sizeof(Mtx));
                 n++;
                 break;
-            case 0x12:
+            case NODE_TYPE_GROUP:
                 gCmd(gfx++, 0xDA380000, SEG_ADDR(5) + n * sizeof(Mtx));
                 n++;
-                if (node->flags & 0x4000) {
+                if (node->flags & NODE_FLAG_LAST_IN_GROUP) {
                     gSPPopMatrix(gfx++);
                 }
                 break;
-            case 0x11:
-                if (node->flags & 0x4000) {
+            case NODE_TYPE_SHAPE:
+                if (node->flags & NODE_FLAG_LAST_IN_GROUP) {
                     gSPPopMatrix(gfx++);
                 }
                 break;
-            case 0x10:
+            case NODE_TYPE_POLYSET:
                 obj = (N64Polyset *)node->data;
-                if (type == 2 || type == 3) {
-                    RR_textureSetBuild(NULL, 0x80000000, node->texture, &gfx, list);
+                if (type == INST_TYPE_RIDER || type == INST_TYPE_PROP) {
+                    RR_textureSetBuild(NULL, TEXTURE_FROM_ARGUMENT, node->texture, &gfx, list);
                     RR_polysetBuild(obj, flags, &gfx);
-                    if (node->flags & 0x4000) {
+                    if (node->flags & NODE_FLAG_LAST_IN_GROUP) {
                         gSPPopMatrix(gfx++);
                     }
                 } else {
                     RR_polysetBuildTextured(obj, flags, &gfx, list);
-                    if (node->flags & 0x4000) {
+                    if (node->flags & NODE_FLAG_LAST_IN_GROUP) {
                         gSPPopMatrix(gfx++);
                     }
                 }
@@ -279,20 +279,20 @@ void RR_instBuildLists(Inst *p, Inst *list) {
         for (i = 0; i < 3; i++) {
             if (p->lods[i] != NULL) {
                 size = RR_instListSize(p->lods[i], p->type, &count, &p->tex_count[i], 0);
-                p->list[i] = RR_heapAlloc(1, size);
+                p->list[i] = RR_heapAlloc(HEAP_CELLS, size);
                 if (max < count) {
                     max = count;
                 }
                 RR_instListBuild(p->lods[i], p->type, p->list[i], p->textures[i], 0);
-                RR_heapFree(1, p->list[i]);
+                RR_heapFree(HEAP_CELLS, p->list[i]);
                 p->list[i] = match->list[i];
                 p->list_end[i] = match->list_end[i];
             }
         }
         if (max != 0) {
             for (j = 0; j < 4; j++) {
-                p->mtx_bufs[j].mtx[0] = RR_heapAlloc(1, max * sizeof(Mtx));
-                p->mtx_bufs[j].mtx[1] = RR_heapAlloc(1, max * sizeof(Mtx));
+                p->mtx_bufs[j].mtx[0] = RR_heapAlloc(HEAP_CELLS, max * sizeof(Mtx));
+                p->mtx_bufs[j].mtx[1] = RR_heapAlloc(HEAP_CELLS, max * sizeof(Mtx));
             }
         }
     } else {
@@ -302,7 +302,7 @@ void RR_instBuildLists(Inst *p, Inst *list) {
                 if (s_inst_list_size_max < size) {
                     s_inst_list_size_max = size;
                 }
-                p->list[i] = RR_heapAlloc(1, size);
+                p->list[i] = RR_heapAlloc(HEAP_CELLS, size);
                 p->list_end[i] = (Gfx *)((u8 *)p->list[i] + size) - 1;
                 if (max < count) {
                     max = count;
@@ -312,8 +312,8 @@ void RR_instBuildLists(Inst *p, Inst *list) {
         }
         if (max != 0) {
             for (j = 0; j < 4; j++) {
-                p->mtx_bufs[j].mtx[0] = RR_heapAlloc(1, max * sizeof(Mtx));
-                p->mtx_bufs[j].mtx[1] = RR_heapAlloc(1, max * sizeof(Mtx));
+                p->mtx_bufs[j].mtx[0] = RR_heapAlloc(HEAP_CELLS, max * sizeof(Mtx));
+                p->mtx_bufs[j].mtx[1] = RR_heapAlloc(HEAP_CELLS, max * sizeof(Mtx));
             }
         }
     }
@@ -323,7 +323,7 @@ void RR_instBuildLists(Inst *p, Inst *list) {
         node = *(p->lods + i);
         while (node != NULL) {
             next = RR_nodeFollow(node, node->next);
-            if (node->type != 0x12 && node->type != 0x13) {
+            if (node->type != NODE_TYPE_GROUP && node->type != NODE_TYPE_ENTITY) {
                 RR_nodeRemove(node);
             }
             node = next;
@@ -340,7 +340,7 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
     Mtx *mtx;
     Node *node;
     N64Entity *obj;
-    s32 basis = 1;
+    s32 basis = VIEW_BASIS_NEAR;
     s32 lod;
     s32 i;
 
@@ -348,7 +348,7 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
         g_combine_mode = 0;
         g_texture_loaded = NULL;
         g_view_basis_loaded = -1;
-        if (inst->model->flags & 1) {
+        if (inst->model->flags & NODE_FLAG_HIDDEN) {
             inst = inst->next;
             continue;
         }
@@ -356,7 +356,7 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
         if (inst->list[lod] != NULL) {
             mtx = inst->mtx_bufs[view].mtx[buf];
             for (node = inst->lods[lod]; node != NULL; node = RR_nodeFollow(node, node->next)) {
-                if (node->type == 0x13) {
+                if (node->type == NODE_TYPE_ENTITY) {
                     obj = (N64Entity *)node->data;
                     basis = obj->basis;
                     if (own_mtx) {
@@ -371,7 +371,7 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
                         mtx++;
                     }
                     RR_quatToMatrix(&node->xform->rot, &node->xform->pos, mf);
-                    if (obj->basis == 0) {
+                    if (obj->basis == VIEW_BASIS_TRACK) {
                         mf[2][0] *= 0.5f;
                         mf[2][1] *= 0.5f;
                         mf[2][2] *= 0.5f;
@@ -379,7 +379,7 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
                     }
                     RR_mtxF2L(mf, mtx);
                     mtx++;
-                } else if (node->type == 0x12) {
+                } else if (node->type == NODE_TYPE_GROUP) {
                     RR_quatToMatrix(&node->xform->rot, &node->xform->pos, mf);
                     RR_mtxF2L(mf, mtx);
                     mtx++;
@@ -391,12 +391,12 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
             }
             gSPSegment(g_gfx_head++, 5, inst->mtx_bufs[view].mtx[buf]);
             gSPSegment(g_gfx_head++, 6, &g_persp_norms[view][basis][buf]);
-            if (inst->type == 1) {
-                RR_envColorSet(inst->owner.bike->obj[0].color);
+            if (inst->type == INST_TYPE_BIKE) {
+                RR_envColorSet(inst->owner.bike->obj[BIKE_POINT_FRONT_WHEEL].color);
                 gSPDisplayList(g_gfx_head++, inst->list[lod]);
-            } else if (inst->type == 2) {
+            } else if (inst->type == INST_TYPE_RIDER) {
                 if (inst->owner.rider->on_bike) {
-                    RR_envColorSet(inst->owner.rider->bike->obj[0].color);
+                    RR_envColorSet(inst->owner.rider->bike->obj[BIKE_POINT_FRONT_WHEEL].color);
                 } else {
                     RR_envColorSet(inst->owner.rider->obj[0].color);
                 }

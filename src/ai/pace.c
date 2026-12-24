@@ -21,7 +21,7 @@ f32 RR_cpuAheadThrottle(Racer *r);
 f32 RR_cpuPackSpeed(Racer *r);
 f32 RR_cpuAheadSpeed(Racer *r);
 
-// Sets a computer rider's throttle and brake button (0x10 in held); seg and t are its place on the path.
+// Sets a computer rider's throttle and brake button (R, in held); seg and t are its place on the path.
 void RR_cpuSetThrottle(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle) {
     Vec2f at;
     f32 lo;
@@ -57,7 +57,8 @@ void RR_cpuSetThrottle(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle) {
     // rpm's first zero is unused; it's inferred from an extra register copy in the ROM.
     slow = dist = rpm = 0.0f;
     if (!path->at_end) {
-        load = bk->wheel[1].grip_friction >= bk->wheel[0].grip_friction ? bk->wheel[0].grip_friction : bk->wheel[1].grip_friction;
+        load = bk->wheel[WHEEL_REAR].grip_friction >= bk->wheel[WHEEL_FRONT].grip_friction
+            ? bk->wheel[WHEEL_FRONT].grip_friction : bk->wheel[WHEEL_REAR].grip_friction;
         x = (bk->body.speed - 15.64605f) / (grip * g_physics.gravity * load * drive->brake_grip);
         far = x * (bk->body.speed + 15.64605f) * 0.5f;
         at.x = bk->body.pos.x;
@@ -115,7 +116,7 @@ void RR_cpuSetThrottle(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle) {
             acc = want - sq;
             if (acc > 0.0f) {
                 slow = sqrtf(radius * acc);
-                x = slow / (have * bk->wheel[0].grip_friction * drive->brake_grip);
+                x = slow / (have * bk->wheel[WHEEL_FRONT].grip_friction * drive->brake_grip);
                 if (dist < x * (2.0f * bk->body.speed - slow) * 0.5f) {
                     break;
                 }
@@ -128,7 +129,8 @@ void RR_cpuSetThrottle(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle) {
     max = RR_cpuPackSpeed(r);
     lean = RR_clampF(bk->safe_angle, 0.3926991f, 2.8274333f);
     if (bk->body.speed <= speed && bk->body.speed <= max && slow <= 0.0f
-        && drive->rear_slip_limit * bk->wheel[1].max_sin_slip_angle > bk->sin_slip_angle && cpu->slip_time <= 0.0f
+        && drive->rear_slip_limit * bk->wheel[WHEEL_REAR].max_sin_slip_angle > bk->sin_slip_angle
+        && cpu->slip_time <= 0.0f
         && cpu->wanted_lean <= bk->safe_center + lean && bk->safe_center - lean <= cpu->wanted_lean) {
         rpm = bk->params.max_rpm * (r->pace_style->throttle * 0.25f + 0.75f) * rate;
         *throttle = rpm;
@@ -136,8 +138,9 @@ void RR_cpuSetThrottle(Racer *r, s32 seg, f32 t, u16 *held, f32 *throttle) {
         rpm = RR_clampF(bk->rpm - 5000.0f, 1000.0f, bk->params.max_rpm);
         *throttle = rpm;
     }
-    if (bk->body.speed * 0.03f < slow && bk->wheel[0].state != 3 && drive->front_slip_limit * bk->wheel[0].max_sin_slip_angle > bk->sin_slip_angle) {
-        *held |= 0x10;
+    if (bk->body.speed * 0.03f < slow && bk->wheel[WHEEL_FRONT].state != WHEEL_STATE_SLIDING
+        && drive->front_slip_limit * bk->wheel[WHEEL_FRONT].max_sin_slip_angle > bk->sin_slip_angle) {
+        *held |= CONTROLLER_BUTTON_R;
     }
 }
 

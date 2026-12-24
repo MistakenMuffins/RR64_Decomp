@@ -58,26 +58,26 @@ void RR_raceLoadRender(void) {
     f32 x;
     f32 y;
 
-    if (g_state != 8) {
+    if (g_state != GAME_STATE_ATTRACT_LOAD) {
         x = 48.0f;
         y = 104.0f;
         RR_textDrawEx("If you wish to use the Rumble Pak", sx * x, sy * y, g_menu_text_color[0], g_menu_text_color[1],
-                      g_menu_text_color[2], g_menu_text_color[3], 0, 0, 0, 0, 2, 0, 1, 1.0f);
+                      g_menu_text_color[2], g_menu_text_color[3], 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
         y += 16.0f;
         RR_textDrawEx("insert it into the Controller now.", sx * x, sy * y, g_menu_text_color[0], g_menu_text_color[1],
-                      g_menu_text_color[2], g_menu_text_color[3], 0, 0, 0, 0, 2, 0, 1, 1.0f);
+                      g_menu_text_color[2], g_menu_text_color[3], 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
         RR_boxQueue(sx * 45.0f, sy * 100.0f, sx * 230.0f, sy * 38.0f, g_panel_color);
     } else {
         RR_boxQueue(sx * 0.0f, sy * 0.0f, sx * 320.0f, sy * 240.0f, g_legal_bg_color);
     }
     if (s_race_loaded == 0) {
-        RR_textDrawEx("Get Ready...", sx * 215.0f, sy * 206.0f, g_menu_text_color[0], g_menu_text_color[1], g_menu_text_color[2],
-                      g_menu_text_color[3], 0, 0, 0, 0, 2, 0, 1, 1.0f);
+        RR_textDrawEx("Get Ready...", sx * 215.0f, sy * 206.0f, g_menu_text_color[0], g_menu_text_color[1],
+                      g_menu_text_color[2], g_menu_text_color[3], 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f);
     } else {
         RR_buttonHintsDraw(NULL, NULL, " START RACE");
     }
-    if (g_state != 8) {
-        if (s_race_loaded != 0 && (g_menu_buttons[0] & 0x9000)) {
+    if (g_state != GAME_STATE_ATTRACT_LOAD) {
+        if (s_race_loaded != 0 && (g_menu_buttons[0] & MENU_BUTTONS_CONTINUE)) {
             RR_stateAdvance();
             RR_rumbleDetect();
             RR_rumbleUpdate();
@@ -91,9 +91,9 @@ void RR_raceLoadRender(void) {
 void RR_raceLoadEnter(void) {
     s32 unused[4];              // inferred: the ROM's stack frame has 16 bytes that nothing uses
 
-    g_buttons_next_weapon = 8;
-    g_buttons_brake = 0x4010;
-    g_buttons_special = 5;
+    g_buttons_next_weapon = RACE_BUTTON_NEXT_WEAPON;
+    g_buttons_brake = RACE_BUTTONS_BRAKE;
+    g_buttons_special = RACE_BUTTONS_WHEEL_JAM;
     RR_trackRoadsLoad();
     s_race_loaded = 0;
     g_track_index = g_race_track;
@@ -120,34 +120,34 @@ void RR_raceLoadEnter(void) {
     g_race.is_over = 0;
     g_race_setup.mode = g_game_mode;
     switch (g_race_setup.mode) {
-    case 7:
+    case GAME_MODE_TAG:
         g_race.is_circuit = 1;
         g_race.shows_place = 0;
         g_race.has_score = 1;
         g_race.has_finish = 0;
         break;
-    case 6:
+    case GAME_MODE_DEATHMATCH:
         g_race.is_circuit = 1;
         g_race.shows_place = 1;
         g_race.has_score = 1;
         g_race.has_finish = 0;
         break;
-    case 5:
-    case 8:
+    case GAME_MODE_PED_HUNT:
+    case GAME_MODE_COP:
         g_race.is_circuit = 0;
         g_race.shows_place = 1;
         g_race.has_score = 1;
         g_race.has_finish = 1;
         break;
-    case 2:
-    case 3:
-    case 4:
+    case GAME_MODE_1_LAP:
+    case GAME_MODE_3_LAPS:
+    case GAME_MODE_7_LAPS:
         g_race.is_circuit = 1;
         g_race.shows_place = 1;
         g_race.has_score = 0;
         g_race.has_finish = 1;
         break;
-    case 1:
+    case GAME_MODE_THRASH:
     default:
         g_race.is_circuit = 0;
         g_race.shows_place = 1;
@@ -160,7 +160,7 @@ void RR_raceLoadEnter(void) {
 
 void RR_raceLoadExit(void) {
     if (g_map_dots != NULL) {
-        RR_heapFree(0, g_map_dots);
+        RR_heapFree(HEAP_GENERAL, g_map_dots);
         g_map_dots = NULL;
     }
     RR_trackRoadsFree();

@@ -40,8 +40,8 @@ void RR_gameFrame(void) {
         g_frame_vblanks = 2.0f;
     }
     RR_gameStateTick();
-    osSendMesg(&g_render_go_queue, NULL, 1);
-    osRecvMesg(&g_render_done_queue, NULL, 1);
+    osSendMesg(&g_render_go_queue, NULL, OS_MESG_BLOCK);
+    osRecvMesg(&g_render_done_queue, NULL, OS_MESG_BLOCK);
     s_sync_ticks = RR_profileLap() * 0.0002133f;
     RR_padUpdate(g_controller_mask);
     g_state_table[g_state].tick();

@@ -156,8 +156,10 @@ void RR_cpuDrive(Racer *r) {
     a = bk->safe_angle;
     b = bk->safe_center;
     lean = RR_clampF(lean, -a + b, a + b);
-    if ((bk->wheel[1].state == 3 || drive->rear_slip_limit * bk->wheel[1].max_sin_slip_angle < bk->sin_slip_angle)
-        && (bk->wheel[0].state == 3 || drive->front_slip_limit * bk->wheel[0].max_sin_slip_angle < bk->sin_slip_angle)) {
+    if ((bk->wheel[WHEEL_REAR].state == WHEEL_STATE_SLIDING
+            || drive->rear_slip_limit * bk->wheel[WHEEL_REAR].max_sin_slip_angle < bk->sin_slip_angle)
+        && (bk->wheel[WHEEL_FRONT].state == WHEEL_STATE_SLIDING
+            || drive->front_slip_limit * bk->wheel[WHEEL_FRONT].max_sin_slip_angle < bk->sin_slip_angle)) {
         cpu->slip_time += g_frame_dt;
         if (lean < 0.0f) {
             lean = RR_clampF(lean + cpu->slip_time, -3.1415927f, 0.0f);
@@ -177,8 +179,8 @@ void RR_cpuDrive(Racer *r) {
     cpu->flip_buttons = 0;
     pressed = held & (held ^ cpu->held_buttons);
     cpu->held_buttons = held;
-    if (held & 0x4000) {
-        pressed |= 0x4000;
+    if (held & CONTROLLER_BUTTON_B) {
+        pressed |= CONTROLLER_BUTTON_B;
     }
     steer.y = 0.0f;
     steer.z = 0.0f;

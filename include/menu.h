@@ -27,22 +27,22 @@ typedef struct LevelChoice {
 
 // The cheats, in the order of their codes (cheat.c).
 enum {
-    CHEAT_0,                // shows the first racer's position
-    CHEAT_ALL_LEVELS,
-    CHEAT_2,                // 2 to 6: levels up to 1, 2, 3, 4 and 5
-    CHEAT_3,
-    CHEAT_4,
-    CHEAT_5,
-    CHEAT_6,
-    CHEAT_7,                // levels up to 4, and 6
-    CHEAT_8,                // levels up to 4, and 7; also more skins to choose from
-    CHEAT_9,                // one of each weapon at the start of a race (state 24: of those the player has)
-    CHEAT_10,               // 10, 11: leave out some of the things to pick up on the road
-    CHEAT_11,
-    CHEAT_12,               // two racers at most, the rest are cops
-    CHEAT_13,               // draws the profile graph and the debug bars
-    CHEAT_14,               // the attract mode doesn't show "Press Start"
-    CHEAT_COUNT
+    CHEAT_SHOW_POSITION = 0,    // shows the first racer's position
+    CHEAT_ALL_LEVELS = 1,
+    CHEAT_LEVEL_2 = 2,          // 2 - 5: the levels up to LEVEL_2 ... LEVEL_5
+    CHEAT_LEVEL_3 = 3,
+    CHEAT_LEVEL_4 = 4,
+    CHEAT_LEVEL_5 = 5,
+    CHEAT_SCOOTER = 6,          // levels up to LEVEL_SCOOTER
+    CHEAT_INSANITY = 7,         // levels up to LEVEL_5, and LEVEL_INSANITY
+    CHEAT_COP_MODE = 8,         // levels up to LEVEL_5, and LEVEL_COP_MODE; also more skins to choose from
+    CHEAT_ALL_WEAPONS = 9,      // one of each at the start of a race (state 24: of those the player has)
+    CHEAT_DOUBLE_DAMAGE = 10,   // for everybody; no double damage pickups then
+    CHEAT_QUAD_DAMAGE = 11,     // the same, four times; neither damage pickup then
+    CHEAT_MOSTLY_COPS = 12,     // two racers at most, the rest are cops
+    CHEAT_DEBUG_BARS = 13,      // draws the profile graph and the debug bars
+    CHEAT_NO_PRESS_START = 14,  // the attract mode doesn't show "Press Start"
+    CHEAT_COUNT = 15
 };
 
 extern u16 g_cheats[CHEAT_COUNT];     // 1: on

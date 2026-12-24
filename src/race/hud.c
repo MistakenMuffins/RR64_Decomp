@@ -10,7 +10,7 @@
 extern f32 s_hud_smooth[4];
 extern Racer g_racers[];
 extern s32 g_view_racer[];        // racer shown in each view
-extern s32 g_split_screen;          // view layout (0: one view, 1: two, 2: four)
+extern s32 g_split_screen;          // view layout
 extern u16 g_paused;
 extern u16 g_item_sprites[];
 extern s32 g_screen_width;
@@ -46,18 +46,18 @@ void RR_hudReset(void) {
 
 #define SMOOTH_SPEED(i) s_hud_smooth[i] = s_hud_smooth[i] * 0.9f + VIEWED(i).bike->speedometer * 0.1f
 
-#define DRAW_SPEED(i, x, y, scale)                                                             \
-    if (flags[i]) {                                                                            \
-        SMOOTH_SPEED(i);                                                                       \
-        sprintf(buf, "%.3ld", (s32)(s_hud_smooth[i] * 2.237f));                                \
-        RR_textDrawEx(buf, sx * x, sy * y, 0, 255, 50, 255, 0, 0, 0, 128, 1, 1, 0, scale);     \
+#define DRAW_SPEED(i, x, y, scale)                                                                   \
+    if (flags[i]) {                                                                                  \
+        SMOOTH_SPEED(i);                                                                             \
+        sprintf(buf, "%.3ld", (s32)(s_hud_smooth[i] * 2.237f));                                      \
+        RR_textDrawEx(buf, sx * x, sy * y, 0, 255, 50, 255, 0, 0, 0, 128, FONT_MEDIUM, 1, 0, scale); \
     }
 
 #define DRAW_PLACE(i)                                                                          \
     sprintf(buf, "%ld/%ld", VIEWED(i).info->place + 1, g_racer_count - g_race.cops);           \
-    RR_textDrawEx(buf, x, y, 200, 150, 40, 200, 0, 0, 0, 0, 3, 0, 1, 1.0f)
+    RR_textDrawEx(buf, x, y, 200, 150, 40, 200, 0, 0, 0, 0, FONT_LARGE, 0, 1, 1.0f)
 
-#define DRAW_YELLOW() RR_textDrawEx(buf, x, y, 255, 150, 40, 200, 0, 0, 0, 0, 2, 0, 1, 1.0f)
+#define DRAW_YELLOW() RR_textDrawEx(buf, x, y, 255, 150, 40, 200, 0, 0, 0, 0, FONT_SMALL_2, 0, 1, 1.0f)
 #define DRAW_SCORE(i)                                                                          \
     sprintf(buf, "%ld Pts", VIEWED(i).info->score);                                            \
     DRAW_YELLOW()
@@ -65,14 +65,14 @@ void RR_hudReset(void) {
     sprintf(buf, "Lap %ld", VIEWED(i).info->lap + 1);                                          \
     DRAW_YELLOW()
 
-#define DRAW_GAP(v)                                                                            \
-    if (v >= 0.0f) {                                                                           \
-        RR_textDrawEx(buf, x, y, 255, 255, 255, 255, 0, 128, 0, 96, 2, 1, 1, 0.85f);           \
-    } else {                                                                                   \
-        RR_textDrawEx(buf, x, y, 255, 255, 255, 255, 128, 0, 0, 96, 2, 1, 1, 0.85f);           \
+#define DRAW_GAP(v)                                                                             \
+    if (v >= 0.0f) {                                                                            \
+        RR_textDrawEx(buf, x, y, 255, 255, 255, 255, 0, 128, 0, 96, FONT_SMALL_2, 1, 1, 0.85f); \
+    } else {                                                                                    \
+        RR_textDrawEx(buf, x, y, 255, 255, 255, 255, 128, 0, 0, 96, FONT_SMALL_2, 1, 1, 0.85f); \
     }
 
-#define DRAW_RED() RR_textDrawEx(buf, x, y, 255, 255, 255, 255, 128, 0, 0, 96, 0, 1, 1, 1.0f)
+#define DRAW_RED() RR_textDrawEx(buf, x, y, 255, 255, 255, 255, 128, 0, 0, 96, FONT_SMALL, 1, 1, 1.0f)
 
 // One condition bar of a racer: f is how full it is, from red (0) to green (1).
 #define DRAW_BAR(k, a, b)                                                                      \
@@ -103,21 +103,21 @@ void RR_hudReset(void) {
     gCmd(gfx++, 0xEE000000, 0x01000000)
 
 #define DRAW_WEAPON(w)                                                                         \
-    RR_spriteDraw(g_ui_sprites, w + 163, x + sx * 32.0f, y, 0.0f, 0, 0,   \
+    RR_spriteDraw(g_ui_sprites, w + UI_SPRITE_WEAPON_BASE, x + sx * 32.0f, y, 0.0f, 0, 0,      \
                   sx, sy, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0, 0x400)
-#define DRAW_WEAPON_COUNT(i, w)                                                                   \
-    if (VIEWED(i).rider->bike->weapon_count[w] >= 2) {                    \
-        sprintf(buf, "%d", VIEWED(i).rider->bike->weapon_count[w]);       \
-        RR_textDrawEx(buf, x + sx * 32.0f, y, 255, 255, 255, 255, 0, 0, 0, 0, 1, 0, 0, 0.5f);  \
+#define DRAW_WEAPON_COUNT(i, w)                                                                         \
+    if (VIEWED(i).rider->bike->weapon_count[w] >= 2) {                                                  \
+        sprintf(buf, "%d", VIEWED(i).rider->bike->weapon_count[w]);                                     \
+        RR_textDrawEx(buf, x + sx * 32.0f, y, 255, 255, 255, 255, 0, 0, 0, 0, FONT_MEDIUM, 0, 0, 0.5f); \
     }
-#define DRAW_BAR_FRAME()                                                                       \
-    RR_spriteDraw(g_ui_sprites, 61, x, y, 0.0f, 0, 0, sx, sy, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f,    \
-                  1.0f, 1.0f, 0, 0)
-#define DRAW_ITEM(i)                                                                           \
+#define DRAW_BAR_FRAME()                                                                                         \
+    RR_spriteDraw(g_ui_sprites, UI_SPRITE_HUD_BAR_FRAME, x, y, 0.0f, 0, 0, sx, sy, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, \
+                  1.0f, 1.0f, 0, SCREEN_PART_ALL)
+#define DRAW_ITEM(i)                                                                                      \
     if (VIEWED(i).rider->power_up && (VIEWED(i).rider->power_up_time > 5.0f || g_frame_count % 10 < 5)) { \
-        RR_spriteDraw(g_ui_sprites, g_item_sprites[VIEWED(i).rider->power_up], x + sx * 32.0f, y, \
-                      0.0f, 0, 0, sx * 0.5f, sy * 0.5f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f,    \
-                      0.0f, 0, 0);                                                             \
+        RR_spriteDraw(g_ui_sprites, g_item_sprites[VIEWED(i).rider->power_up], x + sx * 32.0f, y,         \
+                      0.0f, 0, 0, sx * 0.5f, sy * 0.5f, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f,               \
+                      0.0f, 0, SCREEN_PART_ALL);                                                          \
     }
 
 #define DRAW_STATUS(i)                                                                         \
@@ -137,30 +137,29 @@ void RR_hudReset(void) {
         done |= VIEW_BIT(i);                                                                        \
     }
 
-#define DRAW_POPUP(i, y, scale)                                                                \
-    if (!(done & VIEW_BIT(i)) && flags[i]) {                                                      \
-        s32 id = RR_racerArrow(i, &r, &g, &b);                                                 \
-        if (id) {                                                                              \
-            RR_spriteDraw(g_ui_sprites, id + 61, sx * 160.0f, sy * y, 0.0f, 0, 0, sx * scale,  \
-                          sy * scale, r, g, b, 1.0f, 1.0f, 1.0f, 1.0f, 0, 0);                  \
-            done |= VIEW_BIT(i);                                                                    \
-        }                                                                                      \
+#define DRAW_POPUP(i, y, scale)                                                                                    \
+    if (!(done & VIEW_BIT(i)) && flags[i]) {                                                                       \
+        s32 id = RR_racerArrow(i, &r, &g, &b);                                                                     \
+        if (id) {                                                                                                  \
+            RR_spriteDraw(g_ui_sprites, id + UI_SPRITE_HUD_BAR_FRAME, sx * 160.0f, sy * y, 0.0f, 0, 0, sx * scale, \
+                          sy * scale, r, g, b, 1.0f, 1.0f, 1.0f, 1.0f, 0, SCREEN_PART_ALL);                        \
+            done |= VIEW_BIT(i);                                                                                   \
+        }                                                                                                          \
     }
 
-#define DRAW_FINISH(i, yy)                                                                     \
-    {                                                                                          \
-        f32 left = g_race.finish_dist - pos[VIEWED(i).info->order].dist;                       \
-        if (!(done & VIEW_BIT(i)) && left < 750.0f && left > 0.0f && flags[i]) {                  \
-            x = sx * 155.0f;                                                                   \
-            y = sy * yy;                                                                       \
-            sprintf(buf, "%.1f", left);                                                        \
-            RR_textDrawEx(buf, x, y, 255, 128, 0, 255, 32, 32, 32, 128, 0, 1, 1, 1.0f);        \
-            done |= VIEW_BIT(i);                                                                    \
-        }                                                                                      \
+#define DRAW_FINISH(i, yy)                                                                       \
+    {                                                                                            \
+        f32 left = g_race.finish_dist - pos[VIEWED(i).info->order].dist;                         \
+        if (!(done & VIEW_BIT(i)) && left < 750.0f && left > 0.0f && flags[i]) {                 \
+            x = sx * 155.0f;                                                                     \
+            y = sy * yy;                                                                         \
+            sprintf(buf, "%.1f", left);                                                          \
+            RR_textDrawEx(buf, x, y, 255, 128, 0, 255, 32, 32, 32, 128, FONT_SMALL, 1, 1, 1.0f); \
+            done |= VIEW_BIT(i);                                                                 \
+        }                                                                                        \
     }
 
-// Draws the race HUD; parts picks what: 1 condition bars and weapon, 2 place / score / lap,
-// 4 gap to the target, 8 RR_eventMessageDraw, 0x10 speed, 0x20 distance to the finish, 0x40 pop-ups.
+// Draws the race HUD; parts picks what (HUD_PART_ bits).
 void RR_raceHudRender(s32 parts) {
     char buf[32];
     u16 flags[4];
@@ -200,17 +199,17 @@ void RR_raceHudRender(s32 parts) {
     sy = g_screen_height / 240.0f;
     RR_envColorWhite();
     gDPSetScissor(g_gfx_head++, 0, 0, g_screen_width, g_screen_height);
-    if (parts & 0x10) {
+    if (parts & HUD_PART_SPEED) {
         gCmd(g_gfx_head++, 0xE7000000, 0);
         gCmd(g_gfx_head++, 0xE3000A01, 0x00100000);
-        if (g_split_screen == 0) {
+        if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
             SMOOTH_SPEED(0);
             if (flags[0]) {
                 RR_speedometerDraw(sx * 260.0f, sy * 190.0f, 1.5f,
                               VIEWED(0).bike->avg_rpm / VIEWED(0).bike->params.max_rpm,
                               s_hud_smooth[0] * 2.237f, VIEWED(0).bike->gear);
             }
-        } else if (g_split_screen == 1) {
+        } else if (g_split_screen == SPLIT_SCREEN_2_VIEWS) {
             DRAW_SPEED(0, 250.0f, 90.0f, 1.0f)
             DRAW_SPEED(1, 250.0f, 200.0f, 1.0f)
         } else {
@@ -221,9 +220,9 @@ void RR_raceHudRender(s32 parts) {
         }
     }
     gfx = g_gfx_head;
-    if (parts & 2) {
+    if (parts & HUD_PART_PLACE) {
         if (g_race.shows_place) {
-            if (g_split_screen == 0) {
+            if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
                 if (flags[0]) {
                     x = sx * 84.0f;
                     y = sy * 18.0f;
@@ -232,7 +231,7 @@ void RR_raceHudRender(s32 parts) {
                     y = sy * 18.0f;
                 }
                 DRAW_PLACE(0);
-            } else if (g_split_screen == 1) {
+            } else if (g_split_screen == SPLIT_SCREEN_2_VIEWS) {
                 if (flags[0]) {
                     x = sx * 84.0f;
                     y = sy * 14.0f;
@@ -265,17 +264,17 @@ void RR_raceHudRender(s32 parts) {
             }
         }
         if (g_race.has_score && g_race.is_over == 0) {
-            if (g_split_screen == 0) {
+            if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
                 x = sx * 256.0f;
                 y = sy * 26.0f;
-                if (g_race_setup.mode == 8) {
+                if (g_race_setup.mode == GAME_MODE_COP) {
                     x -= sx * 8.0f;
                     sprintf(buf, "%ld Perps", g_race.racers_left);
                     DRAW_YELLOW();
                 } else {
                     DRAW_SCORE(0);
                 }
-            } else if (g_split_screen == 1) {
+            } else if (g_split_screen == SPLIT_SCREEN_2_VIEWS) {
                 x = sx * 248.0f;
                 y = sy * 24.0f;
                 DRAW_SCORE(0);
@@ -297,13 +296,13 @@ void RR_raceHudRender(s32 parts) {
                 DRAW_SCORE(3);
             }
         } else if (g_race.laps) {
-            if (g_split_screen == 0) {
+            if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
                 if (flags[0]) {
                     x = sx * 256.0f;
                     y = sy * 26.0f;
                     DRAW_LAP(0);
                 }
-            } else if (g_split_screen == 1) {
+            } else if (g_split_screen == SPLIT_SCREEN_2_VIEWS) {
                 if (flags[0]) {
                     x = sx * 248.0f;
                     y = sy * 24.0f;
@@ -338,15 +337,15 @@ void RR_raceHudRender(s32 parts) {
             }
         }
     }
-    if ((parts & 4) && g_race.shows_place) {
-        if (g_split_screen == 0) {
+    if ((parts & HUD_PART_GAP) && g_race.shows_place) {
+        if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
             if (VIEWED(0).info->nearest && flags[0]) {
                 x = sx * 20.0f;
                 y = sy * 210.0f;
                 sprintf(buf, "%.1f\t%s", VIEWED(0).info->nearest_gap, racers[0].info->nearest->name);
                 DRAW_GAP(racers[0].info->nearest_gap)
             }
-        } else if (g_split_screen == 1) {
+        } else if (g_split_screen == SPLIT_SCREEN_2_VIEWS) {
             if (VIEWED(0).info->nearest && flags[0]) {
                 x = sx * 20.0f;
                 y = sy * 105.0f;
@@ -361,12 +360,12 @@ void RR_raceHudRender(s32 parts) {
             }
         }
     }
-    if (parts & 8) {
-        if (g_split_screen == 0) {
+    if (parts & HUD_PART_MESSAGES) {
+        if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
             if (flags[0]) {
                 RR_eventMessageDraw(&racers[0].events.msg);
             }
-        } else if (g_split_screen == 1) {
+        } else if (g_split_screen == SPLIT_SCREEN_2_VIEWS) {
             if (flags[0]) {
                 RR_eventMessageDraw(&racers[0].events.msg);
             }
@@ -375,8 +374,8 @@ void RR_raceHudRender(s32 parts) {
             }
         }
     }
-    if (parts & 1) {
-        if (g_split_screen == 0) {
+    if (parts & HUD_PART_BARS) {
+        if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
             if (flags[0]) {
                 BARS_BEGIN();
                 x = sx * 40.0f;
@@ -391,7 +390,7 @@ void RR_raceHudRender(s32 parts) {
                 DRAW_ITEM(0)
                 gCmd(gfx++, 0xE2001D00, 0);
             }
-        } else if (g_split_screen == 1) {
+        } else if (g_split_screen == SPLIT_SCREEN_2_VIEWS) {
             BARS_BEGIN();
             if (flags[0]) {
                 x = sx * 40.0f;
@@ -429,7 +428,7 @@ void RR_raceHudRender(s32 parts) {
         }
     }
     if (g_player_count >= 2) {
-        if (g_split_screen == 1) {
+        if (g_split_screen == SPLIT_SCREEN_2_VIEWS) {
             x = sx * 130.0f;
             y = sy * 23.0f;
             DRAW_STATUS(0)
@@ -457,28 +456,28 @@ void RR_raceHudRender(s32 parts) {
         DRAW_RED();
         done |= 1;
     }
-    if (parts & 0x40) {
-        if (g_split_screen == 0) {
+    if (parts & HUD_PART_POPUPS) {
+        if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
             DRAW_POPUP(0, 32.0f, 0.75f)
-        } else if (g_split_screen == 1) {
+        } else if (g_split_screen == SPLIT_SCREEN_2_VIEWS) {
             DRAW_POPUP(0, 20.0f, 0.5f)
             DRAW_POPUP(1, 132.0f, 0.5f)
         }
     }
-    if (parts & 0x20) {
+    if (parts & HUD_PART_DISTANCE) {
         if (g_race.has_score == 0) {
-            if (g_split_screen == 0) {
+            if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
                 DRAW_FINISH(0, 210.0f)
-            } else if (g_split_screen == 1) {
+            } else if (g_split_screen == SPLIT_SCREEN_2_VIEWS) {
                 DRAW_FINISH(0, 105.0f)
                 DRAW_FINISH(1, 210.0f)
             }
         } else {
             for (i = 0; i < 1 << g_split_screen; i++) {
-                if (g_split_screen == 0) {
+                if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
                     x = sx * 150.0f;
                     y = sy * 210.0f;
-                } else if (g_split_screen == 1) {
+                } else if (g_split_screen == SPLIT_SCREEN_2_VIEWS) {
                     x = sx * 150.0f;
                     y = (i * 105.0f + 105.0f) * sy;
                 } else {

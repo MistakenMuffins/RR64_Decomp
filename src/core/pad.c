@@ -8,9 +8,6 @@
 #include "sched.h"
 #include "state.h"
 
-#define COMPANY_CODE 0x3738         // "78"
-#define GAME_CODE 0x4E524F45        // "NROE"
-
 extern OSPfs s_pfs[4];
 extern OSMesgQueue s_si_queue;      // serial interface: one message when a read is done
 extern OSMesg s_si_msgs[8];
@@ -62,7 +59,7 @@ void RR_rumbleStopAll(void) {
     s16 *rumble = g_rumble;
     s32 i;
 
-    osRecvMesg(&s_si_queue, s_si_msgs, 1);
+    osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
     osContGetReadData(s_cont_pads);
     SPLIT_CHANGED(0xF)
     for (i = 0; i < 4; i++) {
@@ -77,7 +74,7 @@ void RR_rumbleStop(void) {
     s16 *rumble = g_rumble;
     s32 i;
 
-    osRecvMesg(&s_si_queue, s_si_msgs, 1);
+    osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
     osContGetReadData(s_cont_pads);
     SPLIT_CHANGED(0xF)
     for (i = 0; i < 4; i++) {
@@ -92,7 +89,7 @@ void RR_rumbleUpdate(void) {
     s32 i;
 
     for (i = 0; i < 4; i++) {
-        if (g_state == 9) {
+        if (g_state == GAME_STATE_ATTRACT_RACE) {
             g_rumble[i] = 0;
         }
         if (s_has_rumble_pak[i] != 0 && g_rumble[i] != s_motor_on[i]) {
@@ -110,8 +107,9 @@ void RR_rumbleUpdate(void) {
                 }
             }
         }
-        if (g_frame_count % 30 == 0 && (g_state == 1 || g_paused != 0) && g_has_controller_pak[i] == 0 && g_rumble[i] == 0) {
-            if (osPfsInitPak(&s_si_queue, &s_pfs[i], i) == 10) {
+        if (g_frame_count % 30 == 0 && (g_state == GAME_STATE_TITLE || g_paused != 0)
+            && g_has_controller_pak[i] == 0 && g_rumble[i] == 0) {
+            if (osPfsInitPak(&s_si_queue, &s_pfs[i], i) == PAK_ERROR_ID_BROKEN) {
                 osMotorInit(&s_si_queue, &s_pfs[i], i);
                 osMotorStop(&s_pfs[i]);
                 osMotorInit(&s_si_queue, &s_pfs[i], i);
@@ -142,18 +140,18 @@ void RR_padInit(void) {
             if ((s_cont_status[i].type & 4) && (s_cont_status[i].status & 1)) {
                 err = osPfsInitPak(&s_si_queue, &s_pfs[i], i);
                 g_pak_error[i] = err;
-                if (err == 10) {
+                if (err == PAK_ERROR_ID_BROKEN) {
                     if (osMotorInit(&s_si_queue, &s_pfs[i], i) == 0) {
                         s_has_rumble_pak[i] = 1;
-                        g_pak_error[i] = 1;
+                        g_pak_error[i] = PAK_ERROR_NO_PAK;
                     } else {
                         g_pak_error[i] = err;
                     }
-                } else if (err == 0) {
+                } else if (err == PAK_OK) {
                     g_has_controller_pak[i] = 1;
                 }
             } else {
-                g_pak_error[i] = 1;
+                g_pak_error[i] = PAK_ERROR_NO_PAK;
             }
         }
     }
@@ -165,7 +163,7 @@ void RR_pakDetect(void) {
     s32 i;
 
     RR_pakStateReset();
-    osRecvMesg(&s_si_queue, s_si_msgs, 1);
+    osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
     osContGetReadData(s_cont_pads);
     SPLIT_CHANGED(0xF)
     for (i = 0; i < 1; i++) {
@@ -174,19 +172,19 @@ void RR_pakDetect(void) {
         s_has_rumble_pak[i] = 0;
         if ((g_cont_pattern & (1 << i)) && (s_cont_status[i].type & 4)) {
             g_pak_error[i] = osPfsInitPak(&s_si_queue, &s_pfs[i], i);
-            if (g_pak_error[i] == 2 && g_has_controller_pak[i] == 0) {
+            if (g_pak_error[i] == PAK_ERROR_NEW_PAK && g_has_controller_pak[i] == 0) {
                 g_pak_error[i] = osPfsInitPak(&s_si_queue, &s_pfs[i], i);
             }
-            if (g_pak_error[i] == 10) {
+            if (g_pak_error[i] == PAK_ERROR_ID_BROKEN) {
                 g_has_controller_pak[i] = 0;
                 if (osMotorInit(&s_si_queue, &s_pfs[i], i) != 0) {
-                    g_pak_error[i] = 10;
+                    g_pak_error[i] = PAK_ERROR_ID_BROKEN;
                 } else {
-                    g_pak_error[i] = 1;
+                    g_pak_error[i] = PAK_ERROR_NO_PAK;
                 }
-            } else if (g_pak_error[i] == 0 || g_pak_error[i] == 2) {
+            } else if (g_pak_error[i] == PAK_OK || g_pak_error[i] == PAK_ERROR_NEW_PAK) {
                 if (g_has_controller_pak[i] == 0) {
-                    g_pak_error[i] = 0;
+                    g_pak_error[i] = PAK_OK;
                 }
                 g_has_controller_pak[i] = 1;
             }
@@ -200,7 +198,7 @@ void RR_rumbleDetect(void) {
     s32 i;
 
     RR_pakStateReset();
-    osRecvMesg(&s_si_queue, s_si_msgs, 1);
+    osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
     osContGetReadData(s_cont_pads);
     SPLIT_CHANGED(0xF)
     for (i = 0; i < 4; i++) {
@@ -210,7 +208,7 @@ void RR_rumbleDetect(void) {
         g_has_controller_pak[i] = 0;
         if ((g_cont_pattern & (1 << i)) && (s_cont_status[i].type & 4)) {
             g_pak_error[i] = osPfsInitPak(&s_si_queue, &s_pfs[i], i);
-            if (g_pak_error[i] == 10) {
+            if (g_pak_error[i] == PAK_ERROR_ID_BROKEN) {
                 if (osMotorInit(&s_si_queue, &s_pfs[i], i) == 0) {
                     s_has_rumble_pak[i] = 1;
                     g_has_controller_pak[i] = 0;
@@ -225,7 +223,7 @@ void RR_rumbleDetect(void) {
 void RR_padReadButtons(u16 *changed, u16 *held, u32 mask) {
     s32 i;
 
-    osRecvMesg(&s_si_queue, s_si_msgs, 1);
+    osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
     osContGetReadData(s_cont_pads);
     for (i = 0; i < 4; i++) {
         if ((1 << i) & mask) {
@@ -241,7 +239,7 @@ void RR_padReadButtons(u16 *changed, u16 *held, u32 mask) {
 void RR_padRead(u16 *changed, u16 *held, s8 *stick_x, s8 *stick_y, u32 mask) {
     s32 i;
 
-    osRecvMesg(&s_si_queue, s_si_msgs, 1);
+    osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
     osContGetReadData(s_cont_pads);
     if (g_cont_pattern & 1) {
         for (i = 0; i < 4; i++) {
@@ -317,15 +315,15 @@ void RR_pakNameFromAscii(u8 *src, u8 *dst, s32 n) {
 s32 RR_pakNumFiles(s32 chan, s32 *max_files, s32 *files_used) {
     s32 err;
 
-    osRecvMesg(&s_si_queue, s_si_msgs, 1);
+    osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
     err = osPfsNumFiles(&s_pfs[chan], max_files, files_used);
     osContStartReadData(&s_si_queue);
-    if (err == 5) {
+    if (err == PAK_ERROR_INVALID) {
         RR_pakDetect();
-        if (g_pak_error[0] != 0) {
+        if (g_pak_error[0] != PAK_OK) {
             return g_pak_error[0];
         }
-        osRecvMesg(&s_si_queue, s_si_msgs, 1);
+        osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
         err = osPfsNumFiles(&s_pfs[chan], max_files, files_used);
         osContStartReadData(&s_si_queue);
     }
@@ -335,7 +333,7 @@ s32 RR_pakNumFiles(s32 chan, s32 *max_files, s32 *files_used) {
 s32 RR_pakFreeBytes(s32 chan, s32 *free_bytes) {
     s32 err;
 
-    osRecvMesg(&s_si_queue, s_si_msgs, 1);
+    osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
     err = osPfsFreeBlocks(&s_pfs[chan], free_bytes);
     osContStartReadData(&s_si_queue);
     return err;
@@ -350,9 +348,9 @@ s32 RR_pakFileRead(s32 chan, u8 *game_name, u8 *ext_name, s32 size, void *buf) {
         size += 0x20;
         size &= ~0x1F;
     }
-    osRecvMesg(&s_si_queue, s_si_msgs, 1);
+    osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
     err = osPfsFindFile(&s_pfs[chan], COMPANY_CODE, GAME_CODE, game_name, ext_name, &file);
-    if (err == 0) {
+    if (err == PAK_OK) {
         err = osPfsReadWriteFile(&s_pfs[chan], file, 0, 0, size, buf);
     }
     osContStartReadData(&s_si_queue);
@@ -368,15 +366,15 @@ s32 RR_pakFileWrite(s32 chan, u8 *game_name, u8 *ext_name, s32 size, void *buf) 
         size += 0x20;
         size &= ~0x1F;
     }
-    osRecvMesg(&s_si_queue, s_si_msgs, 1);
+    osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
     err = osPfsFindFile(&s_pfs[chan], COMPANY_CODE, GAME_CODE, game_name, ext_name, &file);
-    if (err == 5) {
+    if (err == PAK_ERROR_INVALID) {
         if (size < 0x100) {
             size = 0x100;
         }
         err = osPfsAllocateFile(&s_pfs[chan], COMPANY_CODE, GAME_CODE, game_name, ext_name, size, &file);
     }
-    if (err == 0) {
+    if (err == PAK_OK) {
         err = osPfsReadWriteFile(&s_pfs[chan], file, 1, 0, size, buf);
     }
     osContStartReadData(&s_si_queue);
@@ -386,7 +384,7 @@ s32 RR_pakFileWrite(s32 chan, u8 *game_name, u8 *ext_name, s32 size, void *buf) 
 s32 RR_pakFileDelete(s32 chan, u16 company, u32 game, u8 *game_name, u8 *ext_name) {
     s32 err;
 
-    osRecvMesg(&s_si_queue, s_si_msgs, 1);
+    osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
     err = osPfsDeleteFile(&s_pfs[chan], company, game, game_name, ext_name);
     osContStartReadData(&s_si_queue);
     return err;
@@ -396,18 +394,18 @@ s32 RR_pakFileDelete(s32 chan, u16 company, u32 game, u8 *game_name, u8 *ext_nam
 s32 RR_pakFileStates(s32 chan, PfsState *states, s32 *errs, s32 count) {
     s32 i;
 
-    osRecvMesg(&s_si_queue, s_si_msgs, 1);
+    osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
     for (i = 0; i < count; i++) {
         errs[i] = osPfsFileState(&s_pfs[chan], i, &states[i]);
     }
     osContStartReadData(&s_si_queue);
-    return 0;
+    return PAK_OK;
 }
 
 s32 RR_pakRepairId(s32 chan) {
     s32 err;
 
-    osRecvMesg(&s_si_queue, s_si_msgs, 1);
+    osRecvMesg(&s_si_queue, s_si_msgs, OS_MESG_BLOCK);
     err = osPfsRepairId(&s_pfs[chan]);
     osContStartReadData(&s_si_queue);
     return err;

@@ -26,7 +26,7 @@ u16 RR_pauseUpdate(void) {
     if (g_menu_up == 0) {
         RR_menuInputStartOnly();
         for (i = 0; i < 4; i++) {
-            if (r[i].active != 0 && r[i].is_cpu == 0 && (g_menu_input[i] & 1)) {
+            if (r[i].active != 0 && r[i].is_cpu == 0 && (g_menu_input[i] & MENU_INPUT_START)) {
                 RR_soundStopEffects(0);
                 RR_rumbleStopAll();
                 g_pause_player = i;
@@ -61,7 +61,7 @@ u16 RR_pauseUpdate(void) {
 }
 
 void RR_raceLoadRequest(void) {
-    RR_stateRequest(17);
+    RR_stateRequest(GAME_STATE_SINGLE_LOAD);
 }
 
 void RR_raceSetupPost(void) {

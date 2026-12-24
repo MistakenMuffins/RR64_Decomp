@@ -56,10 +56,10 @@ void RR_trackMapBuild(void) {
     RR_racerInfoMove(g_path_nodes, &s_map_walker, node, t);
     s_map_dot_total = g_race.path_length / 500.0f;
     if (g_map_dots != NULL) {
-        RR_heapFree(0, g_map_dots);
+        RR_heapFree(HEAP_GENERAL, g_map_dots);
         g_map_dots = NULL;
     }
-    g_map_dots = RR_heapAlloc(0, s_map_dot_total * sizeof(Vec3f));
+    g_map_dots = RR_heapAlloc(HEAP_GENERAL, s_map_dot_total * sizeof(Vec3f));
     s_map_dot_count = 1;
     for (i = 0; i < s_map_dot_count; i++) {
         RR_racerInfoPlaceAt(s_map_walker.t * s_map_walker.node_length + 500.0f, g_path_nodes, &s_map_walker, &node, &t);
@@ -117,7 +117,8 @@ void RR_trackMapDraw(Vec3f *pos, Vec4f *q) {
 
     if (s_map_dot_count != s_map_dot_total) {
         for (i = s_map_dot_count; i < s_map_dot_count + 1; i++) {
-            RR_racerInfoPlaceAt(s_map_walker.t * s_map_walker.node_length + 500.0f, g_path_nodes, &s_map_walker, &node, &t);
+            RR_racerInfoPlaceAt(s_map_walker.t * s_map_walker.node_length + 500.0f, g_path_nodes, &s_map_walker, &node,
+                                &t);
             RR_racerInfoMove(g_path_nodes, &s_map_walker, node, t);
             RR_vec2Copy(&g_path_nodes[node].pos, &a);
             RR_vec2Copy(&g_path_nodes[node + 1].pos, &c);
@@ -136,7 +137,7 @@ void RR_trackMapDraw(Vec3f *pos, Vec4f *q) {
         }
         s_map_dot_count++;
     } else if (g_path_nodes != NULL) {
-        RR_heapFree(0, g_path_nodes);
+        RR_heapFree(HEAP_GENERAL, g_path_nodes);
         g_path_nodes = NULL;
     }
     for (i = 0; i < s_map_dot_count; i++) {
@@ -147,8 +148,8 @@ void RR_trackMapDraw(Vec3f *pos, Vec4f *q) {
         v.x += s_map_pos_scale * pos->x;
         v.y += s_map_pos_scale * pos->y;
         v.z += s_map_pos_scale * pos->z;
-        RR_spriteDraw(g_ui_sprites, 0xC2, v.x, v.y, v.z, 0, 0, 0.36f, 0.36f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
-                      1.0f, 0x18, 0);
+        RR_spriteDraw(g_ui_sprites, UI_SPRITE_MAP_DOT, v.x, v.y, v.z, 0, 0, 0.36f, 0.36f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+                      1.0f, 1.0f, SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH, SCREEN_PART_ALL);
     }
     RR_vec3Copy(&s_map_start, &v);
     RR_vec3Add(&v, &s_map_offset, &v);
@@ -158,8 +159,8 @@ void RR_trackMapDraw(Vec3f *pos, Vec4f *q) {
     v.x += s_map_pos_scale * pos->x;
     v.y += s_map_pos_scale * pos->y;
     v.z += s_map_pos_scale * pos->z;
-    RR_spriteDraw(g_ui_sprites, 0xC4, v.x, v.y, v.z, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
-                  0x18, 0);
+    RR_spriteDraw(g_ui_sprites, UI_SPRITE_MAP_START, v.x, v.y, v.z, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+                  1.0f, 1.0f, SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH, SCREEN_PART_ALL);
     if (s_map_dot_count == s_map_dot_total) {
         RR_vec3Copy(&s_map_finish, &v);
         RR_vec3Add(&v, &s_map_offset, &v);
@@ -169,7 +170,7 @@ void RR_trackMapDraw(Vec3f *pos, Vec4f *q) {
         v.x += s_map_pos_scale * pos->x;
         v.y += s_map_pos_scale * pos->y;
         v.z += s_map_pos_scale * pos->z;
-        RR_spriteDraw(g_ui_sprites, 0xC3, v.x, v.y, v.z, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
-                      1.0f, 0x18, 0);
+        RR_spriteDraw(g_ui_sprites, UI_SPRITE_MAP_FINISH, v.x, v.y, v.z, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+                      1.0f, 1.0f, SPRITE_FLAG_WORLD_POS | SPRITE_FLAG_DEPTH, SCREEN_PART_ALL);
     }
 }

@@ -122,7 +122,7 @@ void RR_soundEventFree(SoundEvent *e) {
 void RR_soundEventRun(SoundEvent *e) {
     s32 handle;
 
-    if (e->sound == -1) {
+    if (e->sound == SOUND_NONE) {
         RR_soundStopEffects(0);
     } else {
         handle = e->play(e->sound, e->vol, e->pan, e->restart, e->priority);

@@ -7,8 +7,8 @@
 s32 RR_randI(s32 n);
 
 extern StateVolume s_music_state_levels[];
-extern s32 g_music_volume_menu;      // option "Elsewhere", 0 - 10: levels 2 (menus, before and after a race) and 3 (intro, demo)
-extern s32 g_music_volume_race;      // option "In Game", 0 - 10: level 1 (races: states 18, 19, 23, 24, 28, 29)
+extern s32 g_music_volume_menu;      // option "Elsewhere", 0 - 10: MUSIC_LEVEL_MENU and _INTRO
+extern s32 g_music_volume_race;      // option "In Game", 0 - 10: MUSIC_LEVEL_RACE
 // What the target volume was last worked out for.
 extern s32 s_music_last_state;      // g_state
 extern s32 s_music_last_in_game;      // g_music_volume_race
@@ -28,9 +28,9 @@ void RR_musicInit(Music *m, Song *song) {
     m->playing = 0;
     m->muted = 0;
     m->shuffled = 0;
-    m->levels[1] = 0.7f;
-    m->levels[2] = 1.0f;
-    m->levels[3] = 1.0f;
+    m->levels[MUSIC_LEVEL_RACE] = 0.7f;
+    m->levels[MUSIC_LEVEL_MENU] = 1.0f;
+    m->levels[MUSIC_LEVEL_INTRO] = 1.0f;
     m->levels[4] = 0.0f;
     g_music_volume_race = 7;
     g_music_volume_menu = 10;
@@ -149,8 +149,8 @@ void RR_musicUpdate(void) {
             m->handle = MusStartSong((*m->cur)->data);
             changed = 1;
         }
-        m->levels[1] = g_music_volume_race / 10.0f;
-        m->levels[2] = m->levels[3] = g_music_volume_menu / 10.0f;
+        m->levels[MUSIC_LEVEL_RACE] = g_music_volume_race / 10.0f;
+        m->levels[MUSIC_LEVEL_MENU] = m->levels[MUSIC_LEVEL_INTRO] = g_music_volume_menu / 10.0f;
         if (g_state != s_music_last_state || s_music_last_in_game != g_music_volume_race || s_music_last_elsewhere != g_music_volume_menu || s_music_last_muted != m->muted) {
             RR_musicSetTarget(m);
             changed++;
@@ -186,7 +186,7 @@ void RR_musicUpdate(void) {
 void RR_musicSetTarget(Music *m) {
     s32 i = 0;
 
-    while (s_music_state_levels[i].state != 58 && s_music_state_levels[i].state != g_state) {
+    while (s_music_state_levels[i].state != GAME_STATE_COUNT && s_music_state_levels[i].state != g_state) {
         i++;
     }
     m->target = m->levels[s_music_state_levels[i].level];

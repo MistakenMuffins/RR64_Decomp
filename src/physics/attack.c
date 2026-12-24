@@ -36,23 +36,23 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move);
 void RR_attackSetDamage(Rider *r) {
     RiderAttack *a = &r->attack;
 
-    if (a->move < 7) {
-        if (a->move == 1) {
+    if (a->move < ATTACK_MOVE_WEAPON) {
+        if (a->move == ATTACK_MOVE_PUNCH_TAP) {
             a->damage = 160.0f;
             a->push = 400.0f;
-        } else if (a->move == 2) {
+        } else if (a->move == ATTACK_MOVE_BACKHAND_TAP) {
             a->damage = 180.0f;
             a->push = 425.0f;
-        } else if (a->move == 3) {
+        } else if (a->move == ATTACK_MOVE_PUNCH) {
             a->damage = 240.0f;
             a->push = 490.0f;
-        } else if (a->move == 4) {
+        } else if (a->move == ATTACK_MOVE_BACKHAND) {
             a->damage = 260.0f;
             a->push = 510.0f;
-        } else if (a->move == 5) {
+        } else if (a->move == ATTACK_MOVE_KICK_TAP) {
             a->damage = 250.0f;
             a->push = 2000.0f;
-        } else if (a->move == 6) {
+        } else if (a->move == ATTACK_MOVE_KICK) {
             a->damage = 250.0f;
             a->push = 1500.0f;
         }
@@ -65,29 +65,29 @@ void RR_attackSetDamage(Rider *r) {
 // The attack move a weapon starts with.
 s32 RR_attackFirstMove(s32 weapon) {
     switch (weapon) {
-    case 2:
-    case 3:
-    case 4:
-    case 5:
-    case 6:
-    case 7:
-    case 8:
-    case 9:
-        return 7;
-    case 14:
-        return 12;
-    case 13:
-        return 10;
-    case 10:
-        return 18;
-    case 12:
-        return 22;
-    case 11:
-        return 20;
-    case 0:
-    case 1:
+    case WEAPON_SPIKED_CLUB:
+    case WEAPON_LEAD_PIPE:
+    case WEAPON_BASEBALL_BAT:
+    case WEAPON_BATON:
+    case WEAPON_HAMMER:
+    case WEAPON_POOL_CUE:
+    case WEAPON_PIPE_WRENCH:
+    case WEAPON_BANANA:
+        return ATTACK_MOVE_WEAPON;
+    case WEAPON_CHAIN:
+        return ATTACK_MOVE_CHAIN;
+    case WEAPON_NUNCHAKU:
+        return ATTACK_MOVE_NUNCHAKU;
+    case WEAPON_CATTLE_PROD:
+        return ATTACK_MOVE_CATTLE_PROD;
+    case WEAPON_MACE_SPRAY:
+        return ATTACK_MOVE_MACE_SPRAY;
+    case WEAPON_TAZER:
+        return ATTACK_MOVE_TAZER;
+    case WEAPON_NONE:
+    case WEAPON_HANDS:
     default:
-        return 3;
+        return ATTACK_MOVE_PUNCH;
     }
 }
 
@@ -128,25 +128,25 @@ void RR_riderAttackControls(Racer *p, u16 held, u16 pressed, f32 x) {
                 r->attack_anim_time += m->speed * 0.5f * g_frame_dt;
             }
         } else {
-            if (r->attack.move >= 10 && r->attack.move <= 13) {
+            if (r->attack.move >= ATTACK_MOVE_NUNCHAKU && r->attack.move <= ATTACK_MOVE_CHAIN_BACK) {
                 r->show_weapon = 1;
             }
             if (r->attack_timer <= r->combo_window && (~held & pressed & r->attack_button)) {
                 s32 n = m->combo_move;
 
                 if (n) {
-                    r->weapon = 1;
+                    r->weapon = WEAPON_HANDS;
                     r->attack.move = n;
                     m = r->move = &g_attack_moves[r->kind][n];
-                    r->attack.model = s_weapon_model_numbers[1];
-                    RR_weaponBodySetup(r, 1, n);
+                    r->attack.model = s_weapon_model_numbers[WEAPON_HANDS];
+                    RR_weaponBodySetup(r, WEAPON_HANDS, n);
                     RR_attackSetDamage(r);
                     r->weapon_placed = 0;
                 }
                 if (!m->can_hold) {
                     r->blow_released = 1;
                 }
-                if (r->attack_button & 0x20) {
+                if (r->attack_button & RACE_BUTTON_TAUNT) {
                     r->show_weapon = 1;
                 }
             } else if (m->can_hold && r->attack_time >= m->windup_end) {
@@ -160,10 +160,10 @@ void RR_riderAttackControls(Racer *p, u16 held, u16 pressed, f32 x) {
                     r->blow_released = 1;
                     r->attack_time = m->windup_end;
                     if (r->weapon_effect == NULL) {
-                        if (r->attack.move >= 22 && r->attack.move <= 23) {
+                        if (r->attack.move >= ATTACK_MOVE_MACE_SPRAY && r->attack.move <= ATTACK_MOVE_MACE_SPRAY_BACK) {
                             r->weapon_effect = RR_spraycanEffectNew();
                         }
-                        if (r->attack.move >= 18 && r->attack.move <= 21) {
+                        if (r->attack.move >= ATTACK_MOVE_CATTLE_PROD && r->attack.move <= ATTACK_MOVE_TAZER_BACK) {
                             r->weapon_effect = RR_tazerEffectNew();
                         }
                     }
@@ -181,7 +181,7 @@ void RR_riderAttackControls(Racer *p, u16 held, u16 pressed, f32 x) {
                 }
             } else {
                 r->attack_time += g_frame_dt;
-                if (r->attack_button & 0x20) {
+                if (r->attack_button & RACE_BUTTON_TAUNT) {
                     r->show_weapon = 1;
                 }
             }
@@ -199,7 +199,7 @@ void RR_riderAttackControls(Racer *p, u16 held, u16 pressed, f32 x) {
             r->attack_time = m->hit_start;
         }
     }
-    if (r->can_attack && (held & (g_buttons_special | 0x27))) {
+    if (r->can_attack && (held & (g_buttons_special | RACE_BUTTONS_ATTACK))) {
         r->attacking = 1;
         r->has_hit = 0;
         r->blow_live = 0;
@@ -214,30 +214,30 @@ void RR_riderAttackControls(Racer *p, u16 held, u16 pressed, f32 x) {
         if ((held & g_buttons_special) == g_buttons_special) {
             r->weapon = r->weapon_selected;
             r->attack_button = g_buttons_special;
-            switch ((u32)r->weapon) {   // the special move needs a weapon: 2 - 9
-            case 2:
-            case 3:
-            case 4:
-            case 5:
-            case 6:
-            case 7:
-            case 8:
-            case 9:
-                r->attack.move = 9;
+            switch ((u32)r->weapon) {   // the special move needs a swung weapon
+            case WEAPON_SPIKED_CLUB:
+            case WEAPON_LEAD_PIPE:
+            case WEAPON_BASEBALL_BAT:
+            case WEAPON_BATON:
+            case WEAPON_HAMMER:
+            case WEAPON_POOL_CUE:
+            case WEAPON_PIPE_WRENCH:
+            case WEAPON_BANANA:
+                r->attack.move = ATTACK_MOVE_WHEEL_JAM;
                 break;
             default:
-                r->weapon = 1;
-                r->attack.move = 6;
+                r->weapon = WEAPON_HANDS;
+                r->attack.move = ATTACK_MOVE_KICK;
                 r->attack_button = g_buttons_special;
                 break;
             }
-        } else if (held & 0x20) {
+        } else if (held & RACE_BUTTON_TAUNT) {
             r->weapon = r->weapon_selected;
-            if (r->weapon >= 2 && r->weapon <= 9 && p->gang != 7) {
-                r->attack_button = 0x20;
-                r->attack.move = (g_frame_count & 3) + 14;
+            if (r->weapon >= WEAPON_SWUNG_FIRST && r->weapon <= WEAPON_SWUNG_LAST && p->gang != GANG_COPS) {
+                r->attack_button = RACE_BUTTON_TAUNT;
+                r->attack.move = (g_frame_count & 3) + ATTACK_MOVE_TAUNT_1;
             } else {
-                if (p->gang == 7 && (pressed & 0x20)) {
+                if (p->gang == GANG_COPS && (pressed & RACE_BUTTON_TAUNT)) {
                     RR_sfxPlayerCopShout(r);
                 }
                 r->can_attack = 1;
@@ -251,24 +251,24 @@ void RR_riderAttackControls(Racer *p, u16 held, u16 pressed, f32 x) {
                 r->attack.model = -1;
                 r->attack_time = 0.0f;
                 r->attack_anim_time = 0.0f;
-                r->attack.move = 0;
+                r->attack.move = ATTACK_MOVE_NONE;
                 r->attack_button = 0;
                 RR_effectHide(r->weapon_effect);
                 r->weapon_effect = NULL;
                 return;
             }
-        } else if (held & 1) {
+        } else if (held & RACE_BUTTON_PUNCH) {
             r->weapon = r->weapon_selected;
             r->attack.move = RR_attackFirstMove(r->weapon);
-            r->attack_button = 1;
-        } else if (held & 4) {
+            r->attack_button = RACE_BUTTON_PUNCH;
+        } else if (held & RACE_BUTTON_BACKHAND) {
             r->weapon = r->weapon_selected;
             r->attack.move = RR_attackFirstMove(r->weapon) + 1;
-            r->attack_button = 4;
-        } else if (held & 2) {
-            r->weapon = 1;
-            r->attack.move = 6;
-            r->attack_button = 2;
+            r->attack_button = RACE_BUTTON_BACKHAND;
+        } else if (held & RACE_BUTTON_KICK) {
+            r->weapon = WEAPON_HANDS;
+            r->attack.move = ATTACK_MOVE_KICK;
+            r->attack_button = RACE_BUTTON_KICK;
         }
         r->move = &g_attack_moves[r->kind][r->attack.move];
         r->attack_time = r->move->speed * g_frame_dt;
@@ -317,8 +317,8 @@ void RR_riderAttackControls(Racer *p, u16 held, u16 pressed, f32 x) {
         r->weapon_selected++;
         while (r->bike->weapon_count[r->weapon_selected] == 0) {
             r->weapon_selected++;
-            if (r->weapon_selected >= 15u) {
-                r->weapon_selected = 1;
+            if (r->weapon_selected >= (u32)WEAPON_COUNT) {
+                r->weapon_selected = WEAPON_HANDS;
                 break;
             }
         }
@@ -403,7 +403,7 @@ void RR_effectHide(Emitter *p) {
 
     if (p != NULL) {
         for (q = p->particles; q != NULL; q = q->next) {
-            q->kind = 0;
+            q->kind = PARTICLE_HIDDEN;
         }
     }
 }
@@ -431,17 +431,17 @@ void RR_weaponBodyUpdate(Rider *r) {
         blow.y *= r->attack_side;
         t = r->attack_time - r->move->hit_start;
         t = RR_clampF(t / (r->move->hit_end - r->move->hit_start), 0.0f, 1.0f);
-        if (r->attack.move >= 22 && r->attack.move <= 23) {
+        if (r->attack.move >= ATTACK_MOVE_MACE_SPRAY && r->attack.move <= ATTACK_MOVE_MACE_SPRAY_BACK) {
             tip = t * 0.6f + 0.15f;
             reach += 0.18f;
-        } else if (r->attack.move >= 18 && r->attack.move <= 19) {
+        } else if (r->attack.move >= ATTACK_MOVE_CATTLE_PROD && r->attack.move <= ATTACK_MOVE_CATTLE_PROD_BACK) {
             tip = t * 0.2f + 0.55f;
             reach += 0.15f;
-        } else if (r->attack.move >= 20 && r->attack.move <= 21) {
+        } else if (r->attack.move >= ATTACK_MOVE_TAZER && r->attack.move <= ATTACK_MOVE_TAZER_BACK) {
             tip = t * 0.15f + 0.35f;
             reach += 0.15f;
         }
-        if (r->kind == 1 && r->attack.move == 8) {
+        if (r->kind == RIDER_KIND_CRUISER && r->attack.move == ATTACK_MOVE_WEAPON_BACK) {
             reach += t * 0.1f + 0.15f;
             straight = 1;
         }
@@ -450,11 +450,12 @@ void RR_weaponBodyUpdate(Rider *r) {
             RR_vec3Scale(&r->blow_dir, &v, reach);
             RR_vec3Add(&v, &w->pos, &w->pos);
             RR_vec3Add(&r->body.pos, &w->pos, &w->pos);
-            if (r->attack.move >= 22 && r->attack.move <= 23) {
+            if (r->attack.move >= ATTACK_MOVE_MACE_SPRAY && r->attack.move <= ATTACK_MOVE_MACE_SPRAY_BACK) {
                 RR_vec3Scale(&r->blow_dir, &v, tip);
                 RR_vec3Add(&v, &w->pos, &v);
                 RR_effectPlaceParticle(r->weapon_effect, &v, t);
-            } else if ((r->attack.move >= 20 && r->attack.move <= 21) || r->attack.move == 18 || r->attack.move == 19) {
+            } else if ((r->attack.move >= ATTACK_MOVE_TAZER && r->attack.move <= ATTACK_MOVE_TAZER_BACK) ||
+                       r->attack.move == ATTACK_MOVE_CATTLE_PROD || r->attack.move == ATTACK_MOVE_CATTLE_PROD_BACK) {
                 RR_vec3Scale(&r->blow_dir, &v, tip);
                 RR_vec3Add(&v, &w->pos, &v);
                 RR_effectSpray(r->weapon_effect, &v, &r->blow_dir, t);
@@ -513,7 +514,7 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
     Body *w = &r->attack.weapon;
 
     switch (weapon) {
-    case 1:
+    case WEAPON_HANDS:
         w->params.mass = 20.0f;
         w->params.radius = g_attack_moves[r->kind][move].radius;
         w->params.max_radius = g_attack_moves[r->kind][move].radius + 0.7f;
@@ -533,12 +534,12 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
         w->params.spheres.p[1].z = 0.0f;
         w->params.spheres.r[1] = g_attack_moves[r->kind][move].radius;
         break;
-    case 2:
-    case 3:
-    case 6:
-    case 8:
-    case 10:
-    case 12:
+    case WEAPON_SPIKED_CLUB:
+    case WEAPON_LEAD_PIPE:
+    case WEAPON_HAMMER:
+    case WEAPON_PIPE_WRENCH:
+    case WEAPON_CATTLE_PROD:
+    case WEAPON_MACE_SPRAY:
     default:
         w->params.mass = 60.0f;
         w->params.radius = g_attack_moves[r->kind][move].radius;
@@ -563,10 +564,10 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
         w->params.spheres.p[2].z = 0.0f;
         w->params.spheres.r[2] = 0.25f;
         break;
-    case 4:
-    case 5:
-    case 13:
-    case 14:
+    case WEAPON_BASEBALL_BAT:
+    case WEAPON_BATON:
+    case WEAPON_NUNCHAKU:
+    case WEAPON_CHAIN:
         w->params.mass = 60.0f;
         w->params.radius = g_attack_moves[r->kind][move].radius;
         w->params.max_radius = g_attack_moves[r->kind][move].radius + 0.9f;
@@ -590,7 +591,7 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
         w->params.spheres.p[2].z = 0.0f;
         w->params.spheres.r[2] = 0.3f;
         break;
-    case 11:
+    case WEAPON_TAZER:
         w->params.mass = 60.0f;
         w->params.radius = g_attack_moves[r->kind][move].radius;
         w->params.max_radius = g_attack_moves[r->kind][move].radius + 0.5f;
@@ -614,8 +615,8 @@ void RR_weaponBodySetup(Rider *r, s32 weapon, s32 move) {
         w->params.spheres.p[2].z = 0.0f;
         w->params.spheres.r[2] = 0.2f;
         break;
-    case 7:
-    case 9:
+    case WEAPON_POOL_CUE:
+    case WEAPON_BANANA:
         w->params.mass = 40.0f;
         w->params.radius = g_attack_moves[r->kind][move].radius;
         w->params.max_radius = g_attack_moves[r->kind][move].radius + 1.1f;
@@ -667,24 +668,24 @@ f32 RR_attackPushBody(Rider *r, Body *a, Body *b, Hit *h) {
 
     RR_vec3Lerp(&b->pos, &b->pos_next, &pos, h->t);
     f = b->params.mass * 20.0f < r->attack.push ? b->params.mass * 20.0f : r->attack.push;
-    if (r->power_up != 0) {
-        if (r->power_up == 1 || g_damage_x2_all) {
+    if (r->power_up != POWER_UP_NONE) {
+        if (r->power_up == POWER_UP_DOUBLE_DAMAGE || g_damage_x2_all) {
             f *= 3.0f;
-        } else if (r->power_up == 2 || g_damage_x4_all) {
+        } else if (r->power_up == POWER_UP_QUAD_DAMAGE || g_damage_x4_all) {
             f *= 6.0f;
         }
     }
     switch (r->attack.move) {
-    case 3:
-    case 7:
-    case 10:
-    case 11:
-    case 12:
-    case 13:
+    case ATTACK_MOVE_PUNCH:
+    case ATTACK_MOVE_WEAPON:
+    case ATTACK_MOVE_NUNCHAKU:
+    case ATTACK_MOVE_NUNCHAKU_BACK:
+    case ATTACK_MOVE_CHAIN:
+    case ATTACK_MOVE_CHAIN_BACK:
         RR_vec3Scale(&r->body.axis_x, &side, 1.7f);
         break;
-    case 4:
-    case 8:
+    case ATTACK_MOVE_BACKHAND:
+    case ATTACK_MOVE_WEAPON_BACK:
         RR_vec3Scale(&r->body.axis_x, &side, -1.7f);
         break;
     default:

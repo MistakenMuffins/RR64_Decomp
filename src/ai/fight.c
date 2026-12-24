@@ -143,7 +143,7 @@ void RR_cpuAttack(Racer *r, u16 *held) {
             cpu->next_attack = &g_cpu_attacks[RR_randI(6)];
         }
     }
-    if (cpu->held_buttons & 7) {
+    if (cpu->held_buttons & (RACE_BUTTON_PUNCH | RACE_BUTTON_KICK | RACE_BUTTON_BACKHAND)) {
         if (cpu->next_attack->is_held != 0) {
             if (rd->attack_timer <= rd->combo_window) {
                 *held |= cpu->next_attack->buttons;
@@ -154,18 +154,18 @@ void RR_cpuAttack(Racer *r, u16 *held) {
             if (rd->attack_side < 0.0f) {
                 if ((a == NULL || r->path->offset > a->path->offset + 0.15f)
                     && (b == NULL || r->path->offset > b->path->offset + 0.15f)) {
-                    *held &= 0xFFF8;
+                    *held &= ~RACE_BUTTONS_BLOW;
                     return;
                 }
             } else {
                 if ((a == NULL || r->path->offset < a->path->offset - 0.15f)
                     && (b == NULL || r->path->offset < b->path->offset - 0.15f)) {
-                    *held &= 0xFFF8;
+                    *held &= ~RACE_BUTTONS_BLOW;
                     return;
                 }
             }
             if (b != NULL && cpu->wants_hit[b->id] != 0) {
-                *held &= 0xFFF8;
+                *held &= ~RACE_BUTTONS_BLOW;
                 cpu->next_attack = NULL;
                 return;
             }
@@ -181,7 +181,7 @@ void RR_cpuAttack(Racer *r, u16 *held) {
                 RR_racerPredictPoint(r, &hit, t, &hit);
                 RR_racerPredictPoint(r, &cpu->main_target->rider->body.pos, t, &at);
                 if (RR_vec3Distance(&hit, &at) < g_attack_moves[rd->kind][cpu->next_attack->move].radius + cpu->main_target->rider->body.params.max_radius) {
-                    *held &= 0xFFF8;
+                    *held &= ~RACE_BUTTONS_BLOW;
                     cpu->next_attack = NULL;
                     done = 1;
                 }
@@ -196,11 +196,11 @@ void RR_cpuAttack(Racer *r, u16 *held) {
                 RR_racerPredictPoint(r, &cpu->near_target->rider->body.pos, t, &at);
                 d = RR_vec3Distance(&hit, &at);
                 if (d < g_attack_moves[rd->kind][cpu->next_attack->move].radius + cpu->near_target->rider->body.params.max_radius) {
-                    *held &= 0xFFF8;
+                    *held &= ~RACE_BUTTONS_BLOW;
                     cpu->next_attack = NULL;
                     done = 1;
                 } else if (d > 3.5f) {
-                    *held &= 0xFFF8;
+                    *held &= ~RACE_BUTTONS_BLOW;
                     done = 1;
                 }
             }
@@ -209,7 +209,7 @@ void RR_cpuAttack(Racer *r, u16 *held) {
             }
             return;
         }
-        *held &= 0xFFF8;
+        *held &= ~RACE_BUTTONS_BLOW;
         cpu->next_attack = NULL;
         return;
     }
@@ -260,7 +260,7 @@ void RR_cpuAttack(Racer *r, u16 *held) {
     }
 }
 
-// When taunt_time is due: maybe presses the taunt button (0x20), unless about to hit the nearest racer or leaning too far.
+// When taunt_time is due: maybe presses the taunt button, unless about to hit the nearest racer or leaning too far.
 void RR_cpuTaunt(Racer *r, u16 *held) {
     CpuState *cpu = r->cpu;
     f32 d;
@@ -287,7 +287,7 @@ void RR_cpuTaunt(Racer *r, u16 *held) {
         cpu->taunt_time = -1.0f;
         return;
     }
-    *held |= 0x20;
+    *held |= RACE_BUTTON_TAUNT;
     cpu->taunt_time = -1.0f;
 }
 
@@ -314,7 +314,7 @@ void RR_cpuWinTaunt(Racer *r, u16 *held) {
         cpu->win_taunt_time = -1.0f;
         return;
     }
-    *held |= 0x20;
+    *held |= RACE_BUTTON_TAUNT;
     cpu->win_taunt_time = -1.0f;
     cpu->taunt_time = g_clock + fight->taunt_delay * 2.0f;
 }

@@ -55,14 +55,14 @@ void RR_cameraSwingUnused(s32 view) {
     f32 *back;
     Bike *k = g_racers[g_view_racer[view]].bike;
 
-    if (g_controller_buttons[0] & 1) {
+    if (g_controller_buttons[0] & CONTROLLER_BUTTON_C_RIGHT) {
         g_camera_turn.z -= 0.036f;
-    } else if (g_controller_buttons[0] & 2) {
+    } else if (g_controller_buttons[0] & CONTROLLER_BUTTON_C_LEFT) {
         g_camera_turn.z += 0.036f;
     }
-    if (g_controller_buttons[0] & 8) {
+    if (g_controller_buttons[0] & CONTROLLER_BUTTON_C_UP) {
         g_camera_turn.y -= 0.036f;
-    } else if (g_controller_buttons[0] & 4) {
+    } else if (g_controller_buttons[0] & CONTROLLER_BUTTON_C_DOWN) {
         g_camera_turn.y += 0.036f;
     }
     ahead = &g_camera_ahead_normal[view];
@@ -105,7 +105,7 @@ void RR_titleEnter(void) {
 void RR_statsEnter(void) {
     RR_screenReset();
     RR_statLinesReset();
-    if (g_state == 31) {
+    if (g_state == GAME_STATE_MULTI_STATS) {
         g_stat_text_scale = 0.8f;
     } else {
         g_stat_text_scale = 0.9f;
@@ -169,5 +169,5 @@ void RR_menuUpdate(void) {
 }
 
 void RR_titleRequest(void) {
-    RR_stateRequest(1);
+    RR_stateRequest(GAME_STATE_TITLE);
 }

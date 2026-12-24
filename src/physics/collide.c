@@ -49,7 +49,8 @@ void RR_vec3Reject(Vec3f *a, Vec3f *b, Vec3f *out) {
 }
 
 s32 RR_bikeCanHopOver(Bike *k) {
-    if (0.0f < k->wheelie_timer || k->state == 9 || k->state == 8 || k->hop_step != 0) {
+    if (0.0f < k->wheelie_timer || k->state == BIKE_STATE_WHEELIE || k->state == BIKE_STATE_AIRBORNE ||
+        k->hop_step != 0) {
         return 1;
     }
     return 0;
@@ -451,8 +452,8 @@ f32 RR_bikeHitProp(Bike *bk, Prop *p) {
                 RR_vec3Scale(&hp->normal, &iv, -imp);
                 RR_vec3AddMaxLength(&pb->impulse, &iv, &pb->impulse);
                 bk->hop_step = 1;
-                bk->on_top[1] = 1;
-                if (p->state == 1 || p->state == 3) {
+                bk->on_top[BIKE_POINT_REAR_WHEEL] = 1;
+                if (p->state == PROP_STATE_STANDING || p->state == PROP_STATE_WALKING) {
                     bk->rear_wheel_top = p->body.pos.z + p->height * 0.5f;
                 } else {
                     bk->rear_wheel_top = p->body.pos.z + p->body.params.spheres.r[0];
@@ -906,12 +907,12 @@ f32 RR_bikeHitWall(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt) {
     RR_vec3Copy(&b->pos, &prev[0]);
     RR_vec3Copy(&b->pos_next, &cur[0]);
     radii[0] = b->params.radius;
-    RR_vec3Copy(&bk->wheel[0].pos, &prev[1]);
-    RR_vec3Copy(&bk->wheel[0].pos_next, &cur[1]);
-    radii[1] = bk->wheel[0].hit_radius;
-    RR_vec3Copy(&bk->wheel[1].pos, &prev[2]);
-    RR_vec3Copy(&bk->wheel[1].pos_next, &cur[2]);
-    radii[2] = bk->wheel[1].hit_radius;
+    RR_vec3Copy(&bk->wheel[WHEEL_FRONT].pos, &prev[1]);
+    RR_vec3Copy(&bk->wheel[WHEEL_FRONT].pos_next, &cur[1]);
+    radii[1] = bk->wheel[WHEEL_FRONT].hit_radius;
+    RR_vec3Copy(&bk->wheel[WHEEL_REAR].pos, &prev[2]);
+    RR_vec3Copy(&bk->wheel[WHEEL_REAR].pos_next, &cur[2]);
+    radii[2] = bk->wheel[WHEEL_REAR].hit_radius;
     prev[3].x = bk->params.wheelbase * 0.5f * b->axis_x.x + bk->params.nose_height * b->axis_z.x;
     prev[3].y = bk->params.wheelbase * 0.5f * b->axis_x.y + bk->params.nose_height * b->axis_z.y;
     prev[3].z = bk->params.wheelbase * 0.5f * b->axis_x.z + bk->params.nose_height * b->axis_z.z;
@@ -984,15 +985,15 @@ f32 RR_bikeHitWall(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt) {
                         }
                         imp = s_hop_min_speed + s_hop_speed_factor * imp;
                         imp *= b->params.mass;
-                        bk->on_top[0] = 1;
+                        bk->on_top[BIKE_POINT_FRONT_WHEEL] = 1;
                         bk->front_wheel_top = v0->z + slope * u + hgt;
-                        bk->on_top[3] = 1;
+                        bk->on_top[BIKE_POINT_FRONT_END] = 1;
                         bk->front_top = v0->z + slope * u + hgt;
-                        bk->on_top[2] = 1;
+                        bk->on_top[BIKE_POINT_BODY] = 1;
                         bk->body_top = v0->z + slope * u + hgt;
-                        bk->on_top[1] = 1;
+                        bk->on_top[BIKE_POINT_REAR_WHEEL] = 1;
                         bk->rear_wheel_top = v0->z + slope * u + hgt;
-                        bk->on_top[4] = 1;
+                        bk->on_top[BIKE_POINT_REAR_END] = 1;
                         bk->rear_top = v0->z + slope * u + hgt;
                         hp->normal.z = s_hop_up;
                         RR_vec3Normalize(&hp->normal);
@@ -1434,16 +1435,16 @@ f32 RR_bikeHitBox(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
         if (t == -137.314163f) {
             t = 0.0f;
             if (i == 0) {
-                bk->on_top[2] = 1;
+                bk->on_top[BIKE_POINT_BODY] = 1;
                 bk->body_top = v0->z + hgt;
             } else if (i == 1) {
-                bk->on_top[0] = 1;
-                bk->on_top[3] = 1;
+                bk->on_top[BIKE_POINT_FRONT_WHEEL] = 1;
+                bk->on_top[BIKE_POINT_FRONT_END] = 1;
                 bk->front_wheel_top = v0->z + hgt;
                 bk->front_top = v0->z + hgt;
             } else if (i == 2) {
-                bk->on_top[1] = 1;
-                bk->on_top[4] = 1;
+                bk->on_top[BIKE_POINT_REAR_WHEEL] = 1;
+                bk->on_top[BIKE_POINT_REAR_END] = 1;
                 bk->rear_wheel_top = v0->z + hgt;
                 bk->rear_top = v0->z + hgt;
             }
@@ -1584,8 +1585,8 @@ f32 RR_bodyHitVehicle(Body *a, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k)
 
 // The bike's version of RR_bodyHitVehicle (and RR_bikeHitBox against a moving vehicle). Spheres
 // already inside the box note the vehicle (vehicle_under). A bike that comes over the vehicle
-// (in the air, on its rear wheel or already inside) is thrown along the normal, and the racer's event
-// 0x1D is counted.
+// (in the air, on its rear wheel or already inside) is thrown along the normal, and
+// RACER_EVENT_RODE_OVER_VEHICLE is counted.
 f32 RR_bikeHitVehicle(Bike *bk, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
     Body *b = &bk->body;
     BodySpheres *bs = &b->params.spheres;
@@ -1626,13 +1627,13 @@ f32 RR_bikeHitVehicle(Bike *bk, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k
             t = 0.0f;
             inside = 1;
             if (i == 0) {
-                bk->vehicle_under[2] = v;
+                bk->vehicle_under[BIKE_POINT_BODY] = v;
             } else if (i == 1) {
-                bk->vehicle_under[0] = v;
-                bk->vehicle_under[3] = v;
+                bk->vehicle_under[BIKE_POINT_FRONT_WHEEL] = v;
+                bk->vehicle_under[BIKE_POINT_FRONT_END] = v;
             } else if (i == 2) {
-                bk->vehicle_under[1] = v;
-                bk->vehicle_under[4] = v;
+                bk->vehicle_under[BIKE_POINT_REAR_WHEEL] = v;
+                bk->vehicle_under[BIKE_POINT_REAR_END] = v;
             }
         }
         if (0.0f <= t && t < 1.0f) {
@@ -1672,7 +1673,7 @@ f32 RR_bikeHitVehicle(Bike *bk, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k
                     RR_vec3Scale(&nn, &iv, imp);
                     RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
                     bk->hop_step = 1;
-                    RR_racerEventAdd(&bk->racer->events, 0x1D, bk->racer->name, v->kind);
+                    RR_racerEventAdd(&bk->racer->events, RACER_EVENT_RODE_OVER_VEHICLE, bk->racer->name, v->kind);
                 } else if (i == 0) {
                     if (RR_instNearView(bk->inst)) {
                         RR_scrapeSparksAdd(&hp->pos, &b->vel, &hp->normal, bk->racer->is_cpu);

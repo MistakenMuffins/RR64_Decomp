@@ -124,52 +124,52 @@ s32 RR_cullPointVisible(Vec3f *pos) {
     return RR_vec2InTriangleUv((Vec2f *)&s_cull_eye, (Vec2f *)&s_cull_far_right, (Vec2f *)&s_cull_far_left, (Vec2f *)&pt);
 }
 
-// Hides (flag 1) the shown models of every rider, bike, prop, vehicle and link that is out of view.
+// Hides the shown models of every rider, bike, prop, vehicle and link that is out of view.
 void RR_cullInsts(void) {
     Inst *inst;
 
     for (inst = g_bike_insts; inst != NULL; inst = inst->next) {
-        if (!(inst->model->flags & 1)) {
+        if (!(inst->model->flags & NODE_FLAG_HIDDEN)) {
             if (RR_cullPointVisible(&inst->owner.bike->body.pos)) {
-                inst->model->flags &= ~1;
+                inst->model->flags &= ~NODE_FLAG_HIDDEN;
             } else {
-                inst->model->flags |= 1;
+                inst->model->flags |= NODE_FLAG_HIDDEN;
             }
         }
     }
     for (inst = g_rider_insts; inst != NULL; inst = inst->next) {
-        if (!(inst->model->flags & 1)) {
+        if (!(inst->model->flags & NODE_FLAG_HIDDEN)) {
             if (RR_cullPointVisible(&inst->owner.rider->body.pos)) {
-                inst->model->flags &= ~1;
+                inst->model->flags &= ~NODE_FLAG_HIDDEN;
             } else {
-                inst->model->flags |= 1;
+                inst->model->flags |= NODE_FLAG_HIDDEN;
             }
         }
     }
     for (inst = g_prop_insts; inst != NULL; inst = inst->next) {
-        if (!(inst->model->flags & 1)) {
+        if (!(inst->model->flags & NODE_FLAG_HIDDEN)) {
             if (RR_cullPointVisible(&inst->owner.prop->body.pos)) {
-                inst->model->flags &= ~1;
+                inst->model->flags &= ~NODE_FLAG_HIDDEN;
             } else {
-                inst->model->flags |= 1;
+                inst->model->flags |= NODE_FLAG_HIDDEN;
             }
         }
     }
     for (inst = g_traffic_insts; inst != NULL; inst = inst->next) {
-        if (!(inst->model->flags & 1)) {
+        if (!(inst->model->flags & NODE_FLAG_HIDDEN)) {
             if (RR_cullPointVisible(&inst->owner.traffic->body.pos)) {
-                inst->model->flags &= ~1;
+                inst->model->flags &= ~NODE_FLAG_HIDDEN;
             } else {
-                inst->model->flags |= 1;
+                inst->model->flags |= NODE_FLAG_HIDDEN;
             }
         }
     }
     for (inst = g_object_insts; inst != NULL; inst = inst->next) {
-        if (!(inst->model->flags & 1)) {
+        if (!(inst->model->flags & NODE_FLAG_HIDDEN)) {
             if (RR_cullPointVisible(&inst->owner.link->pos)) {
-                inst->model->flags &= ~1;
+                inst->model->flags &= ~NODE_FLAG_HIDDEN;
             } else {
-                inst->model->flags |= 1;
+                inst->model->flags |= NODE_FLAG_HIDDEN;
             }
         }
     }

@@ -92,7 +92,7 @@ void RR_racerRubberBand(Racer *r) {
     if (g_player_count == 1 && r->info->order <= (s32)mean
         && g_racers[0].bike->body.speed < g_class_top_speed[g_speed_class] * 0.8125f
         && g_racers[0].bike->body.speed > g_class_top_speed[g_speed_class] * 0.875f) {
-        f = 1.0f - g_surface_props[bk->obj[1].surface].friction[2];
+        f = 1.0f - g_surface_props[bk->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_ROLL];
         bk->speed_scale = f;
         bk->gravity_scale = s_class_grip[g_speed_class] * f * f;
         return;
@@ -137,7 +137,8 @@ void RR_racerRubberBand(Racer *r) {
             f += RR_clampF(gap / s_rubber_band_gap[g_speed_class], -1.0f, 0.0f) * 0.15f;
         }
     }
-    f = RR_clampF(f, 0.75f, 1.25f) * (1.0f - g_surface_props[bk->obj[1].surface].friction[2]);
+    f = RR_clampF(f, 0.75f, 1.25f)
+        * (1.0f - g_surface_props[bk->obj[BIKE_POINT_REAR_WHEEL].surface].friction[FRICTION_ROLL]);
     bk->speed_scale = f;
     bk->gravity_scale = s_class_grip[g_speed_class] * f * f;
 }
