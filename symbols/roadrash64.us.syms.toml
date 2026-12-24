@@ -1125,7 +1125,7 @@ functions = [
     { name = "MusSetMasterVolume", vram = 0x80080124, size = 0x2C }, # exact signature: MusSetMasterVolume
     { name = "MusStartSong", vram = 0x80080150, size = 0x30 }, # exact signature: MusStartSong
     { name = "func_80080180", vram = 0x80080180, size = 0x250 },
-    { name = "func_800803DC", vram = 0x800803DC, size = 0x74 },
+    { name = "func_800803D0", vram = 0x800803D0, size = 0x80 },
     { name = "func_80080450", vram = 0x80080450, size = 0x118 },
     { name = "func_80080568", vram = 0x80080568, size = 0xCC },
     { name = "func_80080634", vram = 0x80080634, size = 0x80 },
@@ -1139,15 +1139,23 @@ functions = [
     { name = "MusPtrBankInitialize", vram = 0x80080A14, size = 0x3C }, # exact signature: MusPtrBankInitialize
     { name = "MusPtrBankSetSingle", vram = 0x80080A50, size = 0x28 }, # exact signature: MusPtrBankSetSingle
     { name = "MusPtrBankSetCurrent", vram = 0x80080A78, size = 0x24 }, # exact signature: MusPtrBankSetCurrent
+    { name = "func_80080A9C", vram = 0x80080A9C, size = 0xC },
+    { name = "func_80080AA8", vram = 0x80080AA8, size = 0x5C },
     { name = "MusHandlePause", vram = 0x80080B04, size = 0x24 }, # exact signature: MusHandlePause
     { name = "MusHandleUnPause", vram = 0x80080B28, size = 0x28 }, # exact signature: MusHandleUnPause
     { name = "MusSetFxType", vram = 0x80080B50, size = 0x30 }, # exact signature: MusSetFxType
     { name = "func_80080B80", vram = 0x80080B80, size = 0x5C },
     { name = "func_80080BDC", vram = 0x80080BDC, size = 0x84 },
     { name = "MusFxBankNumberOfEffects", vram = 0x80080C60, size = 0x8 }, # exact signature: MusFxBankNumberOfEffects
+    { name = "func_80080C68", vram = 0x80080C68, size = 0xC },
+    { name = "func_80080C74", vram = 0x80080C74, size = 0xC },
+    { name = "func_80080C80", vram = 0x80080C80, size = 0xC },
     { name = "MusFxBankSetPtrBank", vram = 0x80080C8C, size = 0x8 }, # exact signature: MusFxBankSetPtrBank
     { name = "MusFxBankGetPtrBank", vram = 0x80080C94, size = 0x8 }, # exact signature: MusFxBankGetPtrBank
-    { name = "func_80080C9C", vram = 0x80080C9C, size = 0xF4 },
+    { name = "func_80080C9C", vram = 0x80080C9C, size = 0xC },
+    { name = "func_80080CA8", vram = 0x80080CA8, size = 0x64 },
+    { name = "func_80080D0C", vram = 0x80080D0C, size = 0x78 },
+    { name = "func_80080D84", vram = 0x80080D84, size = 0xC },
     { name = "func_80080D90", vram = 0x80080D90, size = 0x64 },
     { name = "func_80080DF4", vram = 0x80080DF4, size = 0x80 },
     { name = "func_80080E74", vram = 0x80080E74, size = 0x98 },

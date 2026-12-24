@@ -64,6 +64,19 @@ $(BUILD)/src/%.obj: $(BUILD)/src/%.sn.s
 $(BUILD)/src/%.o: $(BUILD)/src/%.obj tools/lnk2elf.py
 	python3 tools/lnk2elf.py $< $@
 
+# libmus, the SDK's music library, was built with gcc 2.7.2 and GNU as instead (docs/compiler.md):
+#   cppn64 -> cc1n64 -> tools/libmus_fixup.py -> GNU as
+LIBMUS_CPP := tools/vendor/sn272_0006/cppn64.exe -undef -I include -D_LANGUAGE_C -D__n64__ -D__GNUC__=2 \
+              -DINCLUDE_ASM_USE_MACRO_INC=1
+LIBMUS_CC  := tools/vendor/sn272_0006/cc1n64.exe -quiet -O2 -G0 -mips2 -mcpu=r4000 -mmips-as
+
+$(BUILD)/src/libmus%.o: src/libmus%.c tools/libmus_fixup.py $(wildcard include/*.h) $(wildcard asm/nonmatchings/libmus*/*.s)
+	@mkdir -p $(dir $@)
+	$(LIBMUS_CPP) $< $(@:.o=.i)
+	$(LIBMUS_CC) $(@:.o=.i) -o $(@:.o=.gcc.s)
+	python3 tools/libmus_fixup.py $(@:.o=.gcc.s) $(@:.o=.gas.s)
+	$(AS) -EB -mips2 -mabi=32 -G0 -O2 --no-pad-sections -I . -I include -o $@ $(@:.o=.gas.s)
+
 $(BUILD)/%.o: %.bin
 	@mkdir -p $(dir $@)
 	$(OBJCOPY) -I binary -O elf32-tradbigmips -B mips $< $@

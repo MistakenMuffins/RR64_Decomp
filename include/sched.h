@@ -94,4 +94,8 @@ void osCreateMesgQueue(OSMesgQueue *mq, OSMesg *msg, s32 count);
 s32 osRecvMesg(OSMesgQueue *mq, OSMesg *msg, s32 flag);
 s32 osSendMesg(OSMesgQueue *mq, OSMesg msg, s32 flag);
 
+void osWritebackDCacheAll(void);
+
+extern u32 osTvType;        // 0: PAL, 1: NTSC
+
 #endif

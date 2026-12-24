@@ -5,51 +5,20 @@
 // through our scheduler (D_800AC798).
 #include "common.h"
 #include "sched.h"
-
-// The music library's start-up config (libmus musConfig).
-typedef struct MusConfig {
-    u32 control_flag;
-    s32 channels;
-    Sched *sched;
-    s32 thread_priority;
-    u8 *heap;
-    s32 heap_length;
-    u8 *ptr;
-    u8 *wbk;
-    void *default_fxbank;
-    s32 fifo_length;
-    s32 syn_updates;
-    s32 syn_output_rate;
-    s32 syn_rsp_cmds;
-    s32 syn_retraceCount;
-    s32 syn_num_dma_bufs;
-    s32 syn_dma_buf_size;
-    void *diskrom_handle;
-} MusConfig;
-
-// What the music library hands RR_audioRunTask.
-typedef struct MusTask {
-    void *data;
-    u32 data_size;
-    void *ucode;
-    void *ucode_data;
-} MusTask;
+#include "libmus.h"
 
 void osInvalDCache(void *p, s32 n);
 s32 osPiStartDma(OSIoMesg *io, s32 pri, s32 dir, u32 rom, void *ram, u32 size, OSMesgQueue *mq);
 void *RR_heapAlloc(s32 flags, u32 size);
 void RR_schedAddClient(Sched *sc, SchedClient *c, OSMesgQueue *mq);
 OSMesgQueue *RR_schedGetAudioQ(Sched *sc);
-void func_80080C9C(void *hooks);
-s32 func_8007FE9C(MusConfig *config);
-void MusSetMasterVolume(s32 flags, s32 volume);
 
 void RR_romDma(u32 rom, u8 *ram, s32 size);
 
 extern Sched D_800AC798;
 extern OSMesgQueue D_800AC620;  // PI DMA done
 extern u16 g_low_memory;
-extern void *D_8009DE24[];      // scheduler hooks
+extern MusSched D_8009DE24;     // scheduler hooks
 extern s32 D_8009DE20;          // what func_8007FE9C returned
 extern u8 *D_800D1110;          // music heap
 extern s32 D_800D1114;          // its size
@@ -149,7 +118,7 @@ void RR_audioInit(void) {
         config.syn_num_dma_bufs = 0x20;
         config.syn_dma_buf_size = 0x400;
     }
-    func_80080C9C(D_8009DE24);
+    func_80080C9C(&D_8009DE24);
     D_8009DE20 = func_8007FE9C(&config);
     MusSetMasterVolume(2, 0x7FFF);
     MusSetMasterVolume(1, 0x7FFF);

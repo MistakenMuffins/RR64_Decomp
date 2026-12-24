@@ -3,6 +3,7 @@
 // onto the race's instance lists (D_800A1450 ... D_800A1460).
 #include "common.h"
 #include "bike.h"
+#include "cheat.h"
 #include "link.h"
 #include "load.h"
 #include "model.h"
@@ -38,7 +39,6 @@ void RR_hudReset(void);
 void RR_instBuildLists(Inst *p, Inst *list);
 void func_800465A0(void);
 void func_80046670(void);
-void func_8007D8D0(void);
 u32 func_80046B28(u32 n, s32 slot);
 void func_80047E08(void);
 void func_80047E94(void);

@@ -11,6 +11,7 @@
 // The strings defined by name are the ones used from .data, which is still asm.
 #include "common.h"
 #include "bike.h"
+#include "cheat.h"
 #include "gfx.h"
 #include "menu.h"
 #include "model.h"
@@ -68,7 +69,6 @@ extern f32 g_welcome_spin;
 extern f32 g_welcome_alpha;
 extern f32 D_8009E13C[4];
 extern f32 D_8009E14C[4];
-extern u8 D_800A7758[][8];
 extern Vec2f g_welcome_pos[24];
 extern u16 D_8009E224;
 extern u16 D_8009EB36;
@@ -240,7 +240,6 @@ f32 RR_randF(f32 max);
 f32 RR_clampF(f32 x, f32 min, f32 max);
 f32 RR_vec2Length(Vec2f *v);
 s32 sprintf(char *buf, const char *fmt, ...);
-void func_8007DB5C(void *src, void *dst);
 void RR_buttonGlyphsDraw(u8 *str, f32 x, f32 y);
 void RR_buttonHintsDraw(char *a, char *b, char *c);
 void func_80047BC0(void);
@@ -264,7 +263,6 @@ void RR_trackMapDraw(Vec3f *v, Vec4f *q);
 s32 RR_wrapI(s32 x, s32 lo, s32 hi);
 s32 RR_strCopy(char *dst, char *src);
 void func_8005F420(s32 id, u16 below); // sets unlock flag id (D_800A5334); below: and all under it
-void func_8007D970(void);
 void func_80024B9C(void);
 char *RR_strCopyN(char *dst, char *src, s32 n);
 s32 RR_clampI(s32 x, s32 lo, s32 hi);
@@ -281,7 +279,6 @@ s32 RR_saveSlotInfo(s32 slot, char *name, s32 *a, s32 *b);
 s32 RR_saveRead(s32 slot, PlayerInfo *data);
 void RR_pakReinit(void);
 void RR_playerInfoReset(PlayerInfo *p);
-void func_800561D0(void);
 s32 RR_randI(s32 n);
 void func_80058D0C(void);
 void func_80058D2C(void);
@@ -553,7 +550,7 @@ void RR_levelWelcomeRender(void) {
         }
     }
     sprintf(buf, "Welcome to Level %d", D_800D6A40.level + 1);
-    func_8007DB5C(D_800A7758[D_800D6A40.level], tmp);
+    func_8007DB5C(D_800A7750[D_800D6A40.level + 1], tmp);
     RR_buttonGlyphsDraw(tmp, 40.0f, 196.0f);
     for (i = 0; i < 24; i++) {
         j = i % 24;
@@ -859,17 +856,17 @@ void RR_codeRewardRender(void) {
         RR_textDraw("Try this code:", 40.0f, 60.0f, col, 3, 1.0f);
         y = 90.0f;
         if (D_800D6A40.first_gang == 1 || D_800D6A40.first_gang == 2) {
-            func_8007DB5C(D_800A7758[6], tmp);
+            func_8007DB5C(D_800A7750[7], tmp);
             RR_strCopy(msg, "Unlock insanely fast bikes.");
             func_8005F420(4, 1);
             func_8005F420(6, 0);
         } else if (D_800D6A40.first_gang == 3 || D_800D6A40.first_gang == 4) {
-            func_8007DB5C(D_800A7758[5], tmp);
+            func_8007DB5C(D_800A7750[6], tmp);
             RR_strCopy(msg, "Unlock scooters.");
             func_8005F420(4, 1);
             func_8005F420(5, 0);
         } else {
-            func_8007DB5C(D_800A7758[7], tmp);
+            func_8007DB5C(D_800A7750[8], tmp);
             RR_strCopy(msg, "Be the cop.");
             func_8005F420(4, 1);
             func_8005F420(7, 0);
@@ -1604,26 +1601,26 @@ void RR_raceSetupRender(void) {
     RR_spriteDraw(g_ui_sprites, 0x13, sx * 229.0f, sy * 35.0f, D_8009ECB4, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x410, 0);
     RR_colorPulse(D_8009E13C, D_8009E14C);
-    if (D_800A77C8.all_levels) {
+    if (D_800A77C8[CHEAT_ALL_LEVELS]) {
         for (i = 0; i < 15; i++) {
             D_800A5334[i] = 1;
         }
-        D_800A77C8.unk10 = 1;
-    } else if (D_800A77C8.unk10) {
+        D_800A77C8[CHEAT_8] = 1;
+    } else if (D_800A77C8[CHEAT_8]) {
         func_8005F420(7, 0);
         func_8005F420(4, 1);
-    } else if (D_800A77C8.unkE) {
+    } else if (D_800A77C8[CHEAT_7]) {
         func_8005F420(6, 0);
         func_8005F420(4, 1);
-    } else if (D_800A77C8.unkC) {
+    } else if (D_800A77C8[CHEAT_6]) {
         func_8005F420(5, 1);
-    } else if (D_800A77C8.unkA) {
+    } else if (D_800A77C8[CHEAT_5]) {
         func_8005F420(4, 1);
-    } else if (D_800A77C8.unk8) {
+    } else if (D_800A77C8[CHEAT_4]) {
         func_8005F420(3, 1);
-    } else if (D_800A77C8.unk6) {
+    } else if (D_800A77C8[CHEAT_3]) {
         func_8005F420(2, 1);
-    } else if (D_800A77C8.unk4) {
+    } else if (D_800A77C8[CHEAT_2]) {
         func_8005F420(1, 1);
     }
     switch (D_8009ECA0) {
@@ -2071,14 +2068,14 @@ void RR_raceSetupRender(void) {
         if (D_8009ECA4 != 0) {
             if (D_8009ECA4 == 1) {
                 D_800A66B0 = RR_clampI(D_800A66B0, 0, D_800A66B8[D_800A6690] - 1);
-                if (D_800A77C8.unk10) {
+                if (D_800A77C8[CHEAT_8]) {
                     D_8009F670[0] = RR_clampI(D_8009F670[0], 0, 0x2C);
                 } else {
                     D_8009F670[0] = RR_clampI(D_8009F670[0], 0, 0x27);
                 }
             } else {
                 D_800A66B0 = RR_wrapI(D_800A66B0, 0, D_800A66B8[D_800A6690] - 1);
-                if (D_800A77C8.unk10) {
+                if (D_800A77C8[CHEAT_8]) {
                     D_8009F670[0] = RR_wrapI(D_8009F670[0], 0, 0x2C);
                 } else {
                     D_8009F670[0] = RR_wrapI(D_8009F670[0], 0, 0x27);
@@ -2401,26 +2398,26 @@ void RR_multiSetupRender(void) {
     char **help;
     MenuLine *p;
 
-    if (D_800A77C8.all_levels) {
+    if (D_800A77C8[CHEAT_ALL_LEVELS]) {
         for (i = 0; i < 15; i++) {
             D_800A5334[i] = 1;
         }
-        D_800A77C8.unk10 = 1;
-    } else if (D_800A77C8.unk10) {
+        D_800A77C8[CHEAT_8] = 1;
+    } else if (D_800A77C8[CHEAT_8]) {
         func_8005F420(7, 0);
         func_8005F420(4, 1);
-    } else if (D_800A77C8.unkE) {
+    } else if (D_800A77C8[CHEAT_7]) {
         func_8005F420(6, 0);
         func_8005F420(4, 1);
-    } else if (D_800A77C8.unkC) {
+    } else if (D_800A77C8[CHEAT_6]) {
         func_8005F420(5, 1);
-    } else if (D_800A77C8.unkA) {
+    } else if (D_800A77C8[CHEAT_5]) {
         func_8005F420(4, 1);
-    } else if (D_800A77C8.unk8) {
+    } else if (D_800A77C8[CHEAT_4]) {
         func_8005F420(3, 1);
-    } else if (D_800A77C8.unk6) {
+    } else if (D_800A77C8[CHEAT_3]) {
         func_8005F420(2, 1);
-    } else if (D_800A77C8.unk4) {
+    } else if (D_800A77C8[CHEAT_2]) {
         func_8005F420(1, 1);
     }
     pos.x = 0.0f;
@@ -3078,14 +3075,14 @@ void RR_multiSetupRender(void) {
             if (D_8009ECA4 != 0) {
                 if (D_8009ECA4 == 1) {
                     D_8009EF3C[i] = RR_clampI(D_8009EF3C[i], 0, D_800A66B8[D_800A6690] - 1);
-                    if (D_800A77C8.unk10) {
+                    if (D_800A77C8[CHEAT_8]) {
                         D_8009F670[i] = RR_clampI(D_8009F670[i], 0, 0x2C);
                     } else {
                         D_8009F670[i] = RR_clampI(D_8009F670[i], 0, 0x27);
                     }
                 } else {
                     D_8009EF3C[i] = RR_wrapI(D_8009EF3C[i], 0, D_800A66B8[D_800A6690] - 1);
-                    if (D_800A77C8.unk10) {
+                    if (D_800A77C8[CHEAT_8]) {
                         D_8009F670[i] = RR_wrapI(D_8009F670[i], 0, 0x2C);
                     } else {
                         D_8009F670[i] = RR_wrapI(D_8009F670[i], 0, 0x27);
@@ -4082,14 +4079,14 @@ void RR_bikeShopRender(void) {
         }
         if (g_menu_input[0] & 8) {
             D_8009EAE8[0] = 1;
-            if (D_800A77C8.unk10) {
+            if (D_800A77C8[CHEAT_8]) {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0] + 1, 0, 0x2C);
             } else {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0] + 1, 0, 0x27);
             }
         } else if (g_menu_input[0] & 0x10) {
             D_8009EAE8[0] = 1;
-            if (D_800A77C8.unk10) {
+            if (D_800A77C8[CHEAT_8]) {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0] - 1, 0, 0x2C);
             } else {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0] - 1, 0, 0x27);
@@ -4321,7 +4318,7 @@ void RR_gangShopRender(void) {
         if (g_menu_input[0] & 8) {
             D_8009EAE8[0] = 1;
             D_8009F670[0]++;
-            if (D_800A77C8.unk10) {
+            if (D_800A77C8[CHEAT_8]) {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0], 0, 0x2C);
             } else {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0], 0, 0x27);
@@ -4329,7 +4326,7 @@ void RR_gangShopRender(void) {
         } else if (g_menu_input[0] & 0x10) {
             D_8009EAE8[0] = 1;
             D_8009F670[0]--;
-            if (D_800A77C8.unk10) {
+            if (D_800A77C8[CHEAT_8]) {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0], 0, 0x2C);
             } else {
                 D_8009F670[0] = RR_wrapI(D_8009F670[0], 0, 0x27);

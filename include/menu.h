@@ -25,25 +25,27 @@ typedef struct LevelChoice {
     char *name;
 } LevelChoice;
 
-// Unlock flags from the cheat codes (D_800A77C8).
-typedef struct CheatFlags {
-    u16 unk0;
-    u16 all_levels;
-    u16 unk4;               // unk4 to unkC: levels up to 1, 2, 3, 4 and 5
-    u16 unk6;
-    u16 unk8;
-    u16 unkA;
-    u16 unkC;
-    u16 unkE;               // levels up to 4, and 6
-    u16 unk10;              // levels up to 4, and 7; also more skins to choose from
-    u16 unk12;
-    u16 unk14;              // 14, 16: leave out some of the things to pick up on the road
-    u16 unk16;
-    u16 unk18;
-    u16 unk1A;              // draws the profile graph and the debug bars
-} CheatFlags;
+// The cheats, in the order of their codes (cheat.c).
+enum {
+    CHEAT_0,                // shows the first racer's position
+    CHEAT_ALL_LEVELS,
+    CHEAT_2,                // 2 to 6: levels up to 1, 2, 3, 4 and 5
+    CHEAT_3,
+    CHEAT_4,
+    CHEAT_5,
+    CHEAT_6,
+    CHEAT_7,                // levels up to 4, and 6
+    CHEAT_8,                // levels up to 4, and 7; also more skins to choose from
+    CHEAT_9,                // one of each weapon at the start of a race (state 24: of those the player has)
+    CHEAT_10,               // 10, 11: leave out some of the things to pick up on the road
+    CHEAT_11,
+    CHEAT_12,               // two racers at most, the rest are cops
+    CHEAT_13,               // draws the profile graph and the debug bars
+    CHEAT_14,               // the attract mode doesn't show "Press Start"
+    CHEAT_COUNT
+};
 
-extern CheatFlags D_800A77C8;
+extern u16 D_800A77C8[CHEAT_COUNT];     // 1: on
 
 typedef char MenuLine_size_check[(sizeof(MenuLine) == 0x24) ? 1 : -1];
 

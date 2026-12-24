@@ -1577,11 +1577,11 @@ void func_80069FE4(void) {
                             ok = 0;
                         }
                     }
-                    if (D_800A77C8.unk16) {
+                    if (D_800A77C8[CHEAT_11]) {
                         if (D_800A1800[i].kind == 1.0f || D_800A1800[i].kind == 2.0f) {
                             ok = 0;
                         }
-                    } else if (D_800A77C8.unk14) {
+                    } else if (D_800A77C8[CHEAT_10]) {
                         if (D_800A1800[i].kind == 1.0f) {
                             ok = 0;
                         }

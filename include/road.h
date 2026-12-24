@@ -16,13 +16,28 @@ typedef struct DfSub {
     u16 unkE;               // 0xDEAD: not solid, sets off a bike event instead
 } DfSub;
 
+// The second list of a DfEnt.
+typedef struct DfPart {
+    u8 unk0[0xE];
+} DfPart;
+
+// Varies in size: num_subs DfSubs, then num_parts DfParts.
 typedef struct DfEnt {
-    u8 pad0[3];
+    u8 num_subs;
+    u8 num_parts;
+    u8 unk2;
     u8 unk3;
     u8 unk4;
     u8 pad5[3];
-    DfSub sub;
+    DfSub sub;              // the first
 } DfEnt;
+
+// The file they come from.
+typedef struct DfFile {
+    u32 size;
+    s32 count;
+    DfEnt first;
+} DfFile;
 
 // A vehicle on the road (0x360 bytes, from a pool: pool.c).
 typedef struct Traffic {
@@ -109,6 +124,8 @@ typedef char Traffic_unk350_check[((u32)&((Traffic *)0)->unk350 == 0x350) ? 1 : 
 typedef char Obstacle_size_check[(sizeof(Obstacle) == 0x20) ? 1 : -1];
 typedef char Prop_size_check[(sizeof(Prop) == 0x348) ? 1 : -1];
 
+extern DfFile *D_800DF6C0;
+extern s32 D_800A7730;             // number of D_800DF210
 extern DfEnt *D_800DF210[];
 extern s32 D_800A6528;      // vehicle count
 extern s32 D_800A652C;      // how many of them are police cars (kind 4)
