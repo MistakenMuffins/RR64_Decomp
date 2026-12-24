@@ -9,7 +9,7 @@
 // One entry in a grid block's sorted list, followed by its triangle groups.
 typedef struct GridItem {
     u16 key;
-    u8 unk2;
+    u8 pad2;                // 0 in the ROM
     u8 count;
 } GridItem;
 
@@ -33,7 +33,7 @@ typedef struct GridCellData {
     s32 type;               // 0x3F
     u8 pad4[8];
     u16 part_count;         // 0xC
-    u16 unkE;
+    u16 wall_count;
     s32 block_offset;
     s32 wall_offset;        // to an 8 x 8 table of WallList offsets, 0 = no walls
     u8 pad18[4];
@@ -70,7 +70,7 @@ typedef struct Obj {
     f32 x;
     f32 y;
     f32 z;
-    f32 unkC;
+    f32 unused_max;         // set to the largest float, never read
     u8 cell_x;
     u8 cell_y;
     u8 sub_x;
@@ -78,7 +78,7 @@ typedef struct Obj {
     u16 key;
     u16 prev_key;
     u16 same_cell;          // 1: in the cell of the last lookup, so what was found then can be used
-    u16 unk1A;
+    u16 unused_flag;        // cleared with same_cell, never set or read
     GridBlock *block;
     GridBlock *prev_block;
     GridItem *item;

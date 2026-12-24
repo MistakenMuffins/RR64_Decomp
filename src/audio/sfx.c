@@ -838,15 +838,15 @@ void RR_sfxGameOver(void) {
     RR_soundPlayLater(0.75f, SOUND_GAME_OVER, 242, 128, 0, SOUND_PRIORITY_PLAYER);
 }
 
-void func_800580FC(void) {
+void RR_sfxSelectHands(void) {
     RR_soundPlay(SOUND_SELECT_HANDS, 245.0f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
-void func_8005812C(void) {
-    RR_soundPlay(0xEA, 245.0f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
+void RR_sfxSelectUnused(void) {
+    RR_soundPlay(SOUND_SELECT_UNUSED, 245.0f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 
-void func_8005815C(void) {
+void RR_sfxSelectChain(void) {
     RR_soundPlay(SOUND_SELECT_CHAIN, 245.0f, 128.0f, 0, SOUND_PRIORITY_PLAYER);
 }
 

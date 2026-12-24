@@ -272,8 +272,8 @@ void RR_nodeAddObj(ModelObj *obj, s32 depth) {
             s_node_list_last->next = RR_nodeLink(s_node_list_last, n);
             s_node_list_last = n;
             count = ((N64Group *)obj)->count;
-            ref = (ObjRef *)((u8 *)obj + (sizeof(N64Group) + ((N64Group *)obj)->unk18 * 0x18
-                                     + ((N64Group *)obj)->unk20 * 0x10));
+            ref = (ObjRef *)((u8 *)obj + (sizeof(N64Group) + ((N64Group *)obj)->count_18 * 0x18
+                                     + ((N64Group *)obj)->count_10 * 0x10));
             for (i = 0; i < count; i++) {
                 ref[i].ptr = (u8 *)&ref[i] + ref[i].offset;
                 RR_nodeAddObj(ref[i].ptr, depth + 1);
@@ -341,8 +341,8 @@ void RR_xformBufFill(ModelObj *obj, s32 depth, Xform *buf) {
         case NODE_TYPE_GROUP:
             RR_vec3Copy(&((N64Group *)obj)->pos, &buf[s_xform_fill_count].pos);
             RR_vec4Copy(&((N64Group *)obj)->rot, &buf[s_xform_fill_count].rot);
-            ref = (ObjRef *)((u8 *)obj + (sizeof(N64Group) + ((N64Group *)obj)->unk18 * 0x18
-                                     + ((N64Group *)obj)->unk20 * 0x10));
+            ref = (ObjRef *)((u8 *)obj + (sizeof(N64Group) + ((N64Group *)obj)->count_18 * 0x18
+                                     + ((N64Group *)obj)->count_10 * 0x10));
             count = ((N64Group *)obj)->count;
             s_xform_fill_count++;
             for (i = 0; i < count; i++) {

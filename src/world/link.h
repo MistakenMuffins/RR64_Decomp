@@ -5,12 +5,12 @@
 #include "common.h"
 
 typedef struct Link {
-    void *unk0;
-    void *unk4;
+    void *unused_1;         // always NULL, so RR_linkFree never puts one back
+    void *unused_2;         // always NULL, never read
     Vec4f rot;
     Vec3f pos;              // 0x18
-    s16 unk24;
-    s16 unk26;
+    s16 unused_3;           // always -1, never read
+    s16 unused_4;           // always 0, never read
     struct Link *prev;
     struct Link *next;
 } Link;

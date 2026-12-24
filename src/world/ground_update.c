@@ -72,7 +72,7 @@ clear:
     o->prev_tri[1] = NULL;
     o->prev_tri[0] = NULL;
     o->same_cell = 0;
-    o->unk1A = 0;
+    o->unused_flag = 0;
     o->block = NULL;
     o->cell = NULL;
     o->item = NULL;
@@ -81,7 +81,7 @@ fail:
     o->z = 0.0f;
     o->normal.x = 0.0f;
     o->normal.y = 0.0f;
-    o->unkC = 3.402823466e+38f;
+    o->unused_max = 3.402823466e+38f;
     o->normal.z = 1.0f;
     return r;
 }

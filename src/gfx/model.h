@@ -31,14 +31,14 @@ typedef struct N64Group {
     u16 count;              // 0x10
     u8 pad12[4];
     u16 is_wheel;           // 1 for the wheels of the bikes' models, 0 for all else
-    u16 unk18;
+    u16 count_18;           // entries of 0x18 bytes that follow; no model has any
     u8 pad1A[6];
-    u16 unk20;
+    u16 count_10;           // the same, of 0x10 bytes
     u8 pad22[6];
     Vec4f rot;              // 0x28
     Vec3f pos;              // 0x38
     u8 pad44[0x14];
-} N64Group;            // 0x58, followed by unk18 * 0x18 + unk20 * 0x10 bytes, then the children
+} N64Group;            // 0x58, followed by count_18 * 0x18 + count_10 * 0x10 bytes, then the children
 
 // The root of a model's tree.
 typedef struct N64Entity {
@@ -145,7 +145,7 @@ typedef struct Inst {
     s32 type;
     InstOwner owner;
     f32 lod_dist[4];        // 0x08, per view
-    Vec4f unk18;
+    Vec4f unused;           // always 0, never read
     Node *model;            // 0x28, lods[lod]
     Node *lods[3];          // 0x2C
     struct Inst *prev;      // 0x38
@@ -175,7 +175,24 @@ typedef char Inst_size_check[(sizeof(Inst) == 0x148) ? 1 : -1];
 extern s32 g_tris_drawn;
 extern u16 g_untextured_hidden;
 extern u8 *g_texture_loaded;    // texels loaded last
-extern s32 g_combine_mode;      // set last (0: none)
+extern s32 g_combine_mode;      // set last: COMBINE_MODE_
+
+// Sets a combiner (its first cycle) and render mode (its second), unless they are set already.
+#define SET_COMBINE(pkt, mode, combine, render)                             \
+    if (g_combine_mode != (mode)) {                                         \
+        gDPPipeSync(pkt);                                                   \
+        gDPSetCombineLERP(pkt, combine, 0, 0, 0, COMBINED, 0, 0, 0, COMBINED); /* G_CC_PASS2 */ \
+        gDPSetRenderMode(pkt, G_RM_FOG_SHADE_A, render);                    \
+        g_combine_mode = (mode);                                            \
+    }
+
+// For what has no texture.
+#define SET_COMBINE_UNTEXTURED(pkt)                                         \
+    if (g_untextured_hidden) {                                              \
+        SET_COMBINE(pkt, COMBINE_MODE_HIDDEN, CC_NOTHING, RM_HIDDEN2)       \
+    } else {                                                                \
+        SET_COMBINE(pkt, COMBINE_MODE_SHADE, G_CC_SHADE, G_RM_ZB_OPA_SURF2) \
+    }
 extern Mtx g_ortho_proj_mtx;
 extern Mtx g_ortho_look_mtx;
 

@@ -66,7 +66,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.57f, 1.772f, 1.38f, 1.17f, 1.0f, 0.8f},          // gear_ratio: reverse, 1st - 6th
         4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.1f,                                                      // max_slide_time
     },
     { // 1: Firecracker 400
@@ -80,7 +80,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.57f, 1.772f, 1.38f, 1.17f, 1.0f, 0.8f},          // gear_ratio: reverse, 1st - 6th
         4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.1f,                                                      // max_slide_time
     },
     { // 2: Firecracker 650
@@ -94,7 +94,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.02f, 0.8f},      // gear_ratio: reverse, 1st - 6th
         4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.05f,                                                     // max_slide_time
     },
     { // 3: DuMoto 600
@@ -108,7 +108,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.02f, 0.8f},      // gear_ratio: reverse, 1st - 6th
         4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.05f,                                                     // max_slide_time
     },
     { // 4: Firecracker 700
@@ -122,7 +122,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 5: DuMoto 750
@@ -136,7 +136,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 6: Firecracker 900
@@ -150,7 +150,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 7: DuMoto 959
@@ -164,7 +164,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 8: Firecracker 1300
@@ -178,7 +178,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.047f, 0.966f},   // gear_ratio: reverse, 1st - 6th
         4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 9: DuMoto 1100
@@ -192,7 +192,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.047f, 0.966f},   // gear_ratio: reverse, 1st - 6th
         4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 10: Unused
@@ -206,7 +206,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 11: Unused
@@ -220,7 +220,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         4000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 12: Rattler 600
@@ -234,7 +234,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.57f, 1.772f, 1.38f, 1.17f, 1.0f, 0.8f},          // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.2f,                                                      // max_slide_time
     },
     { // 13: Razorback 650
@@ -248,7 +248,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.57f, 1.772f, 1.38f, 1.17f, 1.0f, 0.8f},          // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.3f,                                                      // max_slide_time
     },
     { // 14: Rattler 800
@@ -262,7 +262,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.02f, 0.8f},      // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.3f,                                                      // max_slide_time
     },
     { // 15: Razorback 750
@@ -276,7 +276,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.02f, 0.8f},      // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.2f,                                                      // max_slide_time
     },
     { // 16: Rattler 950
@@ -290,7 +290,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.3f,                                                      // max_slide_time
     },
     { // 17: Razorback 900
@@ -304,7 +304,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.2f,                                                      // max_slide_time
     },
     { // 18: Rattler 1100
@@ -318,7 +318,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.2f,                                                      // max_slide_time
     },
     { // 19: Razorback 1200
@@ -332,7 +332,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.3f,                                                      // max_slide_time
     },
     { // 20: Rattler 1500
@@ -346,7 +346,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.047f, 0.966f},   // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.25f,                                                     // max_slide_time
     },
     { // 21: Razorback 1600
@@ -360,7 +360,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.047f, 0.966f},   // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.25f,                                                     // max_slide_time
     },
     { // 22: Unused
@@ -374,7 +374,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.2f,                                                      // max_slide_time
     },
     { // 23: Scootster 125
@@ -388,7 +388,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         2500.0f, 0.6632251f, 1500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.2f,                                                      // max_slide_time
     },
     { // 24: DMG 750
@@ -402,7 +402,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         6000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 25: Executioner
@@ -416,7 +416,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         6000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 26: Hammerhead
@@ -430,7 +430,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 27: Police
@@ -444,7 +444,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.57f, 1.772f, 1.38f, 1.17f, 1.0f, 0.8f},          // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 28: Police
@@ -458,7 +458,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.02f, 0.8f},      // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 29: Police
@@ -472,7 +472,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 30: Police
@@ -486,7 +486,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.037f, 0.8f},     // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
     { // 31: Police
@@ -500,7 +500,7 @@ BikeParams g_bike_param_table[BIKE_KIND_COUNT] = {
         {-2.6f, 2.571f, 1.778f, 1.381f, 1.174f, 1.047f, 0.966f},   // gear_ratio: reverse, 1st - 6th
         5000.0f, 0.6632251f, 3500.0f, 0.34906584f,                 // wheelie_spring, wheelie_angle, stoppie_spring, stoppie_angle
         150.0f, 150.0f, 150.0f,                                    // air_roll_spring, air_pitch_spring, air_yaw_spring
-        0.94247776f,                                               // unk84
+        0.94247776f,                                               // unused_angle
         1.0f,                                                      // max_slide_time
     },
 };

@@ -50,7 +50,7 @@ void RR_bitsSplit(u16 x, u8 *even, u8 *odd) {
 void RR_objReset(Obj *o) {
     o->prev_key = OBJ_KEY_NONE;
     o->same_cell = 0;
-    o->unk1A = 0;
+    o->unused_flag = 0;
     o->prev_item = NULL;
     o->prev_block = NULL;
     o->prev_cell = NULL;
@@ -120,7 +120,7 @@ s32 RR_objFindCell(Obj *o) {
             o->cell_x = cx;
             o->cell_y = cy;
             o->same_cell = 0;
-            o->unk1A = 0;
+            o->unused_flag = 0;
             o->cell = data;
         }
         o->block = (GridBlock *)((u8 *)data + data->block_offset);
@@ -156,7 +156,7 @@ s32 RR_objFindItem(Obj *o) {
     if (o->same_cell != 0 && key == o->key && o->item != NULL) {
         return 1;
     }
-    o->unk1A = 0;
+    o->unused_flag = 0;
     if (o->same_cell != 0 && key == o->prev_key && o->prev_item != NULL) {
         o->key = o->prev_key;
         o->item = o->prev_item;
@@ -218,7 +218,7 @@ u16 RR_objFindGround(Obj *o) {
     ox = o->cell->origin_x;
     oy = o->cell->origin_y;
     z = o->z;
-    o->unkC = 3.402823466e+38f;
+    o->unused_max = 3.402823466e+38f;
     g = (TriGroup *)(o->item + 1);
     groups = o->item->count;
     for (i = 0; i < groups; i++) {

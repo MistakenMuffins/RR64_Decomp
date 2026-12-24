@@ -94,8 +94,8 @@ void RR_raceLoadEnter(void) {
     g_race.busted = 0;
     g_race.wrecked = 0;
     g_race.path_length = 0.0f;
-    g_race.unk64 = 0;
-    g_race.unk68 = 0;
+    g_race.unused_1 = 0;
+    g_race.unused_2 = 0;
     g_race.is_over = 0;
     g_race_setup.mode = g_game_mode;
     switch (g_race_setup.mode) {

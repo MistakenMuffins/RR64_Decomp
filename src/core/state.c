@@ -30,7 +30,7 @@
 s32 g_state = 0;
 static s32 s_state_next = 1;
 f32 g_state_time = 0.0f;
-f32 D_800A181C = 0.0f;
+static f32 s_state_time_2 = 0.0f;
 f32 g_clock = 0.0f;
 f32 g_state_run_time = 0.0f; // seconds since the state changed
 f32 g_average_fps = 20.0f; // average frames per second since then (20 at the change)
@@ -209,7 +209,7 @@ void RR_stateTransitionPost(void) {
 void RR_gameStateChange(s32 old, s32 new) {
     g_state_table[old].exit();
     g_state_time = 0.0f;
-    D_800A181C = 0.0f;
+    s_state_time_2 = 0.0f;
     g_state_frames = 0;
     g_state_run_time = 0.0f;
     g_state = new;
@@ -232,7 +232,7 @@ void RR_gameStateTick(void) {
 
     if (g_paused == 0) {
         g_state_time += g_frame_dt;
-        D_800A181C += g_frame_dt;
+        s_state_time_2 += g_frame_dt;
     }
     g_clock += g_frame_dt;
     if (g_clock > 86400.0f) {

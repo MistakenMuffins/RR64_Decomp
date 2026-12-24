@@ -8,7 +8,7 @@
 typedef struct RotKey {
     Vec4c rot;
     s16 time;
-    s16 unk6;
+    s16 pad6;               // rubbish in the ROM
 } RotKey; // 0x8
 
 typedef struct PosKey {

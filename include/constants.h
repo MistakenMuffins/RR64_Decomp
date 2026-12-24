@@ -636,6 +636,21 @@ enum {
 #define TEXTURE_FROM_ARGUMENT 0x80000000    // the one passed
 #define TEXTURE_AS_SHADOW 0x1000000         // combiner for shadows and skid marks
 
+// g_combine_mode: the combiner and render mode set last. SHARED: textures of g_shared_textures.
+enum {
+    COMBINE_MODE_NONE = 0,
+    COMBINE_MODE_HIDDEN = 1,            // no texture, not drawn
+    COMBINE_MODE_SHADE = 2,             // no texture
+    COMBINE_MODE_OPAQUE = 5,
+    COMBINE_MODE_CUTOUT = 6,
+    COMBINE_MODE_INTENSITY = 7,
+    COMBINE_MODE_SHADOW = 9,
+    COMBINE_MODE_COLLISION = 10,        // the ground's triangles, one colour each
+    COMBINE_MODE_SHARED_INTENSITY = 11,
+    COMBINE_MODE_SHARED = 12,
+    COMBINE_MODE_SHARED_CUTOUT = 13
+};
+
 // N64Entity.basis, index in g_view_far_scales: the matrices a model is drawn with.
 enum {
     VIEW_BASIS_TRACK = 0,
@@ -922,6 +937,7 @@ enum {
     SOUND_WEAPON_GET_UNUSED = 0xE7,
     SOUND_SELECT_HANDS = 0xE8,          // SELECT: the next weapon picked
     SOUND_SELECT_ELECTRIC = 0xE9,       // cattle prod, tazer
+    SOUND_SELECT_UNUSED = 0xEA,
     SOUND_SELECT_CLUB = 0xEB,           // and the rest
     SOUND_SELECT_CHAIN = 0xEC,          // nunchaku, chain
     SOUND_SELECT_HEAVY = 0xED,          // hammer, pipe wrench, banana

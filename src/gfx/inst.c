@@ -33,7 +33,7 @@ void RR_instPoolInit(void) {
     for (i = 0; i < g_inst_pool_size - 1; i++) {
         s_inst_pool[i].type = INST_TYPE_NONE;
         s_inst_pool[i].owner.link = NULL;
-        RR_vec4Zero(&s_inst_pool[i].unk18);
+        RR_vec4Zero(&s_inst_pool[i].unused);
         s_inst_pool[i].model = NULL;
         s_inst_pool[i].lod = 0;
         s_inst_pool[i].shared = 0;
@@ -54,7 +54,7 @@ void RR_instPoolInit(void) {
     }
     s_inst_pool[g_inst_pool_size - 1].type = INST_TYPE_NONE;
     s_inst_pool[g_inst_pool_size - 1].owner.link = NULL;
-    RR_vec4Zero(&s_inst_pool[i].unk18);
+    RR_vec4Zero(&s_inst_pool[i].unused);
     s_inst_pool[g_inst_pool_size - 1].model = NULL;
     s_inst_pool[g_inst_pool_size - 1].lod = 0;
     s_inst_pool[g_inst_pool_size - 1].shared = 0;
@@ -85,7 +85,7 @@ void RR_instFree(Inst *p) {
     }
     p->type = INST_TYPE_NONE;
     p->owner.link = NULL;
-    RR_vec4Zero(&p->unk18);
+    RR_vec4Zero(&p->unused);
     p->model = NULL;
     p->lod = 0;
     for (i = 0; i < 4; i++) {

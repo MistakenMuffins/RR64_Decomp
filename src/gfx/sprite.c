@@ -99,55 +99,55 @@ void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry 
 
     gDPPipeSync(gfx++);
     if (s_sprite_state_set == 0) {
-        gCmd(gfx++, 0xF9000000, 0xFFFFFF00);
-        gCmd(gfx++, 0xE3000A01, 0);
-        gCmd(gfx++, 0xE3001001, 0);
-        gCmd(gfx++, 0xE3000F00, 0);
-        gCmd(gfx++, 0xE3000C00, 0);
-        gCmd(gfx++, 0xE2001E01, 1);
-        gCmd(gfx++, 0xE3001201, 0x2000);
+        gDPSetBlendColor(gfx++, 255, 255, 255, 0);
+        gDPSetCycleType(gfx++, G_CYC_1CYCLE);
+        gDPSetTextureLUT(gfx++, G_TT_NONE);
+        gDPSetTextureLOD(gfx++, G_TL_TILE);
+        gDPSetTexturePersp(gfx++, G_TP_NONE);
+        gDPSetAlphaCompare(gfx++, G_AC_THRESHOLD);
+        gDPSetTextureFilter(gfx++, G_TF_BILERP);
         s_sprite_state_set = 1;
     }
 
     if (a->flags & SPRITE_FLAG_DEPTH) {
         if (s_sprite_zbuffer != 1) {
-            gCmd(gfx++, 0xD9FFFFFF, 1);
+            gSPSetGeometryMode(gfx++, G_ZBUFFER);
             s_sprite_zbuffer = 1;
         }
         if (a->colors[0] == 1.0f) {
             if (e->flags & (SPRITE_ENTRY_FLAG_NO_PALETTE | SPRITE_ENTRY_FLAG_CUTOUT)) {
                 if (s_sprite_render_mode != 1) {
-                    gCmd(gfx++, 0xE200001C, 0x553078);
+                    gDPSetRenderMode(gfx++, G_RM_AA_ZB_TEX_EDGE, G_RM_AA_ZB_TEX_EDGE2);
                     s_sprite_render_mode = 1;
                 }
             } else {
                 if (s_sprite_render_mode != 2) {
-                    gCmd(gfx++, 0xE200001C, 0x552230);
+                    gDPSetRenderMode(gfx++, G_RM_ZB_OPA_SURF, G_RM_ZB_OPA_SURF2);
                     s_sprite_render_mode = 2;
                 }
             }
         } else {
             if (s_sprite_render_mode != 3) {
-                gCmd(gfx++, 0xE200001C, 0x5049D8);
+                gDPSetRenderMode(gfx++, G_RM_AA_ZB_XLU_SURF, G_RM_AA_ZB_XLU_SURF2);
                 s_sprite_render_mode = 3;
             }
         }
-        gCmd(gfx++, 0xE2001D00, 4);
-        gCmd(gfx++, 0xEE000000, SHIFTL((s32)a->z, 16, 16));
+        gDPSetDepthSource(gfx++, G_ZS_PRIM);
+        gDPSetPrimDepth(gfx++, (s32)a->z, 0);
     } else {
         if (a->colors[0] == 1.0f) {
             if (s_sprite_render_mode != 4) {
-                gCmd(gfx++, 0xE200001C, 0x553048);
+                gDPSetRenderMode(gfx++, G_RM_AA_TEX_EDGE, G_RM_AA_TEX_EDGE2);
                 s_sprite_render_mode = 4;
             }
         } else {
             if (s_sprite_render_mode != 5) {
-                gCmd(gfx++, 0xE200001C, 0x5041C8);
+                gDPSetRenderMode(gfx++, G_RM_AA_XLU_SURF, G_RM_AA_XLU_SURF2);
                 s_sprite_render_mode = 5;
             }
         }
         if (s_sprite_zbuffer != 0) {
-            gCmd(gfx++, 0xD9FFFFFE, 0);
+            gSPClearGeometryMode(gfx++, G_ZBUFFER);
             s_sprite_zbuffer = 0;
         }
     }
@@ -155,19 +155,19 @@ void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry 
     if (a->colors[0] == 1.0f) {
         if (!(e->flags & SPRITE_ENTRY_FLAG_NO_PALETTE)) {
             if (s_sprite_combine_mode != 1) {
-                gCmd(gfx++, 0xFCFFFFFF, 0xFFFCF279);
+                gDPSetCombineMode(gfx++, G_CC_DECALRGBA, G_CC_DECALRGBA);
                 s_sprite_combine_mode = 1;
             }
         } else {
             if (a->flags & SPRITE_FLAG_SECOND_COLOR) {
                 if (s_sprite_combine_mode != 2) {
-                    gCmd(gfx++, 0xFC30FE61, 0x55FEF379);
+                    gDPSetCombineMode(gfx++, G_CC_BLENDPEDECALA, G_CC_BLENDPEDECALA);
                     s_sprite_combine_mode = 2;
                 }
                 gDPSetEnvColor(gfx++, a->colors[4] * 255.0f, a->colors[5] * 255.0f, a->colors[6] * 255.0f, 255);
             } else {
                 if (s_sprite_combine_mode != 3) {
-                    gCmd(gfx++, 0xFC11FE23, 0xFFFFF3F9);
+                    gDPSetCombineMode(gfx++, G_CC_MODULATEIDECALA_PRIM, G_CC_MODULATEIDECALA_PRIM);
                     s_sprite_combine_mode = 3;
                 }
             }
@@ -178,12 +178,12 @@ void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry 
             if (a->flags & SPRITE_FLAG_SECOND_COLOR) {
                 gDPSetEnvColor(gfx++, a->colors[4] * 255.0f, a->colors[5] * 255.0f, a->colors[6] * 255.0f, 255);
                 if (s_sprite_combine_mode != 4) {
-                    gCmd(gfx++, 0xFC30B261, 0x5566FF7F);
+                    gDPSetCombineMode(gfx++, CC_BLEND_FADE, CC_BLEND_FADE);
                     s_sprite_combine_mode = 4;
                 }
             } else {
                 if (s_sprite_combine_mode != 5) {
-                    gCmd(gfx++, 0xFC119623, 0xFF2FFFFF);
+                    gDPSetCombineMode(gfx++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
                     s_sprite_combine_mode = 5;
                 }
             }
@@ -191,7 +191,7 @@ void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry 
                             a->colors[0] * 255.0f);
         } else {
             if (s_sprite_combine_mode != 6) {
-                gCmd(gfx++, 0xFCFF97FF, 0xFF2CFE7F);
+                gDPSetCombineMode(gfx++, CC_DECAL_FADE, CC_DECAL_FADE);
                 s_sprite_combine_mode = 6;
             }
             gDPSetPrimColor(gfx++, 255, 255, 255, a->colors[0] * 255.0f);
@@ -214,14 +214,14 @@ void RR_spriteRender(SpriteBank *bank, void *pixels, void *palette, SpriteEntry 
 
     if (!(e->flags & SPRITE_ENTRY_FLAG_NO_PALETTE)) {
         if (e->fmt == 4) {
-            gCmd(gfx++, 0xE3001001, 0x8000);
+            gDPSetTextureLUT(gfx++, G_TT_RGBA16);
             gDPLoadTLUT(gfx++, 16, palette);
         } else {
-            gCmd(gfx++, 0xE3001001, 0x8000);
+            gDPSetTextureLUT(gfx++, G_TT_RGBA16);
             gDPLoadTLUT(gfx++, 256, palette);
         }
     } else {
-        gCmd(gfx++, 0xE3001001, 0);
+        gDPSetTextureLUT(gfx++, G_TT_NONE);
     }
 
     x = a->x * 4.0f;
@@ -565,8 +565,7 @@ void RR_spriteRenderQueue(void) {
     s_sprite_combine_mode = 0;
     s_sprite_zbuffer = -1;
     s_sprite_screen_part = SCREEN_PART_ALL;
-    gCmd(g_gfx_head++, 0xED000000,
-         SHIFTL((s32)(g_screen_width * 4.0f), 12, 12) | SHIFTL((s32)(g_screen_height * 4.0f), 0, 12));
+    gDPSetScissor(g_gfx_head++, 0, 0, g_screen_width, g_screen_height);
     RR_spriteLoadViewport();
     s_sprite_mtx_ready[0] = s_sprite_mtx_ready[1] = s_sprite_mtx_ready[2] = s_sprite_mtx_ready[3] = 0;
 

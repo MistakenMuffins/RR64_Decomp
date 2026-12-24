@@ -11,8 +11,8 @@
 #define LOAD_FIRST 5        // flags that put a request before the others
 
 typedef struct LoadRequest {
-    s32 unk0;
-    u16 unk4;
+    s32 unused_1;           // always 0, never read
+    u16 unused_2;           // always 1, never read
     u16 flags;
     void *dst;
     u32 rom;
@@ -183,8 +183,8 @@ void RR_loadInit(void) {
 void RR_loadRom(void *dst, s32 size, u32 rom) {
     u16 i = RR_loadRequestAlloc();
 
-    s_load_requests[i].unk0 = 0;
-    s_load_requests[i].unk4 = 1;
+    s_load_requests[i].unused_1 = 0;
+    s_load_requests[i].unused_2 = 1;
     s_load_requests[i].flags = LOAD_WAIT;
     s_load_requests[i].dst = dst;
     s_load_requests[i].rom = rom;
@@ -199,8 +199,8 @@ void RR_loadRom(void *dst, s32 size, u32 rom) {
 void RR_loadRomNotify(void *dst, s32 size, u32 rom, u16 *done, u16 done_value, s32 unused) {
     u16 i = RR_loadRequestAlloc();
 
-    s_load_requests[i].unk0 = 0;
-    s_load_requests[i].unk4 = 1;
+    s_load_requests[i].unused_1 = 0;
+    s_load_requests[i].unused_2 = 1;
     s_load_requests[i].flags = LOAD_WAIT;
     s_load_requests[i].dst = dst;
     s_load_requests[i].rom = rom;
@@ -217,8 +217,8 @@ void RR_loadAlloc(void *dst, s32 heap, s32 size, u32 rom) {
     u16 i = RR_loadRequestAlloc();
 
     *(void **)dst = RR_heapAlloc(heap, n);
-    s_load_requests[i].unk0 = 0;
-    s_load_requests[i].unk4 = 1;
+    s_load_requests[i].unused_1 = 0;
+    s_load_requests[i].unused_2 = 1;
     s_load_requests[i].flags = LOAD_WAIT;
     s_load_requests[i].dst = *(void **)dst;
     s_load_requests[i].rom = rom;
@@ -235,8 +235,8 @@ void RR_loadAllocAsync(void *dst, s32 heap, s32 size, u32 rom) {
     u16 i = RR_loadRequestAlloc();
 
     *(void **)dst = RR_heapAlloc(heap, n);
-    s_load_requests[i].unk0 = 0;
-    s_load_requests[i].unk4 = 1;
+    s_load_requests[i].unused_1 = 0;
+    s_load_requests[i].unused_2 = 1;
     s_load_requests[i].flags = 0;
     s_load_requests[i].dst = *(void **)dst;
     s_load_requests[i].rom = rom;

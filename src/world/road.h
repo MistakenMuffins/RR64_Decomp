@@ -18,14 +18,14 @@ typedef struct DfSub {
 
 // The second list of a DfEnt.
 typedef struct DfPart {
-    u8 unk0[0xE];
+    u8 pad0[0xE];           // no kind of object has one
 } DfPart;
 
 // Varies in size: num_subs DfSubs, then num_parts DfParts.
 typedef struct DfEnt {
     u8 num_subs;
     u8 num_parts;
-    u8 unk2;
+    u8 unused_flag;         // 1 for two of the 295 kinds, never read
     u8 model;               // in its group
     u8 model_group;         // in g_model_group_sizes
     u8 pad5[3];
@@ -80,7 +80,7 @@ typedef struct Obstacle {
     f32 radius;
     f32 height;
     u16 kind;               // index into g_road_object_defs
-    u16 unk16;
+    u16 unused_tag;         // from the SceneryItem, never read
     struct Obstacle *next;
     f32 dist;               // -1: free
 } Obstacle;
@@ -110,7 +110,7 @@ typedef struct Prop {
     f32 height;
     CollideNode link[2];    // in the moving grid, in the static grid
     struct Prop *next;
-    s32 unk344;
+    s32 pad344;
 } Prop;
 
 typedef char Traffic_size_check[(sizeof(Traffic) == 0x360) ? 1 : -1];

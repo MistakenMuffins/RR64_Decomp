@@ -33,14 +33,14 @@ typedef struct RiderAnims {
     s32 fall;               // + Rider.fall_pose
     s32 finish;             // four, + RacerInfo's pose 0 - 3
     s32 finish_b;           // two, poses 4 and 5
-    s32 unk30;
+    s32 finish_last;        // the last of finish again, never read
     s32 start;              // kick-starts the engine
 } RiderAnims;
 
 typedef char RiderAnims_size_check[(sizeof(RiderAnims) == 0x38) ? 1 : -1];
 
 static RiderAnims s_rider_anim_ids[2] = {
-    // lean, slow, brake, wheelie, airborne, pitch, slide, blinded, stunned, fall, finish, finish_b, unk30, start
+    // lean, slow, brake, wheelie, airborne, pitch, slide, blinded, stunned, fall, finish, finish_b, finish_last, start
     {0, 1, 2, 3, 4, 5, 13, 26, 27, 28, 33, 38, 36, 1},                    // RIDER_KIND_SPORT
     {41, 42, 43, 44, 45, 46, 65, 67, 68, 69, 74, 79, 77, 81},      // RIDER_KIND_CRUISER
 };

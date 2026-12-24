@@ -31,7 +31,7 @@ void RR_decalPoolInit(void) {
         s_decal_pool[i].rot.w = 1.0f;
         s_decal_pool[i].frames_left = -1;
         s_decal_pool[i].model = NULL;
-        s_decal_pool[i].unk28 = 0;
+        s_decal_pool[i].unused = 0;
         s_decal_pool[i].prev = NULL;
         s_decal_pool[i].next = &s_decal_pool[i + 1];
     }
@@ -41,7 +41,7 @@ void RR_decalPoolInit(void) {
     s_decal_pool[g_decal_pool_size - 1].rot.w = 1.0f;
     s_decal_pool[g_decal_pool_size - 1].frames_left = -1;
     s_decal_pool[g_decal_pool_size - 1].model = NULL;
-    s_decal_pool[g_decal_pool_size - 1].unk28 = 0;
+    s_decal_pool[g_decal_pool_size - 1].unused = 0;
     s_decal_pool[g_decal_pool_size - 1].prev = NULL;
     s_decal_pool[g_decal_pool_size - 1].next = NULL;
 }
@@ -56,7 +56,7 @@ void RR_decalFree(Decal *p) {
         p->frames_left = -1;
         RR_nodeRemoveList(p->model);
         p->model = NULL;
-        p->unk28 = 0;
+        p->unused = 0;
         p->prev = NULL;
         p->next = s_decal_free;
         s_decal_free = p;

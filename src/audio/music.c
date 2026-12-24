@@ -100,7 +100,7 @@ void RR_musicInit(Music *m, Song *song) {
     }
     m->songs[n] = NULL;
     m->cur = &m->songs[n - 1];
-    m->unk40[0] = NULL;
+    m->songs_2[0] = NULL;
     m->handle = 0;
     m->playing = 0;
     m->muted = 0;
@@ -148,13 +148,13 @@ void RR_musicShuffle(void) {
             break;
         }
     }
-    for (n = 0; m->unk40[n] != NULL; n++) {
+    for (n = 0; m->songs_2[n] != NULL; n++) {
     }
     for (i = 0; i < n; i++) {
         j = RR_randI(n);
-        tmp = m->unk40[i];
-        m->unk40[i] = m->unk40[j];
-        m->unk40[j] = tmp;
+        tmp = m->songs_2[i];
+        m->songs_2[i] = m->songs_2[j];
+        m->songs_2[j] = tmp;
     }
 }
 

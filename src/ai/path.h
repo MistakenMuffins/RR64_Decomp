@@ -39,7 +39,7 @@ typedef struct PathNode {
 // A type 5 node: the roads that meet at the end of the road next to it.
 typedef struct Junction {
     u8 type;
-    u8 unk1;
+    u8 pad1;                // rubbish in the ROM
     s16 road[4];            // indices in g_road_ends (-1: none)
     u8 padA[6];
 } Junction;

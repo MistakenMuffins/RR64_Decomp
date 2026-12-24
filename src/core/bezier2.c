@@ -298,7 +298,7 @@ s32 RR_bezier2CrossLineOnCurve(Vec2f *a, Vec2f *b, Vec2f *c, f32 *t, Vec2f *p0, 
 }
 
 // Matched by a library signature as osBbUsbDevGetHandle, but it's game code.
-s32 func_80017DB4(void) {
+s32 RR_returnMinusOne(void) {
     return -1;
 }
 

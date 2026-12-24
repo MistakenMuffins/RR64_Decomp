@@ -150,33 +150,25 @@ void RR_textureMasks(Texture *tex, s8 *masks, s8 *maskt) {
     }
 }
 
-#define SET_COMBINE(gfx, mode, a, b, render)    \
-    if (g_combine_mode != (mode)) {             \
-        gDPPipeSync((*gfx)++);                  \
-        gCmd((*gfx)++, a, b);                   \
-        gCmd((*gfx)++, 0xE200001C, render);     \
-        g_combine_mode = (mode);                \
-    }
-
 // Sets the combiner and render mode for a texture.
 void RR_textureSetCombine(Texture *tex, Gfx **gfx, u32 flags) {
     if (flags & TEXTURE_AS_SHADOW) {
-        SET_COMBINE(gfx, 9, 0xFCF1FFFF, 0xFFFFF238, 0xC8104A50);
+        SET_COMBINE((*gfx)++, COMBINE_MODE_SHADOW, CC_SHADOW, G_RM_ZB_XLU_SURF2);
     } else if (flags & TEXTURE_FROM_SHARED) {
         if (tex->flags & TEXTURE_FLAG_CUTOUT) {
-            SET_COMBINE(gfx, 13, 0xFC127FFF, 0xFFFDF238, 0xC8113078);
+            SET_COMBINE((*gfx)++, COMBINE_MODE_SHARED_CUTOUT, CC_TEXTURE_SHADE, G_RM_AA_ZB_TEX_EDGE2);
         } else if (tex->flags & TEXTURE_FLAG_INTENSITY) {
-            SET_COMBINE(gfx, 11, 0xFC127FFF, 0xFFFDF238, 0xC8104240);
+            SET_COMBINE((*gfx)++, COMBINE_MODE_SHARED_INTENSITY, CC_TEXTURE_SHADE, G_RM_XLU_SURF2);
         } else {
-            SET_COMBINE(gfx, 12, 0xFC127FFF, 0xFFFDF238, 0xC8112230);
+            SET_COMBINE((*gfx)++, COMBINE_MODE_SHARED, CC_TEXTURE_SHADE, G_RM_ZB_OPA_SURF2);
         }
     } else {
         if (tex->flags & TEXTURE_FLAG_CUTOUT) {
-            SET_COMBINE(gfx, 6, 0xFC129BFF, 0xFFFDF638, 0xC8113078);
+            SET_COMBINE((*gfx)++, COMBINE_MODE_CUTOUT, CC_TEXTURE_ENV, G_RM_AA_ZB_TEX_EDGE2);
         } else if (tex->flags & TEXTURE_FLAG_INTENSITY) {
-            SET_COMBINE(gfx, 7, 0xFC129BFF, 0xFFFDF638, 0xC8104A50);
+            SET_COMBINE((*gfx)++, COMBINE_MODE_INTENSITY, CC_TEXTURE_ENV, G_RM_ZB_XLU_SURF2);
         } else {
-            SET_COMBINE(gfx, 5, 0xFC129BFF, 0xFFFDF638, 0xC8112230);
+            SET_COMBINE((*gfx)++, COMBINE_MODE_OPAQUE, CC_TEXTURE_ENV, G_RM_ZB_OPA_SURF2);
         }
     }
 }
@@ -193,19 +185,19 @@ void RR_textureLoad(Texture *tex, u8 *texels, Gfx **gfx, s8 masks, s8 maskt) {
         case 8:
             if (tex->flags & TEXTURE_FLAG_INTENSITY) {
                 gDPLoadTextureMask8((*gfx)++, texels, 4, tex->width, tex->height, masks, maskt);
-                gDPSetTextureLUT((*gfx)++, 0);
+                gDPSetTextureLUT((*gfx)++, G_TT_NONE);
             } else {
                 palette = texels + tex->palette;
                 gDPLoadTextureMask8((*gfx)++, texels, 2, tex->width, tex->height, masks, maskt);
                 gDPLoadTLUT((*gfx)++, 256, palette);
-                gDPSetTextureLUT((*gfx)++, 0x8000);
+                gDPSetTextureLUT((*gfx)++, G_TT_RGBA16);
             }
             break;
         case 4:
             if (tex->flags & TEXTURE_FLAG_INTENSITY) {
                 gDPLoadTextureMask4((*gfx)++, texels, 4, tex->width, tex->height, masks, maskt);
             } else {
-                gDPSetTextureLUT((*gfx)++, 0x8000);
+                gDPSetTextureLUT((*gfx)++, G_TT_RGBA16);
                 palette = texels + tex->palette;
                 gDPLoadTLUT((*gfx)++, 16, palette);
                 gDPLoadTextureMask4((*gfx)++, texels, 2, tex->width, tex->height, masks, maskt);
@@ -245,19 +237,7 @@ void RR_textureSet(N64Polyset *obj, u32 flags, Texture *tex) {
         }
     } else {
         gSPTexture(gfx++, 0, 0, 0);
-        if (g_untextured_hidden) {
-            if (g_combine_mode != 1) {
-                gDPPipeSync(gfx++);
-                gCmd(gfx++, 0xFC5FDFFF, 0xFFFFFE38);
-                gCmd(gfx++, 0xE200001C, 0xC8107858);
-                g_combine_mode = 1;
-            }
-        } else if (g_combine_mode != 2) {
-            gDPPipeSync(gfx++);
-            gCmd(gfx++, 0xFCFFFFFF, 0xFFFE7838);
-            gCmd(gfx++, 0xE200001C, 0xC8112230);
-            g_combine_mode = 2;
-        }
+        SET_COMBINE_UNTEXTURED(gfx++);
     }
     g_gfx_head = gfx;
 }
@@ -373,8 +353,8 @@ void RR_modelDrawOrtho(Node *node, u32 flags) {
                 if (node->flags & NODE_FLAG_HIDDEN) {
                     return;
                 }
-                gSPMatrix(g_gfx_head++, &g_ortho_proj_mtx, 7);
-                gSPMatrix(g_gfx_head++, &g_ortho_look_mtx, 5);
+                gSPMatrix(g_gfx_head++, &g_ortho_proj_mtx, G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
+                gSPMatrix(g_gfx_head++, &g_ortho_look_mtx, G_MTX_PROJECTION | G_MTX_MUL | G_MTX_NOPUSH);
                 RR_quatToMatrix(&node->xform->rot, &node->xform->pos, mf);
                 s_in_model_mtx = 1;
                 RR_mtxF2L(mf, &mtx);
@@ -415,8 +395,8 @@ void RR_modelDrawOrthoSkin(Node *node, u32 flags) {
                 if (node->flags & NODE_FLAG_HIDDEN) {
                     return;
                 }
-                gSPMatrix(g_gfx_head++, &g_ortho_proj_mtx, 7);
-                gSPMatrix(g_gfx_head++, &g_ortho_look_mtx, 5);
+                gSPMatrix(g_gfx_head++, &g_ortho_proj_mtx, G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
+                gSPMatrix(g_gfx_head++, &g_ortho_look_mtx, G_MTX_PROJECTION | G_MTX_MUL | G_MTX_NOPUSH);
                 RR_quatToMatrix(&node->xform->rot, &node->xform->pos, mf);
                 s_in_model_mtx = 1;
                 RR_mtxF2L(mf, &mtx);

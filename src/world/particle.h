@@ -18,7 +18,7 @@ typedef struct Particle {          // 0x2C bytes
 } Particle;
 
 typedef struct Emitter {          // 0x80 bytes
-    s32 unk0;
+    s32 unused_kind;        // set to -1 while free, never read
     s32 count;
     Particle *particles;       // the first one
     u16 is_new;             // its first step is skipped

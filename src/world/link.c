@@ -27,23 +27,23 @@ void RR_linkPoolInit(void) {
     s_link_pool = p;
     s_link_free = p;
     for (i = 0; i < g_link_pool_size - 1; i++) {
-        p[i].unk0 = NULL;
-        p[i].unk4 = NULL;
+        p[i].unused_1 = NULL;
+        p[i].unused_2 = NULL;
         p[i].rot.x = p[i].rot.y = p[i].rot.z = p[i].pos.x = p[i].pos.y = p[i].pos.z = 0.0f;
         p[i].rot.w = 1.0f;
-        p[i].unk24 = -1;
-        p[i].unk26 = 0;
+        p[i].unused_3 = -1;
+        p[i].unused_4 = 0;
         p[i].prev = NULL;
         p[i].next = &p[i + 1];
     }
-    s_link_pool[g_link_pool_size - 1].unk0 = NULL;
-    s_link_pool[g_link_pool_size - 1].unk4 = NULL;
+    s_link_pool[g_link_pool_size - 1].unused_1 = NULL;
+    s_link_pool[g_link_pool_size - 1].unused_2 = NULL;
     s_link_pool[g_link_pool_size - 1].rot.x = s_link_pool[g_link_pool_size - 1].rot.y =
         s_link_pool[g_link_pool_size - 1].rot.z = s_link_pool[g_link_pool_size - 1].pos.x = s_link_pool[g_link_pool_size - 1].pos.y =
         s_link_pool[g_link_pool_size - 1].pos.z = 0.0f;
     s_link_pool[g_link_pool_size - 1].rot.w = 1.0f;
-    s_link_pool[g_link_pool_size - 1].unk24 = -1;
-    s_link_pool[g_link_pool_size - 1].unk26 = 0;
+    s_link_pool[g_link_pool_size - 1].unused_3 = -1;
+    s_link_pool[g_link_pool_size - 1].unused_4 = 0;
     s_link_pool[g_link_pool_size - 1].prev = NULL;
     s_link_pool[g_link_pool_size - 1].next = NULL;
 }
@@ -55,14 +55,14 @@ void RR_linkFree(Link *p) {
     f32 one;
 
     s_link_used--;
-    if (p != NULL && p->unk0 != NULL) {
+    if (p != NULL && p->unused_1 != NULL) {
         zero = 0.0f;
         one = 1.0f;
         next = s_link_free;
-        p->unk0 = NULL;
-        p->unk4 = NULL;
-        p->unk24 = -1;
-        p->unk26 = 0;
+        p->unused_1 = NULL;
+        p->unused_2 = NULL;
+        p->unused_3 = -1;
+        p->unused_4 = 0;
         p->prev = NULL;
         s_link_free = p;
         p->pos.z = zero;

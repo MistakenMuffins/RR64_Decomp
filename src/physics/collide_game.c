@@ -1114,7 +1114,7 @@ void RR_collideStaticRun(void) {
             }
         }
         data = g_grid_cells[cell].data;
-        if (data->unkE != 0 && data->wall_offset != 0) {
+        if (data->wall_count != 0 && data->wall_offset != 0) {
             e2 = (u16 *)((u8 *)data + data->wall_offset) + sub;
             if (*e2 != 0) {
                 walls = (WallList *)((u8 *)e2 + *e2);

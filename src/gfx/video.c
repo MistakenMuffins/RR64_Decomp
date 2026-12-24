@@ -91,28 +91,25 @@ s32 g_screen_change_delay = 0;
 
 // Render state every frame starts with.
 static Gfx s_frame_start_list[] = {
-    {0xE7000000, 0},                    // pipe sync
-    {0xE3000A01, 0},                    // cycle type: 1 cycle
-    {0xE3000800, 0},                    // pipeline mode: many primitives
-    {0xE3000F00, 0},                    // texture LOD: off
-    {0xE3001001, 0},                    // texture palette: none
-    {0xE3000D01, 0},                    // texture detail: clamp
-    {0xE3000C00, 0x80000},              // texture perspective: on
-    {0xE3001201, 0x2000},               // texture filter: bilinear
-    {0xE3001402, 0xC00},                // texture convert: filter
-    {0xFCFFFFFF, 0xFFFE793C},           // combiner: shade only
-    {0xE3001700, 0},                    // combine key: off
-    {0xE2001E01, 0},                    // alpha compare: none
-    {0xE200001C, 0x0F0A4000},           // render mode: opaque, no depth
-    {0xE2001D00, 0},                    // depth source: pixel
-    {0xE3001801, 0xC0},                 // colour dither: off
-    {0xD9C0F9FB, 0},                    // geometry mode: clears depth, shade, smooth, cull, fog, light
-    {0xD7000000, 0},                    // texture: off
-    {0xDB040004, 2},                    // clip ratio 2: left, top, right, bottom
-    {0xDB04000C, 2},
-    {0xDB040014, 0xFFFE},
-    {0xDB04001C, 0xFFFE},
-    {0xDF000000, 0},                    // end of the list
+    gsDPPipeSync(),
+    gsDPSetCycleType(G_CYC_1CYCLE),
+    gsDPPipelineMode(G_PM_NPRIMITIVE),
+    gsDPSetTextureLOD(G_TL_TILE),
+    gsDPSetTextureLUT(G_TT_NONE),
+    gsDPSetTextureDetail(G_TD_CLAMP),
+    gsDPSetTexturePersp(G_TP_PERSP),
+    gsDPSetTextureFilter(G_TF_BILERP),
+    gsDPSetTextureConvert(G_TC_FILT),
+    gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE),
+    gsDPSetCombineKey(G_CK_NONE),
+    gsDPSetAlphaCompare(G_AC_NONE),
+    gsDPSetRenderMode(G_RM_OPA_SURF, G_RM_OPA_SURF2),
+    gsDPSetDepthSource(G_ZS_PIXEL),
+    gsDPSetColorDither(G_CD_DISABLE),
+    gsSPClearGeometryMode(0x3F0604),    // shade, smooth, cull, fog, light
+    gsSPTexture(0, 0, 0),
+    gsSPClipRatio(2),
+    gsSPEndDisplayList(),
 };
 static s32 s_frame_not_sent = 0;        // 1: the last frame wasn't sent
 s32 g_resize_clear_frames = 0;
@@ -301,10 +298,10 @@ void RR_frameBegin(void) {
     g_frame_gfx->vp[g_view_current].vp.vtrans[2] = 0x1FF;
     g_frame_gfx->vp[g_view_current].vp.vtrans[3] = 0;
     g_gfx_head = g_frame_gfx->gfx;
-    gCmd(g_gfx_head++, 0xDE000000, (u32)s_frame_start_list);
+    gSPDisplayList(g_gfx_head++, s_frame_start_list);
     // The hooks and colour setters below still write through g_gfx_head while gfx moves on.
     gfx = g_gfx_head;
-    gCmd(gfx++, 0xFE000000, (u32)g_z_buffer + 0x80000000);
+    gDPSetDepthImage(gfx++, g_z_buffer);
     switch (g_state) {
         case GAME_STATE_ATTRACT_RACE:
         case GAME_STATE_ATTRACT_COUNTDOWN:
@@ -326,9 +323,9 @@ void RR_frameBegin(void) {
             s_screen_setters[RESOLUTION_NORMAL]();
             break;
     }
-    gCmd(gfx++, 0xDB060000, 0);
-    gCmd(gfx++, 0xDB060008, (u32)g_frame_buffers[g_gfx_buffer] + 0x80000000);
-    gCmd(gfx++, 0xDB06000C, (u32)g_z_buffer + 0x80000000);
+    gSPSegment(gfx++, 0, 0);
+    gSPSegment(gfx++, 2, (u32)g_frame_buffers[g_gfx_buffer] + 0x80000000);
+    gSPSegment(gfx++, 3, (u32)g_z_buffer + 0x80000000);
     gSPViewport(gfx++, &g_frame_gfx->vp[g_view_current]);
     if (s_screen_width_wanted != g_screen_width || s_screen_height_wanted != g_screen_height || s_letterbox_rows != s_letterbox_rows_wanted) {
         if (g_screen_change_delay == 0 && g_resize_clear_frames == 0) {
@@ -347,11 +344,11 @@ void RR_frameBegin(void) {
     if (g_screen_change_delay == 0 && g_resize_clear_frames != 0) {
         g_resize_clear_frames--;
         gDPSetScissor(gfx++, 0, 0, g_screen_width_max, g_screen_height_max);
-        gCmd(gfx++, 0xE3000A01, 0x300000);
+        gDPSetCycleType(gfx++, G_CYC_FILL);
         gDPSetColorImage(gfx++, g_screen_width_max, g_frame_buffers[g_gfx_buffer]);
-        gCmd(gfx++, 0xF7000000, 0x00010001);
+        gDPSetFillColor(gfx++, FILL_BLACK);
         gDPFillRectangle(gfx++, 0, 0, g_screen_width_max - 1, g_screen_height_max - 1);
-        gCmd(gfx++, 0xE3000A01, 0);
+        gDPSetCycleType(gfx++, G_CYC_1CYCLE);
         s_letterbox_rows = s_letterbox_rows_wanted;
         g_screen_width = s_screen_width_wanted;
         g_screen_height = s_screen_height_wanted;
@@ -373,30 +370,26 @@ void RR_frameBegin(void) {
         osViSetSpecialFeatures(0x42);
     }
     gDPSetScissor(gfx++, 0, 0, g_screen_width, g_screen_height);
-    gCmd(gfx++, 0xE3000A01, 0x300000);
+    gDPSetCycleType(gfx++, G_CYC_FILL);
     gDPSetColorImage(gfx++, g_screen_width, (u16 *)g_z_buffer + s_letterbox_rows * g_screen_width);
-    gCmd(gfx++, 0xFE000000, (u32)((u16 *)g_z_buffer + s_letterbox_rows * g_screen_width) + 0x80000000);
-    gCmd(gfx++, 0xF7000000, 0xFFFCFFFC);
+    gDPSetDepthImage(gfx++, (u16 *)g_z_buffer + s_letterbox_rows * g_screen_width);
+    gDPSetFillColor(gfx++, FILL_DEPTH_FAR);
     gDPFillRectangle(gfx++, 0, 0, g_screen_width - 1, g_screen_height - 1);
     gDPSetColorImage(gfx++, g_screen_width, (u16 *)g_frame_buffers[g_gfx_buffer] + s_letterbox_rows * g_screen_width);
-    gCmd(gfx++, 0xF7000000,
-         (GPACK_RGBA5551(s_frame_fog_red, s_frame_fog_green, s_frame_fog_blue, 1) << 16) |
-             GPACK_RGBA5551(s_frame_fog_red, s_frame_fog_green, s_frame_fog_blue, 1));
+    gDPSetFillColor(gfx++, GPACK_RGBA5551(s_frame_fog_red, s_frame_fog_green, s_frame_fog_blue, 1));
     gDPFillRectangle(gfx++, 0, 0, g_screen_width - 1, g_screen_height - 1);
-    gCmd(gfx++, 0xE3000A01, 0x100000);
-    g_combine_mode = 0;
+    gDPSetCycleType(gfx++, G_CYC_2CYCLE);
+    g_combine_mode = COMBINE_MODE_NONE;
     g_texture_loaded = NULL;
     s_frame_countdown--;
     g_view_basis_loaded = -1;
-    gCmd(gfx++, 0xD9FFFFFF, RR_geometryModeStart());
+    gSPSetGeometryMode(gfx++, RR_geometryModeStart());
     osViSetSpecialFeatures(0x50);
-    gCmd(gfx++, 0xE3001801, 0);
+    gDPSetColorDither(gfx++, G_CD_MAGICSQ);
     RR_envColorBlack();
     RR_primColorClear();
-    gCmd(gfx++, 0xDB080000,
-         SHIFTL((u32)(128000.0f / (s_fog_end - s_fog_start)), 16, 16) |
-             SHIFTL((u32)((500.0f - s_fog_start) * 256.0f / (s_fog_end - s_fog_start)), 0, 16));
-    gDPSetColor(gfx++, 0xF8, s_frame_fog_red, s_frame_fog_green, s_frame_fog_blue, 255);
+    gSPFogPosition(gfx++, s_fog_start, s_fog_end);
+    gDPSetFogColor(gfx++, s_frame_fog_red, s_frame_fog_green, s_frame_fog_blue, 255);
     g_gfx_head = gfx;
     s_screen_right = g_screen_width - 10;
     s_screen_bottom = g_screen_height - 10;
@@ -407,8 +400,8 @@ void RR_frameEnd(void) {
     Gfx *gfx = g_gfx_head;
     s32 n;
 
-    gCmd(gfx++, 0xE9000000, 0);
-    gCmd(gfx++, 0xDF000000, 0);
+    gDPFullSync(gfx++);
+    gSPEndDisplayList(gfx++);
     n = (s32)gfx - (s32)g_frame_gfx->gfx;
     n >>= 2;
     g_gfx_head = gfx;
@@ -422,7 +415,7 @@ void RR_frameEnd(void) {
     }
     if (g_gfx_list_size >= n && g_frames_to_skip == 0) {
         s_gfx_task->data_size = n * sizeof(Gfx);
-        s_gfx_sched_tasks[g_gfx_buffer].unk0 = 0;
+        s_gfx_sched_tasks[g_gfx_buffer].unused = 0;
         s_gfx_sched_tasks[g_gfx_buffer].task = s_gfx_task;
         s_gfx_sched_tasks[g_gfx_buffer].flags = 0x19;
         s_gfx_sched_tasks[g_gfx_buffer].fb = g_frame_buffers[g_gfx_buffer];

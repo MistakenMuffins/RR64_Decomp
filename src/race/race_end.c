@@ -46,7 +46,7 @@ s16 RR_combatBonus(Racer *r) {
     return n;
 }
 
-s32 func_800727F4(void) {
+s32 RR_raceEndTrue(void) {
     return 1;
 }
 
@@ -342,8 +342,8 @@ void RR_gameOverPost(void) {
     }
 }
 
-s32 func_80073514(void) {
-    return func_800727F4();
+s32 RR_raceEndTrueCall(void) {
+    return RR_raceEndTrue();
 }
 
 void RR_levelWelcomePost(void) {

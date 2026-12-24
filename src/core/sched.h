@@ -6,7 +6,7 @@
 #include "ultra.h"
 
 typedef struct SchedTask {
-    s32 unk0;
+    s32 unused;             // always 0, never read
     u16 flags;          // 1: done msg after RSP, 0x10: wait for RDP, 2: done msg after RDP,
                         // 8: swap to fb, 4: done msg after swap
     void *fb;

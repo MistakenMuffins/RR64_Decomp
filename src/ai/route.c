@@ -436,7 +436,7 @@ f32 RR_roadPosMove(Route *r, RoadPos *p, s32 to_road, s32 to_node, f32 t) {
     }
     dist += t * len;
     if (n >= 2) {
-        p->unk18 += dist;
+        p->long_moves += dist;
     }
     p->road = road;
     p->node = node;
@@ -543,7 +543,7 @@ f32 RR_racerInfoMove(PathNode *nodes, RacerInfo *info, s32 node, f32 t) {
     }
     dist += t * len;
     if (n >= 2) {
-        info->unk10 += dist;
+        info->long_moves += dist;
     }
     info->node = i;
     info->t = t;
@@ -578,7 +578,7 @@ f32 RR_racerInfoAdvance(PathNode *nodes, RacerInfo *info, s32 node, f32 t) {
     }
     dist += t * len;
     if (n >= 2) {
-        info->unk10 += dist;
+        info->long_moves += dist;
     }
     info->node = i;
     info->node_length = len;
@@ -972,7 +972,7 @@ void RR_routeFindTurns(Route *r, RoadPos *p, s32 to_road, s32 to_node, f32 t) {
     }
     dist += t * len;
     if (n >= 2) {
-        p->unk18 += dist;
+        p->long_moves += dist;
     }
     p->road = road;
     p->node = node;
@@ -1019,7 +1019,7 @@ void RR_routeTurnsBuild(Route *r) {
     p.road = RR_roadOfNode(p.node);
     p.t = 0.0f;
     p.node_dist = 0.0f;
-    p.unk18 = 0.0f;
+    p.long_moves = 0.0f;
     p.nearest = NULL;
     p.ahead_gap = 0.0f;
     p.ahead = NULL;
@@ -1042,7 +1042,7 @@ void RR_racerInfoReset(RacerInfo *info) {
     info->lap = 0;
     info->node_length = RR_bezier2LengthRough(&g_path_nodes[0].pos, &g_path_nodes[2].pos, &g_path_nodes[1].pos);
     info->node_dist = 0.0f;
-    info->unk10 = 0.0f;
+    info->long_moves = 0.0f;
     info->off_track = 0;
     info->off_track_gain = 0.0f;
     info->skipped = 0.0f;
@@ -1305,7 +1305,7 @@ f32 RR_routeLength(Route *r) {
     p.road = RR_roadOfNode(p.node);
     p.t = 0.0f;
     p.node_dist = 0.0f;
-    p.unk18 = 0.0f;
+    p.long_moves = 0.0f;
     p.nearest = NULL;
     p.ahead = NULL;
     p.behind = NULL;
@@ -1389,7 +1389,7 @@ s32 RR_obstacleAdd(SceneryItem *item, f32 dist) {
     p->radius = item->radius;
     p->height = item->height;
     p->kind = item->kind;
-    p->unk16 = item->unk2A;
+    p->unused_tag = item->unused_tag;
     p->dist = dist;
     s_obstacle_count++;
     if (g_obstacles == NULL) {

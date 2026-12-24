@@ -48,8 +48,8 @@ void RR_heapBarDraw(s32 heap) {
     u32 end;
 
     gDPPipeSync(gfx++);
-    gCmd(gfx++, 0xE3000A01, 0x00300000);
-    gCmd(gfx++, 0xE200001C, 0x0F0A4000);
+    gDPSetCycleType(gfx++, G_CYC_FILL);
+    gDPSetRenderMode(gfx++, G_RM_OPA_SURF, G_RM_OPA_SURF2);
     gDPPipeSync(gfx++);
     b = g_heap_base[heap];
     if (b != NULL) {
@@ -59,9 +59,9 @@ void RR_heapBarDraw(s32 heap) {
             if (!b->used) {
                 gDPPipeSync(gfx++);
                 if (n++ & 1) {
-                    gCmd(gfx++, 0xF7000000, 0x001B001B);
+                    gDPSetFillColor(gfx++, FILL_DARK_BLUE);
                 } else {
-                    gCmd(gfx++, 0xF7000000, 0x00350035);
+                    gDPSetFillColor(gfx++, FILL_BLUE);
                 }
                 gDPFillRectangle(gfx++, start * scale + 30.0f, y, end * scale + 30.0f, y2);
             }
@@ -84,19 +84,19 @@ void RR_gridMapDraw(void) {
     s32 y;
 
     gDPPipeSync(gfx++);
-    gCmd(gfx++, 0xE3000A01, 0x00300000);
-    gCmd(gfx++, 0xE200001C, 0x0F0A4000);
+    gDPSetCycleType(gfx++, G_CYC_FILL);
+    gDPSetRenderMode(gfx++, G_RM_OPA_SURF, G_RM_OPA_SURF2);
     gDPPipeSync(gfx++);
     for (i = 0; i < g_grid_width; i++) {
         for (j = 0; j < g_grid_width; j++) {
             if (g_grid_cells[i * g_grid_width + j].type != LOAD_STATE_EMPTY) {
-                gCmd(gfx++, 0xF7000000, 0x00010001);
+                gDPSetFillColor(gfx++, FILL_BLACK);
                 gDPFillRectangle(gfx++, i + 220, 90 - j, i + 220, 90 - j);
                 gDPPipeSync(gfx++);
             }
         }
     }
-    gCmd(gfx++, 0xF7000000, 0xF801F801);
+    gDPSetFillColor(gfx++, FILL_RED);
     x = (g_racers[0].bike->body.pos.x * 4.0f + ((g_grid_width * g_cell_size) >> 1)) / g_cell_size;
     y = (g_racers[0].bike->body.pos.y * 4.0f + ((g_grid_width * g_cell_size) >> 1)) / g_cell_size;
     gDPFillRectangle(gfx++, x + 219, 89 - y, x + 221, 91 - y);

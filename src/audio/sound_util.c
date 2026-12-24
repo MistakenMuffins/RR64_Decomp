@@ -11,7 +11,7 @@
 #include "race/race_load.h"
 
 // The engines' sounds. Per kind:
-//   sounds: start, idle, accel, coast, unk10, scrape, slide, slide off the road
+//   sounds: start, idle, accel, coast, coast_2, scrape, slide, slide off the road
 //   volumes: start, idle, accel's rpm range, accel max and min, coast
 //   pitches: accel min and max, coast min and max; rpm margin
 static EngineSfx s_engine_sounds[6] = {

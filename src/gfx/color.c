@@ -23,7 +23,7 @@ void RR_envColorSet(u8 *c) {
     s_env_g = c[1];
     s_env_b = c[2];
     g = g_gfx_head++;
-    g->w0 = 0xFB000000;
+    g->w0 = G_SETENVCOLOR;
     g->w1 = SHIFTL(c[0], 24, 8) | SHIFTL(c[1], 16, 8) | SHIFTL(c[2], 8, 8) | SHIFTL(255, 0, 8);
 }
 
@@ -34,7 +34,7 @@ void RR_envColorWhite(void) {
     s_env_g = 255;
     s_env_b = 255;
     g = g_gfx_head++;
-    g->w0 = 0xFB000000;
+    g->w0 = G_SETENVCOLOR;
     g->w1 = 0xFFFFFFFF;
 }
 
@@ -45,7 +45,7 @@ void RR_envColorBlack(void) {
     s_env_g = 0;
     s_env_b = 0;
     g = g_gfx_head++;
-    g->w0 = 0xFB000000;
+    g->w0 = G_SETENVCOLOR;
     g->w1 = 0x000000FF;
 }
 
@@ -57,7 +57,7 @@ void RR_primColorClear(void) {
     s_prim_b = 0;
     s_prim_a = 0;
     g = g_gfx_head++;
-    g->w0 = 0xFA000000;
+    g->w0 = G_SETPRIMCOLOR;
     g->w1 = 0;
 }
 
@@ -69,7 +69,7 @@ void RR_primColorWhite(void) {
     s_prim_b = 255;
     s_prim_a = 255;
     g = g_gfx_head++;
-    g->w0 = 0xFA000000;
+    g->w0 = G_SETPRIMCOLOR;
     g->w1 = 0xFFFFFFFF;
 }
 
@@ -81,7 +81,7 @@ void RR_primColorSet(u8 *c) {
     s_prim_b = c[2];
     s_prim_a = c[3];
     g = g_gfx_head++;
-    g->w0 = 0xFA000000;
+    g->w0 = G_SETPRIMCOLOR;
     g->w1 = SHIFTL(c[0], 24, 8) | SHIFTL(c[1], 16, 8) | SHIFTL(c[2], 8, 8) | SHIFTL(c[3], 0, 8);
 }
 
@@ -93,6 +93,6 @@ void RR_primColorGrey(s32 v) {
     s_prim_b = v;
     s_prim_a = 255;
     g = g_gfx_head++;
-    g->w0 = 0xFA000000;
+    g->w0 = G_SETPRIMCOLOR;
     g->w1 = SHIFTL(v, 24, 8) | SHIFTL(v, 16, 8) | SHIFTL(v, 8, 8) | SHIFTL(255, 0, 8);
 }

@@ -7,7 +7,7 @@
 
 typedef struct ViewBasis {
     Vec3f v[3];             // eye, look-at point, up
-    Vec3f unk24;
+    Vec3f offset;           // from the track's origin to this basis's, never read
     u16 enabled;
 } ViewBasis; // 0x34
 

@@ -71,7 +71,7 @@ typedef struct AttackMove {
     s16 weapon_anim;
     u16 jams_wheel;
     u16 hits_rider;
-    u16 unk42;
+    u16 unused;             // 0 for every move, never read
     f32 hold_time;
     u16 stuns;              // event 0x24, "Stunned by"
     u16 blinds;             // event 0x25, "Blinded by"
@@ -110,7 +110,7 @@ typedef struct Racer {
     // Control hooks: filter_controls changes the controls (NULL: none) before apply_controls uses them.
     void (*filter_controls)(struct Racer *r, u16 *a, u16 *b, f32 *c, f32 *d, Vec3f *v);
     void (*apply_controls)(struct Racer *r, u16 a, u16 b, f32 c, f32 d, Vec3f *v);
-    s32 unk114;
+    s32 unused;             // always 0, never read
 } Racer;
 
 // Who is to blame for a hit or a crash, for a while: all cleared when the timer runs out (RR_hitInfoTick).
@@ -262,7 +262,7 @@ typedef struct BikeParams {
     f32 air_roll_spring;    // turns the bike to where the stick wants it in the air
     f32 air_pitch_spring;
     f32 air_yaw_spring;
-    f32 unk84;              // 54 degrees on every bike, never read
+    f32 unused_angle;       // 54 degrees on every bike, never read
     f32 max_slide_time;     // limit of the wheels' slide_timer
 } BikeParams; // 0x8C
 
@@ -364,7 +364,7 @@ typedef struct Bike {
     f32 water_depth;        // grows with the time spent in water
     f32 start_timer;
     struct Bike *next;      // in the free list (pool.c)
-    s32 unk864;
+    s32 pad864;
 } Bike; // 0x868
 
 // Compile-time offset checks.

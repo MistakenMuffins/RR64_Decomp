@@ -234,7 +234,7 @@ void RR_emitterPoolInit(void) {
     s32 i;
 
     for (i = 0; i < 10; i++) {
-        s_emitter_pool[i].unk0 = -1;
+        s_emitter_pool[i].unused_kind = -1;
         s_emitter_pool[i].count = -1;
         if (i != 9) {
             s_emitter_pool[i].next = &s_emitter_pool[i + 1];
@@ -262,7 +262,7 @@ void RR_emitterFree(Emitter *p) {
     s32 n = s_emitter_used;
 
     s_emitter_free = p;
-    p->unk0 = -1;
+    p->unused_kind = -1;
     p->count = -1;
     p->next = old;
     s_emitter_used = n - 1;

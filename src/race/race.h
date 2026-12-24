@@ -11,7 +11,7 @@ typedef struct RacerInfo {
     s32 lap;
     f32 t;                  // from that node
     f32 node_length;        // length of the node's curve
-    f32 unk10;
+    f32 long_moves;         // sum of the moves that passed two or more nodes, never read
     f32 off_track_gain;     // distance covered along the track while off it
     f32 skipped;            // distance skipped by leaving the track (shortcuts)
     f32 off_track_ridden;   // Bike.odometer when it left the track (-1: on it)
@@ -81,8 +81,8 @@ typedef struct RaceState {
     u16 shows_place;        // all but tag mode
     u16 has_finish;         // 0: round and round until somebody has the score (deathmatch, tag)
     u16 reverse;            // the route is ridden backwards
-    s32 unk64;
-    s32 unk68;
+    s32 unused_1;           // always 0, never read
+    s32 unused_2;           // the same
     u8 pad6C[4];
 } RaceState;
 
@@ -97,7 +97,7 @@ typedef struct RoadPos {
     s32 step;               // how far along the route (Route.road)
     f32 t;                  // from that node
     f32 node_length;        // length of the node's curve
-    f32 unk18;
+    f32 long_moves;         // as in RacerInfo, never read
     f32 node_dist;          // distance from the start to the node
     Racer *nearest;         // 20 - 34: as in RacerInfo, never read (inferred)
     Racer *ahead;

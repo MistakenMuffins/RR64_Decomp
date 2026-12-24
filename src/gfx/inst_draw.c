@@ -28,18 +28,18 @@ void RR_textureLoadSegment(Texture *tex, s32 slot, Gfx **gfx, s8 masks, s8 maskt
         case 8:
             if (tex->flags & TEXTURE_FLAG_INTENSITY) {
                 gDPLoadTextureMask8((*gfx)++, SEG_ADDR(slot + 7), 4, tex->width, tex->height, masks, maskt);
-                gDPSetTextureLUT((*gfx)++, 0);
+                gDPSetTextureLUT((*gfx)++, G_TT_NONE);
             } else {
                 gDPLoadTextureMask8((*gfx)++, SEG_ADDR(slot + 7), 2, tex->width, tex->height, masks, maskt);
                 gDPLoadTLUT((*gfx)++, 256, SEG_ADDR(slot + 7) + tex->palette);
-                gDPSetTextureLUT((*gfx)++, 0x8000);
+                gDPSetTextureLUT((*gfx)++, G_TT_RGBA16);
             }
             break;
         case 4:
             if (tex->flags & TEXTURE_FLAG_INTENSITY) {
                 gDPLoadTextureMask4((*gfx)++, SEG_ADDR(slot + 7), 4, tex->width, tex->height, masks, maskt);
             } else {
-                gDPSetTextureLUT((*gfx)++, 0x8000);
+                gDPSetTextureLUT((*gfx)++, G_TT_RGBA16);
                 gDPLoadTLUT((*gfx)++, 16, SEG_ADDR(slot + 7) + tex->palette);
                 gDPLoadTextureMask4((*gfx)++, SEG_ADDR(slot + 7), 2, tex->width, tex->height, masks, maskt);
             }
@@ -67,19 +67,7 @@ void RR_textureSetMeasure(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, s
         }
     } else {
         gSPTexture((*gfx)++, 0, 0, 0);
-        if (g_untextured_hidden) {
-            if (g_combine_mode != 1) {
-                gDPPipeSync((*gfx)++);
-                gCmd((*gfx)++, 0xFC5FDFFF, 0xFFFFFE38);
-                gCmd((*gfx)++, 0xE200001C, 0xC8107858);
-                g_combine_mode = 1;
-            }
-        } else if (g_combine_mode != 2) {
-            gDPPipeSync((*gfx)++);
-            gCmd((*gfx)++, 0xFCFFFFFF, 0xFFFE7838);
-            gCmd((*gfx)++, 0xE200001C, 0xC8112230);
-            g_combine_mode = 2;
-        }
+        SET_COMBINE_UNTEXTURED((*gfx)++);
     }
 }
 
@@ -100,21 +88,21 @@ s32 RR_instListSize(Node *node, s32 type, s32 *mtx_count, s16 *tex_count, u32 fl
 
     *mtx_count = 0;
     *tex_count = 0;
-    g_combine_mode = 0;
+    g_combine_mode = COMBINE_MODE_NONE;
     g_texture_loaded = NULL;
     while (node != NULL) {
         switch (node->type) {
             case NODE_TYPE_ENTITY:
                 (*mtx_count)++;
-                gCmd(gfx++, 0xDA380001, 0);
+                gSPMatrixSeg(gfx++, 0, G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_NOPUSH);
                 (*mtx_count)++;
-                gCmd(gfx++, 0xDA380001, 0);
+                gSPMatrixSeg(gfx++, 0, G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_NOPUSH);
                 (*mtx_count)++;
-                gCmd(gfx++, 0xDA380001, 0);
+                gSPMatrixSeg(gfx++, 0, G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_NOPUSH);
                 break;
             case NODE_TYPE_GROUP:
                 (*mtx_count)++;
-                gCmd(gfx++, 0xDA380001, 0);
+                gSPMatrixSeg(gfx++, 0, G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_NOPUSH);
                 if (node->flags & NODE_FLAG_LAST_IN_GROUP) {
                     gSPPopMatrix(gfx++);
                 }
@@ -169,19 +157,7 @@ void RR_textureSetBuild(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, Tex
         }
     } else {
         gSPTexture((*gfx)++, 0, 0, 0);
-        if (g_untextured_hidden) {
-            if (g_combine_mode != 1) {
-                gDPPipeSync((*gfx)++);
-                gCmd((*gfx)++, 0xFC5FDFFF, 0xFFFFFE38);
-                gCmd((*gfx)++, 0xE200001C, 0xC8107858);
-                g_combine_mode = 1;
-            }
-        } else if (g_combine_mode != 2) {
-            gDPPipeSync((*gfx)++);
-            gCmd((*gfx)++, 0xFCFFFFFF, 0xFFFE7838);
-            gCmd((*gfx)++, 0xE200001C, 0xC8112230);
-            g_combine_mode = 2;
-        }
+        SET_COMBINE_UNTEXTURED((*gfx)++);
     }
 }
 
@@ -199,21 +175,21 @@ void RR_instListBuild(Node *node, s32 type, Gfx *gfx, Texture **list, u32 flags)
     s32 n = 0;
     N64Polyset *obj;
 
-    g_combine_mode = 0;
+    g_combine_mode = COMBINE_MODE_NONE;
     g_texture_loaded = NULL;
     s_inst_texture_count = 0;
     while (node != NULL) {
         switch (node->type) {
             case NODE_TYPE_ENTITY:
-                gCmd(gfx++, 0xDA380007, SEG_ADDR(5) + n * sizeof(Mtx));
+                gSPMatrixSeg(gfx++, SEG_ADDR(5) + n * sizeof(Mtx), G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
                 n++;
-                gCmd(gfx++, 0xDA380005, SEG_ADDR(5) + n * sizeof(Mtx));
+                gSPMatrixSeg(gfx++, SEG_ADDR(5) + n * sizeof(Mtx), G_MTX_PROJECTION | G_MTX_MUL | G_MTX_NOPUSH);
                 n++;
-                gCmd(gfx++, 0xDA380003, SEG_ADDR(5) + n * sizeof(Mtx));
+                gSPMatrixSeg(gfx++, SEG_ADDR(5) + n * sizeof(Mtx), G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
                 n++;
                 break;
             case NODE_TYPE_GROUP:
-                gCmd(gfx++, 0xDA380000, SEG_ADDR(5) + n * sizeof(Mtx));
+                gSPMatrixSeg(gfx++, SEG_ADDR(5) + n * sizeof(Mtx), G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_PUSH);
                 n++;
                 if (node->flags & NODE_FLAG_LAST_IN_GROUP) {
                     gSPPopMatrix(gfx++);
@@ -307,7 +283,7 @@ void RR_instBuildLists(Inst *p, Inst *list) {
             }
         }
     }
-    g_combine_mode = 0;
+    g_combine_mode = COMBINE_MODE_NONE;
     g_texture_loaded = NULL;
     for (i = 0; i < 3; i++) {
         node = *(p->lods + i);
@@ -335,7 +311,7 @@ void RR_instDrawList(Inst *inst, u16 own_mtx) {
     s32 i;
 
     while (inst != NULL) {
-        g_combine_mode = 0;
+        g_combine_mode = COMBINE_MODE_NONE;
         g_texture_loaded = NULL;
         g_view_basis_loaded = -1;
         if (inst->model->flags & NODE_FLAG_HIDDEN) {

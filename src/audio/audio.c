@@ -173,7 +173,7 @@ void RR_audioRunTask(MusTask *mt) {
 
     // This odd order is the one that matches.
     t.data_ptr = mt->data;
-    st.unk0 = 0;
+    st.unused = 0;
     t.data_size = mt->data_size;
     st.task = &t;
     st.flags = 0;

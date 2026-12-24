@@ -407,12 +407,12 @@ void RR_textDrawString(u8 *str, s16 font, f32 x, f32 y, f32 scale, u16 box, u16 
         x1 = (x + (width + scale * 2.0f)) * 4.0f;
         gDPPipeSync(g_gfx_head++);
         gDPSetPrimColor(g_gfx_head++, s_text_box_color, s_text_box_color_g, s_text_box_color_b, s_text_box_color_a);
-        gCmd(g_gfx_head++, 0xFCFFFFFF, 0xFFFDF6FB);
+        gDPSetCombineMode(g_gfx_head++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
         gSPTexture(g_gfx_head++, 0x8000, 0x8000, 0);
         gSPScisTextureRectangle(g_gfx_head++, x0, y0, x1, y1, 0, 0, 0, 0);
         gDPPipeSync(g_gfx_head++);
         gSPTexture(g_gfx_head++, 0x8000, 0x8000, 2);
-        gCmd(g_gfx_head++, 0xFCFFB3FF, 0xFF65FEFF);
+        gDPSetCombineMode(g_gfx_head++, CC_TEXT, CC_TEXT);
     }
     // The shadow: black, one pixel down and to the right.
     if (shadow) {

@@ -109,7 +109,7 @@ void RR_cpuInit(Racer *r, Vec3f *start) {
     cpu->top_speed = g_class_top_speed[g_speed_class];
     cpu->easy_radius = RR_cpuEasyRadius(r) * 1.1f;
     cpu->lead_player = NULL;
-    cpu->unk18 = g_clock + 5.0f + r->id * 0.065f;
+    cpu->unused_time = g_clock + 5.0f + r->id * 0.065f;
     cpu->slip_time = 0;
     cpu->held_buttons = 0;
     cpu->flip_buttons = 0;
@@ -143,7 +143,7 @@ void RR_cpuReset(Racer *r) {
         cpu->wants_hit[i] = 0;
     }
     cpu->target_time = 0.0f;
-    cpu->unk74 = cpu->unk78 = cpu->target_time;
+    cpu->unused_time_2 = cpu->unused_time_3 = cpu->target_time;
     cpu->win_taunt_time = -1.0f;
     cpu->taunt_time = g_clock + r->fight_style->taunt_delay * 0.3f;
     v = RR_randF(r->fight_style->taunt_delay);

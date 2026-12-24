@@ -4971,28 +4971,21 @@ void RR_boxQueueFlush(void) {
 // Draws a filled rectangle: sets the 2D render state and the primitive colour, then an
 // untextured, scissored texture rectangle (clamped to 0 on the left and top).
 void RR_rectFill(f32 x, f32 y, f32 w, f32 h, f32 *rgba) {
-    g_combine_mode = 0;
+    g_combine_mode = COMBINE_MODE_NONE;
     g_texture_loaded = NULL;
-    gCmd(g_gfx_head++, 0xE7000000, 0);
-    gCmd(g_gfx_head++, 0xE3000A01, 0);
-    gCmd(g_gfx_head++, 0xE3000C00, 0);
-    gCmd(g_gfx_head++, 0xE3001001, 0);
-    gCmd(g_gfx_head++, 0xE3000F00, 0);
-    gCmd(g_gfx_head++, 0xE2001E01, 1);
-    gCmd(g_gfx_head++, 0xE3001201, 0x2000);
-    gCmd(g_gfx_head++, 0xE200001C, 0x504240);
-    gCmd(g_gfx_head++, 0xE7000000, 0);
-    gCmd(g_gfx_head++, 0xFA000000,
-         SHIFTL(rgba[0] * 255.0f, 24, 8) | SHIFTL(rgba[1] * 255.0f, 16, 8) |
-             SHIFTL(rgba[2] * 255.0f, 8, 8) | SHIFTL(rgba[3] * 255.0f, 0, 8));
-    gCmd(g_gfx_head++, 0xFCFFFFFF, 0xFFFDF6FB);
-    gCmd(g_gfx_head++, 0xD7000000, 0x80008000);
-    gCmd(g_gfx_head++,
-         0xE4000000 | SHIFTL(MAX((s16)((x + w) * 4.0f), 0), 12, 12) |
-             SHIFTL(MAX((s16)((y + h) * 4.0f), 0), 0, 12),
-         SHIFTL(MAX((s16)(x * 4.0f), 0), 12, 12) | SHIFTL(MAX((s16)(y * 4.0f), 0), 0, 12));
-    gCmd(g_gfx_head++, 0xE1000000, 0);
-    gCmd(g_gfx_head++, 0xF1000000, 0);
+    gDPPipeSync(g_gfx_head++);
+    gDPSetCycleType(g_gfx_head++, G_CYC_1CYCLE);
+    gDPSetTexturePersp(g_gfx_head++, G_TP_NONE);
+    gDPSetTextureLUT(g_gfx_head++, G_TT_NONE);
+    gDPSetTextureLOD(g_gfx_head++, G_TL_TILE);
+    gDPSetAlphaCompare(g_gfx_head++, G_AC_THRESHOLD);
+    gDPSetTextureFilter(g_gfx_head++, G_TF_BILERP);
+    gDPSetRenderMode(g_gfx_head++, G_RM_XLU_SURF, G_RM_XLU_SURF2);
+    gDPPipeSync(g_gfx_head++);
+    gDPSetPrimColor(g_gfx_head++, rgba[0] * 255.0f, rgba[1] * 255.0f, rgba[2] * 255.0f, rgba[3] * 255.0f);
+    gDPSetCombineMode(g_gfx_head++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
+    gSPTexture(g_gfx_head++, 0x8000, 0x8000, 0);
+    gSPScisRect(g_gfx_head++, x * 4.0f, y * 4.0f, (x + w) * 4.0f, (y + h) * 4.0f);
 }
 
 // Moves s_menu_slide towards 0 by a clamped fraction of itself; snaps to 0 below 0.001.

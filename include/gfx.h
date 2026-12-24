@@ -112,7 +112,6 @@ typedef struct ViewportList {
 #define gDPLoadTextureMask4(pkt, img, fmt, w, h, masks, maskt)                                   \
     gDPLoadTextureMask(pkt, img, fmt, 0, w, h, masks, maskt, (((w) * (h) + 3) >> 2) - 1, (w) / 16, \
                        (((w) >> 1) + 7) >> 3)
-#define gDPSetTextureLUT(pkt, type) gCmd(pkt, 0xE3001001, type)
 #define gSPTexture(pkt, s, t, on) gCmd(pkt, 0xD7000000 | (on), SHIFTL(s, 16, 16) | SHIFTL(t, 0, 16))
 #define SEG_ADDR(seg) ((seg) << 24)
 #define gSPSegment(pkt, seg, base) gCmd(pkt, 0xDB060000 | SHIFTL((seg) * 4, 0, 16), (u32)(base))
@@ -143,7 +142,169 @@ typedef struct ViewportList {
                         0, 16));                                                                 \
         gCmd(pkt, SHIFTL(0xF1, 24, 8), SHIFTL(dsdx, 16, 16) | SHIFTL(dtdy, 0, 16));              \
     }
+// The same without a texture. The corners are in quarter pixels.
+#define gSPScisRect(pkt, xl, yl, xh, yh)                                                         \
+    {                                                                                            \
+        gCmd(pkt, 0xE4000000 | SHIFTL(MAX((s16)(xh), 0), 12, 12) | SHIFTL(MAX((s16)(yh), 0), 0, 12), \
+             SHIFTL(0, 24, 3) | SHIFTL(MAX((s16)(xl), 0), 12, 12) | SHIFTL(MAX((s16)(yl), 0), 0, 12)); \
+        gCmd(pkt, 0xE1000000, 0);                                                                \
+        gCmd(pkt, 0xF1000000, 0);                                                                \
+    }
 #define gSPPerspNormalize(pkt, s) gCmd(pkt, 0xDB0E0000, s)
-#define gSPMatrix(pkt, m, p) gCmd(pkt, 0xDA380000 | (p), (u32)(m) + 0x80000000)
+
+// ---- Render state, with the names of libultra's gbi.h. gDP and gSP macros write to a display list, gsDP and gsSP ones are
+// entries of a static one.
+#define gsCmd(a, b) {a, b}
+
+#define gDPSetCycleType(pkt, mode) gCmd(pkt, 0xE3000A01, mode)
+#define gDPSetTexturePersp(pkt, mode) gCmd(pkt, 0xE3000C00, mode)
+#define gDPSetTextureDetail(pkt, mode) gCmd(pkt, 0xE3000D01, mode)
+#define gDPSetTextureLOD(pkt, mode) gCmd(pkt, 0xE3000F00, mode)
+#define gDPSetTextureLUT(pkt, mode) gCmd(pkt, 0xE3001001, mode)
+#define gDPSetTextureFilter(pkt, mode) gCmd(pkt, 0xE3001201, mode)
+#define gDPSetTextureConvert(pkt, mode) gCmd(pkt, 0xE3001402, mode)
+#define gDPSetCombineKey(pkt, mode) gCmd(pkt, 0xE3001700, mode)
+#define gDPSetColorDither(pkt, mode) gCmd(pkt, 0xE3001801, mode)
+#define gDPSetAlphaCompare(pkt, mode) gCmd(pkt, 0xE2001E01, mode)
+#define gDPSetDepthSource(pkt, mode) gCmd(pkt, 0xE2001D00, mode)
+#define gsDPSetCycleType(mode) gsCmd(0xE3000A01, mode)
+#define gsDPSetTexturePersp(mode) gsCmd(0xE3000C00, mode)
+#define gsDPSetTextureDetail(mode) gsCmd(0xE3000D01, mode)
+#define gsDPSetTextureLOD(mode) gsCmd(0xE3000F00, mode)
+#define gsDPSetTextureLUT(mode) gsCmd(0xE3001001, mode)
+#define gsDPSetTextureFilter(mode) gsCmd(0xE3001201, mode)
+#define gsDPSetTextureConvert(mode) gsCmd(0xE3001402, mode)
+#define gsDPSetCombineKey(mode) gsCmd(0xE3001700, mode)
+#define gsDPSetColorDither(mode) gsCmd(0xE3001801, mode)
+#define gsDPSetAlphaCompare(mode) gsCmd(0xE2001E01, mode)
+#define gsDPSetDepthSource(mode) gsCmd(0xE2001D00, mode)
+#define gsDPPipelineMode(mode) gsCmd(0xE3000800, mode)
+#define gsDPPipeSync() gsCmd(0xE7000000, 0)
+#define gsSPTexture(s, t, on) gsCmd(0xD7000000 | (on), SHIFTL(s, 16, 16) | SHIFTL(t, 0, 16))
+#define gsSPClipRatio(n)                                                                         \
+    gsCmd(0xDB040004, n), gsCmd(0xDB04000C, n), gsCmd(0xDB040014, 0x10000 - (n)), gsCmd(0xDB04001C, 0x10000 - (n))
+#define gsSPEndDisplayList() gsCmd(0xDF000000, 0)
+
+#define G_CYC_1CYCLE 0
+#define G_CYC_2CYCLE 0x100000
+#define G_CYC_FILL 0x300000
+#define G_PM_NPRIMITIVE 0
+#define G_TP_NONE 0
+#define G_TP_PERSP 0x80000
+#define G_TD_CLAMP 0
+#define G_TL_TILE 0
+#define G_TT_NONE 0
+#define G_TT_RGBA16 0x8000
+#define G_TF_BILERP 0x2000
+#define G_TC_FILT 0xC00
+#define G_CK_NONE 0
+#define G_CD_MAGICSQ 0
+#define G_CD_DISABLE 0xC0
+#define G_AC_NONE 0
+#define G_AC_THRESHOLD 1            // pixels with less alpha than the blend colour are left out
+#define G_ZS_PIXEL 0
+#define G_ZS_PRIM 4                 // the depth of gDPSetPrimDepth
+
+// Render modes: how a pixel is blended with the picture. One for each of the two cycles.
+#define gDPSetRenderMode(pkt, c1, c2) gCmd(pkt, 0xE200001C, (c1) | (c2))
+#define gsDPSetRenderMode(c1, c2) gsCmd(0xE200001C, (c1) | (c2))
+#define G_RM_OPA_SURF 0x0C084000            // AA: smooth edges, ZB: with the depth buffer, OPA: opaque,
+#define G_RM_OPA_SURF2 0x03024000           // XLU: see-through, TEX_EDGE: opaque with holes
+#define G_RM_ZB_OPA_SURF 0x00442230
+#define G_RM_ZB_OPA_SURF2 0x00112230
+#define G_RM_AA_ZB_OPA_SURF2 0x00112078
+#define G_RM_AA_ZB_TEX_EDGE 0x00443078
+#define G_RM_AA_ZB_TEX_EDGE2 0x00113078
+#define G_RM_AA_TEX_EDGE 0x00443048
+#define G_RM_AA_TEX_EDGE2 0x00113048
+#define G_RM_XLU_SURF 0x00404240
+#define G_RM_XLU_SURF2 0x00104240
+#define G_RM_AA_XLU_SURF 0x004041C8
+#define G_RM_AA_XLU_SURF2 0x001041C8
+#define G_RM_ZB_XLU_SURF2 0x00104A50
+#define G_RM_AA_ZB_XLU_SURF 0x004049D8
+#define G_RM_AA_ZB_XLU_SURF2 0x001049D8
+#define G_RM_FOG_SHADE_A 0xC8000000         // first cycle: mixes in the fog
+#define RM_HIDDEN2 0x00107858               // the game's own, with CC_NOTHING
+
+// The colour combiner: (a - b) * c + d for the colour, then for the alpha, in each of the two cycles.
+#define G_CCMUX_COMBINED 0
+#define G_CCMUX_TEXEL0 1
+#define G_CCMUX_PRIMITIVE 3
+#define G_CCMUX_SHADE 4
+#define G_CCMUX_ENVIRONMENT 5
+#define G_CCMUX_0 31
+#define G_ACMUX_COMBINED 0
+#define G_ACMUX_TEXEL0 1
+#define G_ACMUX_PRIMITIVE 3
+#define G_ACMUX_SHADE 4
+#define G_ACMUX_ENVIRONMENT 5
+#define G_ACMUX_0 7
+#define COMBINE_W0(a0, c0, Aa0, Ac0, a1, c1)                                                      \
+    (0xFC000000 | SHIFTL(G_CCMUX_##a0, 20, 4) | SHIFTL(G_CCMUX_##c0, 15, 5) | SHIFTL(G_ACMUX_##Aa0, 12, 3) | \
+     SHIFTL(G_ACMUX_##Ac0, 9, 3) | SHIFTL(G_CCMUX_##a1, 5, 4) | SHIFTL(G_CCMUX_##c1, 0, 5))
+#define COMBINE_W1(b0, d0, Ab0, Ad0, b1, Aa1, Ac1, d1, Ab1, Ad1)                                  \
+    (SHIFTL(G_CCMUX_##b0, 28, 4) | SHIFTL(G_CCMUX_##d0, 15, 3) | SHIFTL(G_ACMUX_##Ab0, 12, 3) |   \
+     SHIFTL(G_ACMUX_##Ad0, 9, 3) | SHIFTL(G_CCMUX_##b1, 24, 4) | SHIFTL(G_ACMUX_##Aa1, 21, 3) |   \
+     SHIFTL(G_ACMUX_##Ac1, 18, 3) | SHIFTL(G_CCMUX_##d1, 6, 3) | SHIFTL(G_ACMUX_##Ab1, 3, 3) |    \
+     SHIFTL(G_ACMUX_##Ad1, 0, 3))
+#define gDPSetCombineLERP(pkt, a0, b0, c0, d0, Aa0, Ab0, Ac0, Ad0, a1, b1, c1, d1, Aa1, Ab1, Ac1, Ad1) \
+    gCmd(pkt, COMBINE_W0(a0, c0, Aa0, Ac0, a1, c1), COMBINE_W1(b0, d0, Ab0, Ad0, b1, Aa1, Ac1, d1, Ab1, Ad1))
+#define gsDPSetCombineLERP(a0, b0, c0, d0, Aa0, Ab0, Ac0, Ad0, a1, b1, c1, d1, Aa1, Ab1, Ac1, Ad1)     \
+    gsCmd(COMBINE_W0(a0, c0, Aa0, Ac0, a1, c1), COMBINE_W1(b0, d0, Ab0, Ad0, b1, Aa1, Ac1, d1, Ab1, Ad1))
+#define gDPSetCombineMode(pkt, c1, c2) gDPSetCombineLERP(pkt, c1, c2)
+#define gsDPSetCombineMode(c1, c2) gsDPSetCombineLERP(c1, c2)
+#define G_CC_PASS2 0, 0, 0, COMBINED, 0, 0, 0, COMBINED         // second cycle: leaves the first one's result
+#define G_CC_SHADE 0, 0, 0, SHADE, 0, 0, 0, SHADE
+#define G_CC_PRIMITIVE 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE
+#define G_CC_DECALRGBA 0, 0, 0, TEXEL0, 0, 0, 0, TEXEL0
+#define G_CC_MODULATEIA_PRIM TEXEL0, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0
+#define G_CC_MODULATEIDECALA_PRIM TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, TEXEL0
+#define G_CC_BLENDPEDECALA PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, 0, 0, 0, TEXEL0
+// The game's own.
+#define CC_BLEND_FADE PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, PRIMITIVE, 0, TEXEL0, 0 // the last one with alpha
+#define CC_DECAL_FADE 0, 0, 0, TEXEL0, TEXEL0, 0, PRIMITIVE, 0  // the texture, with the primitive colour's alpha
+#define CC_TEXT 0, 0, 0, PRIMITIVE, PRIMITIVE, 0, TEXEL0, 0     // one colour, the texture is the shape
+#define CC_NOTHING ENVIRONMENT, 0, 0, 0, ENVIRONMENT, 0, 0, 0
+#define CC_SHADOW 0, 0, PRIMITIVE, 0, 0, 0, 0, TEXEL0           // black
+#define CC_TEXTURE_SHADE TEXEL0, 0, SHADE, PRIMITIVE, 0, 0, 0, TEXEL0
+#define CC_TEXTURE_ENV TEXEL0, 0, ENVIRONMENT, PRIMITIVE, TEXEL0, 0, ENVIRONMENT, PRIMITIVE
+
+// Colours and depth.
+#define G_SETENVCOLOR 0xFB000000
+#define G_SETPRIMCOLOR 0xFA000000
+#define gDPSetBlendColor(pkt, r, g, b, a) gDPSetColor(pkt, 0xF9, r, g, b, a)
+#define gDPSetFogColor(pkt, r, g, b, a) gDPSetColor(pkt, 0xF8, r, g, b, a)
+#define gDPSetFillColor(pkt, c) gCmd(pkt, 0xF7000000, ((c) << 16) | (c))    // a 16-bit colour, for two pixels
+#define FILL_BLACK 0x0001
+#define FILL_GREY 0x8421
+#define FILL_BLUE 0x0035
+#define FILL_DARK_BLUE 0x001B
+#define FILL_RED 0xF801
+#define FILL_DEPTH_FAR 0xFFFC               // clears the depth buffer
+#define gDPSetPrimDepth(pkt, z, dz) gCmd(pkt, 0xEE000000, SHIFTL(z, 16, 16) | SHIFTL(dz, 0, 16))
+#define gDPSetDepthImage(pkt, p) gCmd(pkt, 0xFE000000, (u32)(p) + 0x80000000)
+#define gDPFullSync(pkt) gCmd(pkt, 0xE9000000, 0)
+
+// The geometry mode.
+#define G_ZBUFFER 0x1
+#define gSPSetGeometryMode(pkt, bits) gCmd(pkt, 0xD9FFFFFF, bits)
+#define gSPClearGeometryMode(pkt, bits) gCmd(pkt, 0xD9000000 | (~(bits) & 0xFFFFFF), 0)
+#define gsSPClearGeometryMode(bits) gsCmd(0xD9000000 | (~(bits) & 0xFFFFFF), 0)
+
+// Fog from min to max, 0 - 1000 of the depth range.
+#define gSPFogPosition(pkt, min, max)                                                            \
+    gCmd(pkt, 0xDB080000, SHIFTL((u32)(128000.0f / ((max) - (min))), 16, 16) |                   \
+                              SHIFTL((u32)((500.0f - (min)) * 256.0f / ((max) - (min))), 0, 16))
+
+// Matrices. MUL: times the one before, LOAD: instead of it, PUSH: keeps the old one for gSPPopMatrix.
+#define G_MTX_MODELVIEW 0
+#define G_MTX_PROJECTION 4
+#define G_MTX_MUL 0
+#define G_MTX_LOAD 2
+#define G_MTX_NOPUSH 0
+#define G_MTX_PUSH 1
+#define gSPMatrixSeg(pkt, addr, p) gCmd(pkt, 0xDA380000 | ((p) ^ G_MTX_PUSH), addr)    // addr: from SEG_ADDR
+#define gSPMatrix(pkt, m, p) gSPMatrixSeg(pkt, (u32)(m) + 0x80000000, p)
 
 #endif

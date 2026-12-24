@@ -115,7 +115,7 @@ void RR_cellSceneryDraw(f32 x, f32 y, f32 scene_x, f32 scene_y);
 void RR_cellListMake(GridCell *cell);
 void RR_cellMatrixSet(GridCell *cell);
 
-void func_8007A3E0(void) {
+void RR_worldInitHook(void) {
 }
 
 // Loads the track file's table of textures and cells.
@@ -179,7 +179,7 @@ void RR_worldInit(void) {
         s_view_cells[1][i].count = 0;
         s_view_cells[2][i].count = 0;
     }
-    func_8007A3E0();
+    RR_worldInitHook();
     RR_heapFree(HEAP_GENERAL, s_track_file_base);
     for (i = 0; i < 4; i++) {
         s_cell_mtxs[0][i] = RR_heapAlloc(HEAP_GENERAL, CELL_LISTS * sizeof(Mtx));
@@ -864,7 +864,7 @@ void RR_worldDraw(s32 view) {
     }
     RR_primColorClear();
     RR_envColorWhite();
-    g_combine_mode = 0;
+    g_combine_mode = COMBINE_MODE_NONE;
     g_texture_loaded = NULL;
     RR_viewLoadMatrices(VIEW_BASIS_NEAR);
     for (i = 0; i < count; i++) {
@@ -991,14 +991,14 @@ void RR_cellDrawCollision(GridBlock *block, GridCellData *data) {
     u32 count;
     u32 group_count;
 
-    if (g_combine_mode != 10) {
+    if (g_combine_mode != COMBINE_MODE_COLLISION) {
         gDPPipeSync(gfx++);
-        gCmd(gfx++, 0xFCFFFFFF, 0xFFFDF638);
-        gCmd(gfx++, 0xE200001C, 0xC8112078);
-        gCmd(gfx++, 0xE3001201, 0x2000);
-        gCmd(gfx++, 0xE2001E01, 1);
-        gCmd(gfx++, 0xF9000000, 0xFFFFFF00);
-        g_combine_mode = 10;
+        gDPSetCombineMode(gfx++, G_CC_PRIMITIVE, G_CC_PASS2);
+        gDPSetRenderMode(gfx++, G_RM_FOG_SHADE_A, G_RM_AA_ZB_OPA_SURF2);
+        gDPSetTextureFilter(gfx++, G_TF_BILERP);
+        gDPSetAlphaCompare(gfx++, G_AC_THRESHOLD);
+        gDPSetBlendColor(gfx++, 255, 255, 255, 0);
+        g_combine_mode = COMBINE_MODE_COLLISION;
     }
     count = block->count;
     offs = block->offsets;
@@ -1130,10 +1130,10 @@ s32 RR_cellListMeasure(GridCellData *data, s32 *mtx_count, s16 *tex_count) {
 
     *mtx_count = 0;
     *tex_count = 0;
-    g_combine_mode = 0;
+    g_combine_mode = COMBINE_MODE_NONE;
     g_texture_loaded = NULL;
     if (data->type == NODE_TYPE_WORLD_CHUNK) {
-        gCmd(gfx++, 0xDA380001, 0);
+        gSPMatrixSeg(gfx++, 0, G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_NOPUSH);
         (*mtx_count)++;
         count = data->part_count;
         refs = data->parts;
@@ -1172,19 +1172,7 @@ void RR_cellTextureSet(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx) {
         }
     } else {
         gSPTexture((*gfx)++, 0, 0, 0);
-        if (g_untextured_hidden) {
-            if (g_combine_mode != 1) {
-                gDPPipeSync((*gfx)++);
-                gCmd((*gfx)++, 0xFC5FDFFF, 0xFFFFFE38);
-                gCmd((*gfx)++, 0xE200001C, 0xC8107858);
-                g_combine_mode = 1;
-            }
-        } else if (g_combine_mode != 2) {
-            gDPPipeSync((*gfx)++);
-            gCmd((*gfx)++, 0xFCFFFFFF, 0xFFFE7838);
-            gCmd((*gfx)++, 0xE200001C, 0xC8112230);
-            g_combine_mode = 2;
-        }
+        SET_COMBINE_UNTEXTURED((*gfx)++);
     }
 }
 
@@ -1230,10 +1218,10 @@ void RR_cellListBuild(GridCellData *data, Gfx *gfx, s32 list) {
     ObjRef *refs;
     GridPart *part;
 
-    g_combine_mode = 0;
+    g_combine_mode = COMBINE_MODE_NONE;
     g_texture_loaded = NULL;
     if (data->type == NODE_TYPE_WORLD_CHUNK) {
-        gCmd(gfx++, 0xDA380003, SEG_ADDR(5) + slot * sizeof(Mtx));
+        gSPMatrixSeg(gfx++, SEG_ADDR(5) + slot * sizeof(Mtx), G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
         count = data->part_count;
         refs = data->parts;
         for (i = 0; i < count; i++) {

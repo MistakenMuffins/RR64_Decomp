@@ -123,17 +123,17 @@ void RR_viewSelect(s32 i, s32 border, u16 clear) {
     gDPSetScissor(gfx++, 0, 0, g_screen_width, g_screen_height);
     if (clear) {
         gDPSetScissor(gfx++, 0, 0, g_screen_width, g_screen_height);
-        gCmd(gfx++, 0xE200001C, 0x0F0A4000);
-        gCmd(gfx++, 0xE3000A01, 0x300000);
+        gDPSetRenderMode(gfx++, G_RM_OPA_SURF, G_RM_OPA_SURF2);
+        gDPSetCycleType(gfx++, G_CYC_FILL);
         gDPSetColorImage(gfx++, g_screen_width, g_z_buffer);
-        gCmd(gfx++, 0xF7000000, 0xFFFCFFFC);
+        gDPSetFillColor(gfx++, FILL_DEPTH_FAR);
         gDPFillRectangle(gfx++, s_view_x - border, s_view_y - border, s_view_right + border,
                          s_view_bottom + border);
         gDPSetColorImage(gfx++, g_screen_width, g_frame_buffers[g_gfx_buffer]);
-        gCmd(gfx++, 0xF7000000, 0x84218421);
+        gDPSetFillColor(gfx++, FILL_GREY);
         gDPFillRectangle(gfx++, s_view_x - border, s_view_y - border, s_view_right + border,
                          s_view_bottom + border);
-        gCmd(gfx++, 0xE3000A01, 0);
+        gDPSetCycleType(gfx++, G_CYC_1CYCLE);
     }
     gDPSetScissor(gfx++, s_view_x, s_view_y, s_view_right, s_view_bottom);
     g_gfx_head = gfx;
@@ -190,14 +190,14 @@ void RR_viewBasisFromCamera(s32 i) {
     RR_vec3Copy(&s_view_cameras[i].up, &b[2]);
     RR_vec3Zero(&b[1]);
     RR_viewBasisSet(&s_view_cameras[i].eye, VIEW_BASIS_TRACK, 4.0f);
-    RR_vec3Zero(&g_view_bases[g_view_current][VIEW_BASIS_TRACK].unk24);
+    RR_vec3Zero(&g_view_bases[g_view_current][VIEW_BASIS_TRACK].offset);
     g_view_bases[g_view_current][VIEW_BASIS_TRACK].enabled = 1;
     RR_viewBasisSet(b, VIEW_BASIS_NEAR, 100.0f);
-    RR_vec3Copy(&neg, &g_view_bases[g_view_current][VIEW_BASIS_NEAR].unk24);
+    RR_vec3Copy(&neg, &g_view_bases[g_view_current][VIEW_BASIS_NEAR].offset);
     g_view_bases[g_view_current][VIEW_BASIS_NEAR].enabled =
         RR_vec3Length(g_view_bases[g_view_current][VIEW_BASIS_NEAR].v) < 16384.0f;
     RR_viewBasisSet(b, VIEW_BASIS_FAR, 10.0f);
-    RR_vec3Copy(&neg, &g_view_bases[g_view_current][VIEW_BASIS_FAR].unk24);
+    RR_vec3Copy(&neg, &g_view_bases[g_view_current][VIEW_BASIS_FAR].offset);
     g_view_bases[g_view_current][VIEW_BASIS_FAR].enabled =
         RR_vec3Length(g_view_bases[g_view_current][VIEW_BASIS_FAR].v) < 16384.0f;
 }
@@ -277,8 +277,8 @@ void RR_viewLoadMatrices(s32 i) {
     if (i != g_view_basis_loaded) {
         g_view_basis_loaded = i;
         gSPPerspNormalize(gfx++, (u32)(g_persp_norms[g_view_current][i][g_view_mtx_buffer] * s_persp_norm_scale));
-        gSPMatrix(gfx++, &g_view_proj_mtxs[g_view_current][i][g_view_mtx_buffer], 7);
-        gSPMatrix(gfx++, &g_view_look_mtxs[g_view_current][i][g_view_mtx_buffer], 5);
+        gSPMatrix(gfx++, &g_view_proj_mtxs[g_view_current][i][g_view_mtx_buffer], G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
+        gSPMatrix(gfx++, &g_view_look_mtxs[g_view_current][i][g_view_mtx_buffer], G_MTX_PROJECTION | G_MTX_MUL | G_MTX_NOPUSH);
         g_gfx_head = gfx;
         if (g_mtx_count > s_mtx_count_max) {
             s_mtx_count_max = g_mtx_count;
@@ -290,7 +290,7 @@ void RR_mtxLoad(Mtx *m) {
     Gfx *gfx = g_gfx_head;
 
     _bcopy(m, g_mtx_pool[g_gfx_buffer] + g_mtx_count, sizeof(Mtx));
-    gSPMatrix(gfx++, g_mtx_pool[g_gfx_buffer] + g_mtx_count++, 3);
+    gSPMatrix(gfx++, g_mtx_pool[g_gfx_buffer] + g_mtx_count++, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
     g_gfx_head = gfx;
     if (s_mtx_count_max < g_mtx_count) {
         s_mtx_count_max = g_mtx_count;
@@ -304,7 +304,7 @@ void RR_mtxLoadQuat(Vec4f *q, Vec3f *pos) {
 
     RR_quatToMatrix(q, pos, mf);
     guMtxF2L(mf, m);
-    gSPMatrix(gfx++, m, 3);
+    gSPMatrix(gfx++, m, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
     g_gfx_head = gfx;
     g_mtx_count++;
     if (s_mtx_count_max < g_mtx_count) {
@@ -316,7 +316,7 @@ void RR_mtxMul(Mtx *m) {
     Gfx *gfx = g_gfx_head;
 
     _bcopy(m, g_mtx_pool[g_gfx_buffer] + g_mtx_count, sizeof(Mtx));
-    gSPMatrix(gfx++, g_mtx_pool[g_gfx_buffer] + g_mtx_count++, 0);
+    gSPMatrix(gfx++, g_mtx_pool[g_gfx_buffer] + g_mtx_count++, G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_PUSH);
     g_gfx_head = gfx;
     if (s_mtx_count_max < g_mtx_count) {
         s_mtx_count_max = g_mtx_count;
@@ -331,7 +331,7 @@ void RR_mtxMulQuat(Vec4f *q, Vec3f *pos) {
 
     RR_quatToMatrix(q, pos, mf);
     guMtxF2L(mf, m);
-    gSPMatrix(gfx++, m, 0);
+    gSPMatrix(gfx++, m, G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_PUSH);
     g_gfx_head = gfx;
     g_mtx_count++;
     if (s_mtx_count_max < g_mtx_count) {
@@ -348,7 +348,7 @@ void RR_mtxPoolAdd(Mtx *m) {
 void RR_mtxPoolLoad(s32 i) {
     Gfx *gfx = g_gfx_head;
 
-    gSPMatrix(gfx++, g_mtx_pool[g_gfx_buffer] + i, 3);
+    gSPMatrix(gfx++, g_mtx_pool[g_gfx_buffer] + i, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
     g_gfx_head = gfx;
 }
 
@@ -356,7 +356,7 @@ void RR_mtxPoolLoad(s32 i) {
 void RR_mtxPoolMul(s32 i) {
     Gfx *gfx = g_gfx_head;
 
-    gSPMatrix(gfx++, g_mtx_pool[g_gfx_buffer] + i, 0);
+    gSPMatrix(gfx++, g_mtx_pool[g_gfx_buffer] + i, G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_PUSH);
     g_gfx_head = gfx;
 }
 

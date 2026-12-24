@@ -11,7 +11,7 @@ typedef struct Decal {
     Vec4f rot;
     Node *model;            // 0x20
     s32 frames_left;        // removed when it gets to 0; always -1: for ever
-    s32 unk28;
+    s32 unused;             // always 0, never read
     struct Decal *next;     // 0x2C
     struct Decal *prev;
 } Decal; // 0x34

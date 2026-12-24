@@ -22,13 +22,13 @@ typedef struct SoundEvent {
 // A song in the ROM (g_songs[], ends with a NULL).
 typedef struct Song {
     void *data;
-    f32 unk4;
+    f32 unused_value;       // 20, -1 at the end; never read
 } Song;
 
 // The music player (g_music).
 typedef struct Music {
     Song *songs[16];        // in playing order, ends with a NULL
-    Song *unk40[16];        // a second list, shuffled too but always empty
+    Song *songs_2[16];      // a second list, shuffled too but always empty
     Song **cur;             // the one playing, in songs[]
     s32 handle;
     s32 playing;

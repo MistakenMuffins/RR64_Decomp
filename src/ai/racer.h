@@ -131,7 +131,7 @@ typedef struct CpuState {
     f32 top_speed;          // of the speed class
     f32 easy_radius;        // bends wider than this can be taken at top speed
     Racer *lead_player;     // the first player still in the race
-    f32 unk18;
+    f32 unused_time;        // 5 s after the start, a bit later for each racer; never read
     Racer *main_target;
     Racer *near_target;
     AttackPick *next_attack; // NULL: pick one
@@ -139,8 +139,8 @@ typedef struct CpuState {
     u8 wants_hit[14];       // per racer
     u8 pad6E[2];
     f32 target_time;        // when to look for targets again
-    f32 unk74;
-    f32 unk78;
+    f32 unused_time_2;      // set with target_time, never read
+    f32 unused_time_3;      // the same
     u8 pad7C[8];
     f32 win_taunt_time;     // when to taunt (< 0: not)
     f32 taunt_time;

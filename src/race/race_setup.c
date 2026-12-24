@@ -528,7 +528,7 @@ void RR_raceTakeRacers(void) {
             RR_eventMessageOn(&g_racers[i].events, i);
         }
         g_racers[i].apply_controls = RR_bikeApplyControls;
-        g_racers[i].unk114 = 0;
+        g_racers[i].unused = 0;
     }
     if (g_split_screen < SPLIT_SCREEN_4_VIEWS) {
         g_racers[3].view = -1;

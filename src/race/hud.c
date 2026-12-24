@@ -24,15 +24,6 @@ void RR_hudReset(void) {
     s_hud_smooth[0] = s_hud_smooth[1] = s_hud_smooth[2] = s_hud_smooth[3] = 0.0f;
 }
 
-// gSPScisTextureRectangle with s = t = dsdx = dtdy = 0
-#define gRect(pkt, xl, yl, xh, yh)                                                                    \
-    {                                                                                                 \
-        gCmd(pkt, 0xE4000000 | SHIFTL(MAX((s16)(xh), 0), 12, 12) | SHIFTL(MAX((s16)(yh), 0), 0, 12),   \
-             SHIFTL(0, 24, 3) | SHIFTL(MAX((s16)(xl), 0), 12, 12) | SHIFTL(MAX((s16)(yl), 0), 0, 12)); \
-        gCmd(pkt, 0xE1000000, 0);                                                                     \
-        gCmd(pkt, 0xF1000000, 0);                                                                     \
-    }
-
 #define VIEW_BIT(i) (1 << (i))
 #define VIEWED(i) racers[views[i]]
 
@@ -76,7 +67,7 @@ void RR_hudReset(void) {
     g = f * k;                                                                                 \
     r = k - g;                                                                                 \
     gDPSetPrimColor(gfx++, r, g, 0, 255);                                                      \
-    gRect(gfx++, x0, y0, x1, y1)
+    gSPScisRect(gfx++, x0, y0, x1, y1)
 
 // The rider's bar above y, the bike's below it.
 #define DRAW_BARS(n, a1, a2, b1, b2)                                                           \
@@ -86,13 +77,13 @@ void RR_hudReset(void) {
     DRAW_BAR(255.0f, + sy * b1, + sy * b2)
 
 #define BARS_BEGIN()                                                                           \
-    gCmd(gfx++, 0xE7000000, 0);                                                                \
-    gCmd(gfx++, 0xE3000A01, 0);                                                                \
-    gCmd(gfx++, 0xFCFFFFFF, 0xFFFDF6FB);                                                       \
-    gCmd(gfx++, 0xD7000000, 0x80008000);                                                       \
-    gCmd(gfx++, 0xE200001C, 0x00552230);                                                       \
-    gCmd(gfx++, 0xE2001D00, 4);                                                                \
-    gCmd(gfx++, 0xEE000000, 0x01000000)
+    gDPPipeSync(gfx++);                                                                \
+    gDPSetCycleType(gfx++, G_CYC_1CYCLE);                                                                \
+    gDPSetCombineMode(gfx++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);                                                       \
+    gSPTexture(gfx++, 0x8000, 0x8000, 0);                                                       \
+    gDPSetRenderMode(gfx++, G_RM_ZB_OPA_SURF, G_RM_ZB_OPA_SURF2);                                                       \
+    gDPSetDepthSource(gfx++, G_ZS_PRIM);                                                                \
+    gDPSetPrimDepth(gfx++, 0x100, 0)
 
 #define DRAW_WEAPON(w)                                                                         \
     RR_spriteDraw(g_ui_sprites, w + UI_SPRITE_WEAPON_BASE, x + sx * 32.0f, y, 0.0f, 0, 0,      \
@@ -192,8 +183,8 @@ void RR_raceHudRender(s32 parts) {
     RR_envColorWhite();
     gDPSetScissor(g_gfx_head++, 0, 0, g_screen_width, g_screen_height);
     if (parts & HUD_PART_SPEED) {
-        gCmd(g_gfx_head++, 0xE7000000, 0);
-        gCmd(g_gfx_head++, 0xE3000A01, 0x00100000);
+        gDPPipeSync(g_gfx_head++);
+        gDPSetCycleType(g_gfx_head++, G_CYC_2CYCLE);
         if (g_split_screen == SPLIT_SCREEN_1_VIEW) {
             SMOOTH_SPEED(0);
             if (flags[0]) {
@@ -380,7 +371,7 @@ void RR_raceHudRender(s32 parts) {
                 DRAW_WEAPON_COUNT(0, VIEWED(0).rider->weapon_selected)
                 DRAW_BAR_FRAME();
                 DRAW_ITEM(0)
-                gCmd(gfx++, 0xE2001D00, 0);
+                gDPSetDepthSource(gfx++, G_ZS_PIXEL);
             }
         } else if (g_split_screen == SPLIT_SCREEN_2_VIEWS) {
             BARS_BEGIN();
@@ -416,7 +407,7 @@ void RR_raceHudRender(s32 parts) {
                 DRAW_WEAPON(weapon);
                 DRAW_ITEM(1)
             }
-            gCmd(gfx++, 0xE2001D00, 0);
+            gDPSetDepthSource(gfx++, G_ZS_PIXEL);
         }
     }
     if (g_player_count >= 2) {
