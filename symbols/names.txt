@@ -919,3 +919,25 @@ fifo_start = 0x800DF724;
 fifo_current = 0x800DF728;
 fifo_limit = 0x800DF72C;
 fifo_addr = 0x800DF730;                    // FifoCommand *
+
+// n_audio (src/n_audio): the library's own names
+n_alAuxBusPull = 0x80084970;
+n_alFxPull = 0x80086200;
+n_alFxParamHdl = 0x80086510;
+n_alInit = 0x80086BF0;
+n_alClose = 0x80086C34;
+_allocatePVoice = 0x80086DD8;
+n_alSynDelete = 0x80086EA0;
+n_alSynNew = 0x80087230;
+n_alAudioFrame = 0x800874A0;
+__n_allocParam = 0x80087608;
+__n_freeParam = 0x80087634;
+_n_collectPVoices = 0x8008764C;
+_n_freePVoice = 0x800876AC;
+_n_timeToSamplesNoRound = 0x800876E4;
+_n_timeToSamples = 0x80087734;
+n_alSavePull = 0x80087790;
+n_alMainBusPull = 0x800877E0;
+n_alSynAllocFX = 0x80087860;
+n_alGlobals = 0x800A8470;
+n_syn = 0x800A8474;                        // the synthesizer in n_alGlobals

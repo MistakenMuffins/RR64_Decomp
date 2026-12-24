@@ -604,20 +604,42 @@ for tests like these.
   libultra's real types (`s32`/`u32` are `long`, Gfx words `unsigned int`) under a
   compiler that keeps alias sets on split addresses.
 
-## libmus (0x8007FD50 - 0x800835F0): its own compiler (2026-12-24)
+## libmus and n_audio (0x8007FD50 - 0x800878B0): their own compiler (2026-12-24)
 
-The music player of Nintendo's N64 Sound Tools was not built with egcs and asn64, but with a Cygnus gcc 2.7.2
-and a 1990s GNU as. `src/libmus*.c` therefore has its own rule in the Makefile: `cc1n64.exe -O2 -G0 -mips2
--mcpu=r4000 -mmips-as` (gcc 2.7.2-970404, from `tools/vendor/sn272_0006`), then `tools/libmus_fixup.py`, which
-writes out what the old gas did differently, then today's `mips-linux-gnu-as`. 78 of its 106 functions match.
+The music player of Nintendo's N64 Sound Tools, and the SDK's audio library under it, were not built with egcs and
+asn64, but with gcc 2.7.2 and GNU as 2.6, a pair as used for Nintendo's SDK. `src/libmus*.c` (0x8007FD50 -
+0x80084970, 134 functions) and `src/n_audio/*.c` (0x80084970 - 0x800878B0, 42) therefore have their own rules in the
+Makefile, with the same tools and flags: one call of the gcc driver, `gcc -O2 -G0 -mips2 -mcpu=r4000`, with no fix-up
+step. All 176 functions match.
 
-Our cc1 seems to be a later 2.7.2 than the library's (inferred, not proven). What it does differently, and why the other 28 stay in asm:
+Where the tools come from (Linux programs, unpacked into `tools/vendor/`):
 
-- The original leaves 8 unused bytes of stack in functions with a `for` loop up to a variable. Ours doesn't.
-- Ours turns a second `li` of a constant into a `move`, and drops a load right after a store to the same place.
-- Ours joins some pointer copies the original keeps (`addu v0; lbu a2,0(v0); addu a3,v0`).
+| Folder | Files | From |
+|---|---|---|
+| `gcc-2.7.2/` | gcc, cpp, cc1 | github.com/decompals/mips-gcc-2.7.2, release v0.2, `gcc-2.7.2-linux.tar.gz` |
+| `binutils-2.6/` | as | github.com/decompals/mips-binutils-2.6, release v0.4, `binutils-2.6-linux.tar.gz` |
 
-A plain gcc 2.7.2 would probably match them all; it has not been tried. `*p++` through a pointer in memory: the
-original stores the new pointer first and then loads (`NEXT_BYTE`). `/ 65536.0f` turns into a multiply unless the
-divisor is a variable. Each `mul.s` after a label, a delay slot or another multiply has a nop in front (the first
-VR4300s' multiply bug): code built with that gas is easy to recognize by it.
+What decides the flags:
+
+- `-O3` inlines more and breaks 5 functions, all in `libmus_player.c`: n_audio alone can't tell it from `-O2`.
+- Without `-mcpu`, 18 of the 176 break. `-mcpu=r4300`, which it does not know, is no better.
+- Not decidable: `-mips3` gives the same code as `-mips2 -mcpu=r4000`, and so does the cc1 of a plain gcc 2.7.2
+  (github.com/decompals/old-gcc, release 0.17, `gcc-2.7.2.tar.gz`, run with `-meb`) in the files tried.
+- SN's `cc1n64.exe` (2.7.2-970404) is a later version and does not match: no 8 unused bytes of stack in functions
+  with a `for` loop up to a variable, and a repeated constant copied with `move`.
+
+How to recognize this code: a nop in front of each `mul.s`/`mult` after a label, a delay slot or another multiply
+(the first VR4300s' multiply bug); `div` before its zero check; `move` written as `addu`; 16-aligned file ends.
+`sqrtf`, `__cosf` and what follows (0x800878B0 on, still asm) show the same marks, so libultra was probably built with
+this pair too. Not tested.
+
+Tips for it:
+
+- An inline function's pointer copied to a second register at each call: its body starts with a local copy of the
+  parameter (`u32 offset = (u32)base;`) or moves it on (`*data++`).
+- A table's address loaded in a loop at every turn instead of once before it: gcc 2.7.2 did not see a loop there.
+  A `goto` back gives that (the two loops that run commands by `jumptable`); `while`, `for` and `do` do not.
+- `/ 65536.0f` turns into a multiply unless the divisor is a variable.
+- Order of chained assignments counts: `ch->tempo = ch->base_tempo = x` stores base_tempo last.
+- A function still in asm works as usual with INCLUDE_ASM. as 2.6 rejects a comment behind `.set noat`: hence
+  `asm_inc_header` in roadrash64.yaml.

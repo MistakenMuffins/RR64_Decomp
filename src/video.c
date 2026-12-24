@@ -14,10 +14,8 @@
 
 #define GPACK_RGBA5551(r, g, b, a) ((((r) << 8) & 0xF800) | (((g) << 3) & 0x7C0) | (((b) >> 2) & 0x3E) | ((a) & 1))
 
-extern u8 D_8007E8F0[];             // rspboot
-extern u8 D_8007E8F0_end[];         // and its end (same address as the next)
-extern u8 D_8007E9C0[];             // the graphics microcode
-extern u8 D_800A7AB0[];             // and its data
+extern u8 D_8007E8F0_end[];         // the end of rspboot (same address as D_8007E9C0)
+extern u8 D_800A7AB0[];             // the graphics microcode's data
 
 extern s32 D_8009CBA0;              // the mode we start from: 0 NTSC, 28 MPAL
 extern s32 g_gfx_buffer;

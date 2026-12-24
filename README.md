@@ -54,7 +54,9 @@ C needs the original toolchain in `tools/vendor/` (git ignores it; see
 | Folder | What |
 |---|---|
 | `tools/vendor/egcs-1.1.0/` | egcs 1.1.0: run `bash tools/build_egcs.sh` in WSL (needs `gcc-multilib` and `bison`) |
-| `tools/vendor/sn272_0006/` | SN Systems `asn64.exe`, and `cppn64.exe` and `cc1n64.exe` for libmus (decomp.me `n64_sn272_0006`) |
+| `tools/vendor/sn272_0006/` | SN Systems `asn64.exe` (decomp.me `n64_sn272_0006`) |
+| `tools/vendor/gcc-2.7.2/` | gcc 2.7.2 (`gcc`, `cpp`, `cc1`), only for Nintendo's music and audio libraries: [mips-gcc-2.7.2](https://github.com/decompals/mips-gcc-2.7.2) release v0.2, `gcc-2.7.2-linux.tar.gz` |
+| `tools/vendor/binutils-2.6/` | GNU `as` 2.6, the same: [mips-binutils-2.6](https://github.com/decompals/mips-binutils-2.6) release v0.4, `binutils-2.6-linux.tar.gz` |
 
 How a C file is built (all from `make`):
 
@@ -63,6 +65,9 @@ How a C file is built (all from `make`):
 3. `asn64.exe -q -G0` (a Windows program, run directly from WSL) assembles it into
    an SN "LNK" object.
 4. `tools/lnk2elf.py` converts that to an ELF object for the GNU linker.
+
+Nintendo's music and audio libraries (`src/libmus*.c`, `src/n_audio/`) are the exception: gcc 2.7.2 and GNU as 2.6
+build them directly.
 
 ### Matching a function
 

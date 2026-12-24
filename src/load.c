@@ -71,7 +71,6 @@ extern u8 D_B12FA240_end;
 extern u8 D_B1304DC0;
 extern u8 D_B1304DC0_end;
 
-u32 osSetIntMask(u32 mask);
 void osInvalDCache(void *p, s32 n);
 s32 osPiStartDma(OSIoMesg *io, s32 pri, s32 dir, u32 rom, void *ram, u32 size, OSMesgQueue *mq);
 void osCreateThread(OSThread *t, s32 id, void (*entry)(void *), void *arg, void *sp, s32 pri);

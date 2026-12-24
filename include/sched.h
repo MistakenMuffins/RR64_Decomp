@@ -15,8 +15,16 @@ typedef struct OSMesgQueue {
     OSMesg *msg;
 } OSMesgQueue;
 
+// A request to read from a cartridge (0x18 bytes).
 typedef struct OSIoMesg {
-    u8 data[0x18];
+    u16 type;
+    u8 pri;
+    u8 status;
+    OSMesgQueue *ret_queue;
+    void *dram_addr;
+    u32 dev_addr;
+    u32 size;
+    struct OSPiHandle *pi_handle;
 } OSIoMesg;
 
 typedef struct OSThread {
@@ -94,8 +102,12 @@ void osCreateMesgQueue(OSMesgQueue *mq, OSMesg *msg, s32 count);
 s32 osRecvMesg(OSMesgQueue *mq, OSMesg *msg, s32 flag);
 s32 osSendMesg(OSMesgQueue *mq, OSMesg msg, s32 flag);
 
+u32 osSetIntMask(u32 mask);
 void osWritebackDCacheAll(void);
 
 extern u32 osTvType;        // 0: PAL, 1: NTSC
+
+extern u8 D_8007E8F0[];     // rspboot, the RSP's boot code
+extern u8 D_8007E9C0[];     // its end, and the start of the graphics microcode
 
 #endif

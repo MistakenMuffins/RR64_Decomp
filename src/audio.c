@@ -63,9 +63,6 @@ extern u8 D_B1E085B0_end[];
 extern u8 D_B1E08620[];
 extern u8 D_B1E08620_end[];
 
-extern u8 D_8007E8F0[];         // rspboot
-extern u8 D_8007E9C0[];
-
 void RR_audioInit(void) {
     MusConfig config;
 

@@ -122,6 +122,8 @@ typedef struct AttackPick {
     u16 buttons;
 } AttackPick;
 
+extern AttackPick D_800A2490[];
+
 // D_800D4A00[] (0xBC bytes), one per racer.
 typedef struct Racer104 {
     f32 unk0;

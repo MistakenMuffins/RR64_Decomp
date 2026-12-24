@@ -21,6 +21,8 @@ options:
 
   o_as_suffix: True
   use_legacy_include_asm: False
+  # Without splat's comments behind the .set lines: GNU as 2.6 (libmus) rejects them.
+  asm_inc_header: ".set noat\n.set noreorder\n\n"
   mips_abi_float_regs: o32
 
   # SN's linker packed objects with 4-byte alignment, not splat's default 16.
@@ -192,7 +194,13 @@ segments:
       - [0x85F4, rodata]    # three stray words (0x96, 0x08000800, 0x0C000000): end of the world file's rodata
       - [0x8600, rodata]
       - [0x8980, .rodata, libmus_player]
-      - [0x8A60, rodata]
+      - [0x8A60, .rodata, libmus_fx]
+      - [0x8A70, .rodata, n_audio/n_drvrnew]
+      - [0x8AA0, .rodata, n_audio/n_env]
+      - [0x8B10, .rodata, n_audio/n_resample]
+      - [0x8B20, .rodata, n_audio/n_reverb]
+      - [0x8B60, .rodata, n_audio/n_synthesizer]
+      - [0x8B80, rodata]
       - [0x9230, asm]    # SN Systems' debug stub: C from another compiler, then hand-written exception code
       - [0xAB60, c, main]
       - [0xAC58, textbin]    # 8 bytes, "bject\x05N6": end of the main file, not code
@@ -336,8 +344,34 @@ segments:
       - [0x7E890, textbin]    # audio microcode for the RSP (used by libmus)
       - [0x7F4F0, textbin]    # rspboot, the RSP's boot code
       - [0x7F5C0, textbin]    # F3DEX2 graphics microcode for the RSP
-      - [0x80950, c, libmus_player]    # Nintendo's music library: gcc 2.7.2, see docs/compiler.md
-      - [0x841F0, asm]
+      - [0x80950, c, libmus_player]    # Nintendo's music library: gcc 2.7.2 + GNU as 2.6, see docs/compiler.md
+      - [0x841F0, c, libmus_fx]    # the rest of libmus, built as libmus_player
+      - [0x84A40, c, libmus_dma]
+      - [0x84E90, c, libmus_sched]
+      - [0x85040, c, libmus_thread]
+      - [0x85300, c, libmus_samples]
+      - [0x85430, c, libmus_memory]
+      - [0x85570, c, n_audio/n_auxbus]    # n_audio, the SDK's audio library: the same compiler
+      - [0x85610, c, n_audio/n_drvrnew]
+      - [0x85B30, c, n_audio/n_env]
+      - [0x86500, c, n_audio/n_load]
+      - [0x86C20, c, n_audio/n_resample]
+      - [0x86E00, c, n_audio/n_reverb]
+      - [0x877F0, c, n_audio/n_sl]
+      - [0x87870, c, n_audio/n_synaddplayer]
+      - [0x878C0, c, n_audio/n_synallocvoice]
+      - [0x87AA0, c, n_audio/n_syndelete]
+      - [0x87AB0, c, n_audio/n_synsetfxmix]
+      - [0x87B50, c, n_audio/n_synsetpan]
+      - [0x87BE0, c, n_audio/n_synsetpitch]
+      - [0x87C70, c, n_audio/n_synsetvol]
+      - [0x87D20, c, n_audio/n_synstartvoice]
+      - [0x87DB0, c, n_audio/n_synstopvoice]
+      - [0x87E30, c, n_audio/n_synthesizer]
+      - [0x88390, c, n_audio/n_save]
+      - [0x883E0, c, n_audio/n_mainbus]
+      - [0x88460, c, n_audio/n_synallocfx]
+      - [0x884B0, asm]
       - [0x8A9D8, textbin]    # 8 bytes: end of a library file, not code (as code it branches into another piece)
       - [0x8A9E0, asm]
       - [0x9D740, data]
