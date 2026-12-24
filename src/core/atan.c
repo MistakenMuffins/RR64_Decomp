@@ -3,7 +3,7 @@
 #include "ultra.h"
 #include "core/atan.h"
 
-extern f32 atan_table[0x401];   // atan(i / 1024), i = 0..1024
+static f32 atan_table[0x401];   // atan(i / 1024), i = 0..1024
 
 // x to the power of n, by multiplying n times; 1 for n <= 0.
 // UNUSED: nothing calls it

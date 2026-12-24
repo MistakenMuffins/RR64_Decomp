@@ -1848,6 +1848,8 @@ void RR_statsAwardsDraw(f32 *x, f32 *y, s32 *line) {
     if (RR_statLineHidden(*line)) {
         return;
     }
+
+    // Most wanted: the most cops knocked out or crashed.
     count = RR_statTop(RACER_EVENT_KO_COP, RACER_EVENT_CRASHED_COP, &who, &second, &second_who);
     if (count > 0 && who < g_player_count && *y < sy * 200.0f) {
         (*line)++;
@@ -1869,6 +1871,8 @@ void RR_statsAwardsDraw(f32 *x, f32 *y, s32 *line) {
     if (RR_statLineHidden(*line)) {
         return;
     }
+
+    // Punching bag: hit the most often, at least twice.
     count = RR_statTop(RACER_EVENT_WAS_HIT, 0, &who, &second, &second_who);
     if (count > 1 && who < g_player_count && *y < sy * 200.0f) {
         (*line)++;
@@ -1885,6 +1889,8 @@ void RR_statsAwardsDraw(f32 *x, f32 *y, s32 *line) {
     if (RR_statLineHidden(*line)) {
         return;
     }
+
+    // Master thief: the most weapons stolen.
     count = RR_statTop(RACER_EVENT_STOLE_WEAPON, 0, &who, &second, &second_who);
     if (count > 0 && who < g_player_count && *y < sy * 200.0f) {
         (*line)++;
@@ -1906,6 +1912,8 @@ void RR_statsAwardsDraw(f32 *x, f32 *y, s32 *line) {
     if (RR_statLineHidden(*line)) {
         return;
     }
+
+    // Cage rattler: the most cars hit, at least two.
     count = RR_statTop(RACER_EVENT_HIT_VEHICLE, 0, &who, &second, &second_who);
     if (count > 1 && who < g_player_count && *y < sy * 200.0f) {
         (*line)++;
@@ -1922,6 +1930,8 @@ void RR_statsAwardsDraw(f32 *x, f32 *y, s32 *line) {
     if (RR_statLineHidden(*line)) {
         return;
     }
+
+    // Butterfingers: the most weapons lost.
     count = RR_statTop(RACER_EVENT_LOST_WEAPON, 0, &who, &second, &second_who);
     if (count > 0 && who < g_player_count && *y < sy * 200.0f) {
         (*line)++;
@@ -1943,6 +1953,8 @@ void RR_statsAwardsDraw(f32 *x, f32 *y, s32 *line) {
     if (RR_statLineHidden(*line)) {
         return;
     }
+
+    // Lightning rod: stunned the most often, at least twice.
     count = RR_statTop(RACER_EVENT_STUNNED, 0, &who, &second, &second_who);
     if (count > 1 && who < g_player_count && *y < sy * 200.0f) {
         (*line)++;

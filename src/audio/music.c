@@ -100,13 +100,13 @@ void RR_musicSetTarget(Music *music);
 // The last song counts as the current one, so that the first one comes first. Sets the default volumes: 7 of 10 in the
 // race, 10 elsewhere.
 void RR_musicInit(Music *music, Song *songs) {
-    s32 n;
+    s32 count;
 
-    for (n = 0; songs[n].data != NULL; n++) {
-        music->songs[n] = &songs[n];
+    for (count = 0; songs[count].data != NULL; count++) {
+        music->songs[count] = &songs[count];
     }
-    music->songs[n] = NULL;
-    music->cur = &music->songs[n - 1];
+    music->songs[count] = NULL;
+    music->cur = &music->songs[count - 1];
     music->songs_2[0] = NULL;
     music->handle = 0;
     music->playing = 0;
@@ -141,28 +141,28 @@ void RR_musicShuffle(void) {
     Music *music = s_music_ptr;
     Song *cur = *music->cur;
     Song *tmp;
-    s32 n;
+    s32 count;
     s32 i;
     s32 j;
 
-    for (n = 0; music->songs[n] != NULL; n++) {
+    for (count = 0; music->songs[count] != NULL; count++) {
     }
-    for (i = 0; i < n; i++) {
-        j = RR_randI(n);
+    for (i = 0; i < count; i++) {
+        j = RR_randI(count);
         tmp = music->songs[i];
         music->songs[i] = music->songs[j];
         music->songs[j] = tmp;
     }
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < count; i++) {
         if (music->songs[i] == cur) {
             music->cur = &music->songs[i];
             break;
         }
     }
-    for (n = 0; music->songs_2[n] != NULL; n++) {
+    for (count = 0; music->songs_2[count] != NULL; count++) {
     }
-    for (i = 0; i < n; i++) {
-        j = RR_randI(n);
+    for (i = 0; i < count; i++) {
+        j = RR_randI(count);
         tmp = music->songs_2[i];
         music->songs_2[i] = music->songs_2[j];
         music->songs_2[j] = tmp;

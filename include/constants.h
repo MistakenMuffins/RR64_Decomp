@@ -192,6 +192,8 @@ enum {
     BIKE_KIND_DUMOTO_959 = 7,
     BIKE_KIND_FIRECRACKER_1300 = 8,
     BIKE_KIND_DUMOTO_1100 = 9,
+    BIKE_KIND_UNUSED_10 = 10,
+    BIKE_KIND_UNUSED_11 = 11,
     BIKE_KIND_SPORT_END = 12,
     BIKE_KIND_CRUISER_FIRST = 12,       // the Rumblers' range
     BIKE_KIND_RATTLER_600 = 12,
@@ -204,6 +206,7 @@ enum {
     BIKE_KIND_RAZORBACK_1200 = 19,
     BIKE_KIND_RATTLER_1500 = 20,
     BIKE_KIND_RAZORBACK_1600 = 21,
+    BIKE_KIND_UNUSED_22 = 22,
     BIKE_KIND_SCOOTSTER_125 = 23,       // the scooter
     BIKE_KIND_CRUISER_END = 24,
     BIKE_KIND_SPECIAL_FIRST = 24,
@@ -890,8 +893,13 @@ enum {
     PAK_OK = 0,
     PAK_ERROR_NO_PAK = 1,
     PAK_ERROR_NEW_PAK = 2,
+    PAK_ERROR_INCONSISTENT = 3,
+    PAK_ERROR_CONTROLLER = 4,           // the transfer failed
     PAK_ERROR_INVALID = 5,              // no such file, or the pak has to be detected again
+    PAK_ERROR_BAD_DATA = 6,
     PAK_ERROR_FULL = 7,                 // no page left
+    PAK_ERROR_DIR_FULL = 8,
+    PAK_ERROR_EXISTS = 9,
     PAK_ERROR_ID_BROKEN = 10            // corrupted, can be repaired; or no Controller Pak: try a Rumble Pak
 };
 

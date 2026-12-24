@@ -69,6 +69,7 @@ segments:
     vram: 0x80000440
     follows_vram: entry
     bss_size: 0x3F440   # entry clears 0x800A98C0..0x800E8D00
+    bss_contains_common: True    # gcc 2.7.2 (libmus) keeps its shared variables apart: behind the file's own
     subsegments:
       - [0x1040, rodata]    # SN debug stub: jump table and end of the file's rodata ("\x07.40fake")
       - [0x1070, .rodata, gfx/video]
@@ -503,7 +504,16 @@ segments:
       - [0xA8330, .data, world/road_object]
       - [0xA834C, data]
       - [0xA8350, .data, menu/cheat]
-      - [0xA83F4, data]
+      - [0xA83F4, data]    # the RSP's data: audio and graphics microcode
+      - [0xA8AD0, .data, audio/libmus/libmus_player]
+      - [0xA8B90, .data, audio/libmus/libmus_fx]
+      - [0xA8DA0, .data, audio/libmus/libmus_sched]
+      - [0xA8DB0, .data, audio/libmus/libmus_thread]
+      - [0xA8DC0, .data, audio/libmus/libmus_samples]
+      - [0xA8DD0, .data, audio/n_audio/n_drvrnew]
+      - [0xA8F60, .data, audio/n_audio/n_env]
+      - [0xA9070, .data, audio/n_audio/n_sl]
+      - [0xA9080, data]    # libultra's
       - { start: 0xAA490, type: .sdata, name: menu/frontend, linker_section_order: .data }    # its ""
       - [0xAA491, databin]    # the garbage behind it
       - { start: 0xAA4A0, type: .sdata, name: core/pad, linker_section_order: .data }    # 1-byte variables with a value
@@ -529,8 +539,11 @@ segments:
       - { start: 0xAA4C0, type: bss, vram: 0x800BACCC, name: bss_800BACCC }
       - { start: 0xAA4C0, type: .bss, vram: 0x800BACD0, name: gfx/node }
       - { start: 0xAA4C0, type: bss, vram: 0x800BACDC, name: bss_800BACDC }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800BACE0, name: core/atan }
+      - { start: 0xAA4C0, type: bss, vram: 0x800BBCE4, name: bss_800BBCE4 }
       - { start: 0xAA4C0, type: .bss, vram: 0x800BBCF0, name: gfx/inst }
       - { start: 0xAA4C0, type: bss, vram: 0x800BBCF4, name: bss_800BBCF4 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800BBD00, name: core/heap }
       - { start: 0xAA4C0, type: .bss, vram: 0x800BBD80, name: core/sched }
       - { start: 0xAA4C0, type: bss, vram: 0x800BBD84, name: bss_800BBD84 }
       - { start: 0xAA4C0, type: .bss, vram: 0x800BBD90, name: world/link }
@@ -564,6 +577,8 @@ segments:
       - { start: 0xAA4C0, type: bss, vram: 0x800D6834, name: bss_800D6834 }
       - { start: 0xAA4C0, type: .bss, vram: 0x800D6840, name: ai/track_roads }
       - { start: 0xAA4C0, type: bss, vram: 0x800D6848, name: bss_800D6848 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800D6850, name: core/game_thread }
+      - { start: 0xAA4C0, type: bss, vram: 0x800D6874, name: bss_800D6874 }
       - { start: 0xAA4C0, type: .bss, vram: 0x800D6880, name: gfx/camera }
       - { start: 0xAA4C0, type: bss, vram: 0x800D6A34, name: bss_800D6A34 }
       - { start: 0xAA4C0, type: .bss, vram: 0x800D6A40, name: menu/player }
@@ -585,6 +600,17 @@ segments:
       - { start: 0xAA4C0, type: bss, vram: 0x800DF208, name: bss_800DF208 }
       - { start: 0xAA4C0, type: .bss, vram: 0x800DF210, name: world/road_object }
       - { start: 0xAA4C0, type: bss, vram: 0x800DF6C4, name: bss_800DF6C4 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800DF6D0, name: audio/libmus/libmus_player }    # its shared variable comes last
+      - { start: 0xAA4C0, type: bss, vram: 0x800DF744, name: bss_800DF744 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800DF750, name: audio/libmus/libmus_fx }    # its shared variable comes last
+      - { start: 0xAA4C0, type: bss, vram: 0x800DF778, name: bss_800DF778 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800DF780, name: audio/libmus/libmus_dma }    # its shared variable comes last
+      - { start: 0xAA4C0, type: bss, vram: 0x800DF7C4, name: bss_800DF7C4 }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800DF7D0, name: audio/libmus/libmus_sched }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800DF7E0, name: audio/libmus/libmus_thread }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800DF9F0, name: audio/libmus/libmus_samples }
+      - { start: 0xAA4C0, type: .bss, vram: 0x800DFA00, name: audio/libmus/libmus_memory }
+      - { start: 0xAA4C0, type: bss, vram: 0x800DFA10, name: bss_800DFA10 }    # libultra's
 
   - name: assets
     type: bin

@@ -5,7 +5,7 @@ with the original compiler to a ROM identical, byte for byte, to the retail game
 
 Using AI tools to help speed up the decoding and decomp'ing process while utilizing claude
 
-**No game code, assets or ROM are included.** You need your own copy of the game.
+**No ROM and none of the game's graphics, models, sounds or tracks are included.** You need your own copy of the game.
 
 [![Progress map: every function, sized by bytes, green matched](docs/progress.svg)](https://mistakenmuffins.github.io/RR64_Decomp/progress.html)
 
@@ -16,7 +16,7 @@ with `python -I tools/progress.py`.
 
 - **Compiler found:** egcs 1.1.0 + SN Systems' `asn64` (see
   [docs/compiler.md](docs/compiler.md)).
-- **Data in C:** the game's variables and tables have their values in the C files
+- **Data in C:** the game's and its libraries' variables and tables have their values in the C files
   (see [docs/data.md](docs/data.md)).
 - **100% of the game's code matches:** the game itself and its music and audio
   libraries are C in `src/` that compiles to the retail ROM, byte for byte.
@@ -92,11 +92,12 @@ build them directly.
 | `roadrash64.yaml` | splat config: where each part of the ROM starts |
 | `symbols/` | Function and variable names worked out so far, and the list of non-C code |
 | `tools/` | Build and matching helpers |
-| `docs/` | Notes on how parts of the game work |
-| `reference/openroad64/` | An earlier, non-matching C++ reimplementation. It is kept only as notes on what functions do and is not part of the build. |
+| `src/` | The game's code in C, by subject: `core`, `gfx`, `menu`, `race`, `physics`, `ai`, `world`, `audio` |
+| `include/` | Constants, basic types, and the headers of Nintendo's libraries |
+| `docs/` | Notes on how parts of the game work, on the compiler, and [matching tips](docs/matching-tips.md) |
 
 ## Later: PC port
 
-Once the decomp matches, a native PC port can be built from it in a separate
+The decomp matches, so a native PC port can be built from it in a separate
 branch. Enhancements such as widescreen, a sharp font and mouse support belong
 in the port, not in the matching source.

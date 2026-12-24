@@ -1560,6 +1560,7 @@ f32 RR_bikeHitBox(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
     s32 i;
     f32 t, impulse;
 
+    // Quick test first: one sphere round the whole bike.
     t = RR_sphereBoxSweepTime(&body->pos, &body->pos_next, body->params.max_radius, v0, v1, thickness, &normal, &depth);
     if ((t < 0.0f || 1.0f < t) && t != SWEEP_INSIDE_BOX) {
         return max_impulse;
@@ -1567,10 +1568,12 @@ f32 RR_bikeHitBox(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
     if (body->spheres_ready == 0) {
         RR_bodySpheresUpdate(body);
     }
+    // Then each of the bike's spheres.
     for (i = 0; i < *count; i++) {
         t = RR_sphereBoxSweepTime(&prev->p[i], &cur->p[i], spheres->r[i], v0, v1, thickness, &sphere_normal, &depth);
         if (t == SWEEP_INSIDE_BOX) {
             t = 0.0f;
+            // Inside the box already: that part of the bike stands on its top.
             if (i == BIKE_SPHERE_BODY) {
                 bike->on_top[BIKE_POINT_BODY] = 1;
                 bike->body_top = v0->z + height;
@@ -1587,6 +1590,7 @@ f32 RR_bikeHitBox(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
             }
         }
         if (0.0f <= t && t < 1.0f) {
+            // Where the sphere is when they touch; it only counts between the bottom and the top of the box.
             center.x = prev->p[i].x + t * (cur->p[i].x - prev->p[i].x);
             center.y = prev->p[i].y + t * (cur->p[i].y - prev->p[i].y);
             center.z = prev->p[i].z + t * (cur->p[i].z - prev->p[i].z);
@@ -1612,6 +1616,8 @@ f32 RR_bikeHitBox(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
                     if (bike->hop_step != 0) {
                         continue;
                     }
+                    // Hop over: a push up and away from the box, stronger the faster the bike comes at it, less
+                    // the upward speed it has already.
                     impulse = -RR_vec3Dot(&bike->body.vel, &hit->normal);
                     if (impulse < 0.0f) {
                         impulse = 0.0f;
@@ -1631,6 +1637,7 @@ f32 RR_bikeHitBox(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
                     RR_vec3AddMaxLength(&body->impulse, &impulse_vec, &body->impulse);
                     bike->hop_step = 1;
                 } else if (i == BIKE_SPHERE_BODY) {
+                    // The bike's body scrapes along it: sparks, and the push is noted in hit_impulse.
                     if (RR_instNearView(bike->inst)) {
                         RR_scrapeSparksAdd(&hit->pos, &body->vel, &hit->normal, bike->racer->is_cpu);
                     }
@@ -1639,6 +1646,7 @@ f32 RR_bikeHitBox(Bike *bike, Vec3f *v0, Vec3f *v1, f32 height, f32 thickness) {
                     RR_vec3Sub(&body->impulse, &old_impulse, &impulse_vec);
                     RR_vec3Add(&bike->hit_impulse, &impulse_vec, &bike->hit_impulse);
                 } else {
+                    // A wheel only bounces off.
                     impulse = RR_bodyImpulse(body, hit, 1.02f);
                 }
                 if (max_impulse < impulse) {

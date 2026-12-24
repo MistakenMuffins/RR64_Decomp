@@ -1,6 +1,6 @@
 # Variables and tables in C
 
-The game's `.data` and `.bss` are defined in the C files, with their values. `s_` variables are `static`, `g_` ones have
+The `.data` and `.bss` of the game, libmus and n_audio are defined in the C files, with their values. `s_` variables are `static`, `g_` ones have
 one `extern` in the header of the file that owns them. What stays in the assembly: libultra's data, the SN debug stub's
 memory map (0x8009CB40), and the bytes between the files (the original linker's garbage).
 
@@ -17,6 +17,12 @@ memory map (0x8009CB40), and the bytes between the files (the original linker's 
   first, tables in order. If a file's strings end between two words, a `rodatabin` piece covers the rest of the word.
 - Every `bss` piece in the yaml needs its own `name`, or they overwrite each other's file.
 - Before `make split` after changing pieces, remove old `asm/data/*.data.s` and `*.bss.s`.
+
+## libmus and n_audio
+gcc 2.7.2 keeps the order of definition in `.bss` too, and puts a shared variable without a value into COMMON, which the
+linker places behind the file's own `.bss` (`bss_contains_common` in the yaml). The ROM shows this order: each file's
+`static` variables, then its shared one (`mus_control_flag`, `mus_fx_memory`, `mus_diskrom_handle`). Every file starts
+16-aligned. Two structs of libmus are 8-aligned in the ROM, where this gcc would give them 4: `aligned(8)`.
 
 ## Which file owns a variable
 Data lies in the order of the code: files come in the same order in .text, .data and .bss. Tables without code are files of

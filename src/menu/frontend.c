@@ -3775,13 +3775,13 @@ void RR_levelMenuRender(void) {
                     sprintf(s_save_message, "%s", s_pak_new_text);
                     s_save_message_until = g_clock + 2.5f;
                     break;
-                case 3:         // the numbers without a name: libultra's other errors
-                case 4:
+                case PAK_ERROR_INCONSISTENT:
+                case PAK_ERROR_CONTROLLER:
                 case PAK_ERROR_INVALID:
-                case 6:
+                case PAK_ERROR_BAD_DATA:
                 case PAK_ERROR_FULL:
-                case 8:
-                case 9:
+                case PAK_ERROR_DIR_FULL:
+                case PAK_ERROR_EXISTS:
                 case PAK_ERROR_ID_BROKEN:
                 default:
                     sprintf(s_save_message, "%s", s_pak_corrupted_text);
@@ -3925,13 +3925,13 @@ void RR_levelMenuRender(void) {
                     sprintf(s_save_message, "%s", s_pak_new_text);
                     s_save_message_until = g_clock + 2.5f;
                     break;
-                case 3:         // the numbers without a name: libultra's other errors
-                case 4:
+                case PAK_ERROR_INCONSISTENT:
+                case PAK_ERROR_CONTROLLER:
                 case PAK_ERROR_INVALID:
-                case 6:
+                case PAK_ERROR_BAD_DATA:
                 case PAK_ERROR_FULL:
-                case 8:
-                case 9:
+                case PAK_ERROR_DIR_FULL:
+                case PAK_ERROR_EXISTS:
                 case PAK_ERROR_ID_BROKEN:
                 default:
                     sprintf(s_save_message, "%s", s_pak_corrupted_text);

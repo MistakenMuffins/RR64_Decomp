@@ -255,14 +255,14 @@ s32 RR_bikeLevel(u32 bike) {
             return LEVEL_1;
         case BIKE_KIND_FIRECRACKER_650:
         case BIKE_KIND_DUMOTO_600:
-        case 10:                            // "Unused", as 11 and 22
+        case BIKE_KIND_UNUSED_10:
         case BIKE_KIND_RATTLER_800:
         case BIKE_KIND_RAZORBACK_750:
         case BIKE_KIND_POLICE_FIRST + 1:
             return LEVEL_2;
         case BIKE_KIND_FIRECRACKER_700:
         case BIKE_KIND_DUMOTO_750:
-        case 11:
+        case BIKE_KIND_UNUSED_11:
         case BIKE_KIND_RATTLER_950:
         case BIKE_KIND_RAZORBACK_900:
         case BIKE_KIND_POLICE_FIRST + 2:
@@ -277,7 +277,7 @@ s32 RR_bikeLevel(u32 bike) {
         case BIKE_KIND_DUMOTO_1100:
         case BIKE_KIND_RATTLER_1500:
         case BIKE_KIND_RAZORBACK_1600:
-        case 22:
+        case BIKE_KIND_UNUSED_22:
         case BIKE_KIND_SCOOTSTER_125:
         case BIKE_KIND_DMG_750:
         case BIKE_KIND_EXECUTIONER:

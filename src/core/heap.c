@@ -3,6 +3,9 @@
 #include "common.h"
 #include "core/heap.h"
 
+HeapBlock *g_heap_base[HEAP_MAX];       // the first block of each heap
+s32 g_heap_size[HEAP_MAX];              // bytes given to RR_heapInit
+
 #define BLOCK_HDR(b) ((u8 *)(b) + ((b)->pad + HEADER_SIZE) - (u8 *)(b))  // header + padding
 
 // The address of a block's payload: behind the header and the padding. An inline function, not a macro: RR_heapFree and

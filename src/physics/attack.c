@@ -883,8 +883,10 @@ void RR_weaponBodyUpdate(Rider *rider) {
 void RR_weaponBodySetup(Rider *rider, s32 weapon, s32 move) {
     Body *body = &rider->attack.weapon;
 
+    // Spheres along the weapon, from the forearm or the hand to the end; inertia goes with the mass (0.7 times it).
     switch (weapon) {
     case WEAPON_HANDS:
+        // The lightest, and only two spheres: the forearm and the hand.
         body->params.mass = 20.0f;
         body->params.radius = g_attack_moves[rider->kind][move].radius;
         body->params.max_radius = g_attack_moves[rider->kind][move].radius + 0.7f;
@@ -911,6 +913,7 @@ void RR_weaponBodySetup(Rider *rider, s32 weapon, s32 move) {
     case WEAPON_CATTLE_PROD:
     case WEAPON_MACE_SPRAY:
     default:
+        // The usual weapon: forearm, hand, and the end 0.5 above the hand.
         body->params.mass = 60.0f;
         body->params.radius = g_attack_moves[rider->kind][move].radius;
         body->params.max_radius = g_attack_moves[rider->kind][move].radius + 0.75f;
@@ -938,6 +941,7 @@ void RR_weaponBodySetup(Rider *rider, s32 weapon, s32 move) {
     case WEAPON_BATON:
     case WEAPON_NUNCHAKU:
     case WEAPON_CHAIN:
+        // Longer: the end is 0.6 above the hand, and thicker.
         body->params.mass = 60.0f;
         body->params.radius = g_attack_moves[rider->kind][move].radius;
         body->params.max_radius = g_attack_moves[rider->kind][move].radius + 0.9f;
@@ -962,6 +966,7 @@ void RR_weaponBodySetup(Rider *rider, s32 weapon, s32 move) {
         body->params.spheres.r[2] = 0.3f;
         break;
     case WEAPON_TAZER:
+        // Short: the end is only 0.3 above the hand.
         body->params.mass = 60.0f;
         body->params.radius = g_attack_moves[rider->kind][move].radius;
         body->params.max_radius = g_attack_moves[rider->kind][move].radius + 0.5f;
@@ -987,6 +992,7 @@ void RR_weaponBodySetup(Rider *rider, s32 weapon, s32 move) {
         break;
     case WEAPON_POOL_CUE:
     case WEAPON_BANANA:
+        // Light and long: no forearm, but two spheres above the hand, up to 0.925.
         body->params.mass = 40.0f;
         body->params.radius = g_attack_moves[rider->kind][move].radius;
         body->params.max_radius = g_attack_moves[rider->kind][move].radius + 1.1f;

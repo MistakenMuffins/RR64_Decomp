@@ -416,11 +416,11 @@ void RR_racerFindStyles(Racer *racer) {
 // lookups as RR_racerFindStyles. Never returns if there is no entry of the type.
 void RR_racerPickProfile(Racer *racer, s32 type) {
     s32 i;
-    s32 n;
+    s32 matches;
     RacerProfile *profile;
     RacerProfile *entry;
 
-    n = 0;
+    matches = 0;
     racer->profile = NULL;
     for (i = 0;; i++) {
         entry = &g_racer_profiles[i];
@@ -429,11 +429,11 @@ void RR_racerPickProfile(Racer *racer, s32 type) {
         }
         profile = &g_racer_profiles[i];
         if (profile->type == type) {
-            if (n == racer->id) {
+            if (matches == racer->id) {
                 racer->profile = profile;
                 break;
             }
-            n++;
+            matches++;
         }
     }
     for (i = 0;; i++) {

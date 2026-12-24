@@ -245,6 +245,7 @@ void RR_propKeepOnGround(Prop *prop) {
     u16 was_off_world = prop->off_world;
 
     prop->off_world = 0;
+    // How deep the feet (0.6 below the middle) are in the ground; negative above it.
     RR_vec3Copy(&body->pos, &feet);
     feet.x += body->axis_z.x * -0.6f;
     feet.y += body->axis_z.y * -0.6f;
@@ -258,6 +259,8 @@ void RR_propKeepOnGround(Prop *prop) {
         prop->off_world = 1;
         feet_depth = 0.0f - feet.z;
     }
+    // On its feet: only they count. More than 0.3 above the ground it falls, deep in the ground it gets
+    // a push up, and it is always put on the ground.
     if (prop->state == PROP_STATE_STANDING || prop->state == PROP_STATE_WALKING) {
         if (prop->off_world != was_off_world) {
             body->pos.z += feet_depth;
@@ -283,6 +286,7 @@ void RR_propKeepOnGround(Prop *prop) {
         }
         return;
     }
+    // Lying or in the air: the same for the head.
     RR_vec3Copy(&body->pos, &head);
     head.x += body->axis_z.x * 0.6f;
     head.y += body->axis_z.y * 0.6f;
@@ -296,6 +300,7 @@ void RR_propKeepOnGround(Prop *prop) {
         prop->off_world = 1;
         head_depth = 0.0f - head.z;
     }
+    // Each end that is deep in the ground gets a push there, which also turns the body.
     if (feet_depth > 0.15f) {
         f32 push_size;
 
@@ -320,6 +325,7 @@ void RR_propKeepOnGround(Prop *prop) {
         RR_vec3Scale(&twist, &twist, 0.25f);
         RR_vec3AddMaxLength(&body->ang_impulse, &twist, &body->ang_impulse);
     }
+    // The deeper end decides: in the air, or landed.
     depth = (feet_depth > head_depth) ? feet_depth : head_depth;
     if (depth < -0.3f) {
         prop->health = 0.0f;
@@ -329,6 +335,7 @@ void RR_propKeepOnGround(Prop *prop) {
         prop->new_state = PROP_STATE_DOWN;
         prop->health = 0.0f;
     }
+    // Moves it towards the ground: half of the way, or out until only 0.15 is left in it.
     if (depth < 0.15f) {
         depth *= 0.5f;
         body->pos.z += depth;

@@ -363,7 +363,7 @@ void RR_worldTexturesExpire(void) {
     s32 i;
     s32 view;
     s32 phase;
-    s32 k;
+    s32 cell;
     CellList *list;
     GridCellData *data;
     s32 word;
@@ -383,8 +383,8 @@ void RR_worldTexturesExpire(void) {
             for (view = 0; view < views; view++) {
                 for (phase = 0; phase < PHASES; phase++) {
                     list = &s_view_cells[phase][view];
-                    for (k = 0; k < list->count; k++) {
-                        data = list->cells[k]->data;
+                    for (cell = 0; cell < list->count; cell++) {
+                        data = list->cells[cell]->data;
                         if (data != NULL) {
                             if (bit & data->textures[word]) {
                                 goto next;
@@ -410,7 +410,7 @@ void RR_cellTexturesFree(void) {
     s32 i;
     s32 view;
     s32 phase;
-    s32 k;
+    s32 cell;
     CellList *list;
     GridCellData *data;
     s32 word;
@@ -430,8 +430,8 @@ void RR_cellTexturesFree(void) {
             for (view = 0; view < views; view++) {
                 for (phase = 0; phase < PHASES; phase++) {
                     list = &s_view_cells[phase][view];
-                    for (k = 0; k < list->count; k++) {
-                        data = list->cells[k]->data;
+                    for (cell = 0; cell < list->count; cell++) {
+                        data = list->cells[cell]->data;
                         if (data != NULL) {
                             if (bit & data->textures[word]) {
                                 goto next;
@@ -471,8 +471,8 @@ void RR_worldModelsExpire(void) {
     s32 i;
     s32 view;
     s32 phase;
-    s32 k;
-    s32 n;
+    s32 cell;
+    s32 item;
     s32 count;
     SceneryBlock *block;
     DfEnt *def;
@@ -490,12 +490,12 @@ void RR_worldModelsExpire(void) {
             for (view = 0; view < views; view++) {
                 for (phase = 0; phase < PHASES; phase++) {
                     list = &s_view_cells[phase][view];
-                    for (k = 0; k < list->count; k++) {
-                        block = g_scenery_cells[list->index[k]].data;
+                    for (cell = 0; cell < list->count; cell++) {
+                        block = g_scenery_cells[list->index[cell]].data;
                         if (block != NULL) {
                             count = block->count;
-                            for (n = 0; n < count; n++) {
-                                def = g_road_object_defs[block->items[n].kind];
+                            for (item = 0; item < count; item++) {
+                                def = g_road_object_defs[block->items[item].kind];
                                 if (i == RR_modelIndex(def->model_group, def->model)) {
                                     goto next;
                                 }
@@ -572,14 +572,14 @@ void RR_cellTexturesLoad(GridCellData *data) {
 void RR_cellModelsLoad(s32 index) {
     SceneryBlock *block = g_scenery_cells[index].data;
     s32 count;
-    s32 n;
+    s32 item;
     s32 id;
     DfEnt *def;
 
     if (block != NULL) {
         count = block->count;
-        for (n = 0; n < count; n++) {
-            def = g_road_object_defs[block->items[n].kind];
+        for (item = 0; item < count; item++) {
+            def = g_road_object_defs[block->items[item].kind];
             id = RR_modelIndex(def->model_group, def->model);
             if (g_models[id].ptr == NULL) {
                 RR_loadAlloc(&g_models[id], HEAP_MODELS, g_models[id].size, g_models[id].rom);

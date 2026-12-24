@@ -103,6 +103,7 @@ void RR_eventMessageSet(RacerEvents *events, s32 event, char *name, s32 value) {
 
     if (msg->is_on) {
         switch (event) {
+        // What the player did to somebody: the top line.
         case RACER_EVENT_HIT:
             sprintf(msg->top_text, "Hit %s!", name);
             msg->top_alpha = MESSAGE_ALPHA;
@@ -139,6 +140,7 @@ void RR_eventMessageSet(RacerEvents *events, s32 event, char *name, s32 value) {
             sprintf(msg->top_text, "%s went thud!", name);
             msg->top_alpha = MESSAGE_ALPHA;
             break;
+        // What happened to the player: the bottom line.
         case RACER_EVENT_WAS_HIT:
             sprintf(msg->bottom_text, "%s by %s", s_weapon_hit_words[value], name);
             msg->bottom_alpha = MESSAGE_ALPHA;
@@ -183,6 +185,7 @@ void RR_eventMessageSet(RacerEvents *events, s32 event, char *name, s32 value) {
             RR_strCopy(msg->bottom_text, "You're roadkill!");
             msg->bottom_alpha = MESSAGE_ALPHA;
             break;
+        // Stunts; value is the angle, rounded to a quarter turn.
         case RACER_EVENT_ROTATION:
             sprintf(msg->bottom_text, "%ld rotation!", (value + 45) / 90 * 90);
             msg->bottom_alpha = MESSAGE_ALPHA;
@@ -199,6 +202,7 @@ void RR_eventMessageSet(RacerEvents *events, s32 event, char *name, s32 value) {
             sprintf(msg->bottom_text, "Cascade!");
             msg->bottom_alpha = MESSAGE_ALPHA;
             break;
+        // A weapon in the wheel: whoever did it, and whoever it was done to.
         case RACER_EVENT_JAMMED:
             sprintf(msg->top_text, "Jammed %s!", name);
             msg->top_alpha = MESSAGE_ALPHA;
@@ -207,6 +211,7 @@ void RR_eventMessageSet(RacerEvents *events, s32 event, char *name, s32 value) {
             sprintf(msg->bottom_text, "Wrenched by %s!", name);
             msg->bottom_alpha = MESSAGE_ALPHA;
             break;
+        // Pedestrians: both lines, the bottom one with the total of both kinds.
         case RACER_EVENT_PED_HIT:
             sprintf(msg->top_text, "Splat!");
             msg->top_alpha = MESSAGE_ALPHA;
@@ -221,6 +226,7 @@ void RR_eventMessageSet(RacerEvents *events, s32 event, char *name, s32 value) {
                     events->count[RACER_EVENT_PED_HIT] + events->count[RACER_EVENT_PED_RUN_OVER]);
             msg->bottom_alpha = MESSAGE_ALPHA;
             break;
+        // Weapons taken, shortcuts by length, and a close finish.
         case RACER_EVENT_STOLE_WEAPON:
             sprintf(msg->bottom_text, "Stole weapon from %s!", name);
             msg->bottom_alpha = MESSAGE_ALPHA;

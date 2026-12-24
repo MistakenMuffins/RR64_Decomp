@@ -26,6 +26,16 @@ static s32 s_unused_800A4F20 = 0;       // UNUSED: never read or set
 s32 g_split_screen = SPLIT_SCREEN_1_VIEW;
 u16 g_low_memory = 0;
 
+// The video memory (RR_memLayoutInit).
+void *g_rsp_output_end;
+void *g_rsp_stack;                      // the graphics microcode's matrix stack
+u8 *g_rsp_output;                       // its output buffer
+static s32 s_unused_800D685C;           // UNUSED: nothing uses these 4 bytes
+void *g_z_buffer;
+static s32 s_unused_800D6864;           // UNUSED: the same
+void *g_frame_buffers[2];
+SpriteBank *g_ui_sprites;
+
 // ROM addresses of the UI sprite bank: header, then pixels and palettes.
 extern u8 s_ui_sprites_rom[];
 extern u8 s_ui_sprites_rom_header_end[];
