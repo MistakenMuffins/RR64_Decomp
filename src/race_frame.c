@@ -25,15 +25,15 @@ extern Vec3f g_scene_origin;        // origin the scene is drawn from
 extern u16 g_can_put_back;          // a racer may be put back on the road (one a frame)
 extern u16 g_cells_load_skip[];
 extern u16 g_cells_load_ran[];
-extern s32 g_countdown_sprites[3];       // sprites of the countdown, by g_countdown
+extern s32 s_countdown_sprites[3];       // sprites of the countdown, by g_countdown
 extern u16 g_race_half_steps;          // two steps a frame
 extern u16 g_skid_marks_on;
-extern u16 g_shadows_on;
+extern u16 s_shadows_on;
 extern u16 g_use_inst_lists;
-extern u16 g_racer_was_cpu[];        // per racer: is_cpu of the last step
-extern u32 g_traffic_freed_frame;          // frame a vehicle was last taken away
-extern u32 g_prop_freed_frame;          // and a prop
-extern Decal *g_decal_drawn;
+extern u16 s_racer_was_cpu[];        // per racer: is_cpu of the last step
+extern u32 s_traffic_freed_frame;          // frame a vehicle was last taken away
+extern u32 s_prop_freed_frame;          // and a prop
+extern Decal *s_decal_drawn;
 extern s32 g_tris_drawn;
 extern Vec3f g_camera_at;
 extern Racer g_racers[];
@@ -95,25 +95,25 @@ void RR_raceEventsRun(void) {
     }
 
 #define DRAW_DECALS()                                                                              \
-    g_decal_drawn = g_decals;                                                                      \
-    while (g_decal_drawn != NULL) {                                                                \
-        RR_vec4Copy(&g_decal_drawn->rot, &g_decal_drawn->model->xform->rot);                       \
-        RR_vec3Sub(&g_decal_drawn->pos, &g_camera_at, &g_decal_drawn->model->xform->pos);          \
-        RR_vec3Sub(&g_decal_drawn->model->xform->pos, &g_scene_origin, &g_decal_drawn->model->xform->pos); \
-        RR_vec3Scale(&g_decal_drawn->model->xform->pos, &g_decal_drawn->model->xform->pos, 100.0f); \
-        if (RR_vec3Length(&g_decal_drawn->model->xform->pos) < 6500.0f) {                          \
-            RR_modelDraw(g_decal_drawn->model, 0x1000000);                                         \
+    s_decal_drawn = g_decals;                                                                      \
+    while (s_decal_drawn != NULL) {                                                                \
+        RR_vec4Copy(&s_decal_drawn->rot, &s_decal_drawn->model->xform->rot);                       \
+        RR_vec3Sub(&s_decal_drawn->pos, &g_camera_at, &s_decal_drawn->model->xform->pos);          \
+        RR_vec3Sub(&s_decal_drawn->model->xform->pos, &g_scene_origin, &s_decal_drawn->model->xform->pos); \
+        RR_vec3Scale(&s_decal_drawn->model->xform->pos, &s_decal_drawn->model->xform->pos, 100.0f); \
+        if (RR_vec3Length(&s_decal_drawn->model->xform->pos) < 6500.0f) {                          \
+            RR_modelDraw(s_decal_drawn->model, 0x1000000);                                         \
         }                                                                                          \
-        if (--g_decal_drawn->frames_left == 0) {                                                   \
-            next = g_decal_drawn->next;                                                            \
-            if (g_decal_drawn->prev != NULL) {                                                     \
-                RR_decalRemove(&g_decal_drawn);                                                    \
+        if (--s_decal_drawn->frames_left == 0) {                                                   \
+            next = s_decal_drawn->next;                                                            \
+            if (s_decal_drawn->prev != NULL) {                                                     \
+                RR_decalRemove(&s_decal_drawn);                                                    \
             } else {                                                                               \
                 RR_decalRemove(&g_decals);                                                         \
             }                                                                                      \
-            g_decal_drawn = next;                                                                  \
+            s_decal_drawn = next;                                                                  \
         } else {                                                                                   \
-            g_decal_drawn = g_decal_drawn->next;                                                   \
+            s_decal_drawn = s_decal_drawn->next;                                                   \
         }                                                                                          \
     }
 
@@ -167,7 +167,7 @@ void RR_raceRender(void) {
             if (g_screen_change_delay == 0) {
                 RR_worldDraw(view);
             }
-            if (g_shadows_on) {
+            if (s_shadows_on) {
                 RR_shadowsDraw();
             }
             if (g_skid_marks_on) {
@@ -211,7 +211,7 @@ void RR_raceRender(void) {
         if (g_screen_change_delay == 0) {
             RR_worldDraw(0);
         }
-        if (g_shadows_on) {
+        if (s_shadows_on) {
             RR_shadowsDraw();
         }
         if (g_skid_marks_on) {
@@ -236,7 +236,7 @@ void RR_raceRender(void) {
         RR_raceHudRender(0x7F);
     }
     if (!g_paused && (u32)g_countdown < 3) {
-        RR_spriteDraw(g_ui_sprites, g_countdown_sprites[g_countdown], g_screen_width >> 1, g_screen_height >> 1, 0.0f, 0, 0,
+        RR_spriteDraw(g_ui_sprites, s_countdown_sprites[g_countdown], g_screen_width >> 1, g_screen_height >> 1, 0.0f, 0, 0,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0, 0);
     }
     RR_spriteRenderQueue();
@@ -290,7 +290,7 @@ void RR_raceUpdate(void) {
         }
         for (i = 0; i < g_racer_count; i++) {
             if (racers[i].active) {
-                if (!racers[i].is_cpu && g_racer_was_cpu[i]) {
+                if (!racers[i].is_cpu && s_racer_was_cpu[i]) {
                     racers[i].update = RR_racerFollowPath;
                 }
                 racers[i].update(&racers[i]);
@@ -306,7 +306,7 @@ void RR_raceUpdate(void) {
                     }
                     racers[i].apply_controls(&racers[i], pressed, held, throttle, brake, &steer);
                 }
-                g_racer_was_cpu[i] = racers[i].is_cpu;
+                s_racer_was_cpu[i] = racers[i].is_cpu;
             }
         }
         g_can_put_back = 1;
@@ -330,7 +330,7 @@ void RR_raceUpdate(void) {
                         }
                     }
                 }
-                g_prop_freed_frame = g_frame_count;
+                s_prop_freed_frame = g_frame_count;
                 RR_propFree(inst->owner.prop);
                 if (inst == g_prop_insts) {
                     RR_instListFreeHead(&inst);
@@ -359,7 +359,7 @@ void RR_raceUpdate(void) {
                         g_models[inst->index].time = g_frame_count;
                     }
                 }
-                g_traffic_freed_frame = g_frame_count;
+                s_traffic_freed_frame = g_frame_count;
                 if (inst->owner.traffic->index >= 0) {
                     g_traffic_order[inst->owner.traffic->index] = NULL;
                     inst->owner.traffic->index = -1;

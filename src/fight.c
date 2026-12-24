@@ -12,8 +12,8 @@
 
 extern f32 g_clock;
 extern u32 g_frame_count;
-extern s32 g_gang_relation[][9];
-extern f32 g_target_keep_gap;
+extern s32 s_gang_relation[][9];
+extern f32 s_target_keep_gap;
 
 f32 RR_rand01(void);
 s32 RR_randI(s32 n);
@@ -57,10 +57,10 @@ void RR_cpuAttack(Racer *r, u16 *held) {
         return;
     }
     if (cpu->target_time < now) {
-        if (cpu->main_target == NULL || cpu->wants_hit[cpu->main_target->id] == 0 || fabsf(RR_racerGap(r, cpu->main_target)) > g_target_keep_gap) {
+        if (cpu->main_target == NULL || cpu->wants_hit[cpu->main_target->id] == 0 || fabsf(RR_racerGap(r, cpu->main_target)) > s_target_keep_gap) {
             cpu->main_target = RR_cpuMainTarget(r);
         }
-        if (cpu->near_target == NULL || cpu->wants_hit[cpu->near_target->id] == 0 || fabsf(RR_racerGap(r, cpu->near_target)) > g_target_keep_gap) {
+        if (cpu->near_target == NULL || cpu->wants_hit[cpu->near_target->id] == 0 || fabsf(RR_racerGap(r, cpu->near_target)) > s_target_keep_gap) {
             cpu->near_target = RR_racerNearest(r);
         }
         cpu->target_time = now + fight->target_time;
@@ -81,7 +81,7 @@ void RR_cpuAttack(Racer *r, u16 *held) {
             his_status = o->status;
             bit = 1 << r->id;
             gang = 1 << r->gang;
-            chance *= fight->gang_chance[g_gang_relation[r->gang][o->gang]];
+            chance *= fight->gang_chance[s_gang_relation[r->gang][o->gang]];
             chance *= (o->is_cpu != 0) ? fight->cpu_chance : fight->player_chance;
             sum = 0.0f;
             if (his_status->bumped & bit) {

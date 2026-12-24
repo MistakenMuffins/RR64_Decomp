@@ -6,8 +6,8 @@
 #include "path.h"
 #include "sfx.h"
 
-extern f32 g_walk_speeds[];        // walking speed, by Prop.walk_kind
-extern f32 g_walk_anim_speeds[];        // animation speed, by Prop.walk_kind
+extern f32 s_walk_speeds[];        // walking speed, by Prop.walk_kind
+extern f32 s_walk_anim_speeds[];        // animation speed, by Prop.walk_kind
 extern f32 g_class_top_speed[];
 extern s32 g_speed_class;
 
@@ -410,13 +410,13 @@ void RR_propUpdate(Prop *p) {
     RR_propStandUpright(p);
     if (p->state == 3) {
         p->walk_timer += g_frame_dt;
-        p->anim_time += g_frame_dt * g_walk_anim_speeds[p->walk_kind];
+        p->anim_time += g_frame_dt * s_walk_anim_speeds[p->walk_kind];
         if (p->anim_time > 1.0f) {
             p->anim_time -= 1.0f;
         }
-        b->vel.x = b->axis_x.x * g_walk_speeds[p->walk_kind];
-        b->vel.y = b->axis_x.y * g_walk_speeds[p->walk_kind];
-        b->vel.z = b->axis_x.z * g_walk_speeds[p->walk_kind];
+        b->vel.x = b->axis_x.x * s_walk_speeds[p->walk_kind];
+        b->vel.y = b->axis_x.y * s_walk_speeds[p->walk_kind];
+        b->vel.z = b->axis_x.z * s_walk_speeds[p->walk_kind];
         RR_vec3Scale(&b->ang_vel, &b->ang_vel, 0.5f);
         RR_vec3Scale(&b->ang_mom, &b->ang_mom, 0.5f);
         b->euler.x *= 0.5f;

@@ -6,12 +6,12 @@
 #include "sched.h"
 #include "video.h"
 
-extern u64 g_idle_stack[0x200];
-extern u64 g_game_stack[0x200];
-extern OSThread g_idle_thread;
-extern OSThread g_game_thread;
-extern OSMesg g_pi_msgs[8];
-extern OSMesgQueue g_pi_queue;  // PI manager's queue
+extern u64 s_idle_stack[0x200];
+extern u64 s_game_stack[0x200];
+extern OSThread s_idle_thread;
+extern OSThread s_game_thread;
+extern OSMesg s_pi_msgs[8];
+extern OSMesgQueue s_pi_queue;  // PI manager's queue
 extern Sched g_sched;
 
 void osInitialize(void);
@@ -25,17 +25,17 @@ void RR_idleThread(void *arg);
 
 void RR_bootMain(void) {
     osInitialize();
-    osCreateThread(&g_idle_thread, 1, RR_idleThread, NULL, &g_idle_stack[0x200], 8);
-    osStartThread(&g_idle_thread);
+    osCreateThread(&s_idle_thread, 1, RR_idleThread, NULL, &s_idle_stack[0x200], 8);
+    osStartThread(&s_idle_thread);
 }
 
 void RR_idleThread(void *arg) {
-    osCreatePiManager(0x96, &g_pi_queue, g_pi_msgs, 8);
+    osCreatePiManager(0x96, &s_pi_queue, s_pi_msgs, 8);
     RR_schedInit(&g_sched, 2, 1);
     RR_loadInit();
     RR_renderThreadStart();
-    osCreateThread(&g_game_thread, 3, RR_gameThreadEntry, arg, &g_game_stack[0x200], 10);
-    osStartThread(&g_game_thread);
+    osCreateThread(&s_game_thread, 3, RR_gameThreadEntry, arg, &s_game_stack[0x200], 10);
+    osStartThread(&s_game_thread);
     osSetThreadPri(NULL, 0);
     for (;;) {
     }

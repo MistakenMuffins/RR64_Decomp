@@ -12,9 +12,9 @@ u32 osGetCount(void);
 s32 sprintf(char *buf, const char *fmt, ...);
 void RR_eulerToQuat(Vec3f *e, Vec4f *q);
 
-extern u16 g_profile_started;      // set once the first lap has started
-extern u32 g_profile_end;      // count at the end of the last lap
-extern u32 g_profile_start;      // count at its start
+extern u16 s_profile_started;      // set once the first lap has started
+extern u32 s_profile_end;      // count at the end of the last lap
+extern u32 s_profile_start;      // count at its start
 extern Racer g_racers[];
 extern Node *g_speedometer_dial;
 extern Node *g_speedometer_needle;
@@ -27,18 +27,18 @@ u32 RR_profileLap(void) {
     u32 last;
     u32 ticks;
 
-    if (!g_profile_started) {
-        g_profile_started = 1;
-        return g_profile_start = osGetCount();
+    if (!s_profile_started) {
+        s_profile_started = 1;
+        return s_profile_start = osGetCount();
     }
     now = osGetCount();
-    last = g_profile_start;
-    g_profile_end = now;
+    last = s_profile_start;
+    s_profile_end = now;
     ticks = now - last;
     if (last >= now) {
         ticks = ~last + now;
     }
-    g_profile_start = now;
+    s_profile_start = now;
     return ticks;
 }
 

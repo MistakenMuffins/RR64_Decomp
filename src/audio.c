@@ -1,6 +1,6 @@
 // Music start-up (0x80020FE0 - 0x80021500): RR_audioInit copies the sound banks from ROM
 // and starts the music library with a config for low memory or the Expansion Pak.
-// The three scheduler hooks in g_audio_sched_hooks (RR_audioSchedInit, RR_audioWaitRetrace,
+// The three scheduler hooks in s_audio_sched_hooks (RR_audioSchedInit, RR_audioWaitRetrace,
 // RR_audioRunTask) let the music library run its audio tasks
 // through our scheduler (g_sched).
 #include "common.h"
@@ -18,105 +18,105 @@ void RR_romDma(u32 rom, u8 *ram, s32 size);
 extern Sched g_sched;
 extern OSMesgQueue g_pi_dma_queue;  // PI DMA done
 extern u16 g_low_memory;
-extern MusSched g_audio_sched_hooks;     // scheduler hooks
-extern s32 g_audio_heap_used;          // what MusInitialize returned
-extern u8 *g_audio_heap;          // music heap
-extern s32 g_audio_heap_size;
+extern MusSched s_audio_sched_hooks;     // scheduler hooks
+extern s32 s_audio_heap_used;          // what MusInitialize returned
+extern u8 *s_audio_heap;          // music heap
+extern s32 s_audio_heap_size;
 
-extern SchedClient g_audio_sched_client;
-extern OSMesgQueue g_audio_retrace_queue;  // retrace messages
-extern OSMesgQueue g_audio_done_queue;  // audio task done
-extern OSMesg g_audio_retrace_msgs[];
-extern OSMesg g_audio_done_msgs[];
+extern SchedClient s_audio_sched_client;
+extern OSMesgQueue s_audio_retrace_queue;  // retrace messages
+extern OSMesgQueue s_audio_done_queue;  // audio task done
+extern OSMesg s_audio_retrace_msgs[];
+extern OSMesg s_audio_done_msgs[];
 
-extern u8 g_song_data1[];
-extern u8 g_song_data2[];
-extern u8 g_song_data3[];
-extern u8 g_song_data4[];
-extern u8 g_song_data5[];
-extern u8 g_song_data6[];
-extern u8 g_song_data7[];
-extern u8 g_fx_bank[];
-extern u8 g_sample_bank[];
+extern u8 s_song_data1[];
+extern u8 s_song_data2[];
+extern u8 s_song_data3[];
+extern u8 s_song_data4[];
+extern u8 s_song_data5[];
+extern u8 s_song_data6[];
+extern u8 s_song_data7[];
+extern u8 s_fx_bank[];
+extern u8 s_sample_bank[];
 
 // ROM: the music library's sample pointer bank, its wave bank (passed as a ROM address),
 // the effect bank and seven songs. Each X_rom_end is the end of X_rom: the same
 // address as the next start, but a separate symbol (include/boot_syms.ld), which the ROM's
 // code needs (it loads both addresses again instead of reusing one).
-extern u8 g_sample_bank_rom[];
-extern u8 g_sample_bank_rom_end[];
-extern u8 g_wave_bank_rom[];     // wave bank
-extern u8 g_fx_bank_rom[];
-extern u8 g_fx_bank_rom_end[];
-extern u8 g_song1_rom[];
-extern u8 g_song1_rom_end[];
-extern u8 g_song2_rom[];
-extern u8 g_song2_rom_end[];
-extern u8 g_song3_rom[];
-extern u8 g_song3_rom_end[];
-extern u8 g_song4_rom[];
-extern u8 g_song4_rom_end[];
-extern u8 g_song5_rom[];
-extern u8 g_song5_rom_end[];
-extern u8 g_song6_rom[];
-extern u8 g_song6_rom_end[];
-extern u8 g_song7_rom[];
-extern u8 g_song7_rom_end[];
+extern u8 s_sample_bank_rom[];
+extern u8 s_sample_bank_rom_end[];
+extern u8 s_wave_bank_rom[];     // wave bank
+extern u8 s_fx_bank_rom[];
+extern u8 s_fx_bank_rom_end[];
+extern u8 s_song1_rom[];
+extern u8 s_song1_rom_end[];
+extern u8 s_song2_rom[];
+extern u8 s_song2_rom_end[];
+extern u8 s_song3_rom[];
+extern u8 s_song3_rom_end[];
+extern u8 s_song4_rom[];
+extern u8 s_song4_rom_end[];
+extern u8 s_song5_rom[];
+extern u8 s_song5_rom_end[];
+extern u8 s_song6_rom[];
+extern u8 s_song6_rom_end[];
+extern u8 s_song7_rom[];
+extern u8 s_song7_rom_end[];
 
 void RR_audioInit(void) {
     MusConfig config;
 
-    RR_romDma((u32)g_sample_bank_rom, g_sample_bank, g_sample_bank_rom_end - g_sample_bank_rom);
-    RR_romDma((u32)g_song1_rom, g_song_data1, g_song1_rom_end - g_song1_rom);
-    RR_romDma((u32)g_song2_rom, g_song_data2, g_song2_rom_end - g_song2_rom);
-    RR_romDma((u32)g_song3_rom, g_song_data3, g_song3_rom_end - g_song3_rom);
-    RR_romDma((u32)g_song4_rom, g_song_data4, g_song4_rom_end - g_song4_rom);
-    RR_romDma((u32)g_song5_rom, g_song_data5, g_song5_rom_end - g_song5_rom);
-    RR_romDma((u32)g_song6_rom, g_song_data6, g_song6_rom_end - g_song6_rom);
-    RR_romDma((u32)g_song7_rom, g_song_data7, g_song7_rom_end - g_song7_rom);
-    RR_romDma((u32)g_fx_bank_rom, g_fx_bank, g_fx_bank_rom_end - g_fx_bank_rom);
+    RR_romDma((u32)s_sample_bank_rom, s_sample_bank, s_sample_bank_rom_end - s_sample_bank_rom);
+    RR_romDma((u32)s_song1_rom, s_song_data1, s_song1_rom_end - s_song1_rom);
+    RR_romDma((u32)s_song2_rom, s_song_data2, s_song2_rom_end - s_song2_rom);
+    RR_romDma((u32)s_song3_rom, s_song_data3, s_song3_rom_end - s_song3_rom);
+    RR_romDma((u32)s_song4_rom, s_song_data4, s_song4_rom_end - s_song4_rom);
+    RR_romDma((u32)s_song5_rom, s_song_data5, s_song5_rom_end - s_song5_rom);
+    RR_romDma((u32)s_song6_rom, s_song_data6, s_song6_rom_end - s_song6_rom);
+    RR_romDma((u32)s_song7_rom, s_song_data7, s_song7_rom_end - s_song7_rom);
+    RR_romDma((u32)s_fx_bank_rom, s_fx_bank, s_fx_bank_rom_end - s_fx_bank_rom);
 
     if (g_low_memory) {
-        g_audio_heap_size = 0x17C00;
-        g_audio_heap = RR_heapAlloc(0, 0x17C00);
+        s_audio_heap_size = 0x17C00;
+        s_audio_heap = RR_heapAlloc(0, 0x17C00);
         config.control_flag = 0;
         config.channels = 8;
         config.sched = &g_sched;
         config.thread_priority = 0x5A;
-        config.ptr = g_sample_bank;
-        config.heap = g_audio_heap;
+        config.ptr = s_sample_bank;
+        config.heap = s_audio_heap;
         config.fifo_length = 0x40;
-        config.wbk = g_wave_bank_rom;
+        config.wbk = s_wave_bank_rom;
         config.syn_output_rate = 44100;
         config.syn_updates = 0x100;
         config.syn_rsp_cmds = 0x1000;
         config.syn_retraceCount = 1;
-        config.heap_length = g_audio_heap_size;
-        config.default_fxbank = g_fx_bank;
+        config.heap_length = s_audio_heap_size;
+        config.default_fxbank = s_fx_bank;
         config.syn_num_dma_bufs = 0x12;
         config.syn_dma_buf_size = 0x200;
     } else {
-        g_audio_heap_size = 0x1E828;
-        g_audio_heap = RR_heapAlloc(0, 0x1E828);
+        s_audio_heap_size = 0x1E828;
+        s_audio_heap = RR_heapAlloc(0, 0x1E828);
         config.control_flag = 0;
         config.channels = 16;
         config.sched = &g_sched;
         config.thread_priority = 0x5A;
-        config.ptr = g_sample_bank;
-        config.heap = g_audio_heap;
+        config.ptr = s_sample_bank;
+        config.heap = s_audio_heap;
         config.fifo_length = 0x40;
-        config.wbk = g_wave_bank_rom;
+        config.wbk = s_wave_bank_rom;
         config.syn_output_rate = 44100;
         config.syn_updates = 0x100;
         config.syn_rsp_cmds = 0x1000;
         config.syn_retraceCount = 1;
-        config.heap_length = g_audio_heap_size;
-        config.default_fxbank = g_fx_bank;
+        config.heap_length = s_audio_heap_size;
+        config.default_fxbank = s_fx_bank;
         config.syn_num_dma_bufs = 0x20;
         config.syn_dma_buf_size = 0x400;
     }
-    MusSetScheduler(&g_audio_sched_hooks);
-    g_audio_heap_used = MusInitialize(&config);
+    MusSetScheduler(&s_audio_sched_hooks);
+    s_audio_heap_used = MusInitialize(&config);
     MusSetMasterVolume(2, 0x7FFF);
     MusSetMasterVolume(1, 0x7FFF);
 }
@@ -145,9 +145,9 @@ void RR_romDma(u32 rom, u8 *ram, s32 size) {
 
 // Scheduler hook: become a scheduler client.
 void RR_audioSchedInit(void) {
-    osCreateMesgQueue(&g_audio_retrace_queue, g_audio_retrace_msgs, 4);
-    osCreateMesgQueue(&g_audio_done_queue, g_audio_done_msgs, 4);
-    RR_schedAddClient(&g_sched, &g_audio_sched_client, &g_audio_retrace_queue);
+    osCreateMesgQueue(&s_audio_retrace_queue, s_audio_retrace_msgs, 4);
+    osCreateMesgQueue(&s_audio_done_queue, s_audio_done_msgs, 4);
+    RR_schedAddClient(&g_sched, &s_audio_sched_client, &s_audio_retrace_queue);
 }
 
 // Scheduler hook: wait for the next retrace message.
@@ -155,8 +155,8 @@ void RR_audioWaitRetrace(void) {
     OSMesg msg;
 
     do {
-        osRecvMesg(&g_audio_retrace_queue, &msg, 1);
-        osRecvMesg(&g_audio_retrace_queue, NULL, 0);
+        osRecvMesg(&s_audio_retrace_queue, &msg, 1);
+        osRecvMesg(&s_audio_retrace_queue, NULL, 0);
     } while (((SchedMsg *)msg)->type != 1);
 }
 
@@ -173,7 +173,7 @@ void RR_audioRunTask(MusTask *mt) {
     st.flags = 0;
     t.ucode = mt->ucode;
     st.fb = NULL;
-    st.msgQ = &g_audio_done_queue;
+    st.msgQ = &s_audio_done_queue;
     t.ucode_data = mt->ucode_data;
     t.type = 2;
     st.msg = NULL;
@@ -189,5 +189,5 @@ void RR_audioRunTask(MusTask *mt) {
     t.yield_data_ptr = NULL;
     t.yield_data_size = 0;
     osSendMesg(RR_schedGetAudioQ(&g_sched), &st, 1);
-    osRecvMesg(&g_audio_done_queue, NULL, 1);
+    osRecvMesg(&s_audio_done_queue, NULL, 1);
 }

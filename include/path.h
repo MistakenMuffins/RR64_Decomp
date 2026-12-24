@@ -70,11 +70,11 @@ extern s32 g_path_seg_count;
 extern PathSeg *g_path_segs;
 extern s32 g_path_node_count;
 extern PathNode *g_path_nodes;
-extern s32 g_route_count;
+extern s32 s_route_count;
 extern Route *g_routes;
 extern RouteList *g_route_list;
-extern s32 g_road_end_count;
-extern s32 g_road_node_count;
+extern s32 s_road_end_count;
+extern s32 s_road_node_count;
 extern s16 *g_road_ends;
 extern PathNode *g_road_nodes;
 

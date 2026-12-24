@@ -36,19 +36,19 @@ void RR_spriteDraw(SpriteBank *bank, u16 id, f32 x, f32 y, f32 z, s16 arg5, s16 
 extern u32 g_frame_count;
 extern SpriteBank *g_ui_sprites;
 extern u16 g_untextured_hidden;
-extern f32 g_ortho_near;
-extern f32 g_ortho_far;
-extern f32 g_item_glow_red;          // colour of the type 7 sprites
-extern f32 g_item_glow_green;
-extern f32 g_item_glow_blue;
+extern f32 s_ortho_near;
+extern f32 s_ortho_far;
+extern f32 s_item_glow_red;          // colour of the type 7 sprites
+extern f32 s_item_glow_green;
+extern f32 s_item_glow_blue;
 extern u16 g_item_sprites[];        // by item
 extern s32 g_split_screen;          // view layout (0: one view, 1: two, 2: four)
 extern u16 g_use_inst_lists;          // set: they are drawn with their ready-made lists (RR_instDrawList)
 extern Mtx g_ortho_look_mtx;
 extern Mtx g_ortho_proj_mtx;
-extern u16 g_in_skin_mtx;
+extern u16 s_in_skin_mtx;
 extern s32 g_tris_drawn;
-extern u16 g_in_model_mtx;
+extern u16 s_in_model_mtx;
 
 void RR_mtxF2L(f32 mf[4][4], Mtx *m) {
     guMtxF2L(mf, m);
@@ -324,9 +324,9 @@ void RR_modelDraw(Node *node, u32 flags) {
                     mf[2][2] *= 0.5f;
                     mf[2][3] *= 0.5f;
                 }
-                g_in_model_mtx = 1;
+                s_in_model_mtx = 1;
                 RR_mtxF2L(mf, &mtx);
-                g_in_model_mtx = 0;
+                s_in_model_mtx = 0;
                 RR_mtxLoad(&mtx);
                 break;
             case 0x12:
@@ -353,7 +353,7 @@ void RR_modelDraw(Node *node, u32 flags) {
 
 // Sets up the matrices of the two functions below: a screen of 640 x 480, times scale.
 void RR_orthoInit(f32 scale) {
-    guOrtho(&g_ortho_proj_mtx, 0.0f, scale * 640.0f, scale * 480.0f, 0.0f, g_ortho_near, g_ortho_far, 1.0f);
+    guOrtho(&g_ortho_proj_mtx, 0.0f, scale * 640.0f, scale * 480.0f, 0.0f, s_ortho_near, s_ortho_far, 1.0f);
     guMtxIdent(&g_ortho_look_mtx);
 }
 
@@ -371,9 +371,9 @@ void RR_modelDrawOrtho(Node *node, u32 flags) {
                 gSPMatrix(g_gfx_head++, &g_ortho_proj_mtx, 7);
                 gSPMatrix(g_gfx_head++, &g_ortho_look_mtx, 5);
                 RR_quatToMatrix(&node->xform->rot, &node->xform->pos, mf);
-                g_in_model_mtx = 1;
+                s_in_model_mtx = 1;
                 RR_mtxF2L(mf, &mtx);
-                g_in_model_mtx = 0;
+                s_in_model_mtx = 0;
                 RR_mtxLoad(&mtx);
                 break;
             case 0x12:
@@ -413,9 +413,9 @@ void RR_modelDrawOrthoSkin(Node *node, u32 flags) {
                 gSPMatrix(g_gfx_head++, &g_ortho_proj_mtx, 7);
                 gSPMatrix(g_gfx_head++, &g_ortho_look_mtx, 5);
                 RR_quatToMatrix(&node->xform->rot, &node->xform->pos, mf);
-                g_in_model_mtx = 1;
+                s_in_model_mtx = 1;
                 RR_mtxF2L(mf, &mtx);
-                g_in_model_mtx = 0;
+                s_in_model_mtx = 0;
                 RR_mtxLoad(&mtx);
                 break;
             case 0x12:
@@ -464,9 +464,9 @@ void RR_modelDrawSkin(Node *node, u32 flags) {
                     mf[2][2] *= 0.5f;
                     mf[2][3] *= 0.5f;
                 }
-                g_in_skin_mtx = 1;
+                s_in_skin_mtx = 1;
                 RR_mtxF2L(mf, &mtx);
-                g_in_skin_mtx = 0;
+                s_in_skin_mtx = 0;
                 RR_mtxLoad(&mtx);
                 break;
             case 0x12:
@@ -497,23 +497,23 @@ void RR_modelDrawSkin(Node *node, u32 flags) {
 void RR_instListDraw(Inst *inst) {
     Vec3f pos;
 
-    g_item_glow_red += 0.05f;
-    if (g_item_glow_red > 1.0f) {
-        g_item_glow_red = 0.0f;
+    s_item_glow_red += 0.05f;
+    if (s_item_glow_red > 1.0f) {
+        s_item_glow_red = 0.0f;
     }
-    g_item_glow_green += 0.01f;
-    if (g_item_glow_green > 1.0f) {
-        g_item_glow_green = 0.0f;
+    s_item_glow_green += 0.01f;
+    if (s_item_glow_green > 1.0f) {
+        s_item_glow_green = 0.0f;
     }
-    g_item_glow_blue += 0.1f;
-    if (g_item_glow_blue > 1.0f) {
-        g_item_glow_blue = 0.0f;
+    s_item_glow_blue += 0.1f;
+    if (s_item_glow_blue > 1.0f) {
+        s_item_glow_blue = 0.0f;
     }
     while (inst != NULL) {
         if (inst->type == 7) {
             if (RR_posToScene(&inst->owner.link->pos, &pos)) {
                 RR_spriteDraw(g_ui_sprites, g_item_sprites[inst->index], pos.x, pos.y, pos.z, 0, 0, 4.0f, 4.0f, 1.0f,
-                              1.0f, 0.0f, 0.0f, g_item_glow_red, g_item_glow_green, g_item_glow_blue, 0x101C,
+                              1.0f, 0.0f, 0.0f, s_item_glow_red, s_item_glow_green, s_item_glow_blue, 0x101C,
                               (u16)(g_view_camera - 1) + (1 << g_split_screen));
             }
             inst = inst->next;
@@ -562,10 +562,10 @@ void RR_modelListDraw(ModelLink *p) {
 
 #define SURFACE_NONE 13     // Obj.surface: nothing to cast a shadow on
 
-extern u16 g_in_bike_shadow_far;
-extern u16 g_in_rider_shadow_far;
-extern u16 g_in_bike_shadow;
-extern u16 g_in_rider_shadow;
+extern u16 s_in_bike_shadow_far;
+extern u16 s_in_rider_shadow_far;
+extern u16 s_in_bike_shadow;
+extern u16 s_in_rider_shadow;
 extern Node *g_bike_shadows[];
 extern Node *g_rider_shadows[];
 
@@ -582,12 +582,12 @@ void RR_shadowsDraw(void) {
         }
         if (inst->lod_dist[g_view_camera] < g_lod_dists.base.z) {
             i = inst->index;
-            g_in_bike_shadow = 1;
+            s_in_bike_shadow = 1;
             if (inst->owner.bike->obj[2].surface != SURFACE_NONE) {
                 RR_modelDraw(g_bike_shadows[i], 0x1000000);
             }
-            g_in_bike_shadow = 0;
-            g_in_rider_shadow = 1;
+            s_in_bike_shadow = 0;
+            s_in_rider_shadow = 1;
             if (inst->owner.bike->rider_on) {
                 if (inst->owner.bike->obj[2].surface != SURFACE_NONE) {
                     RR_modelDraw(g_rider_shadows[i], 0x1000000);
@@ -596,15 +596,15 @@ void RR_shadowsDraw(void) {
                        inst->owner.bike->rider->body.flags == 2) {
                 RR_modelDraw(g_rider_shadows[i], 0x1000000);
             }
-            g_in_rider_shadow = 0;
+            s_in_rider_shadow = 0;
         } else if (inst->lod_dist[g_view_camera] < g_lod_dists.rider.x && inst->owner.bike->airborne_timer > 0.0f) {
             i = inst->index;
-            g_in_bike_shadow_far = 1;
+            s_in_bike_shadow_far = 1;
             if (inst->owner.bike->obj[2].surface != SURFACE_NONE) {
                 RR_modelDraw(g_bike_shadows[i], 0x1000000);
             }
-            g_in_bike_shadow_far = 0;
-            g_in_rider_shadow_far = 1;
+            s_in_bike_shadow_far = 0;
+            s_in_rider_shadow_far = 1;
             if (inst->owner.bike->rider_on) {
                 if (inst->owner.bike->obj[2].surface != SURFACE_NONE) {
                     RR_modelDraw(g_rider_shadows[i], 0x1000000);
@@ -612,7 +612,7 @@ void RR_shadowsDraw(void) {
             } else if (inst->owner.bike->rider->obj[0].surface != SURFACE_NONE) {
                 RR_modelDraw(g_rider_shadows[i], 0x1000000);
             }
-            g_in_rider_shadow_far = 0;
+            s_in_rider_shadow_far = 0;
         }
     }
 }

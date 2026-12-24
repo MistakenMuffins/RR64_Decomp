@@ -16,7 +16,7 @@ typedef struct SphereSet {
     Vec3f p[4];
 } SphereSet;
 
-// The part of a body that is loaded from data (g_body_params[], by kind).
+// The part of a body that is loaded from data (s_body_params[], by kind).
 typedef struct BodyParams {
     f32 mass;
     f32 radius;
@@ -96,7 +96,7 @@ typedef struct PhysTune {
 } PhysTune;
 
 extern PhysTune g_physics;
-extern BodyParams *g_body_params;     // by kind
+extern BodyParams *s_body_params;     // by kind
 extern f32 g_frame_dt;
 extern f32 g_frame_dt_sq;   // g_frame_dt squared
 extern f32 g_frame_rate;    // 1 / g_frame_dt

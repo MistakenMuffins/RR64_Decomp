@@ -7,14 +7,14 @@
 #include "text.h"
 #include "world.h"
 
-extern u16 g_race_loaded;
+extern u16 s_race_loaded;
 extern s32 g_buttons_next_weapon;          // buttons that pick the next weapon
 extern s32 g_buttons_brake;
 extern s32 g_buttons_special;          // buttons held together for a special move
 extern s32 g_track_index;
 extern s32 g_race_track;
 extern s32 g_game_mode;          // game mode from the menu
-extern Route g_race_route;
+extern Route s_race_route;
 extern f32 (*g_map_dots)[3];    // the track map's dots
 extern s32 g_screen_width;
 extern s32 g_screen_height;
@@ -42,7 +42,7 @@ void RR_heapFree(s32 heap, void *p);
 void RR_raceLoadUpdate(void) {
     if (g_state_frames == 9) {
         RR_routeTurnsBuild(g_race.route);
-        g_race_loaded = 1;
+        s_race_loaded = 1;
     } else if (g_state_frames == 7) {
         RR_pathNodesBuild();
         RR_pathBuild();
@@ -70,20 +70,20 @@ void RR_raceLoadRender(void) {
     } else {
         RR_boxQueue(sx * 0.0f, sy * 0.0f, sx * 320.0f, sy * 240.0f, g_legal_bg_color);
     }
-    if (g_race_loaded == 0) {
+    if (s_race_loaded == 0) {
         RR_textDrawEx("Get Ready...", sx * 215.0f, sy * 206.0f, g_menu_text_color[0], g_menu_text_color[1], g_menu_text_color[2],
                       g_menu_text_color[3], 0, 0, 0, 0, 2, 0, 1, 1.0f);
     } else {
         RR_buttonHintsDraw(NULL, NULL, " START RACE");
     }
     if (g_state != 8) {
-        if (g_race_loaded != 0 && (g_menu_buttons[0] & 0x9000)) {
+        if (s_race_loaded != 0 && (g_menu_buttons[0] & 0x9000)) {
             RR_stateAdvance();
             RR_rumbleDetect();
             RR_rumbleUpdate();
             RR_rumbleDetect();
         }
-    } else if (g_race_loaded != 0) {
+    } else if (s_race_loaded != 0) {
         RR_stateAdvance();
     }
 }
@@ -95,12 +95,12 @@ void RR_raceLoadEnter(void) {
     g_buttons_brake = 0x4010;
     g_buttons_special = 5;
     RR_trackRoadsLoad();
-    g_race_loaded = 0;
+    s_race_loaded = 0;
     g_track_index = g_race_track;
-    g_race_route = g_routes[g_race_track];
-    g_race.route = &g_race_route;
+    s_race_route = g_routes[g_race_track];
+    g_race.route = &s_race_route;
     g_race.reverse = 0;
-    g_race.end = RR_roadNodeNearest(&g_race_route.finish, &g_race.finish_dir);
+    g_race.end = RR_roadNodeNearest(&s_race_route.finish, &g_race.finish_dir);
     g_race.finish_t = RR_roadNodeT(&g_race.route->finish, g_race.end, g_race.finish_dir);
     g_race.time = 0.0f;
     g_race.over_time = 0.0f;

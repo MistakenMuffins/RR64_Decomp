@@ -34,8 +34,8 @@ void RR_bodyLoadParams(Body *b, s32 kind);
 
 extern s32 g_buttons_next_weapon;
 extern s32 g_buttons_brake;
-extern f32 g_lean_spring_scale[];
-extern f32 g_lean_spring_air[];
+extern f32 s_lean_spring_scale[];
+extern f32 s_lean_spring_air[];
 void RR_riderAttackControls(Racer *p, u16 held, u16 pressed, f32 x);
 void RR_sfxWeaponSelect(s32 weapon);
 void RR_bikeWheelRollForces(Bike *k, BikeWheel *p);
@@ -43,14 +43,14 @@ void RR_bikeWheelSlideEnd(Bike *k, BikeWheel *p);
 
 s32 RR_racerPutBack(Racer *p, f32 dist, f32 range, u16 keep);
 void RR_vec3AddMaxLength(Vec3f *a, Vec3f *b, Vec3f *out);
-extern f32 g_shift_rpm_kick;
+extern f32 s_shift_rpm_kick;
 extern Racer g_racers[];
 extern s32 g_speed_class;
-extern f32 g_bike_max_health[];
-extern f32 g_slide_time_scale[];
+extern f32 s_bike_max_health[];
+extern f32 s_slide_time_scale[];
 void RR_bikeReset(Bike *k);
-extern f32 g_extra_slip_angle[];
-extern s32 g_tire_kind[];
+extern f32 s_extra_slip_angle[];
+extern s32 s_tire_kind[];
 f32 __sinf(f32 x);
 f32 tanf(f32 x);
 s32 RR_signI(f32 x);
@@ -79,8 +79,8 @@ void RR_racerCrashCount(Racer *r);
 f32 RR_racerPutBackDist(Racer *p);
 void RR_stateRequest(s32 state);
 extern s32 g_camera_mode[];
-extern u16 g_no_air_reset;
-extern Vec3f g_vec3_up;         // straight up
+extern u16 s_no_air_reset;
+extern Vec3f s_vec3_up;         // straight up
 
 f32 RR_bikeBrakeTorque(Bike *k) {
     f32 ret = 0.0f;
@@ -831,8 +831,8 @@ void RR_bikeWheelStartSlide(BikeWheel *p) {
 
 // Engine speed, the stall/restart timer, the drive state from the two wheels.
 extern f32 g_state_time;
-extern f32 g_rpm_smoothing;
-extern f32 g_rpm_max_step;
+extern f32 s_rpm_smoothing;
+extern f32 s_rpm_max_step;
 
 void RR_bikeUpdateState(Bike *k) {
     Body *b = &k->body;
@@ -879,7 +879,7 @@ void RR_bikeUpdateState(Bike *k) {
         k->speed_factor = 1.0f - g_surface_props[k->obj[1].surface].friction[2];
         k->speed_factor *= __sinf(k->terrain_pitch) * 0.2f + 1.0f;
     }
-    k->avg_rpm += g_rpm_smoothing * RR_clampF(k->speed_factor * k->rpm - k->avg_rpm, -g_rpm_max_step, g_rpm_max_step);
+    k->avg_rpm += s_rpm_smoothing * RR_clampF(k->speed_factor * k->rpm - k->avg_rpm, -s_rpm_max_step, s_rpm_max_step);
     if (k->tumbling) {
         if (k->wheel[0].state != 4) {
             k->wheel[0].state = 3;
@@ -2111,11 +2111,11 @@ void RR_bikeFindGround(Bike *k) {
         } else {
             ok = 0;
             k->depth[3] = 0.0f - (k->front_pos.z - k->params.nose_radius);
-            RR_vec3Copy(&g_vec3_up, &k->obj[3].normal);
+            RR_vec3Copy(&s_vec3_up, &k->obj[3].normal);
         }
     } else {
         k->depth[3] = -10.0f;
-        RR_vec3Copy(&g_vec3_up, &k->obj[3].normal);
+        RR_vec3Copy(&s_vec3_up, &k->obj[3].normal);
         RR_objInit(&k->obj[3]);
     }
     if (k->vehicle_under[3] != NULL) {
@@ -2176,11 +2176,11 @@ void RR_bikeFindGround(Bike *k) {
         } else {
             ok = 0;
             k->depth[4] = 0.0f - (k->rear_pos.z - k->params.tail_radius);
-            RR_vec3Copy(&g_vec3_up, &k->obj[4].normal);
+            RR_vec3Copy(&s_vec3_up, &k->obj[4].normal);
         }
     } else {
         k->depth[4] = -10.0f;
-        RR_vec3Copy(&g_vec3_up, &k->obj[4].normal);
+        RR_vec3Copy(&s_vec3_up, &k->obj[4].normal);
         RR_objInit(&k->obj[4]);
     }
     if (k->vehicle_under[4] != NULL) {
@@ -2264,8 +2264,8 @@ void RR_bikeWheelReset(BikeWheel *p, u16 front) {
     p->normal_axis.x = 0.0f;
     p->normal_axis.y = 0.0f;
     p->normal_axis.z = 1.0f;
-    p->max_sin_slip_angle = __sinf((g_extra_slip_angle[g_speed_class] + 45.0f) * 0.017453292f);
-    p->tire_kind = g_tire_kind[g_speed_class];
+    p->max_sin_slip_angle = __sinf((s_extra_slip_angle[g_speed_class] + 45.0f) * 0.017453292f);
+    p->tire_kind = s_tire_kind[g_speed_class];
     p->slide_friction = g_physics.slide_friction[p->tire_kind];
     p->grip_friction = g_physics.grip_friction[p->tire_kind];
     p->sliding_fract = 0.0f;
@@ -2277,7 +2277,7 @@ void RR_bikeWheelReset(BikeWheel *p, u16 front) {
 }
 
 void RR_bodyLoadParams(Body *b, s32 kind) {
-    b->params = g_body_params[kind];
+    b->params = s_body_params[kind];
     b->params.inertia.x *= 1.4f;
     b->params.inertia.y *= 1.4f;
     b->params.inertia.z *= 1.26f;
@@ -2302,7 +2302,7 @@ void RR_bodyReset(Body *b, s32 kind) {
 
 // Resets bike k: its kind's parameters, the frame, the body, the wheels and the state.
 void RR_bikeReset(Bike *k) {
-    k->params = g_bike_params[k->kind];
+    k->params = s_bike_params[k->kind];
     k->params.max_torque *= 1.8f;
     k->params.idle_torque *= 1.8f;
     k->params.redline_torque *= 1.8f;
@@ -2427,11 +2427,11 @@ void RR_bikeInit(Bike *k, s32 idx, s32 kind) {
     k->racer = &g_racers[idx];
     RR_bikeReset(k);
     k->auto_shift = 1;
-    k->max_health = g_bike_max_health[g_speed_class];
+    k->max_health = s_bike_max_health[g_speed_class];
     if (kind & 1) {
         k->max_health = k->max_health + 20.0f;
     }
-    k->params.max_slide_time *= g_slide_time_scale[g_speed_class];
+    k->params.max_slide_time *= s_slide_time_scale[g_speed_class];
     if (g_race_setup.mode == 8 && k->racer->info->is_cop) {
         k->health = k->max_health = 1.0f;
     } else {
@@ -2757,9 +2757,9 @@ void RR_racerCheckRespawn(Racer *p) {
     }
     if (k->crash_timer > 5.0f && !k->extend_crash) {
         done = 1;
-    } else if (k->airborne_timer > 10.0f && !g_no_air_reset) {
+    } else if (k->airborne_timer > 10.0f && !s_no_air_reset) {
         done = 1;
-    } else if (k->airborne_timer > 10.0f && !g_no_air_reset) {
+    } else if (k->airborne_timer > 10.0f && !s_no_air_reset) {
         done = 1;
     } else if (!k->racer->is_cpu && (k->off_world || k->rider->off_world)) {
         done = 1;
@@ -2837,13 +2837,13 @@ void RR_bikeAutoShift(Bike *k) {
         if (up <= rpm || k->params.max_rpm <= k->rpm) {
             k->rpm = rpm;
             k->gear++;
-            k->avg_rpm += g_shift_rpm_kick;
+            k->avg_rpm += s_shift_rpm_kick;
         }
     }
     if (k->params.min_gear < k->gear) {
         rpm = k->rpm * k->params.gear_ratio[k->gear - 1] / k->params.gear_ratio[k->gear];
         if (rpm <= k->params.peak_rpm) {
-            k->avg_rpm += g_shift_rpm_kick;
+            k->avg_rpm += s_shift_rpm_kick;
             k->rpm = rpm;
             k->gear--;
         }
@@ -3066,8 +3066,8 @@ void RR_bikeApplyControls(Racer *p, u16 pressed, u16 held, f32 throttle, f32 tur
             k += 500.0f;
         }
         k *= 1.2005999f;
-        k *= g_lean_spring_air[g_speed_class] + (1.0f - g_lean_spring_air[g_speed_class]) * bk->lean_spring_fract;
-        k *= g_lean_spring_scale[g_speed_class];
+        k *= s_lean_spring_air[g_speed_class] + (1.0f - s_lean_spring_air[g_speed_class]) * bk->lean_spring_fract;
+        k *= s_lean_spring_scale[g_speed_class];
         if (bk->rider->blind_time > 0.0f || bk->rider->stun_time > 0.0f) {
             k *= 0.25f;
         }

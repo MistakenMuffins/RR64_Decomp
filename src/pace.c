@@ -7,7 +7,7 @@
 #include "racer.h"
 #include "path.h"
 
-extern f32 g_pack_gap_factor;
+extern f32 s_pack_gap_factor;
 
 s32 RR_signI(f32 x);
 f32 RR_clampF(f32 x, f32 lo, f32 hi);
@@ -181,7 +181,7 @@ f32 RR_cpuPackSpeed(Racer *r) {
             his = g_race_order[o->info->order].dist + o->bike->body.speed * 0.5f;
             lead = g_race_order[0].dist + g_race_order[0].racer->bike->body.speed * 0.5f;
             gap = lead - his;
-            if (gap > pace->pack_length_min * g_pack_gap_factor) {
+            if (gap > pace->pack_length_min * s_pack_gap_factor) {
                 if (lead - RR_clampF(gap, pace->pack_length_min, pace->pack_length_max) * place < mine) {
                     return r->cpu->top_speed * 0.76f;
                 }

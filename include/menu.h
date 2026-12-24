@@ -18,7 +18,7 @@ typedef struct MenuLine {
     u16 font;
 } MenuLine;
 
-// One choice of the race level line (g_level_choices): the levels, then the extra race lists.
+// One choice of the race level line (s_level_choices): the levels, then the extra race lists.
 typedef struct LevelChoice {
     s32 level;              // also the index in the unlock flags
     s32 mode;               // RaceSetup.mode

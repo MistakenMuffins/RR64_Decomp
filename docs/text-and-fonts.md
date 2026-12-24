@@ -25,10 +25,10 @@ RR_textQueueDraw()
 
 | Font | Cell | Glyph table | Image |
 | --- | --- | --- | --- |
-| 0 small | 12 x 12 | `g_font_glyphs_small` | `g_font_image_small` |
-| 1 medium | 16 x 16 | `g_font_glyphs_medium` | `g_font_image_medium` |
-| 2 small | 12 x 12 | `g_font_glyphs_small` | `g_font_image_small` (no per-character sheet switch) |
-| 3 large | 16 x 20 | `g_font_glyphs_large` | `g_font_image_large[0..2]`, chosen per character |
+| 0 small | 12 x 12 | `s_font_glyphs_small` | `g_font_image_small` |
+| 1 medium | 16 x 16 | `s_font_glyphs_medium` | `g_font_image_medium` |
+| 2 small | 12 x 12 | `s_font_glyphs_small` | `g_font_image_small` (no per-character sheet switch) |
+| 3 large | 16 x 20 | `s_font_glyphs_large` | `g_font_image_large[0..2]`, chosen per character |
 
 - Each image is **4-bit greyscale (I4)**, loaded whole into texture memory. A
   header sits at image + 0x40 (width at +0x2C, height at +0x30), and the

@@ -47,7 +47,7 @@ typedef struct EngineSfx {
 
 typedef char EngineSfx_size_check[(sizeof(EngineSfx) == 0x4C) ? 1 : -1];
 
-extern EngineSfx *g_engine_sfx[];             // by Bike.kind
+extern EngineSfx *s_engine_sfx[];             // by Bike.kind
 
 s32 RR_sfxCrash(Bike *k, f32 hit);
 s32 RR_sfxRoll(Bike *k);

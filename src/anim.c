@@ -11,12 +11,12 @@
 #include "anim.h"
 
 extern s32 g_anim_last;
-extern s32 g_mirror_bones[11];     // each bone's mirror image
+extern s32 s_mirror_bones[11];     // each bone's mirror image
 extern s32 g_anim_set;
 extern AnimTrack g_anims[][85][11];
 extern AnimTrack g_weapon_anims[][4];
-extern f32 g_anim_frame_ms;
-extern f32 g_anim_frame_ms_avg;
+extern f32 s_anim_frame_ms;
+extern f32 s_anim_frame_ms_avg;
 
 Node *RR_nodeFollow(Node *n, s16 link);
 void RR_vec3Scale(Vec3f *v, Vec3f *out, f32 s);
@@ -50,8 +50,8 @@ void RR_animCursorsReset(void) {
 
 void RR_animFrameMsSet(f32 x) {
     if (x < 166.66666667) {
-        g_anim_frame_ms = x;
-        g_anim_frame_ms_avg = g_anim_frame_ms_avg * 0.9f + x * 0.1f;
+        s_anim_frame_ms = x;
+        s_anim_frame_ms_avg = s_anim_frame_ms_avg * 0.9f + x * 0.1f;
     }
 }
 
@@ -84,7 +84,7 @@ void RR_animPose(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
         case 0x12:
             bone++;
             if (flags & 4) {
-                track = &g_anims[g_anim_set][anim][g_mirror_bones[bone]];
+                track = &g_anims[g_anim_set][anim][s_mirror_bones[bone]];
             } else {
                 track = &g_anims[g_anim_set][anim][bone];
             }
@@ -206,7 +206,7 @@ void RR_animPoseScaled(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 s
         case 0x12:
             bone++;
             if (flags & 4) {
-                track = &g_anims[g_anim_set][anim][g_mirror_bones[bone]];
+                track = &g_anims[g_anim_set][anim][s_mirror_bones[bone]];
             } else {
                 track = &g_anims[g_anim_set][anim][bone];
             }
@@ -331,7 +331,7 @@ void RR_animPoseBlend(Node *node, s32 anim, s32 flags, f32 t, f32 unused, f32 we
         case 0x12:
             bone++;
             if (flags & 4) {
-                track = &g_anims[g_anim_set][anim][g_mirror_bones[bone]];
+                track = &g_anims[g_anim_set][anim][s_mirror_bones[bone]];
             } else {
                 track = &g_anims[g_anim_set][anim][bone];
             }
@@ -469,7 +469,7 @@ void RR_animPoseAdd(Node *node, s32 anim, s32 flags, f32 t, f32 unused) {
         case 0x12:
             bone++;
             if (flags & 4) {
-                track = &g_anims[g_anim_set][anim][g_mirror_bones[bone]];
+                track = &g_anims[g_anim_set][anim][s_mirror_bones[bone]];
             } else {
                 track = &g_anims[g_anim_set][anim][bone];
             }

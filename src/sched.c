@@ -19,7 +19,7 @@ void osSpTaskYield(void);
 s32 osSpTaskYielded(OSTask *task);
 void RR_musicStop(void);
 
-extern s32 g_retrace_count;
+extern s32 s_retrace_count;
 extern s32 g_screen_mode;
 
 void RR_schedRetraceThread(void *arg);
@@ -64,12 +64,12 @@ void RR_schedRetraceThread(void *arg) {
     Sched *sc = arg;
 
     osRecvMesg(&sc->retraceQ, &msg, 1);
-    g_retrace_count = 0;
+    s_retrace_count = 0;
     for (;;) {
         osRecvMesg(&sc->retraceQ, &msg, 1);
         switch ((s32)msg) {
             case 0x4004:
-                g_retrace_count++;
+                s_retrace_count++;
                 RR_schedNotifyClients(sc);
                 break;
             case 4:

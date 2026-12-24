@@ -9,8 +9,8 @@
 #include "racer.h"
 #include "path.h"
 
-extern TrackRoads *g_track_roads;
-extern u8 g_track_roads_rom;       // cartridge address of the road network (scalar u8: see -G1 in tools/egcs_cc.sh)
+extern TrackRoads *s_track_roads;
+extern u8 s_track_roads_rom;       // cartridge address of the road network (scalar u8: see -G1 in tools/egcs_cc.sh)
 
 void RR_heapFree(s32 heap, void *p);
 f32 RR_bezier2DistanceRough(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *p);
@@ -24,27 +24,27 @@ void RR_trackRoadsLoad(void) {
     TrackRoads *r;
     s32 *count;             // stepped past each count: only matches that way
 
-    if (g_track_roads == NULL) {
-        RR_loadAlloc(&g_track_roads, 3, 0x10400, (u32)&g_track_roads_rom);
+    if (s_track_roads == NULL) {
+        RR_loadAlloc(&s_track_roads, 3, 0x10400, (u32)&s_track_roads_rom);
     }
-    r = g_track_roads;
+    r = s_track_roads;
     count = &r->end_count;
-    g_road_end_count = *count++;
+    s_road_end_count = *count++;
     g_road_ends = r->ends;
     count = &r->node_count;
-    g_road_node_count = *count++;
+    s_road_node_count = *count++;
     g_road_nodes = r->nodes;
 }
 
 // Frees the road network.
 void RR_trackRoadsFree(void) {
-    if (g_track_roads != NULL) {
-        RR_heapFree(3, g_track_roads);
-        g_track_roads = NULL;
+    if (s_track_roads != NULL) {
+        RR_heapFree(3, s_track_roads);
+        s_track_roads = NULL;
     }
-    g_road_end_count = 0;
+    s_road_end_count = 0;
     g_road_ends = NULL;
-    g_road_node_count = 0;
+    s_road_node_count = 0;
     g_road_nodes = NULL;
 }
 
@@ -52,7 +52,7 @@ void RR_trackRoadsFree(void) {
 s32 RR_roadOfNode(s32 node) {
     s32 i;
 
-    for (i = 0; i < g_road_end_count; i += 2) {
+    for (i = 0; i < s_road_end_count; i += 2) {
         if (node >= g_road_ends[i] - 1 && node <= g_road_ends[i + 1] + 1) {
             return i;
         }
@@ -73,7 +73,7 @@ s32 RR_roadNodeNearest(Vec3f *p, s32 *dir) {
 
     head.x = __cosf(p->z);
     head.y = __sinf(p->z);
-    for (i = 1; i < g_road_node_count; i++) {
+    for (i = 1; i < s_road_node_count; i++) {
         if (g_road_nodes[i].type == 1 || g_road_nodes[i].type == 2) {
             d = RR_bezier2DistanceRough(&g_road_nodes[i].pos, &g_road_nodes[i + 2].pos, &g_road_nodes[i + 1].pos,
                                         (Vec2f *)p);

@@ -160,7 +160,7 @@ segments:
       - [0x6BD4, rodata]    # three stray words (0x174, 0x2C000000, 0x96660000): end of the camera file's rodata
       - [0x6BE0, rodata]
       - [0x6D60, .rodata, collide_game]
-      - [0x6E60, rodata]    # strings only ("Cracked" .. "WT_NULL"): g_weapon_hit_words's, in the race event file's .data
+      - [0x6E60, rodata]    # strings only ("Cracked" .. "WT_NULL"): s_weapon_hit_words's, in the race event file's .data
       - [0x6ED8, .rodata, race_event]
       - [0x71B0, rodata]    # strings only ("Cruiser", "Sport"): names in the attack file's .data (D_800A54E4)
       - [0x71C0, .rodata, attack]

@@ -17,64 +17,64 @@
 extern u8 rspbootTextEnd[];         // the end of rspboot (same address as gspF3DEX2_NoN_fifoTextStart)
 extern u8 gspF3DEX2_NoN_fifoDataStart[];             // the graphics microcode's data
 
-extern s32 g_vi_mode_index;              // the mode we start from: 0 NTSC, 28 MPAL
+extern s32 s_vi_mode_index;              // the mode we start from: 0 NTSC, 28 MPAL
 extern s32 g_gfx_buffer;
 extern f32 g_frame_vblanks;
-extern OSTask g_gfx_tasks[2];        // graphics task per frame buffer
-extern OSTask *g_gfx_task;
+extern OSTask s_gfx_tasks[2];        // graphics task per frame buffer
+extern OSTask *s_gfx_task;
 extern u16 g_screen_full_height;              // 1: the rows fill the TV's height, 0: letterboxed
-extern s32 g_letterbox_rows_wanted;              // rows skipped at the top of the screen
-extern s32 g_letterbox_rows;              // the same, as now shown
+extern s32 s_letterbox_rows_wanted;              // rows skipped at the top of the screen
+extern s32 s_letterbox_rows;              // the same, as now shown
 extern s32 g_frames_to_skip;              // frames whose display list isn't sent
 extern s32 g_screen_mode;              // screen size used by one-view races
-extern void (*g_screen_setters[4])(void);
-extern f32 g_fog_start;
-extern f32 g_fog_end;
+extern void (*s_screen_setters[4])(void);
+extern f32 s_fog_start;
+extern f32 s_fog_end;
 // The colour the screen is cleared to, also the fog colour. (Their names matter: the compiler hands
 // out stack slots for their addresses in the order of a hash of the names.)
-extern s32 g_fog_col_red;
-extern s32 g_fog_col_green;
-extern s32 g_fog_col_blue;
-extern u16 g_gfx_waits_to_skip;              // frames before the first wait for the graphics task
-extern s32 g_frames_begun;
+extern s32 s_frame_fog_red;
+extern s32 s_frame_fog_green;
+extern s32 s_frame_fog_blue;
+extern u16 s_gfx_waits_to_skip;              // frames before the first wait for the graphics task
+extern s32 s_frames_begun;
 extern s32 D_8009CCB0;
 extern s32 g_screen_change_delay;              // frames until a new screen size is set
-extern Gfx g_frame_start_list[];            // render state every frame starts with
-extern s32 g_frame_not_sent;              // 1: the last frame wasn't sent
+extern Gfx s_frame_start_list[];            // render state every frame starts with
+extern s32 s_frame_not_sent;              // 1: the last frame wasn't sent
 extern s32 g_resize_clear_frames;              // frames left of clearing the frame buffers for the new size
 extern s32 g_black_frames;              // frames left to stay black
-extern s32 g_gfx_count_max;              // longest display list so far
-extern f32 g_frame_dt_smooth;
-extern u16 g_geom_zbuffer;              // geometry mode bits
-extern u16 g_geom_shade;
-extern u16 g_geom_smooth;
-extern u16 g_geom_cull_front;
-extern u16 g_geom_cull_back;
-extern u16 g_geom_fog;
-extern u16 g_geom_lighting;
+extern s32 s_gfx_count_max;              // longest display list so far
+extern f32 s_frame_dt_smooth;
+extern u16 s_geom_zbuffer;              // geometry mode bits
+extern u16 s_geom_shade;
+extern u16 s_geom_smooth;
+extern u16 s_geom_cull_front;
+extern u16 s_geom_cull_back;
+extern u16 s_geom_fog;
+extern u16 s_geom_lighting;
 extern s32 g_view_basis_loaded;
 extern s32 g_split_screen;
 extern u16 g_race_half_steps;
-extern OSMesgQueue g_gfx_done_queue;      // graphics task done
+extern OSMesgQueue s_gfx_done_queue;      // graphics task done
 extern void *g_gfx_lists[2];
-extern OSMesg g_gfx_done_buf[2];
+extern OSMesg s_gfx_done_buf[2];
 extern Sched g_sched;
-extern OSViMode *g_vi_mode;
-extern OSThread g_render_thread;
-extern u64 g_render_stack[0x400];
+extern OSViMode *s_vi_mode;
+extern OSThread s_render_thread;
+extern u64 s_render_stack[0x400];
 extern OSMesgQueue g_render_go_queue;      // game thread to render thread: go
 extern f32 g_ui_scale_x;
 extern f32 g_ui_scale_y;
-extern OSMesg g_render_go_buf[1];
-extern s32 g_screen_width_wanted;
-extern s32 g_screen_height_wanted;
+extern OSMesg s_render_go_buf[1];
+extern s32 s_screen_width_wanted;
+extern s32 s_screen_height_wanted;
 extern OSMesgQueue g_render_done_queue;      // render thread to game thread: done
 extern s32 g_screen_width;
 extern s32 g_screen_height;
 extern u32 g_mtx_count;
-extern SchedTask g_gfx_sched_tasks[2];
-extern OSMesg g_render_done_buf[1];
-extern OSViMode g_vi_mode_copy;
+extern SchedTask s_gfx_sched_tasks[2];
+extern OSMesg s_render_done_buf[1];
+extern OSViMode s_vi_mode_copy;
 extern s32 D_800B08A0;
 extern s32 D_800B08A4;
 extern s32 g_view_current;
@@ -107,73 +107,73 @@ void RR_videoInit(void) {
         }
     }
     if (osTvType == 1) {
-        g_vi_mode_index = 0;
+        s_vi_mode_index = 0;
     } else {
-        g_vi_mode_index = 28;
+        s_vi_mode_index = 28;
     }
-    _bcopy(&osViModeTable[g_vi_mode_index], &g_vi_mode_copy, sizeof(OSViMode));
+    _bcopy(&osViModeTable[s_vi_mode_index], &s_vi_mode_copy, sizeof(OSViMode));
     for (i = 0; i < 2; i++) {
-        OSTask *task = &g_gfx_tasks[i];
+        OSTask *task = &s_gfx_tasks[i];
 
         task->dram_stack = g_rsp_stack;
         task->output_buff = g_rsp_output;
         task->output_buff_size = g_rsp_output_end;
     }
-    g_vi_mode = &g_vi_mode_copy;
-    g_screen_width_wanted = g_screen_width = 320;
-    g_screen_height_wanted = g_screen_height = 240;
+    s_vi_mode = &s_vi_mode_copy;
+    s_screen_width_wanted = g_screen_width = 320;
+    s_screen_height_wanted = g_screen_height = 240;
     g_ui_scale_x = 1.0f;
     g_ui_scale_y = 1.0f;
-    g_vi_mode->com.width = 320;
-    g_vi_mode->com.x_scale = g_screen_width / 640.0 * 1024.0;
-    g_vi_mode->fld[0].origin = g_screen_width * 2;
-    g_vi_mode->fld[0].y_scale = g_screen_height / 240.0 * 1024.0;
-    g_vi_mode->fld[1].origin = g_screen_width * 2;
-    g_vi_mode->fld[1].y_scale = g_screen_height / 240.0 * 1024.0;
-    osViSetMode(g_vi_mode);
+    s_vi_mode->com.width = 320;
+    s_vi_mode->com.x_scale = g_screen_width / 640.0 * 1024.0;
+    s_vi_mode->fld[0].origin = g_screen_width * 2;
+    s_vi_mode->fld[0].y_scale = g_screen_height / 240.0 * 1024.0;
+    s_vi_mode->fld[1].origin = g_screen_width * 2;
+    s_vi_mode->fld[1].y_scale = g_screen_height / 240.0 * 1024.0;
+    osViSetMode(s_vi_mode);
     osViSetSpecialFeatures(0x42);
-    osCreateMesgQueue(&g_gfx_done_queue, g_gfx_done_buf, 2);
+    osCreateMesgQueue(&s_gfx_done_queue, s_gfx_done_buf, 2);
 }
 
 void RR_screenSet320x240(void) {
     if (g_screen_width_max >= 320.0f) {
-        g_screen_width_wanted = 320;
-        g_screen_height_wanted = 240;
+        s_screen_width_wanted = 320;
+        s_screen_height_wanted = 240;
     } else {
-        g_screen_width_wanted = g_screen_width_max;
-        g_screen_height_wanted = g_screen_height_max;
+        s_screen_width_wanted = g_screen_width_max;
+        s_screen_height_wanted = g_screen_height_max;
     }
     g_screen_full_height = 1;
-    g_letterbox_rows_wanted = 0;
+    s_letterbox_rows_wanted = 0;
     g_race_half_steps = 0;
 }
 
 void RR_screenSet512x150(void) {
     if (g_screen_width_max >= 512) {
-        g_screen_width_wanted = 512;
-        g_screen_height_wanted = 150;
+        s_screen_width_wanted = 512;
+        s_screen_height_wanted = 150;
         g_screen_full_height = 0;
-        g_letterbox_rows_wanted = 45;
+        s_letterbox_rows_wanted = 45;
         g_race_half_steps = 0;
     }
 }
 
 void RR_screenSet640x120(void) {
     if (g_screen_width_max >= 640) {
-        g_screen_width_wanted = 640;
-        g_screen_height_wanted = 120;
+        s_screen_width_wanted = 640;
+        s_screen_height_wanted = 120;
         g_screen_full_height = 0;
-        g_letterbox_rows_wanted = 60;
+        s_letterbox_rows_wanted = 60;
         g_race_half_steps = 0;
     }
 }
 
 void RR_screenSet512x240(void) {
     if (g_screen_width_max >= 512) {
-        g_screen_width_wanted = 512;
-        g_screen_height_wanted = 240;
+        s_screen_width_wanted = 512;
+        s_screen_height_wanted = 240;
         g_screen_full_height = 1;
-        g_letterbox_rows_wanted = 0;
+        s_letterbox_rows_wanted = 0;
         g_race_half_steps = 0;
     }
 }
@@ -198,37 +198,37 @@ void RR_renderThread(void *arg) {
 }
 
 void RR_renderThreadStart(void) {
-    osCreateMesgQueue(&g_render_go_queue, g_render_go_buf, 1);
-    osCreateMesgQueue(&g_render_done_queue, g_render_done_buf, 1);
-    osCreateThread(&g_render_thread, 0x13, RR_renderThread, NULL, &g_render_stack[0x400], 20);
-    osStartThread(&g_render_thread);
+    osCreateMesgQueue(&g_render_go_queue, s_render_go_buf, 1);
+    osCreateMesgQueue(&g_render_done_queue, s_render_done_buf, 1);
+    osCreateThread(&s_render_thread, 0x13, RR_renderThread, NULL, &s_render_stack[0x400], 20);
+    osStartThread(&s_render_thread);
 }
 
 // Begins a frame.
 void RR_frameBegin(void) {
     Gfx *gfx;
 
-    g_frames_begun++;
+    s_frames_begun++;
     if (g_state == 1 || g_state == 57 || g_state == 32) {
-        g_fog_col_red = g_fog_col_green = g_fog_col_blue = 0;
+        s_frame_fog_red = s_frame_fog_green = s_frame_fog_blue = 0;
     } else {
-        g_fog_col_red = 123;
-        g_fog_col_green = 140;
-        g_fog_col_blue = 206;
+        s_frame_fog_red = 123;
+        s_frame_fog_green = 140;
+        s_frame_fog_blue = 206;
     }
-    if (g_gfx_waits_to_skip != 0) {
-        g_gfx_waits_to_skip--;
-    } else if (g_frame_not_sent == 0) {
-        osRecvMesg(&g_gfx_done_queue, NULL, 1);
+    if (s_gfx_waits_to_skip != 0) {
+        s_gfx_waits_to_skip--;
+    } else if (s_frame_not_sent == 0) {
+        osRecvMesg(&s_gfx_done_queue, NULL, 1);
     } else {
-        g_frame_not_sent = 0;
+        s_frame_not_sent = 0;
         if (g_frames_to_skip != 0) {
             g_frames_to_skip--;
         }
     }
     g_mtx_count = 0;
     g_frame_gfx = g_gfx_lists[g_gfx_buffer];
-    g_gfx_task = &g_gfx_tasks[g_gfx_buffer];
+    s_gfx_task = &s_gfx_tasks[g_gfx_buffer];
     g_frame_gfx->vp[g_view_current].vp.vscale[0] = g_screen_width << 1;
     g_frame_gfx->vp[g_view_current].vp.vscale[1] = g_screen_height << 1;
     g_frame_gfx->vp[g_view_current].vp.vscale[2] = 0x1FF;
@@ -238,7 +238,7 @@ void RR_frameBegin(void) {
     g_frame_gfx->vp[g_view_current].vp.vtrans[2] = 0x1FF;
     g_frame_gfx->vp[g_view_current].vp.vtrans[3] = 0;
     g_gfx_head = g_frame_gfx->gfx;
-    gCmd(g_gfx_head++, 0xDE000000, (u32)g_frame_start_list);
+    gCmd(g_gfx_head++, 0xDE000000, (u32)s_frame_start_list);
     // The hooks and colour setters below still write through g_gfx_head while gfx moves on.
     gfx = g_gfx_head;
     gCmd(gfx++, 0xFE000000, (u32)g_z_buffer + 0x80000000);
@@ -254,20 +254,20 @@ void RR_frameBegin(void) {
         case 28:
         case 29:
             if (g_split_screen == 0) {
-                g_screen_setters[g_screen_mode]();
+                s_screen_setters[g_screen_mode]();
             } else {
-                g_screen_setters[0]();
+                s_screen_setters[0]();
             }
             break;
         default:
-            g_screen_setters[0]();
+            s_screen_setters[0]();
             break;
     }
     gCmd(gfx++, 0xDB060000, 0);
     gCmd(gfx++, 0xDB060008, (u32)g_frame_buffers[g_gfx_buffer] + 0x80000000);
     gCmd(gfx++, 0xDB06000C, (u32)g_z_buffer + 0x80000000);
     gSPViewport(gfx++, &g_frame_gfx->vp[g_view_current]);
-    if (g_screen_width_wanted != g_screen_width || g_screen_height_wanted != g_screen_height || g_letterbox_rows != g_letterbox_rows_wanted) {
+    if (s_screen_width_wanted != g_screen_width || s_screen_height_wanted != g_screen_height || s_letterbox_rows != s_letterbox_rows_wanted) {
         if (g_screen_change_delay == 0 && g_resize_clear_frames == 0) {
             osViBlack(1);
             g_screen_change_delay = 8;
@@ -289,36 +289,36 @@ void RR_frameBegin(void) {
         gCmd(gfx++, 0xF7000000, 0x00010001);
         gDPFillRectangle(gfx++, 0, 0, g_screen_width_max - 1, g_screen_height_max - 1);
         gCmd(gfx++, 0xE3000A01, 0);
-        g_letterbox_rows = g_letterbox_rows_wanted;
-        g_screen_width = g_screen_width_wanted;
-        g_screen_height = g_screen_height_wanted;
+        s_letterbox_rows = s_letterbox_rows_wanted;
+        g_screen_width = s_screen_width_wanted;
+        g_screen_height = s_screen_height_wanted;
         g_ui_scale_x = g_screen_width / 320.0f;
         g_ui_scale_y = g_screen_height / 240.0f;
-        g_vi_mode->com.width = g_screen_width;
-        g_vi_mode->com.x_scale = g_screen_width / 640.0 * 1024.0;
+        s_vi_mode->com.width = g_screen_width;
+        s_vi_mode->com.x_scale = g_screen_width / 640.0 * 1024.0;
         if (g_screen_full_height) {
-            g_vi_mode->fld[0].origin = g_screen_width * 2;
-            g_vi_mode->fld[0].y_scale = g_screen_height / 240.0 * 1024.0;
-            g_vi_mode->fld[1].origin = g_screen_width * 2;
-            g_vi_mode->fld[1].y_scale = g_screen_height / 240.0 * 1024.0;
+            s_vi_mode->fld[0].origin = g_screen_width * 2;
+            s_vi_mode->fld[0].y_scale = g_screen_height / 240.0 * 1024.0;
+            s_vi_mode->fld[1].origin = g_screen_width * 2;
+            s_vi_mode->fld[1].y_scale = g_screen_height / 240.0 * 1024.0;
         } else {
-            g_vi_mode->fld[0].origin = g_screen_width * 2;
-            g_vi_mode->fld[1].origin = g_screen_width * 2;
+            s_vi_mode->fld[0].origin = g_screen_width * 2;
+            s_vi_mode->fld[1].origin = g_screen_width * 2;
         }
-        osViSetMode(g_vi_mode);
+        osViSetMode(s_vi_mode);
         osViBlack(1);
         osViSetSpecialFeatures(0x42);
     }
     gDPSetScissor(gfx++, 0, 0, g_screen_width, g_screen_height);
     gCmd(gfx++, 0xE3000A01, 0x300000);
-    gDPSetColorImage(gfx++, g_screen_width, (u16 *)g_z_buffer + g_letterbox_rows * g_screen_width);
-    gCmd(gfx++, 0xFE000000, (u32)((u16 *)g_z_buffer + g_letterbox_rows * g_screen_width) + 0x80000000);
+    gDPSetColorImage(gfx++, g_screen_width, (u16 *)g_z_buffer + s_letterbox_rows * g_screen_width);
+    gCmd(gfx++, 0xFE000000, (u32)((u16 *)g_z_buffer + s_letterbox_rows * g_screen_width) + 0x80000000);
     gCmd(gfx++, 0xF7000000, 0xFFFCFFFC);
     gDPFillRectangle(gfx++, 0, 0, g_screen_width - 1, g_screen_height - 1);
-    gDPSetColorImage(gfx++, g_screen_width, (u16 *)g_frame_buffers[g_gfx_buffer] + g_letterbox_rows * g_screen_width);
+    gDPSetColorImage(gfx++, g_screen_width, (u16 *)g_frame_buffers[g_gfx_buffer] + s_letterbox_rows * g_screen_width);
     gCmd(gfx++, 0xF7000000,
-         (GPACK_RGBA5551(g_fog_col_red, g_fog_col_green, g_fog_col_blue, 1) << 16) |
-             GPACK_RGBA5551(g_fog_col_red, g_fog_col_green, g_fog_col_blue, 1));
+         (GPACK_RGBA5551(s_frame_fog_red, s_frame_fog_green, s_frame_fog_blue, 1) << 16) |
+             GPACK_RGBA5551(s_frame_fog_red, s_frame_fog_green, s_frame_fog_blue, 1));
     gDPFillRectangle(gfx++, 0, 0, g_screen_width - 1, g_screen_height - 1);
     gCmd(gfx++, 0xE3000A01, 0x100000);
     g_combine_mode = 0;
@@ -331,9 +331,9 @@ void RR_frameBegin(void) {
     RR_envColorBlack();
     RR_primColorClear();
     gCmd(gfx++, 0xDB080000,
-         SHIFTL((u32)(128000.0f / (g_fog_end - g_fog_start)), 16, 16) |
-             SHIFTL((u32)((500.0f - g_fog_start) * 256.0f / (g_fog_end - g_fog_start)), 0, 16));
-    gDPSetColor(gfx++, 0xF8, g_fog_col_red, g_fog_col_green, g_fog_col_blue, 255);
+         SHIFTL((u32)(128000.0f / (s_fog_end - s_fog_start)), 16, 16) |
+             SHIFTL((u32)((500.0f - s_fog_start) * 256.0f / (s_fog_end - s_fog_start)), 0, 16));
+    gDPSetColor(gfx++, 0xF8, s_frame_fog_red, s_frame_fog_green, s_frame_fog_blue, 255);
     g_gfx_head = gfx;
     D_800B08A0 = g_screen_width - 10;
     D_800B08A4 = g_screen_height - 10;
@@ -349,27 +349,27 @@ void RR_frameEnd(void) {
     n = (s32)gfx - (s32)g_frame_gfx->gfx;
     n >>= 2;
     g_gfx_head = gfx;
-    g_gfx_task->ucode_boot = rspbootTextStart;
-    g_gfx_task->ucode_boot_size = rspbootTextEnd - rspbootTextStart;
-    g_gfx_task->ucode = gspF3DEX2_NoN_fifoTextStart;
-    g_gfx_task->ucode_data = gspF3DEX2_NoN_fifoDataStart;
-    g_gfx_task->data_ptr = g_frame_gfx->gfx;
-    if (n > g_gfx_count_max) {
-        g_gfx_count_max = n;
+    s_gfx_task->ucode_boot = rspbootTextStart;
+    s_gfx_task->ucode_boot_size = rspbootTextEnd - rspbootTextStart;
+    s_gfx_task->ucode = gspF3DEX2_NoN_fifoTextStart;
+    s_gfx_task->ucode_data = gspF3DEX2_NoN_fifoDataStart;
+    s_gfx_task->data_ptr = g_frame_gfx->gfx;
+    if (n > s_gfx_count_max) {
+        s_gfx_count_max = n;
     }
     if (g_gfx_list_size >= n && g_frames_to_skip == 0) {
-        g_gfx_task->data_size = n * sizeof(Gfx);
-        g_gfx_sched_tasks[g_gfx_buffer].unk0 = 0;
-        g_gfx_sched_tasks[g_gfx_buffer].task = g_gfx_task;
-        g_gfx_sched_tasks[g_gfx_buffer].flags = 0x19;
-        g_gfx_sched_tasks[g_gfx_buffer].fb = g_frame_buffers[g_gfx_buffer];
-        g_gfx_sched_tasks[g_gfx_buffer].msgQ = &g_gfx_done_queue;
-        g_gfx_sched_tasks[g_gfx_buffer].msg = (OSMesg)g_gfx_buffer;
+        s_gfx_task->data_size = n * sizeof(Gfx);
+        s_gfx_sched_tasks[g_gfx_buffer].unk0 = 0;
+        s_gfx_sched_tasks[g_gfx_buffer].task = s_gfx_task;
+        s_gfx_sched_tasks[g_gfx_buffer].flags = 0x19;
+        s_gfx_sched_tasks[g_gfx_buffer].fb = g_frame_buffers[g_gfx_buffer];
+        s_gfx_sched_tasks[g_gfx_buffer].msgQ = &s_gfx_done_queue;
+        s_gfx_sched_tasks[g_gfx_buffer].msg = (OSMesg)g_gfx_buffer;
         osWritebackDCacheAll();
-        osSendMesg(RR_schedGetGfxQ(&g_sched), &g_gfx_sched_tasks[g_gfx_buffer], 1);
+        osSendMesg(RR_schedGetGfxQ(&g_sched), &s_gfx_sched_tasks[g_gfx_buffer], 1);
     } else {
         osWritebackDCacheAll();
-        g_frame_not_sent = 1;
+        s_frame_not_sent = 1;
     }
     if (g_screen_change_delay != 0) {
         osWritebackDCacheAll();
@@ -384,8 +384,8 @@ void RR_gfxBufferSwap(void) {
 
 // Variable frame rate: smooths the frame time t (seconds) into g_frame_dt and what follows from it.
 void RR_frameDtSmooth(f32 t) {
-    g_frame_dt_smooth = (g_frame_dt_smooth * 3.0f + t) * 0.25f;
-    g_frame_dt = g_frame_dt_smooth;
+    s_frame_dt_smooth = (s_frame_dt_smooth * 3.0f + t) * 0.25f;
+    g_frame_dt = s_frame_dt_smooth;
     if (g_frame_dt > 0.0625f) {
         g_frame_dt = 0.0625f;
     }
@@ -396,6 +396,6 @@ void RR_frameDtSmooth(f32 t) {
 
 // The geometry mode every frame starts with.
 u32 RR_geometryModeStart(void) {
-    return g_geom_zbuffer + (g_geom_shade << 2) + (g_geom_smooth << 21) + (g_geom_cull_front << 9) + (g_geom_cull_back << 10) +
-           (g_geom_lighting << 17) + (g_geom_fog << 16);
+    return s_geom_zbuffer + (s_geom_shade << 2) + (s_geom_smooth << 21) + (s_geom_cull_front << 9) + (s_geom_cull_back << 10) +
+           (s_geom_lighting << 17) + (s_geom_fog << 16);
 }

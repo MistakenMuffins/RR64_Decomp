@@ -14,33 +14,33 @@ f32 RR_clampF(f32 x, f32 min, f32 max);
 
 extern Racer g_racers[];
 // Sound numbers.
-extern s16 g_busted_sounds[6];
-extern s16 g_busted_cop1_sounds[4];
-extern s16 g_busted_cop2_sounds[5];
-extern s16 g_wrecked_sounds[4];
-extern s16 g_blow_sounds[5];
-extern s16 g_smack_sounds[15];
-extern s16 g_spray_sounds[4];
-extern s16 g_zap_sounds[4];
-extern s16 g_swing_sounds[4];
-extern s16 g_land_sounds[5];
-extern s16 g_crash_sounds[7];
-extern VoiceSounds *g_voice_sounds[];
+extern s16 s_busted_sounds[6];
+extern s16 s_busted_cop1_sounds[4];
+extern s16 s_busted_cop2_sounds[5];
+extern s16 s_wrecked_sounds[4];
+extern s16 s_blow_sounds[5];
+extern s16 s_smack_sounds[15];
+extern s16 s_spray_sounds[4];
+extern s16 s_zap_sounds[4];
+extern s16 s_swing_sounds[4];
+extern s16 s_land_sounds[5];
+extern s16 s_crash_sounds[7];
+extern VoiceSounds *s_voice_sounds[];
 
 s32 RR_sfxPickLand(void) {
     s32 i = RR_randI(5);
 
-    return g_land_sounds[i];
+    return s_land_sounds[i];
 }
 
 s32 RR_sfxPickCrash(void) {
     s32 i = RR_randI(7);
 
-    return g_crash_sounds[i];
+    return s_crash_sounds[i];
 }
 
 s32 RR_sfxPickCopShout(s32 voice) {
-    VoiceSounds *v = g_voice_sounds[voice];
+    VoiceSounds *v = s_voice_sounds[voice];
 
     if (v->num_shouts > 0) {
         return v->shouts[RR_randI(v->num_shouts)];
@@ -54,13 +54,13 @@ s32 RR_sfxPickBusted(s32 kind) {
 
     if (kind == 0) {
         i = RR_randI(6);
-        v = g_busted_sounds[i];
+        v = s_busted_sounds[i];
     } else if (kind == 1) {
         i = RR_randI(4);
-        v = g_busted_cop1_sounds[i];
+        v = s_busted_cop1_sounds[i];
     } else {
         i = RR_randI(5);
-        v = g_busted_cop2_sounds[i];
+        v = s_busted_cop2_sounds[i];
     }
     return v;
 }
@@ -68,53 +68,53 @@ s32 RR_sfxPickBusted(s32 kind) {
 s32 RR_sfxPickWrecked(void) {
     s32 i = RR_randI(4);
 
-    return g_wrecked_sounds[i];
+    return s_wrecked_sounds[i];
 }
 
 s32 RR_sfxPickBlow(void) {
     s32 i = RR_randI(5);
 
-    return g_blow_sounds[i];
+    return s_blow_sounds[i];
 }
 
 s32 RR_sfxPickSmack(void) {
     s32 i = RR_randI(15);
 
-    return g_smack_sounds[i];
+    return s_smack_sounds[i];
 }
 
 s32 RR_sfxPickSpray(void) {
     s32 i = RR_randI(4);
 
-    return g_spray_sounds[i];
+    return s_spray_sounds[i];
 }
 
 s32 RR_sfxPickZap(void) {
     s32 i = RR_randI(4);
 
-    return g_zap_sounds[i];
+    return s_zap_sounds[i];
 }
 
 s32 RR_sfxPickSwing(void) {
     s32 i = RR_randI(4);
 
-    return g_swing_sounds[i];
+    return s_swing_sounds[i];
 }
 
 s32 RR_sfxPickCryLight(s32 voice) {
-    VoiceSounds *v = g_voice_sounds[voice];
+    VoiceSounds *v = s_voice_sounds[voice];
 
     return v->light[RR_randI(v->num_light)];
 }
 
 s32 RR_sfxPickCryHard(s32 voice) {
-    VoiceSounds *v = g_voice_sounds[voice];
+    VoiceSounds *v = s_voice_sounds[voice];
 
     return v->hard[RR_randI(v->num_hard)];
 }
 
 s32 RR_sfxPickCryKo(s32 voice) {
-    VoiceSounds *v = g_voice_sounds[voice];
+    VoiceSounds *v = s_voice_sounds[voice];
 
     return v->ko[RR_randI(v->num_ko)];
 }

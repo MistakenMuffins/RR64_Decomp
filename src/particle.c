@@ -112,13 +112,13 @@ void RR_emitterUpdate(Emitter *f) {
         if (p->age > p->life) {
             p->kind = 0;
         } else {
-            p->vel.z -= g_frame_dt * g_particle_kinds[p->kind].gravity;
-            RR_vec3Scale(&p->vel, &p->vel, g_particle_kinds[p->kind].drag);
+            p->vel.z -= g_frame_dt * s_particle_kinds[p->kind].gravity;
+            RR_vec3Scale(&p->vel, &p->vel, s_particle_kinds[p->kind].drag);
             p->pos.x += g_frame_dt * p->vel.x;
             p->pos.y += g_frame_dt * p->vel.y;
             p->pos.z += g_frame_dt * p->vel.z;
         }
-        if (g_particle_kinds[p->kind].bounce >= 0.0f) {
+        if (s_particle_kinds[p->kind].bounce >= 0.0f) {
             RR_particleBounce(p, f);
         }
         p->age += g_frame_dt;
@@ -531,9 +531,9 @@ void RR_particleBounce(Particle *p, Emitter *f) {
         h = f->ground.z * 0.25f;
         if (p->pos.z < h) {
             p->pos.z = h;
-            RR_vec3Scale(&f->ground.normal, &v, -g_particle_kinds[p->kind].bounce * RR_vec3Dot(&p->vel, &f->ground.normal));
+            RR_vec3Scale(&f->ground.normal, &v, -s_particle_kinds[p->kind].bounce * RR_vec3Dot(&p->vel, &f->ground.normal));
             RR_vec3Add(&p->vel, &v, &p->vel);
-            p->kind = g_particle_kinds[p->kind].bounced;
+            p->kind = s_particle_kinds[p->kind].bounced;
         }
     }
 }

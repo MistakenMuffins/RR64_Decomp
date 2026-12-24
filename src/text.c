@@ -17,9 +17,9 @@ typedef struct QueuedText {
 
 typedef char QueuedText_size_check[(sizeof(QueuedText) == 0x58) ? 1 : -1];
 
-extern s32 g_text_count;
-extern u32 g_text_highlight_color;
-extern QueuedText g_text_queue[64];
+extern s32 s_text_count;
+extern u32 s_text_highlight_color;
+extern QueuedText s_text_queue[64];
 extern f32 g_ui_scale_x;
 extern f32 g_ui_scale_y;
 
@@ -36,21 +36,21 @@ void RR_textQueueReset(void) {
     f32 a = 255.0f;
     f32 k;
 
-    g_text_count = 0;
+    s_text_count = 0;
     k = __sinf(g_clock * 3.0f) * 0.2f + 0.8f;
-    g_text_highlight_color = 0;
-    g_text_highlight_color |= (u32)(r * k) << 16;
-    g_text_highlight_color |= (u32)(g * k) << 8;
-    g_text_highlight_color |= (u32)(b * k);
-    g_text_highlight_color |= (u32)a << 24;
+    s_text_highlight_color = 0;
+    s_text_highlight_color |= (u32)(r * k) << 16;
+    s_text_highlight_color |= (u32)(g * k) << 8;
+    s_text_highlight_color |= (u32)(b * k);
+    s_text_highlight_color |= (u32)a << 24;
 }
 
 void RR_textDrawEx(char *str, f32 x, f32 y, u8 r, u8 g, u8 b, u8 a, u8 r2, u8 g2, u8 b2, u8 a2,
                    s16 font, u16 box, u16 shadow, f32 scale) {
     QueuedText *q;
 
-    if (g_text_count < 64) {
-        q = &g_text_queue[g_text_count];
+    if (s_text_count < 64) {
+        q = &s_text_queue[s_text_count];
         RR_strCopyN(q->str, str, 63);
         q->x = x;
         q->y = y;
@@ -66,7 +66,7 @@ void RR_textDrawEx(char *str, f32 x, f32 y, u8 r, u8 g, u8 b, u8 a, u8 r2, u8 g2
         q->scale = scale;
         q->box = box;
         q->shadow = shadow;
-        g_text_count++;
+        s_text_count++;
     }
 }
 
@@ -80,8 +80,8 @@ void RR_textQueueDraw(void) {
     s32 i;
     QueuedText *q;
 
-    for (i = 0; i < g_text_count; i++) {
-        q = &g_text_queue[i];
+    for (i = 0; i < s_text_count; i++) {
+        q = &s_text_queue[i];
         RR_textSetColor(q->color[0], q->color[1], q->color[2], q->color[3]);
         RR_textSetBoxColor(q->box_color[0], q->box_color[1], q->box_color[2], q->box_color[3]);
         RR_textDrawString(q->str, q->font, q->x, q->y, q->scale, q->box, q->shadow);

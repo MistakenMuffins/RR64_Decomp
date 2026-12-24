@@ -17,13 +17,13 @@ void RR_quatToMatrix(Vec4f *q, Vec3f *pos, f32 m[4][4]);
 void RR_envColorSet(u8 *c);
 
 extern u16 g_untextured_hidden;
-extern u32 g_inst_list_size_max;      // size of the longest list
-extern u16 g_inst_lists_shared;      // set: instances of the same model share their lists
+extern u32 s_inst_list_size_max;      // size of the longest list
+extern u16 s_inst_lists_shared;      // set: instances of the same model share their lists
 extern s32 g_view_mtx_buffer;      // matrix buffer
 extern s32 g_view_basis_loaded;      // basis whose matrices are loaded
 extern Mtx g_ortho_look_mtx;
 extern Mtx g_ortho_proj_mtx;
-extern s32 g_inst_texture_count;      // textures in the list so far
+extern s32 s_inst_texture_count;      // textures in the list so far
 extern Gfx g_scratch_gfx[];    // scratch list, to measure
 extern u16 g_persp_norms[][3][2];
 extern s32 g_view_current;
@@ -173,9 +173,9 @@ void RR_textureSetBuild(N64Polyset *obj, u32 flags, Texture *tex, Gfx **gfx, Tex
             }
             gSPTexture((*gfx)++, 0x8000, 0x8000, 2);
             RR_textureMasks(t, &masks, &maskt);
-            RR_textureLoadSegment(t, g_inst_texture_count, gfx, masks, maskt);
-            list[g_inst_texture_count] = t;
-            g_inst_texture_count++;
+            RR_textureLoadSegment(t, s_inst_texture_count, gfx, masks, maskt);
+            list[s_inst_texture_count] = t;
+            s_inst_texture_count++;
         }
     } else {
         gSPTexture((*gfx)++, 0, 0, 0);
@@ -211,7 +211,7 @@ void RR_instListBuild(Node *node, s32 type, Gfx *gfx, Texture **list, u32 flags)
 
     g_combine_mode = 0;
     g_texture_loaded = NULL;
-    g_inst_texture_count = 0;
+    s_inst_texture_count = 0;
     while (node != NULL) {
         switch (node->type) {
             case 0x13:
@@ -267,7 +267,7 @@ void RR_instBuildLists(Inst *p, Inst *list) {
     s32 j;
     u32 size;
 
-    while (g_inst_lists_shared && list != NULL) {
+    while (s_inst_lists_shared && list != NULL) {
         if (p != list && list->lods[0]->data == p->lods[0]->data) {
             match = list;
             p->shared = 1;
@@ -299,8 +299,8 @@ void RR_instBuildLists(Inst *p, Inst *list) {
         for (i = 0; i < 3; i++) {
             if (p->lods[i] != NULL) {
                 size = RR_instListSize(p->lods[i], p->type, &count, &p->tex_count[i], 0);
-                if (g_inst_list_size_max < size) {
-                    g_inst_list_size_max = size;
+                if (s_inst_list_size_max < size) {
+                    s_inst_list_size_max = size;
                 }
                 p->list[i] = RR_heapAlloc(1, size);
                 p->list_end[i] = (Gfx *)((u8 *)p->list[i] + size) - 1;

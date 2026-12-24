@@ -9,19 +9,19 @@
 #include "road.h"
 #include "sound.h"
 
-extern u8 g_road_object_file_rom;
+extern u8 s_road_object_file_rom;
 extern u8 g_spawn_points_rom;
-extern u8 g_cheat_buttons[8];    // the last buttons, as code bits
-extern s32 g_cheat_button_count;      // number of buttons so far
+extern u8 s_cheat_buttons[8];    // the last buttons, as code bits
+extern s32 s_cheat_button_count;      // number of buttons so far
 
 void RR_roadObjectDefsLoad(void) {
     s32 i;
     DfEnt *ent;
 
-    RR_loadAlloc(&g_road_object_file, 0, &g_spawn_points_rom - &g_road_object_file_rom, (u32)&g_road_object_file_rom);
-    ent = &g_road_object_file->first;
-    g_road_object_def_count = g_road_object_file->count;
-    for (i = 0; i < g_road_object_def_count; i++) {
+    RR_loadAlloc(&s_road_object_file, 0, &g_spawn_points_rom - &s_road_object_file_rom, (u32)&s_road_object_file_rom);
+    ent = &s_road_object_file->first;
+    s_road_object_def_count = s_road_object_file->count;
+    for (i = 0; i < s_road_object_def_count; i++) {
         g_road_object_defs[i] = ent;
         ent = (DfEnt *)((DfPart *)(&ent->sub + ent->num_subs) + ent->num_parts);
     }
@@ -52,8 +52,8 @@ void RR_cheatInput(void) {
         code = 0x40;
     }
     if (code != 0) {
-        g_cheat_buttons[g_cheat_button_count % 8] = code;
-        g_cheat_button_count++;
+        s_cheat_buttons[s_cheat_button_count % 8] = code;
+        s_cheat_button_count++;
     }
     for (i = 0; i < CHEAT_COUNT; i++) {
         if (g_cheats[i] == 0) {
@@ -62,20 +62,20 @@ void RR_cheatInput(void) {
                 same = 1;
                 for (k = 0; k < 8; k++) {
                     n = (j + k) % 8;
-                    hit = same && (g_cheat_buttons[n] & g_cheat_codes[i][k]);
+                    hit = same && (s_cheat_buttons[n] & g_cheat_codes[i][k]);
                     same = hit;
                 }
                 if (hit) {
                     g_cheats[i] = hit;
-                    g_cheat_button_count = 0;
-                    g_cheat_buttons[7] = 0x80;
-                    g_cheat_buttons[6] = 0x80;
-                    g_cheat_buttons[5] = 0x80;
-                    g_cheat_buttons[4] = 0x80;
-                    g_cheat_buttons[3] = 0x80;
-                    g_cheat_buttons[2] = 0x80;
-                    g_cheat_buttons[1] = 0x80;
-                    g_cheat_buttons[0] = 0x80;
+                    s_cheat_button_count = 0;
+                    s_cheat_buttons[7] = 0x80;
+                    s_cheat_buttons[6] = 0x80;
+                    s_cheat_buttons[5] = 0x80;
+                    s_cheat_buttons[4] = 0x80;
+                    s_cheat_buttons[3] = 0x80;
+                    s_cheat_buttons[2] = 0x80;
+                    s_cheat_buttons[1] = 0x80;
+                    s_cheat_buttons[0] = 0x80;
                     RR_sfxNotice();
                     break;
                 }

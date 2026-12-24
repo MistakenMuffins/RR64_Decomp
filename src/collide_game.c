@@ -1,6 +1,6 @@
 // Collisions between racers, props and vehicles (0x8005F570 - 0x800635B0). Everything that can be
 // hit is filed into two sets of squares each frame (CollideNode); whatever shares a square is tested
-// by a handler for the two types, from the table g_collide_handlers[type][type].
+// by a handler for the two types, from the table s_collide_handlers[type][type].
 #include "common.h"
 #include "bike.h"
 #include "link.h"
@@ -43,17 +43,17 @@ extern Racer g_racers[];
 extern u16 g_damage_x2_all;
 extern u16 g_damage_x4_all;
 extern s32 g_cop_picture;      // which cop picture (1 or 2), 0 = pick one
-extern s32 g_moving_cell_count;      // squares used in g_moving_cells
-extern s32 g_static_cell_count;      // and in g_static_cells
-extern f32 g_jam_push_forward;
-extern f32 g_jam_push_up;
-extern f32 g_jam_pitch;
-extern f32 g_bump_min_impulse;      // weakest hit that counts between racers
-extern f32 g_attack_impulse_scale;
-extern void (*g_collide_handlers[][8])(void *a, void *b);
-extern CollideCell g_moving_cells[];
-extern CollideCell g_static_cells[];
-extern DfSub g_pickup_size;    // for the ones that set off a rider event: 4 across, 12 high
+extern s32 s_moving_cell_count;      // squares used in s_moving_cells
+extern s32 s_static_cell_count;      // and in s_static_cells
+extern f32 s_jam_push_forward;
+extern f32 s_jam_push_up;
+extern f32 s_jam_pitch;
+extern f32 s_bump_min_impulse;      // weakest hit that counts between racers
+extern f32 s_attack_impulse_scale;
+extern void (*s_collide_handlers[][8])(void *a, void *b);
+extern CollideCell s_moving_cells[];
+extern CollideCell s_static_cells[];
+extern DfSub s_pickup_size;    // for the ones that set off a rider event: 4 across, 12 high
 
 f32 RR_vec3Distance(Vec3f *a, Vec3f *b);
 void RR_quatRotate(Vec4f *q, Vec3f *v, Vec3f *out);
@@ -141,11 +141,11 @@ void RR_racerJamWheel(Racer *a, Racer *b) {
         } else {
             s = 1.0f;
         }
-        RR_vec3Scale(&k->forward_axis, &v, s * g_jam_push_forward * body->params.mass * body->speed);
+        RR_vec3Scale(&k->forward_axis, &v, s * s_jam_push_forward * body->params.mass * body->speed);
         RR_vec3AddMaxLength(&body->impulse, &v, &body->impulse);
-        RR_vec3Scale(&k->normal_axis, &v, s * g_jam_push_up * body->params.mass * body->speed);
+        RR_vec3Scale(&k->normal_axis, &v, s * s_jam_push_up * body->params.mass * body->speed);
         RR_vec3AddMaxLength(&body->impulse, &v, &body->impulse);
-        RR_vec3Scale(&k->side_axis, &v, s * g_jam_pitch * body->params.mass * body->speed);
+        RR_vec3Scale(&k->side_axis, &v, s * s_jam_pitch * body->params.mass * body->speed);
         RR_vec3AddMaxLength(&body->ang_impulse, &v, &body->ang_impulse);
         RR_sfxWheelJam(a->bike, k);
         g_rumble[k->racer->view] = 10;
@@ -193,7 +193,7 @@ void RR_collideBikeBike(Bike *a, Bike *b) {
             RR_vec3Add(&a->hit_impulse, &da, &a->hit_impulse);
             RR_vec3Add(&b->hit_impulse, &db, &b->hit_impulse);
         }
-        if (hit > g_bump_min_impulse) {
+        if (hit > s_bump_min_impulse) {
             RR_grudgeBump(a->racer, b->racer);
             RR_racerNoteBump(a->racer, b->racer, hit);
             RR_racerNoteBump(b->racer, a->racer, hit);
@@ -219,7 +219,7 @@ void RR_collideBikeRider(Bike *k, Rider *r) {
             }
             if (hit > 40.0f) {
                 RR_racerRamRider(k->racer, r->racer, hit);
-                if (hit > g_bump_min_impulse) {
+                if (hit > s_bump_min_impulse) {
                     RR_racerNoteBump(r->racer, k->racer, hit);
                 }
                 if (!r->on_bike) {
@@ -424,7 +424,7 @@ void RR_collideRiderRider(Rider *first, Rider *second) {
         b->body.params.mass *= 0.25f;
         hit = RR_bodyHitBody(&a->body, &b->body);
         if (hit > 0.0f) {
-            if (hit > g_bump_min_impulse) {
+            if (hit > s_bump_min_impulse) {
                 RR_racerNoteBump(a->racer, b->racer, hit);
                 RR_racerNoteBump(b->racer, a->racer, hit);
             }
@@ -447,7 +447,7 @@ void RR_collideRiderRider(Rider *first, Rider *second) {
     if (a->blow_live && !a->has_hit && a->move->hits_rider) {
         d = RR_vec3Distance(&a->attack.weapon.pos, &b->body.pos);
         if (RR_bodyNearBody(&a->attack.weapon, &b->body, d) && RR_bodyFindHit(&a->attack.weapon, &b->body, &h)) {
-            RR_racerRamRider(a->racer, b->racer, g_attack_impulse_scale * RR_bodyPairImpulse(&a->attack.weapon, &b->body, &h));
+            RR_racerRamRider(a->racer, b->racer, s_attack_impulse_scale * RR_bodyPairImpulse(&a->attack.weapon, &b->body, &h));
             RR_attackPushBody(a, &a->attack.weapon, &b->body, &h);
             if (a->power_up == 1 || g_damage_x2_all) {
                 s = 2.0f;
@@ -467,7 +467,7 @@ void RR_collideRiderRider(Rider *first, Rider *second) {
     if (b->blow_live && !b->has_hit && b->move->hits_rider) {
         d = RR_vec3Distance(&b->attack.weapon.pos, &a->body.pos);
         if (RR_bodyNearBody(&b->attack.weapon, &a->body, d) && RR_bodyFindHit(&b->attack.weapon, &a->body, &h)) {
-            RR_racerRamRider(b->racer, a->racer, g_attack_impulse_scale * RR_bodyPairImpulse(&b->attack.weapon, &a->body, &h));
+            RR_racerRamRider(b->racer, a->racer, s_attack_impulse_scale * RR_bodyPairImpulse(&b->attack.weapon, &a->body, &h));
             RR_attackPushBody(b, &b->attack.weapon, &a->body, &h);
             if (b->power_up == 1 || g_damage_x2_all) {
                 s = 2.0f;
@@ -544,8 +544,8 @@ void RR_collideTrafficProp(Traffic *v, Prop *p) {
 }
 
 void RR_collideGridsReset(void) {
-    g_static_cell_count = 0;
-    g_moving_cell_count = 0;
+    s_static_cell_count = 0;
+    s_moving_cell_count = 0;
 }
 
 void RR_collideNodePush(CollideNode **head, CollideNode *n) {
@@ -559,18 +559,18 @@ void RR_collideMovingAdd(CollideNode *n, f32 x, f32 y) {
     s32 gy = (s32)(y + half) >> 3;
     s32 i;
 
-    for (i = 0; i < g_moving_cell_count; i++) {
-        if (g_moving_cells[i].x == gx && g_moving_cells[i].y == gy) {
-            RR_collideNodePush(&g_moving_cells[i].head, n);
+    for (i = 0; i < s_moving_cell_count; i++) {
+        if (s_moving_cells[i].x == gx && s_moving_cells[i].y == gy) {
+            RR_collideNodePush(&s_moving_cells[i].head, n);
             break;
         }
     }
-    if (i == g_moving_cell_count) {
-        g_moving_cells[i].x = gx;
-        g_moving_cells[i].y = gy;
-        g_moving_cells[i].head = NULL;
-        RR_collideNodePush(&g_moving_cells[i].head, n);
-        g_moving_cell_count++;
+    if (i == s_moving_cell_count) {
+        s_moving_cells[i].x = gx;
+        s_moving_cells[i].y = gy;
+        s_moving_cells[i].head = NULL;
+        RR_collideNodePush(&s_moving_cells[i].head, n);
+        s_moving_cell_count++;
     }
 }
 
@@ -585,19 +585,19 @@ void RR_collideStaticAdd(CollideNode *n, f32 x, f32 y) {
     s32 cell = cx * g_grid_width + cy;
     s32 i;
 
-    for (i = 0; i < g_static_cell_count; i++) {
-        if (g_static_cells[i].cell == cell && g_static_cells[i].x == sx && g_static_cells[i].y == sy) {
-            RR_collideNodePush(&g_static_cells[i].head, n);
+    for (i = 0; i < s_static_cell_count; i++) {
+        if (s_static_cells[i].cell == cell && s_static_cells[i].x == sx && s_static_cells[i].y == sy) {
+            RR_collideNodePush(&s_static_cells[i].head, n);
             break;
         }
     }
-    if (i == g_static_cell_count) {
-        g_static_cells[i].cell = cell;
-        g_static_cells[i].x = sx;
-        g_static_cells[i].y = sy;
-        g_static_cells[i].head = NULL;
-        RR_collideNodePush(&g_static_cells[i].head, n);
-        g_static_cell_count++;
+    if (i == s_static_cell_count) {
+        s_static_cells[i].cell = cell;
+        s_static_cells[i].x = sx;
+        s_static_cells[i].y = sy;
+        s_static_cells[i].head = NULL;
+        RR_collideNodePush(&s_static_cells[i].head, n);
+        s_static_cell_count++;
     }
 }
 
@@ -607,25 +607,25 @@ void RR_collideMovingRun(void) {
     CollideNode *a;
     CollideNode *b;
 
-    for (i = 0; i < g_moving_cell_count; i++) {
-        for (a = g_moving_cells[i].head; a != NULL; a = a->next) {
+    for (i = 0; i < s_moving_cell_count; i++) {
+        for (a = s_moving_cells[i].head; a != NULL; a = a->next) {
             for (b = a->next; b != NULL; b = b->next) {
-                g_collide_handlers[a->type][b->type](a->owner, b->owner);
+                s_collide_handlers[a->type][b->type](a->owner, b->owner);
             }
         }
-        for (j = 0; j < g_moving_cell_count; j++) {
-            if (g_moving_cells[j].y == g_moving_cells[i].y && g_moving_cells[j].x + 1 == g_moving_cells[i].x) {
-                for (a = g_moving_cells[i].head; a != NULL; a = a->next) {
-                    for (b = g_moving_cells[j].head; b != NULL; b = b->next) {
-                        g_collide_handlers[a->type][b->type](a->owner, b->owner);
+        for (j = 0; j < s_moving_cell_count; j++) {
+            if (s_moving_cells[j].y == s_moving_cells[i].y && s_moving_cells[j].x + 1 == s_moving_cells[i].x) {
+                for (a = s_moving_cells[i].head; a != NULL; a = a->next) {
+                    for (b = s_moving_cells[j].head; b != NULL; b = b->next) {
+                        s_collide_handlers[a->type][b->type](a->owner, b->owner);
                     }
                 }
             }
-            if (g_moving_cells[j].y + 1 == g_moving_cells[i].y && g_moving_cells[j].x + 1 >= g_moving_cells[i].x
-                && g_moving_cells[j].x - 1 <= g_moving_cells[i].x) {
-                for (a = g_moving_cells[i].head; a != NULL; a = a->next) {
-                    for (b = g_moving_cells[j].head; b != NULL; b = b->next) {
-                        g_collide_handlers[a->type][b->type](a->owner, b->owner);
+            if (s_moving_cells[j].y + 1 == s_moving_cells[i].y && s_moving_cells[j].x + 1 >= s_moving_cells[i].x
+                && s_moving_cells[j].x - 1 <= s_moving_cells[i].x) {
+                for (a = s_moving_cells[i].head; a != NULL; a = a->next) {
+                    for (b = s_moving_cells[j].head; b != NULL; b = b->next) {
+                        s_collide_handlers[a->type][b->type](a->owner, b->owner);
                     }
                 }
             }
@@ -898,7 +898,7 @@ void RR_collidePlacedRun(void) {
         if (inst->type == 5) {
             d = &g_road_object_defs[inst->index]->sub;
         } else {
-            d = &g_pickup_size;
+            d = &s_pickup_size;
         }
         if (d->is_box) {
             v0.x = -d->width * 0.005f;
@@ -913,8 +913,8 @@ void RR_collidePlacedRun(void) {
             RR_vec3Add(&v1, &inst->owner.link->pos, &v1);
             hgt = d->height * 0.01f;
             depth = d->depth * 0.01f;
-            for (i = 0; i < g_static_cell_count; i++) {
-                cell = g_static_cells[i].cell;
+            for (i = 0; i < s_static_cell_count; i++) {
+                cell = s_static_cells[i].cell;
                 if (g_grid_cells[cell].type == 5) {
                     cx = cell / g_grid_width;
                     cy = cell % g_grid_width;
@@ -922,11 +922,11 @@ void RR_collidePlacedRun(void) {
                     y = g_cell_size * cy - ((g_grid_width * g_cell_size) >> 1);
                     x *= 0.25f;
                     y *= 0.25f;
-                    x += g_static_cells[i].x * 31.25f;
-                    y += g_static_cells[i].y * 31.25f;
+                    x += s_static_cells[i].x * 31.25f;
+                    y += s_static_cells[i].y * 31.25f;
                     if (!(inst->owner.link->pos.x + 10.0f < x) && !(inst->owner.link->pos.x - 10.0f > x + 31.25f)
                         && !(inst->owner.link->pos.y + 10.0f < y) && !(inst->owner.link->pos.y - 10.0f > y + 31.25f)) {
-                        n = g_static_cells[i].head;
+                        n = s_static_cells[i].head;
                         while (n != NULL) {
                             if (n->type == 1) {
                                 k = n->owner;
@@ -953,8 +953,8 @@ void RR_collidePlacedRun(void) {
                 }
             }
         } else {
-            for (i = 0; i < g_static_cell_count; i++) {
-                cell = g_static_cells[i].cell;
+            for (i = 0; i < s_static_cell_count; i++) {
+                cell = s_static_cells[i].cell;
                 if (g_grid_cells[cell].type == 5) {
                     cx = cell / g_grid_width;
                     cy = cell % g_grid_width;
@@ -962,11 +962,11 @@ void RR_collidePlacedRun(void) {
                     y = g_cell_size * cy - ((g_grid_width * g_cell_size) >> 1);
                     x *= 0.25f;
                     y *= 0.25f;
-                    x += g_static_cells[i].x * 31.25f;
-                    y += g_static_cells[i].y * 31.25f;
+                    x += s_static_cells[i].x * 31.25f;
+                    y += s_static_cells[i].y * 31.25f;
                     if (!(inst->owner.link->pos.x + 10.0f < x) && !(inst->owner.link->pos.x - 10.0f > x + 31.25f)
                         && !(inst->owner.link->pos.y + 10.0f < y) && !(inst->owner.link->pos.y - 10.0f > y + 31.25f)) {
-                        n = g_static_cells[i].head;
+                        n = s_static_cells[i].head;
                         while (n != NULL) {
                             if (n->type == 1) {
                                 if (d->tag != 0xDEAD) {
@@ -1048,12 +1048,12 @@ void RR_collideStaticRun(void) {
     f32 depth;
     f32 hit;
 
-    for (i = 0; i < g_static_cell_count; i++) {
-        cell = g_static_cells[i].cell;
+    for (i = 0; i < s_static_cell_count; i++) {
+        cell = s_static_cells[i].cell;
         if (g_grid_cells[cell].type != 5) {
             continue;
         }
-        sub = g_static_cells[i].x * 8 + g_static_cells[i].y;
+        sub = s_static_cells[i].x * 8 + s_static_cells[i].y;
         block = g_scenery_cells[cell].data;
         if (block != NULL) {
             e = block->lists;
@@ -1078,7 +1078,7 @@ void RR_collideStaticRun(void) {
                         RR_vec3Add(&v1, &item->pos, &v1);
                         hgt = d->height * 0.01f;
                         depth = d->depth * 0.01f;
-                        n = g_static_cells[i].head;
+                        n = s_static_cells[i].head;
                         while (n != NULL) {
                             if (n->type == 1) {
                                 k = n->owner;
@@ -1112,7 +1112,7 @@ void RR_collideStaticRun(void) {
                             depth = 0.33f;
                         }
                         hgt = d->width * 1.41f * 0.005f;
-                        n = g_static_cells[i].head;
+                        n = s_static_cells[i].head;
                         while (n != NULL) {
                             if (n->type == 1) {
                                 k = n->owner;
@@ -1146,7 +1146,7 @@ void RR_collideStaticRun(void) {
                 p0 = (u16 *)((u8 *)walls + walls->lists[0]);
                 for (j = 0; j < walls->count[0]; p0++, j++) {
                     w = (Wall *)((u8 *)p0 - *p0);
-                    n = g_static_cells[i].head;
+                    n = s_static_cells[i].head;
                     if (w->kind == 0) {
                         v0.x = (w->u.edge.x0 + data->origin_x) * 0.25f;
                         v0.y = (w->u.edge.y0 + data->origin_y) * 0.25f;
@@ -1181,7 +1181,7 @@ void RR_collideStaticRun(void) {
                 p1 = (u16 *)((u8 *)walls + walls->lists[1]);
                 for (j = 0; j < walls->count[1]; p1++, j++) {
                     w = (Wall *)((u8 *)p1 - *p1);
-                    n = g_static_cells[i].head;
+                    n = s_static_cells[i].head;
                     if (w->kind == 1) {
                         v0.x = (w->u.box.x0 + data->origin_x) * 0.25f;
                         v0.y = (w->u.box.y0 + data->origin_y) * 0.25f;
@@ -1218,7 +1218,7 @@ void RR_collideStaticRun(void) {
                 p2 = (u16 *)((u8 *)walls + walls->lists[2]);
                 for (j = 0; j < walls->count[2]; p2++, j++) {
                     w = (Wall *)((u8 *)p2 - *p2);
-                    n = g_static_cells[i].head;
+                    n = s_static_cells[i].head;
                     if (w->kind == 2) {
                         v0.x = (w->u.tri.x0 + data->origin_x) * 0.25f;
                         v0.y = (w->u.tri.y0 + data->origin_y) * 0.25f;

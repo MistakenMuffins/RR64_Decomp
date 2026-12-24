@@ -136,7 +136,7 @@ What has moved registers or instructions so far, when the logic was already righ
 - **Store order follows source order.** `RR_quatToMatrix` fills its matrix column by column.
 
 - **A global read before pointer stores:** read it directly first; if the order is still off, copy it into a
-  local (`head = g_node_free;`).
+  local (`head = s_node_free;`).
 - **Switch case order sets the code layout.** Keep cases separate (`case 0x10:` and
   `case 0x11:` with their own bodies) when the ROM's decision tree tests them separately.
 - **`if (n) do { ... } while (...)`** instead of `while` can fix prologue order.
@@ -236,8 +236,8 @@ What has moved registers or instructions so far, when the logic was already righ
 - **A global's name can change the code.** gcse gives out new registers in the order of a hash table,
   and a symbol's hash comes from the text of its name. So any rename needs a full build. If the only
   difference left is swapped stack slots of spilled values, give the globals involved proper names:
-  `RR_multiSetupRender` only matches with `g_menu_slide_x`, `RR_frameBegin` with
-  `g_fog_col_red`, `g_fog_col_green` and `g_fog_col_blue`, and `RR_propContactForces` with
+  `RR_multiSetupRender` only matches with `s_menu_slide_x_max`, `RR_frameBegin` with
+  `s_frame_fog_red`, `s_frame_fog_green` and `s_frame_fog_blue`, and `RR_propContactForces` with
   `g_surface_props`. To test a name quickly, `#define` it over the old one.
 - **Identical string literals are merged within one C file**, so functions sharing a literal
   have to be in the same file.
@@ -500,7 +500,7 @@ original was either 1.1.2 with this flag or a build with the rule on, like 1.1.1
 told those apart.
 
 With the flag, 376 of the 377 functions matched before still matched, and 11 parked ones match. The
-odd one out, `RR_riderEvent`, matches once `g_damage_x2_time` / `g_damage_x4_time` are struct fields.
+odd one out, `RR_riderEvent`, matches once `s_damage_x2_time` / `s_damage_x4_time` are struct fields.
 
 - **Read globals directly, inside the loop.** egcs now hoists them as the ROM does (`RR_animCursorsReset`).
   Local copies made to dodge the old behaviour can now be what breaks the match. A loop bound may
@@ -570,7 +570,7 @@ in the compiler, not the source:
 
 - **What the ROM does.** Loads of scalar globals move above stores through the Gfx
   pointer. In `RR_mtxLoadQuat`, for example, the matrix counter is read before `w0` is
-  written, and `g_mtx_count_max` between `w0` and `w1`. Array loads such as
+  written, and `s_mtx_count_max` between `w0` and `w1`. Array loads such as
   `g_mtx_pool[g_gfx_buffer]` stay below the stores. That is exactly GCC's later
   "a fixed-address scalar can't alias a varying struct access" rule
   (`fixed_scalar_and_varying_struct_p`, from gcc 2.95).

@@ -13,9 +13,9 @@ extern u16 g_damage_x2_all;
 extern u16 g_damage_x4_all;
 extern s32 g_buttons_next_weapon;              // buttons that pick the next weapon
 extern s32 g_buttons_special;              // buttons held together for a special move
-extern s16 g_weapon_model_numbers[15];          // the weapon's model, by weapon (-1: none)
-extern f32 g_weapon_push[15];          // by weapon
-extern f32 g_weapon_damage[15];          // damage, by weapon
+extern s16 s_weapon_model_numbers[15];          // the weapon's model, by weapon (-1: none)
+extern f32 s_weapon_push[15];          // by weapon
+extern f32 s_weapon_damage[15];          // damage, by weapon
 
 f32 RR_clampF(f32 x, f32 min, f32 max);
 f32 RR_randF(f32 max);
@@ -57,8 +57,8 @@ void RR_attackSetDamage(Rider *r) {
             a->push = 1500.0f;
         }
     } else {
-        a->damage = g_weapon_damage[r->weapon];
-        a->push = g_weapon_push[r->weapon];
+        a->damage = s_weapon_damage[r->weapon];
+        a->push = s_weapon_push[r->weapon];
     }
 }
 
@@ -138,7 +138,7 @@ void RR_riderAttackControls(Racer *p, u16 held, u16 pressed, f32 x) {
                     r->weapon = 1;
                     r->attack.move = n;
                     m = r->move = &g_attack_moves[r->kind][n];
-                    r->attack.model = g_weapon_model_numbers[1];
+                    r->attack.model = s_weapon_model_numbers[1];
                     RR_weaponBodySetup(r, 1, n);
                     RR_attackSetDamage(r);
                     r->weapon_placed = 0;
@@ -312,7 +312,7 @@ void RR_riderAttackControls(Racer *p, u16 held, u16 pressed, f32 x) {
         r->blow_speed = 30.0f;
         RR_weaponBodySetup(r, r->weapon, r->attack.move);
         RR_attackSetDamage(r);
-        r->attack.model = g_weapon_model_numbers[r->weapon];
+        r->attack.model = s_weapon_model_numbers[r->weapon];
     } else if (held & pressed & g_buttons_next_weapon) {
         r->weapon_selected++;
         while (r->bike->weapon_count[r->weapon_selected] == 0) {

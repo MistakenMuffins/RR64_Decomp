@@ -32,14 +32,14 @@ entrypoint 0x80000400      clear .bss 0x800A98C0..0x800E8D00, sp = 0x803FFFF0
 
 3. `g_draw_distance` is 499 with 4 MB and 900 with 8 MB (`g_draw_distance_min` is 450 with both).
 4. Sets up the other parts (video, world, controllers, routes, pools, sound, music) and loads the start-up
-   files. `RR_spriteBankLoad` gets the UI sprite bank's cartridge addresses (`g_ui_sprites_rom`).
+   files. `RR_spriteBankLoad` gets the UI sprite bank's cartridge addresses (`s_ui_sprites_rom`).
 5. Loops `RR_gameFrame()` forever.
 
 ## One frame (`RR_gameFrame`, 30 fps)
 
 ```
 RR_gameFrame
-├─ RR_gameStateTick           clocks; idle → attract after 45 s; apply g_state_next
+├─ RR_gameStateTick           clocks; idle → attract after 45 s; apply s_state_next
 ├─ signal RR_renderThread ───► RR_renderThread: RR_frameBegin (begin frame)
 │                                           g_state_table[g_state].render()
 │                                           RR_frameEnd (end/submit frame)
@@ -61,12 +61,12 @@ frame's logic. In the port, the render thread can become an ordinary function ca
 1. Calls `from.exit()`.
 2. Resets the state timers.
 3. Sets `g_state = to`.
-4. Calls `g_state_camera_setups[to]()`.
+4. Calls `s_state_camera_setups[to]()`.
 5. Calls `to.enter()`.
 
-A state asks for a change by writing `g_state_next`. Some targets detour through
+A state asks for a change by writing `s_state_next`. Some targets detour through
 **state 57**. It blanks the screen for about 11 frames, then moves on to
-`g_state_after_transition`.
+`s_state_after_transition`.
 
 After 45 s with no input, `RR_gameStateTick` sends the game to **state 1**, except
 when it's already in state 1 (the title) or 8-11 (the attract mode's race).
@@ -99,7 +99,7 @@ the card), 52 not qualified, 53 qualified, 54 game over, 55 level welcome, 56 ch
 Every race state draws with `RR_raceRender` and moves everything with `RR_raceUpdate`. Those two are the core of the
 game.
 
-### Camera set-up (`g_state_camera_setups`)
+### Camera set-up (`s_state_camera_setups`)
 
 | Function | States |
 | --- | --- |

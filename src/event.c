@@ -2,21 +2,21 @@
 #include "common.h"
 #include "event.h"
 
-extern Event g_event_pool[20];
-extern Event *g_event_free;
+extern Event s_event_pool[20];
+extern Event *s_event_free;
 
 void RR_eventPoolReset(void) {
     s32 i;
 
     for (i = 0; i < 20; i++) {
-        g_event_pool[i].kind = 0;
+        s_event_pool[i].kind = 0;
         if (i != 19) {
-            g_event_pool[i].next = &g_event_pool[i + 1];
+            s_event_pool[i].next = &s_event_pool[i + 1];
         } else {
-            g_event_pool[19].next = NULL;
+            s_event_pool[19].next = NULL;
         }
     }
-    g_event_free = g_event_pool;
+    s_event_free = s_event_pool;
 }
 
 Event *RR_eventListInit(void) {
@@ -24,10 +24,10 @@ Event *RR_eventListInit(void) {
 }
 
 Event *RR_eventAlloc(void) {
-    Event *e = g_event_free;
+    Event *e = s_event_free;
 
     if (e != NULL) {
-        g_event_free = e->next;
+        s_event_free = e->next;
     }
     return e;
 }
@@ -52,9 +52,9 @@ Event *RR_eventInsert(Event *e, Event *list) {
 }
 
 void RR_eventFree(Event *e) {
-    Event *old = g_event_free;
+    Event *old = s_event_free;
 
-    g_event_free = e;
+    s_event_free = e;
     e->kind = 0;
     e->next = old;
 }

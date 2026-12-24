@@ -80,7 +80,7 @@ typedef struct AttackMove {
 // A racer's looks, by Racer.skin.
 typedef struct SkinRef {
     u16 is_male;            // which of two builds
-    s32 texture_set;        // four textures each in g_skin_textures
+    s32 texture_set;        // four textures each in s_skin_textures
 } SkinRef;
 
 extern SkinRef g_skins[];
@@ -235,7 +235,7 @@ typedef struct BikeWheel {
     u8 padC6[2];
 } BikeWheel;
 
-// What a bike starts from, one entry per kind (g_bike_params[Bike.kind]).
+// What a bike starts from, one entry per kind (s_bike_params[Bike.kind]).
 typedef struct BikeParams {
     f32 max_rpm;
     f32 peak_rpm;           // where the torque is highest
@@ -426,7 +426,7 @@ typedef char BikeParams_size_check[(sizeof(BikeParams) == 0x8C) ? 1 : -1];
 typedef char Bike_size_check[(sizeof(Bike) == 0x868) ? 1 : -1];
 typedef char Racer_size_check[(sizeof(Racer) == 0x118) ? 1 : -1];
 
-extern BikeParams g_bike_param_table[];
-extern BikeParams *g_bike_params;   // g_bike_param_table
+extern BikeParams s_bike_param_table[];
+extern BikeParams *s_bike_params;   // s_bike_param_table
 
 #endif

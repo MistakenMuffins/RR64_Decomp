@@ -7,7 +7,7 @@
 #include "text.h"
 
 extern Racer g_racers[];
-extern char *g_weapon_hit_words[];          // what a weapon does ("Clubbed"), by weapon
+extern char *s_weapon_hit_words[];          // what a weapon does ("Clubbed"), by weapon
 extern s32 g_screen_width;
 extern s32 g_screen_height;
 
@@ -113,11 +113,11 @@ void RR_eventMessageSet(RacerEvents *e, s32 event, char *name, s32 n) {
             p->top_alpha = 255.0f;
             break;
         case 2:
-            sprintf(p->bottom_text, "%s by %s", g_weapon_hit_words[n], name);
+            sprintf(p->bottom_text, "%s by %s", s_weapon_hit_words[n], name);
             p->bottom_alpha = 255.0f;
             break;
         case 31:
-            sprintf(p->bottom_text, "%s by %s", g_weapon_hit_words[n], name);
+            sprintf(p->bottom_text, "%s by %s", s_weapon_hit_words[n], name);
             p->bottom_alpha = 255.0f;
             break;
         case 36:

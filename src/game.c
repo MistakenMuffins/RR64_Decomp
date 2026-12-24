@@ -10,11 +10,11 @@
 #include "state.h"
 #include "video.h"
 
-extern u16 g_variable_frame_rate;
+extern u16 s_variable_frame_rate;
 extern s32 g_controller_mask;
-extern f32 g_loop_ticks;
-extern f32 g_sync_ticks;
-extern f32 g_hooks_ticks;
+extern f32 s_loop_ticks;
+extern f32 s_sync_ticks;
+extern f32 s_hooks_ticks;
 extern f32 g_frame_time;
 extern f32 g_frame_vblanks;
 extern OSMesgQueue g_render_go_queue;
@@ -26,10 +26,10 @@ void RR_gameStateTick(void);
 void RR_gameFrame(void) {
     f32 t;
 
-    g_loop_ticks = RR_profileLap() * 0.0002133f;
-    t = g_loop_ticks + g_sync_ticks + g_hooks_ticks;
+    s_loop_ticks = RR_profileLap() * 0.0002133f;
+    t = s_loop_ticks + s_sync_ticks + s_hooks_ticks;
     g_frame_time = t;
-    if (g_variable_frame_rate != 0) {
+    if (s_variable_frame_rate != 0) {
         if (0.0f < t) {
             RR_frameDtSmooth(t * 0.0001f);
         }
@@ -42,14 +42,14 @@ void RR_gameFrame(void) {
     RR_gameStateTick();
     osSendMesg(&g_render_go_queue, NULL, 1);
     osRecvMesg(&g_render_done_queue, NULL, 1);
-    g_sync_ticks = RR_profileLap() * 0.0002133f;
+    s_sync_ticks = RR_profileLap() * 0.0002133f;
     RR_padUpdate(g_controller_mask);
     g_state_table[g_state].tick();
     g_state_table[g_state].update();
     g_state_table[g_state].post();
     g_sound_events = RR_soundEventsUpdate(g_clock, g_sound_events);
     RR_musicUpdate();
-    g_hooks_ticks = RR_profileLap() * 0.0002133f;
+    s_hooks_ticks = RR_profileLap() * 0.0002133f;
     RR_gfxBufferSwap();
     g_state_frames++;
     g_frame_count++;

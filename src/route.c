@@ -18,18 +18,18 @@
 
 extern s32 g_speed_class;
 extern f32 g_class_top_speed[];
-extern f32 g_put_back_speed_step;
+extern f32 s_put_back_speed_step;
 extern s32 g_game_mode;      // 3, 4: more laps
-extern s32 g_turn_count;      // turns noted
-extern f32 g_turn_dist[];    // per junction: distance along the route
-extern f32 g_turn_angle[];    // how far the route turns there
-extern s32 g_turn_kind[];    // and which kind of turn that is (1 - 6)
+extern s32 s_turn_count;      // turns noted
+extern f32 s_turn_dist[];    // per junction: distance along the route
+extern f32 s_turn_angle[];    // how far the route turns there
+extern s32 s_turn_kind[];    // and which kind of turn that is (1 - 6)
 extern u16 g_can_put_back;      // a racer may be put back on the road (one a frame)
-extern f32 g_put_back_finish_gap;      // stay this far short of the finish
-extern f32 g_put_back_racer_gap;      // and this far behind the racer ahead
+extern f32 s_put_back_finish_gap;      // stay this far short of the finish
+extern f32 s_put_back_racer_gap;      // and this far behind the racer ahead
 extern u16 g_cells_load_skip[];
 extern u16 g_cells_load_ran[];
-extern s32 g_camera_mode[];    // camera mode per view (index in g_camera_modes)
+extern s32 g_camera_mode[];    // camera mode per view (index in s_camera_modes)
 extern s32 g_attract_camera;
 extern s32 g_attract_camera_modes[];
 extern Vec4f g_camera_eye_rots[];
@@ -37,10 +37,10 @@ extern Vec4f g_camera_look_rots[];
 extern f32 g_camera_raise[4];   // per view: raised to clear the ground
 extern f32 g_camera_back_scales[4];   // per view: pulled in to clear the ground (1: not)
 extern Racer g_racers[];
-extern s32 g_obstacle_count;
-extern s32 g_obstacles_wanted;
+extern s32 s_obstacle_count;
+extern s32 s_obstacles_wanted;
 extern s32 g_pickup_max;      // most pickups on the road at once (g_pickup_count)
-extern f32 g_way_angle[];    // per view: which way the course goes from the rider's heading
+extern f32 s_way_angle[];    // per view: which way the course goes from the rider's heading
 
 f32 RR_bezier2LengthRough(Vec2f *a, Vec2f *b, Vec2f *c);
 s32 RR_roadOfNode(s32 node);
@@ -326,7 +326,7 @@ f32 RR_racerPutBackDist(Racer *p) {
 
 // Grows with the place in the race (0: first).
 f32 RR_racerPutBackSpeed(Racer *p) {
-    return g_put_back_speed_step * p->info->order;
+    return s_put_back_speed_step * p->info->order;
 }
 
 // The network node after this one along the route, over junctions too.
@@ -789,28 +789,28 @@ void RR_turnAdd(f32 dist, f32 from, f32 to, s32 n, f32 *side) {
     f32 lo;
     f32 hi;
 
-    g_turn_dist[g_turn_count] = dist;
-    g_turn_angle[g_turn_count] = RR_angleDiff(to, from);
-    g_turn_kind[g_turn_count] = RR_turnKind(g_turn_angle[g_turn_count]);
+    s_turn_dist[s_turn_count] = dist;
+    s_turn_angle[s_turn_count] = RR_angleDiff(to, from);
+    s_turn_kind[s_turn_count] = RR_turnKind(s_turn_angle[s_turn_count]);
     if (n == 1) {
         lo = hi = RR_angleDiff(side[0], from);
-        if (g_turn_angle[g_turn_count] < lo) {
-            if (g_turn_kind[g_turn_count] == 2) {
-                g_turn_kind[g_turn_count] = 6;
+        if (s_turn_angle[s_turn_count] < lo) {
+            if (s_turn_kind[s_turn_count] == 2) {
+                s_turn_kind[s_turn_count] = 6;
             }
-        } else if (g_turn_angle[g_turn_count] > lo) {
-            if (g_turn_kind[g_turn_count] == 2) {
-                g_turn_kind[g_turn_count] = 4;
-            }
-        }
-        if (g_turn_angle[g_turn_count] < 0.0f && lo > 0.0f) {
-            if (g_turn_kind[g_turn_count] == 1) {
-                g_turn_kind[g_turn_count] = 5;
+        } else if (s_turn_angle[s_turn_count] > lo) {
+            if (s_turn_kind[s_turn_count] == 2) {
+                s_turn_kind[s_turn_count] = 4;
             }
         }
-        if (g_turn_angle[g_turn_count] > 0.0f && lo < 0.0f) {
-            if (g_turn_kind[g_turn_count] == 1) {
-                g_turn_kind[g_turn_count] = 3;
+        if (s_turn_angle[s_turn_count] < 0.0f && lo > 0.0f) {
+            if (s_turn_kind[s_turn_count] == 1) {
+                s_turn_kind[s_turn_count] = 5;
+            }
+        }
+        if (s_turn_angle[s_turn_count] > 0.0f && lo < 0.0f) {
+            if (s_turn_kind[s_turn_count] == 1) {
+                s_turn_kind[s_turn_count] = 3;
             }
         }
     } else if (n == 2) {
@@ -819,19 +819,19 @@ void RR_turnAdd(f32 dist, f32 from, f32 to, s32 n, f32 *side) {
         if (lo > hi) {
             RR_swapF(&lo, &hi);
         }
-        if (g_turn_angle[g_turn_count] < lo) {
-            if (g_turn_kind[g_turn_count] == 2) {
-                g_turn_kind[g_turn_count] = 6;
+        if (s_turn_angle[s_turn_count] < lo) {
+            if (s_turn_kind[s_turn_count] == 2) {
+                s_turn_kind[s_turn_count] = 6;
             }
-        } else if (g_turn_angle[g_turn_count] > hi) {
-            if (g_turn_kind[g_turn_count] == 2) {
-                g_turn_kind[g_turn_count] = 4;
+        } else if (s_turn_angle[s_turn_count] > hi) {
+            if (s_turn_kind[s_turn_count] == 2) {
+                s_turn_kind[s_turn_count] = 4;
             }
-        } else if (g_turn_kind[g_turn_count] != 1) {
-            g_turn_kind[g_turn_count] = 1;
+        } else if (s_turn_kind[s_turn_count] != 1) {
+            s_turn_kind[s_turn_count] = 1;
         }
     }
-    g_turn_count++;
+    s_turn_count++;
 }
 
 // Goes through the road network from p to (to_road, to_node), notes the turn at every junction
@@ -859,7 +859,7 @@ void RR_routeFindTurns(Route *r, RoadPos *p, s32 to_road, s32 to_node, f32 t) {
     s32 i;
 
     dist -= p->t * len;
-    g_turn_count = 0;
+    s_turn_count = 0;
     if (g_race.reverse) {
         RR_vec2Copy((Vec2f *)&r->finish, (Vec2f *)&pos);
         pos.z = RR_angleWrap(r->finish.z + PI);
@@ -1151,8 +1151,8 @@ s32 RR_racerPutBack(Racer *p, f32 dist, f32 range, u16 keep) {
     }
     least = RR_clampF(info->t, 0.0f, 1.0f) * info->node_length + range;
     dist += least;
-    if (base + dist > g_race.finish_dist - g_put_back_finish_gap) {
-        dist = g_race.finish_dist - g_put_back_finish_gap - base;
+    if (base + dist > g_race.finish_dist - s_put_back_finish_gap) {
+        dist = g_race.finish_dist - s_put_back_finish_gap - base;
         if (dist < least) {
             dist = least;
         }
@@ -1163,11 +1163,11 @@ s32 RR_racerPutBack(Racer *p, f32 dist, f32 range, u16 keep) {
         for (i = info->order - 1; i >= 0; i--) {
             o = g_race_order[i].racer;
             if (!o->is_cpu || p->is_cpu) {
-                if (g_race_order[i].dist - g_put_back_racer_gap < base + dist && !o->bike->tumbling) {
+                if (g_race_order[i].dist - s_put_back_racer_gap < base + dist && !o->bike->tumbling) {
                     if (fabsf(o->status->offset) < 8.0f) {
                         speed = o->bike->body.speed;
                     }
-                    d = g_race_order[i].dist - g_put_back_racer_gap - base;
+                    d = g_race_order[i].dist - s_put_back_racer_gap - base;
                     break;
                 }
             }
@@ -1176,9 +1176,9 @@ s32 RR_racerPutBack(Racer *p, f32 dist, f32 range, u16 keep) {
         for (i = info->order - 1; i >= 0; i--) {
             o = g_race_order[i].racer;
             if (!o->is_cpu || !late) {
-                if (g_race_order[i].dist - g_put_back_racer_gap < base + dist && !o->bike->tumbling) {
+                if (g_race_order[i].dist - s_put_back_racer_gap < base + dist && !o->bike->tumbling) {
                     speed = o->bike->body.speed;
-                    d = g_race_order[i].dist - g_put_back_racer_gap - base;
+                    d = g_race_order[i].dist - s_put_back_racer_gap - base;
                     break;
                 }
             }
@@ -1361,7 +1361,7 @@ f32 RR_pathDistance(PathNode *nodes, s32 node, f32 t) {
 void RR_routesInit(RouteList *p) {
     s32 *count = &p->count;
 
-    g_route_count = *count;
+    s_route_count = *count;
     g_routes = p->routes;
 }
 
@@ -1396,13 +1396,13 @@ s32 RR_obstacleAdd(SceneryItem *item, f32 dist) {
     Obstacle *o;
     Obstacle *next;
 
-    if (g_obstacle_count >= 191) {
-        if (RR_obstacleRemoveRandom(g_obstacles, g_obstacle_count)) {
-            g_obstacle_count--;
+    if (s_obstacle_count >= 191) {
+        if (RR_obstacleRemoveRandom(g_obstacles, s_obstacle_count)) {
+            s_obstacle_count--;
         }
     }
     p = RR_obstacleAlloc();
-    g_obstacles_wanted++;
+    s_obstacles_wanted++;
     if (p == NULL) {
         return 0;
     }
@@ -1412,7 +1412,7 @@ s32 RR_obstacleAdd(SceneryItem *item, f32 dist) {
     p->kind = item->kind;
     p->unk16 = item->unk2A;
     p->dist = dist;
-    g_obstacle_count++;
+    s_obstacle_count++;
     if (g_obstacles == NULL) {
         g_obstacles = p;
         p->next = NULL;
@@ -1429,8 +1429,8 @@ s32 RR_obstacleAdd(SceneryItem *item, f32 dist) {
         if (p->dist < next->dist) {
             if (p->pos.x == o->pos.x && p->pos.y == o->pos.y) {
                 RR_obstacleFree(p);
-                g_obstacle_count--;
-                g_obstacles_wanted--;
+                s_obstacle_count--;
+                s_obstacles_wanted--;
                 return 1;
             }
             p->next = next;
@@ -1440,14 +1440,14 @@ s32 RR_obstacleAdd(SceneryItem *item, f32 dist) {
         if (p->dist == next->dist) {
             if (p->pos.x == next->pos.x && p->pos.y == next->pos.y) {
                 RR_obstacleFree(p);
-                g_obstacle_count--;
-                g_obstacles_wanted--;
+                s_obstacle_count--;
+                s_obstacles_wanted--;
                 return 1;
             }
             if (p->pos.x == o->pos.x && p->pos.y == o->pos.y) {
                 RR_obstacleFree(p);
-                g_obstacle_count--;
-                g_obstacles_wanted--;
+                s_obstacle_count--;
+                s_obstacles_wanted--;
                 return 1;
             }
             p->next = next;
@@ -1486,8 +1486,8 @@ void RR_obstaclesBuild(void) {
 
     RR_obstaclePoolInit();
     g_obstacles = NULL;
-    g_obstacle_count = 0;
-    g_obstacles_wanted = 0;
+    s_obstacle_count = 0;
+    s_obstacles_wanted = 0;
     if (g_race.path_length > 10000.0f) {
         k = 10000.0f / g_race.path_length * 0.5f;
     } else {
@@ -1614,7 +1614,7 @@ void RR_racerWayBack(Racer *p) {
     }
     RR_racerInfoPlaceAt(p->info->t * p->info->node_length + d, g_path_nodes, p->info, &node, &t);
     RR_bezier2Point(&g_path_nodes[node].pos, &g_path_nodes[node + 2].pos, &g_path_nodes[node + 1].pos, &pos, t);
-    g_way_angle[p->view] = RR_angleDiff(RR_angleWrap(RR_atan2Fast(pos.y - p->rider->body.pos.y, pos.x - p->rider->body.pos.x)),
+    s_way_angle[p->view] = RR_angleDiff(RR_angleWrap(RR_atan2Fast(pos.y - p->rider->body.pos.y, pos.x - p->rider->body.pos.x)),
                                        p->rider->body.euler.z);
 }
 
@@ -1626,7 +1626,7 @@ void RR_racerWayAhead(Racer *p) {
 
     RR_racerInfoPlaceAt(p->info->t * p->info->node_length + 50.0f, g_path_nodes, p->info, &node, &t);
     RR_bezier2Point(&g_path_nodes[node].pos, &g_path_nodes[node + 2].pos, &g_path_nodes[node + 1].pos, &pos, t);
-    g_way_angle[p->view] = RR_angleDiff(RR_angleWrap(RR_atan2Fast(pos.y - p->rider->body.pos.y, pos.x - p->rider->body.pos.x)),
+    s_way_angle[p->view] = RR_angleDiff(RR_angleWrap(RR_atan2Fast(pos.y - p->rider->body.pos.y, pos.x - p->rider->body.pos.x)),
                                        p->rider->body.euler.z);
 }
 
@@ -1645,21 +1645,21 @@ s32 RR_racerArrow(s32 racer, f32 *r, f32 *g, f32 *b) {
         *r = 1.0f;
         *g = 0.5f;
         *b = 0.5f;
-        return RR_turnKind(g_way_angle[p->view]);
+        return RR_turnKind(s_way_angle[p->view]);
     }
     if (info->off_track) {
         *r = 1.0f;
         *g = 0.75f;
         *b = 0.75f;
-        return RR_turnKind(g_way_angle[p->view]);
+        return RR_turnKind(s_way_angle[p->view]);
     }
     *r = 1.0f;
     *g = 1.0f;
     *b = 1.0f;
     if ((s32)(g_clock * 4.0f) & 1) {
-        for (i = 0; i < g_turn_count; i++) {
-            if (g_turn_dist[i] > dist - 10.0f && g_turn_dist[i] - dist < 240.0f) {
-                return g_turn_kind[i];
+        for (i = 0; i < s_turn_count; i++) {
+            if (s_turn_dist[i] > dist - 10.0f && s_turn_dist[i] - dist < 240.0f) {
+                return s_turn_kind[i];
             }
         }
     }

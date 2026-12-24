@@ -9,8 +9,8 @@ extern Racer g_racers[];
 typedef struct RiderTune {
     f32 v;
 } RiderTune;
-extern RiderTune g_damage_x2_time;
-extern RiderTune g_damage_x4_time;
+extern RiderTune s_damage_x2_time;
+extern RiderTune s_damage_x4_time;
 extern s32 g_camera_mode[];
 extern f32 g_frame_vblanks;
 
@@ -948,11 +948,11 @@ s32 RR_riderEvent(Rider *r, s32 event) {
     switch (event) {
         case 1:
             r->power_up = 1;
-            r->power_up_time = g_damage_x2_time.v;
+            r->power_up_time = s_damage_x2_time.v;
             break;
         case 2:
             r->power_up = 2;
-            r->power_up_time = g_damage_x4_time.v;
+            r->power_up_time = s_damage_x4_time.v;
             break;
         case 3:
             r->bike->health += 38.0f;

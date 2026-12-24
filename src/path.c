@@ -7,10 +7,10 @@
 #include "path.h"
 #include "world.h"
 
-extern s32 g_path_start_seg;      // start segment
-extern f32 g_path_join_t;      // t where the joins start
-extern f32 g_path_bend_radius;      // a wider bend counts as straight
-extern f32 g_path_nudge_max;      // how far to move the control points
+extern s32 s_path_start_seg;      // start segment
+extern f32 s_path_join_t;      // t where the joins start
+extern f32 s_path_bend_radius;      // a wider bend counts as straight
+extern f32 s_path_nudge_max;      // how far to move the control points
 
 void RR_bezier2Point(Vec2f *a, Vec2f *b, Vec2f *c, Vec2f *out, f32 t);
 f32 RR_bezier2ExtremeT(Vec2f *a, Vec2f *b, Vec2f *c);
@@ -55,7 +55,7 @@ s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *ou
         do {
             if (!RR_bezier2CrossLineOnCurve(&g_path_segs[i].a, &g_path_segs[i].b, &g_path_segs[i].c, t, p, &q, out, dist)) {
                 i++;
-                if (i == g_path_start_seg) {
+                if (i == s_path_start_seg) {
                     i = 0;
                 }
                 tries++;
@@ -68,7 +68,7 @@ s32 RR_pathCross(Racer *unused, Vec2f *p, s32 *idx, f32 *dist, f32 *t, Vec2f *ou
                 }
                 if (g_path_segs[i].t_max < *t) {
                     i++;
-                    if (i == g_path_start_seg) {
+                    if (i == s_path_start_seg) {
                         i = 0;
                     } else {
                         tries++;
@@ -126,8 +126,8 @@ void RR_pathNudge(s32 i, f32 k) {
 }
 
 // Nudges control points along the path. A run of segments that bend the same way moves only if it strays
-// more than twice g_path_nudge_max from its chord; inside a nearly straight run each segment moves by its
-// distance from the chord, at most g_path_nudge_max.
+// more than twice s_path_nudge_max from its chord; inside a nearly straight run each segment moves by its
+// distance from the chord, at most s_path_nudge_max.
 void RR_pathCutCorners(void) {
     Vec2f p0;
     Vec2f p1;
@@ -144,7 +144,7 @@ void RR_pathCutCorners(void) {
     f32 d;
 
     for (i = 0; i < g_path_seg_count; i = j + 1) {
-        if (fabsf(g_path_segs[i].radius) <= g_path_bend_radius) {
+        if (fabsf(g_path_segs[i].radius) <= s_path_bend_radius) {
             if (g_path_segs[i].radius >= 0.0f) {
                 side = 1.0f;
             } else {
@@ -155,7 +155,7 @@ void RR_pathCutCorners(void) {
             j = i + 1;
             dir = side;
             while (j < g_path_seg_count &&
-                   (fabsf(g_path_segs[j].radius) < g_path_bend_radius ||
+                   (fabsf(g_path_segs[j].radius) < s_path_bend_radius ||
                     ((j & 1) && (g_path_segs[j].radius >= 0.0f ? dir == 1.0f : dir == -1.0f))) &&
                    (g_path_segs[j].radius >= 0.0f ? dir == 1.0f : dir == -1.0f)) {
                 if (fabsf(g_path_segs[j].radius) < low) {
@@ -184,22 +184,22 @@ void RR_pathCutCorners(void) {
                 }
                 g_path_segs[n].flags |= side > 0.0f ? 2 : 4;
             }
-            if (max > 2.0f * g_path_nudge_max) {
+            if (max > 2.0f * s_path_nudge_max) {
                 // ramp up to the sharpest segment, then back down
                 if (best - i > 0) {
                     f32 k = 0.0f;
-                    f32 step = g_path_nudge_max / (best - i);
+                    f32 step = s_path_nudge_max / (best - i);
 
                     for (n = i; n <= best; n++) {
                         RR_pathNudge(n, k * side);
                         k += step;
                     }
                 } else {
-                    RR_pathNudge(i, g_path_nudge_max * side);
+                    RR_pathNudge(i, s_path_nudge_max * side);
                 }
                 if (j - best > 0) {
-                    f32 step = g_path_nudge_max / (j - best);
-                    f32 k = g_path_nudge_max;
+                    f32 step = s_path_nudge_max / (j - best);
+                    f32 k = s_path_nudge_max;
 
                     for (n = best + 1; n <= j; n++) {
                         k -= step;
@@ -209,7 +209,7 @@ void RR_pathCutCorners(void) {
             }
         } else {
             for (j = i; j < g_path_seg_count; j++) {
-                if (!(fabsf(g_path_segs[j].radius) > g_path_bend_radius)) {
+                if (!(fabsf(g_path_segs[j].radius) > s_path_bend_radius)) {
                     break;
                 }
             }
@@ -219,8 +219,8 @@ void RR_pathCutCorners(void) {
             for (n = i + 1; n <= j - 1; n++) {
                 RR_bezier2Point(&g_path_segs[n].a, &g_path_segs[n].b, &g_path_segs[n].c, &q, 0.5f);
                 d = RR_vec2SegmentNearest(&p0, &p1, &q, &out, &side);
-                if (d > g_path_nudge_max) {
-                    RR_pathNudge(n, g_path_nudge_max * side);
+                if (d > s_path_nudge_max) {
+                    RR_pathNudge(n, s_path_nudge_max * side);
                 } else {
                     RR_pathNudge(n, d * side);
                 }
@@ -231,7 +231,7 @@ void RR_pathCutCorners(void) {
 }
 
 // Smooths the joins between segments. Every odd segment is rebuilt to start and end on its neighbours,
-// g_path_join_t of the way in (less on the longer side), with the shared corner as control point; the
+// s_path_join_t of the way in (less on the longer side), with the shared corner as control point; the
 // neighbours' t ranges stop where it takes over. Then the turning point and radius of each segment are
 // found and, in the final pass, the slope of the ground there. The last segment runs straight on.
 void RR_pathSmoothJoins(s32 pass) {
@@ -256,21 +256,21 @@ void RR_pathSmoothJoins(s32 pass) {
         seg[0] = &g_path_segs[i - 2];
         seg[1] = &g_path_segs[i - 1];
         seg[2] = &g_path_segs[i];
-        t0 = 1.0f - g_path_join_t;
+        t0 = 1.0f - s_path_join_t;
         RR_bezier2Point(&seg[0]->a, &seg[0]->b, &seg[0]->c, &p0, t0);
         RR_vec2Copy(&p0, &seg[1]->a);
-        t1 = g_path_join_t;
+        t1 = s_path_join_t;
         RR_bezier2Point(&seg[2]->a, &seg[2]->b, &seg[2]->c, &p1, t1);
         RR_vec2Copy(&p1, &seg[1]->b);
         RR_vec2Copy(&seg[0]->b, &seg[1]->c);
         d0 = RR_vec2Distance(&p0, &seg[1]->c);
         d1 = RR_vec2Distance(&p1, &seg[1]->c);
         if (d1 < d0) {
-            t0 = 1.0f - g_path_join_t * d1 / d0;
+            t0 = 1.0f - s_path_join_t * d1 / d0;
             RR_bezier2Point(&seg[0]->a, &seg[0]->b, &seg[0]->c, &p0, t0);
             RR_vec2Copy(&p0, &seg[1]->a);
         } else {
-            t1 = g_path_join_t * d0 / d1;
+            t1 = s_path_join_t * d0 / d1;
             RR_bezier2Point(&seg[2]->a, &seg[2]->b, &seg[2]->c, &p1, t1);
             RR_vec2Copy(&p1, &seg[1]->b);
         }
@@ -369,7 +369,7 @@ void RR_pathBuild(void) {
     s32 j;
     PathSeg *s;
 
-    g_path_start_seg = -1;
+    s_path_start_seg = -1;
     end = g_race.end;
     if (end != 0) {
         do {
@@ -391,7 +391,7 @@ void RR_pathBuild(void) {
         RR_vec2Copy(&g_path_nodes[i + 2].pos, &s->b);
         s->node = i;
         if (g_race.start != 0 && i == g_race.start) {
-            g_path_start_seg = j * 2;
+            s_path_start_seg = j * 2;
         }
         i = RR_pathNodeNext(i);
     }

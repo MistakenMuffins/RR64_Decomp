@@ -20,13 +20,13 @@ typedef struct SoundEvent {
     f32 freq;               // frequency offset, 0: none
 } SoundEvent;
 
-// A song in the ROM (g_songs[], ends with a NULL).
+// A song in the ROM (s_songs[], ends with a NULL).
 typedef struct Song {
     void *data;
     f32 unk4;
 } Song;
 
-// The music player (g_music).
+// The music player (s_music).
 typedef struct Music {
     Song *songs[16];        // in playing order, ends with a NULL
     Song *unk40[16];        // a second list, shuffled too but always empty
@@ -40,13 +40,13 @@ typedef struct Music {
     f32 target;             // what volume moves towards
 } Music;
 
-// The music level a state wants (g_music_state_levels[]).
+// The music level a state wants (s_music_state_levels[]).
 typedef struct StateVolume {
     s16 state;
     s16 level;              // index in Music.levels
 } StateVolume;
 
-// Sound numbers to pick from, for one voice (g_voice_sounds[]).
+// Sound numbers to pick from, for one voice (s_voice_sounds[]).
 typedef struct VoiceSounds {
     s16 num_light;
     s16 num_hard;
@@ -74,7 +74,7 @@ typedef char Music_size_check[(sizeof(Music) == 0xB0) ? 1 : -1];
 typedef char VoiceSounds_size_check[(sizeof(VoiceSounds) == 0x20) ? 1 : -1];
 
 extern SoundEvent *g_sound_events;
-extern Music *g_music_ptr;
+extern Music *s_music_ptr;
 extern SfxSlot g_sfx_slots[][13];    // per racer
 
 void RR_sfxNotice(void);                   // a cheat switched on, controller pak trouble

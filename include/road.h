@@ -27,7 +27,7 @@ typedef struct DfEnt {
     u8 num_parts;
     u8 unk2;
     u8 model;               // in its group
-    u8 model_group;         // in g_model_group_sizes
+    u8 model_group;         // in s_model_group_sizes
     u8 pad5[3];
     DfSub sub;              // the first
 } DfEnt;
@@ -124,8 +124,8 @@ typedef char Traffic_engine_sound_check[((u32)&((Traffic *)0)->engine_sound == 0
 typedef char Obstacle_size_check[(sizeof(Obstacle) == 0x20) ? 1 : -1];
 typedef char Prop_size_check[(sizeof(Prop) == 0x348) ? 1 : -1];
 
-extern DfFile *g_road_object_file;
-extern s32 g_road_object_def_count;
+extern DfFile *s_road_object_file;
+extern s32 s_road_object_def_count;
 extern DfEnt *g_road_object_defs[];
 extern s32 g_traffic_count;
 extern s32 g_police_car_count;      // how many of them are police cars (kind 4)

@@ -27,8 +27,8 @@ typedef char Event_size_check[(sizeof(Event) == 0x14) ? 1 : -1];
 typedef char RepeatEvent_size_check[(sizeof(RepeatEvent) == 0x20) ? 1 : -1];
 
 extern Event *g_time_events;   // the first one due
-extern Event *g_front_events;   // the same by distance along the track: of the first racer that is no cop (RacerInfo.is_cop)
-extern Event *g_leader_events;   // and of the leader (RaceState.leader)
+extern Event *s_front_events;   // the same by distance along the track: of the first racer that is no cop (RacerInfo.is_cop)
+extern Event *s_leader_events;   // and of the leader (RaceState.leader)
 
 void RR_eventPoolReset(void);                      // puts all events on the free list
 Event *RR_eventListInit(void);                 // an empty list (NULL)

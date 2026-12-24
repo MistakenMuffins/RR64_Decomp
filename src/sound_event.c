@@ -7,8 +7,8 @@
 
 s32 RR_soundStopEffects(s32 speed);
 
-extern SoundEvent g_sound_event_pool[5];
-extern SoundEvent *g_sound_event_free;
+extern SoundEvent s_sound_event_pool[5];
+extern SoundEvent *s_sound_event_free;
 
 s32 RR_soundPlay(s32 sound, f32 vol, f32 pan, s32 restart, s32 priority) {
     if (18.0f < vol) {
@@ -73,12 +73,12 @@ void RR_soundEventPoolInit(void) {
 
     for (i = 0; i < 5; i++) {
         if (i != 4) {
-            g_sound_event_pool[i].next = &g_sound_event_pool[i + 1];
+            s_sound_event_pool[i].next = &s_sound_event_pool[i + 1];
         } else {
-            g_sound_event_pool[i].next = NULL;
+            s_sound_event_pool[i].next = NULL;
         }
     }
-    g_sound_event_free = g_sound_event_pool;
+    s_sound_event_free = s_sound_event_pool;
 }
 
 SoundEvent *RR_soundEventListInit(void) {
@@ -86,10 +86,10 @@ SoundEvent *RR_soundEventListInit(void) {
 }
 
 SoundEvent *RR_soundEventAlloc(void) {
-    SoundEvent *e = g_sound_event_free;
+    SoundEvent *e = s_sound_event_free;
 
     if (e != NULL) {
-        g_sound_event_free = e->next;
+        s_sound_event_free = e->next;
     }
     return e;
 }
@@ -115,8 +115,8 @@ SoundEvent *RR_soundEventInsert(SoundEvent *e, SoundEvent *list) {
 }
 
 void RR_soundEventFree(SoundEvent *e) {
-    e->next = g_sound_event_free;
-    g_sound_event_free = e;
+    e->next = s_sound_event_free;
+    s_sound_event_free = e;
 }
 
 void RR_soundEventRun(SoundEvent *e) {

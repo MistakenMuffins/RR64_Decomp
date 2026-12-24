@@ -10,17 +10,17 @@ static inline f32 *bodyRadii(Body *c) {
     return c->params.spheres.r;
 }
 
-extern f32 g_hit_min_impulse;
-extern f32 g_hit_depth_impulse;
-extern f32 g_hop_up;
-extern f32 g_hop_speed_factor;
-extern f32 g_hop_min_speed;
-extern f32 g_hop_reach;
-extern f32 g_hop_vehicle_speed_factor;
-extern f32 g_hop_vehicle_min_speed;
-extern f32 g_hop_vehicle_reach;
-extern f32 g_hop_vehicle_max_height;
-extern f32 g_hop_max_facing;
+extern f32 s_hit_min_impulse;
+extern f32 s_hit_depth_impulse;
+extern f32 s_hop_up;
+extern f32 s_hop_speed_factor;
+extern f32 s_hop_min_speed;
+extern f32 s_hop_reach;
+extern f32 s_hop_vehicle_speed_factor;
+extern f32 s_hop_vehicle_min_speed;
+extern f32 s_hop_vehicle_reach;
+extern f32 s_hop_vehicle_max_height;
+extern f32 s_hop_max_facing;
 
 f32 RR_bodyInertiaAbout(Body *b, Vec3f *n, u16 kind);
 void RR_vec3Cross(Vec3f *a, Vec3f *b, Vec3f *out);
@@ -127,11 +127,11 @@ f32 RR_bodyPairImpulse(Body *a, Body *b, Hit *h) {
     eb = RR_vec3Dot(&cb, &cb);
     j *= k;
     j /= (1.0f / a->params.mass + 1.0f / b->params.mass + ea / ia + eb / ib);
-    lim = g_hit_min_impulse * 0.5f * (a->params.mass + b->params.mass);
+    lim = s_hit_min_impulse * 0.5f * (a->params.mass + b->params.mass);
     if (j < lim) {
         j = lim;
     }
-    j += g_hit_depth_impulse * 0.5f * (a->params.mass + b->params.mass) * h->depth;
+    j += s_hit_depth_impulse * 0.5f * (a->params.mass + b->params.mass) * h->depth;
     RR_vec3Scale(&h->normal, &imp, j);
     RR_vec3AddMaxLength(&a->impulse, &imp, &a->impulse);
     RR_vec3Scale(&h->normal, &imp, -j);
@@ -154,11 +154,11 @@ f32 RR_bodyImpulse(Body *a, Hit *h, f32 s) {
     j = (-RR_vec3Dot(&a->vel_next, &h->normal) - RR_vec3Dot(&a->ang_vel_next, &c)) * s;
     e = RR_vec3Dot(&c, &c);
     j = j / (1.0f / a->params.mass + e / ia);
-    lim = g_hit_min_impulse * a->params.mass;
+    lim = s_hit_min_impulse * a->params.mass;
     if (j < lim) {
         j = lim;
     }
-    j += g_hit_depth_impulse * a->params.mass * h->depth;
+    j += s_hit_depth_impulse * a->params.mass * h->depth;
     RR_vec3Scale(&h->normal, &imp, j);
     RR_vec3AddMaxLength(&a->impulse, &imp, &a->impulse);
     RR_vec3Scale(&c, &c, j);
@@ -442,9 +442,9 @@ f32 RR_bikeHitProp(Bike *bk, Prop *p) {
                 imp = RR_vec3Dot(&pb->vel_next, &hp->normal) - RR_vec3Dot(&a->vel_next, &hp->normal);
                 imp /= 1.0f / a->params.mass + 1.0f / pb->params.mass;
                 imp += 2.0f;
-                imp *= 2.0f * g_hop_speed_factor;
+                imp *= 2.0f * s_hop_speed_factor;
                 RR_vec3Copy(&hp->normal, &nn);
-                nn.z = g_hop_up;
+                nn.z = s_hop_up;
                 RR_vec3Normalize(&nn);
                 RR_vec3Scale(&nn, &iv, imp);
                 RR_vec3AddMaxLength(&a->impulse, &iv, &a->impulse);
@@ -611,7 +611,7 @@ f32 RR_bikeHitPost(Bike *bk, Vec3f *p, f32 r, f32 hgt, f32 k) {
                 hp->pos.x = p->x + hp->normal.x * r;
                 hp->pos.y = p->y + hp->normal.y * r;
                 hp->pos.z = q.z;
-                if (p->z + hgt < b->pos.z + g_hop_reach && RR_bikeCanHopOver(bk)) {
+                if (p->z + hgt < b->pos.z + s_hop_reach && RR_bikeCanHopOver(bk)) {
                     if (bk->hop_step != 0) {
                         continue;
                     }
@@ -619,10 +619,10 @@ f32 RR_bikeHitPost(Bike *bk, Vec3f *p, f32 r, f32 hgt, f32 k) {
                     if (imp < zero) {
                         imp = zero;
                     }
-                    imp = g_hop_min_speed + g_hop_speed_factor * imp;
+                    imp = s_hop_min_speed + s_hop_speed_factor * imp;
                     imp *= b->params.mass;
                     imp *= (k + 1.0f) * 0.5f;
-                    hp->normal.z = g_hop_up;
+                    hp->normal.z = s_hop_up;
                     RR_vec3Normalize(&hp->normal);
                     RR_vec3Scale(&hp->normal, &iv, imp);
                     RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
@@ -972,8 +972,8 @@ f32 RR_bikeHitWall(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt) {
                     hp->pos.x = c.x - hp->normal.x * dist * side;
                     hp->pos.y = c.y - hp->normal.y * dist * side;
                     hp->pos.z = c.z;
-                    if (v0->z + slope * u + hgt < b->pos.z + g_hop_reach
-                        && (RR_vec3Dot(&bk->forward_axis, &hp->normal) <= g_hop_max_facing || v0->z + slope * u + hgt < b->pos.z)
+                    if (v0->z + slope * u + hgt < b->pos.z + s_hop_reach
+                        && (RR_vec3Dot(&bk->forward_axis, &hp->normal) <= s_hop_max_facing || v0->z + slope * u + hgt < b->pos.z)
                         && RR_bikeCanHopOver(bk)) {
                         if (bk->hop_step != 0) {
                             continue;
@@ -982,7 +982,7 @@ f32 RR_bikeHitWall(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt) {
                         if (imp < 0.0f) {
                             imp = 0.0f;
                         }
-                        imp = g_hop_min_speed + g_hop_speed_factor * imp;
+                        imp = s_hop_min_speed + s_hop_speed_factor * imp;
                         imp *= b->params.mass;
                         bk->on_top[0] = 1;
                         bk->front_wheel_top = v0->z + slope * u + hgt;
@@ -994,7 +994,7 @@ f32 RR_bikeHitWall(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt) {
                         bk->rear_wheel_top = v0->z + slope * u + hgt;
                         bk->on_top[4] = 1;
                         bk->rear_top = v0->z + slope * u + hgt;
-                        hp->normal.z = g_hop_up;
+                        hp->normal.z = s_hop_up;
                         RR_vec3Normalize(&hp->normal);
                         RR_vec3Scale(&hp->normal, &iv, imp);
                         RR_vec3AddMaxLength(&b->impulse, &iv, &b->impulse);
@@ -1363,8 +1363,8 @@ f32 RR_bikeHitWallBox(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
                     hp->depth = 0.0f;
                 }
                 RR_vec3Copy(&nn, &hp->normal);
-                if ((RR_vec3Dot(&nn, &bk->forward_axis) <= g_hop_max_facing || v0->z + hgt < b->pos.z || bk->hop_step != 0)
-                    && v0->z + hgt < b->pos.z + g_hop_reach && RR_bikeCanHopOver(bk)) {
+                if ((RR_vec3Dot(&nn, &bk->forward_axis) <= s_hop_max_facing || v0->z + hgt < b->pos.z || bk->hop_step != 0)
+                    && v0->z + hgt < b->pos.z + s_hop_reach && RR_bikeCanHopOver(bk)) {
                     if (bk->hop_step != 0) {
                         continue;
                     }
@@ -1372,9 +1372,9 @@ f32 RR_bikeHitWallBox(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
                     if (imp < 0.0f) {
                         imp = 0.0f;
                     }
-                    imp = g_hop_min_speed + g_hop_speed_factor * imp;
+                    imp = s_hop_min_speed + s_hop_speed_factor * imp;
                     imp *= b->params.mass;
-                    nn.z = g_hop_up;
+                    nn.z = s_hop_up;
                     RR_vec3Normalize(&nn);
                     RR_vec3Scale(&nn, &iv, imp);
                     iv.z -= b->params.mass * b->vel.z;
@@ -1467,8 +1467,8 @@ f32 RR_bikeHitBox(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
                     hp->depth = 0.0f;
                 }
                 RR_vec3Copy(&nn, &hp->normal);
-                if ((RR_vec3Dot(&nn, &bk->forward_axis) <= g_hop_max_facing || v0->z + hgt < b->pos.z || bk->hop_step != 0)
-                    && v0->z + hgt < b->pos.z + g_hop_reach && RR_bikeCanHopOver(bk)) {
+                if ((RR_vec3Dot(&nn, &bk->forward_axis) <= s_hop_max_facing || v0->z + hgt < b->pos.z || bk->hop_step != 0)
+                    && v0->z + hgt < b->pos.z + s_hop_reach && RR_bikeCanHopOver(bk)) {
                     if (bk->hop_step != 0) {
                         continue;
                     }
@@ -1476,9 +1476,9 @@ f32 RR_bikeHitBox(Bike *bk, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k) {
                     if (imp < 0.0f) {
                         imp = 0.0f;
                     }
-                    imp = g_hop_min_speed + g_hop_speed_factor * imp;
+                    imp = s_hop_min_speed + s_hop_speed_factor * imp;
                     imp *= b->params.mass;
-                    nn.z = g_hop_up;
+                    nn.z = s_hop_up;
                     RR_vec3Normalize(&nn);
                     RR_vec3Scale(&nn, &iv, imp);
                     iv.z -= b->params.mass * b->vel.z;
@@ -1655,7 +1655,7 @@ f32 RR_bikeHitVehicle(Bike *bk, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k
                 }
                 RR_vec3Copy(&nn, &hp->normal);
                 if ((RR_vec3Dot(&nn, &bk->body.axis_x) <= 0.0f || bk->hop_step != 0)
-                    && (v->height < g_hop_vehicle_max_height || v->body.pos.z + v->height < b->pos.z + g_hop_vehicle_reach)
+                    && (v->height < s_hop_vehicle_max_height || v->body.pos.z + v->height < b->pos.z + s_hop_vehicle_reach)
                     && (RR_bikeCanHopOver(bk) || inside)) {
                     if (bk->hop_step != 0) {
                         continue;
@@ -1664,9 +1664,9 @@ f32 RR_bikeHitVehicle(Bike *bk, Traffic *v, Vec3f *v0, Vec3f *v1, f32 hgt, f32 k
                     if (imp < 0.0f) {
                         imp = 0.0f;
                     }
-                    imp = g_hop_vehicle_min_speed + g_hop_vehicle_speed_factor * imp;
+                    imp = s_hop_vehicle_min_speed + s_hop_vehicle_speed_factor * imp;
                     imp *= b->params.mass;
-                    nn.z = g_hop_up;
+                    nn.z = s_hop_up;
                     RR_vec3Normalize(&nn);
                     RR_vec3Scale(&nn, &iv, imp);
                     RR_vec3Scale(&nn, &iv, imp);
@@ -1753,9 +1753,9 @@ f32 RR_bikeHitBody(Bike *bk, Body *b) {
                         imp = 0.0f;
                     }
                     imp += 0.125f;
-                    imp *= 2.0f * g_hop_speed_factor;
+                    imp *= 2.0f * s_hop_speed_factor;
                     imp *= a->params.mass;
-                    hp->normal.z = g_hop_up;
+                    hp->normal.z = s_hop_up;
                     RR_vec3Normalize(&hp->normal);
                     RR_vec3Scale(&hp->normal, &iv, imp);
                     RR_vec3AddMaxLength(&a->impulse, &iv, &a->impulse);

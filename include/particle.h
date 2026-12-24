@@ -26,7 +26,7 @@ typedef struct Emitter {          // 0x80 bytes
     struct Emitter *next;
 } Emitter;
 
-// How a kind of particle moves (g_particle_kinds[]).
+// How a kind of particle moves (s_particle_kinds[]).
 typedef struct ParticleKind {
     s32 kind;
     s32 bounced;                // the kind it turns into on the ground (0: it's gone)
@@ -40,7 +40,7 @@ typedef char Particle_size_check[(sizeof(Particle) == 0x2C) ? 1 : -1];
 typedef char Emitter_size_check[(sizeof(Emitter) == 0x80) ? 1 : -1];
 
 extern Emitter *g_emitters;       // the emitters in use
-extern ParticleKind g_particle_kinds[];
+extern ParticleKind s_particle_kinds[];
 
 void RR_emitterUpdate(Emitter *f);                   // moves an emitter's particles
 void RR_emitterDraw(Emitter *f, s32 view);         // draws them

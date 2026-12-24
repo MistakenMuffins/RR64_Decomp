@@ -7,8 +7,8 @@
 
 extern s32 g_speed_class;
 extern f32 g_class_top_speed[];
-extern f32 g_rubber_band_gap[];        // gap for the full effect, by class
-extern f32 g_class_grip[];        // Bike.gravity_scale at normal speed, by class
+extern f32 s_rubber_band_gap[];        // gap for the full effect, by class
+extern f32 s_class_grip[];        // Bike.gravity_scale at normal speed, by class
 extern Racer g_racers[];
 
 f32 RR_clampF(f32 x, f32 lo, f32 hi);
@@ -94,7 +94,7 @@ void RR_racerRubberBand(Racer *r) {
         && g_racers[0].bike->body.speed > g_class_top_speed[g_speed_class] * 0.875f) {
         f = 1.0f - g_surface_props[bk->obj[1].surface].friction[2];
         bk->speed_scale = f;
-        bk->gravity_scale = g_class_grip[g_speed_class] * f * f;
+        bk->gravity_scale = s_class_grip[g_speed_class] * f * f;
         return;
     }
     if (g_race.has_finish) {
@@ -126,18 +126,18 @@ void RR_racerRubberBand(Racer *r) {
     }
     if (gap > 0.0f) {
         if (r->is_cpu) {
-            f += RR_clampF(gap / (g_rubber_band_gap[g_speed_class] * r->pace_style->rubber_band_scale), 0.0f, 1.0f) * 0.15f;
+            f += RR_clampF(gap / (s_rubber_band_gap[g_speed_class] * r->pace_style->rubber_band_scale), 0.0f, 1.0f) * 0.15f;
         } else {
-            f += RR_clampF(gap / g_rubber_band_gap[g_speed_class], 0.0f, 1.0f) * 0.15f;
+            f += RR_clampF(gap / s_rubber_band_gap[g_speed_class], 0.0f, 1.0f) * 0.15f;
         }
     } else {
         if (r->is_cpu) {
-            f += RR_clampF(gap / (g_rubber_band_gap[g_speed_class] * r->pace_style->rubber_band_scale), -1.0f, 0.0f) * 0.15f;
+            f += RR_clampF(gap / (s_rubber_band_gap[g_speed_class] * r->pace_style->rubber_band_scale), -1.0f, 0.0f) * 0.15f;
         } else {
-            f += RR_clampF(gap / g_rubber_band_gap[g_speed_class], -1.0f, 0.0f) * 0.15f;
+            f += RR_clampF(gap / s_rubber_band_gap[g_speed_class], -1.0f, 0.0f) * 0.15f;
         }
     }
     f = RR_clampF(f, 0.75f, 1.25f) * (1.0f - g_surface_props[bk->obj[1].surface].friction[2]);
     bk->speed_scale = f;
-    bk->gravity_scale = g_class_grip[g_speed_class] * f * f;
+    bk->gravity_scale = s_class_grip[g_speed_class] * f * f;
 }

@@ -6,14 +6,14 @@
 
 s32 RR_randI(s32 n);
 
-extern StateVolume g_music_state_levels[];
+extern StateVolume s_music_state_levels[];
 extern s32 g_music_volume_menu;      // option "Elsewhere", 0 - 10: levels 2 (menus, before and after a race) and 3 (intro, demo)
 extern s32 g_music_volume_race;      // option "In Game", 0 - 10: level 1 (races: states 18, 19, 23, 24, 28, 29)
 // What the target volume was last worked out for.
-extern s32 g_music_last_state;      // g_state
-extern s32 g_music_last_in_game;      // g_music_volume_race
-extern s32 g_music_last_elsewhere;      // g_music_volume_menu
-extern s32 g_music_last_muted;      // Music.muted
+extern s32 s_music_last_state;      // g_state
+extern s32 s_music_last_in_game;      // g_music_volume_race
+extern s32 s_music_last_elsewhere;      // g_music_volume_menu
+extern s32 s_music_last_muted;      // Music.muted
 
 void RR_musicInit(Music *m, Song *song) {
     s32 n;
@@ -36,11 +36,11 @@ void RR_musicInit(Music *m, Song *song) {
     g_music_volume_menu = 10;
     m->volume = 0.0f;
     m->target = 0.0f;
-    g_music_ptr = m;
+    s_music_ptr = m;
 }
 
 void RR_musicPlay(void) {
-    Music *m = g_music_ptr;
+    Music *m = s_music_ptr;
 
     if (m->playing == 0) {
         m->volume = 0.0f;
@@ -50,7 +50,7 @@ void RR_musicPlay(void) {
 }
 
 void RR_musicShuffle(void) {
-    Music *m = g_music_ptr;
+    Music *m = s_music_ptr;
     Song *cur = *m->cur;
     Song *tmp;
     s32 n;
@@ -83,7 +83,7 @@ void RR_musicShuffle(void) {
 
 // Shuffles the first time only.
 void RR_musicShuffleOnce(void) {
-    Music *m = g_music_ptr;
+    Music *m = s_music_ptr;
 
     if (m->shuffled == 0) {
         RR_musicShuffle();
@@ -92,7 +92,7 @@ void RR_musicShuffleOnce(void) {
 }
 
 void RR_musicStop(void) {
-    Music *m = g_music_ptr;
+    Music *m = s_music_ptr;
 
     MusHandleStop(m->handle, 0);
     m->playing = 0;
@@ -100,14 +100,14 @@ void RR_musicStop(void) {
 
 // Mutes the music: fading out here, at once in RR_musicMute.
 void RR_musicFadeOut(void) {
-    Music *m = g_music_ptr;
+    Music *m = s_music_ptr;
 
     m->target = 0.0f;
     m->muted++;
 }
 
 void RR_musicMute(void) {
-    Music *m = g_music_ptr;
+    Music *m = s_music_ptr;
 
     m->target = 0.0f;
     m->volume = 0.0f;
@@ -116,14 +116,14 @@ void RR_musicMute(void) {
 
 // Back to the state's volume, fading in.
 void RR_musicFadeIn(void) {
-    Music *m = g_music_ptr;
+    Music *m = s_music_ptr;
 
     RR_musicSetTarget(m);
     m->muted = 0;
 }
 
 void RR_musicUnmute(void) {
-    Music *m = g_music_ptr;
+    Music *m = s_music_ptr;
 
     RR_musicSetTarget(m);
     m->muted = 0;
@@ -131,13 +131,13 @@ void RR_musicUnmute(void) {
 }
 
 void RR_musicNext(void) {
-    Music *m = g_music_ptr;
+    Music *m = s_music_ptr;
 
     MusHandleStop(m->handle, 0);
 }
 
 void RR_musicUpdate(void) {
-    Music *m = g_music_ptr;
+    Music *m = s_music_ptr;
     s32 changed = 0;
 
     if (m->playing != 0) {
@@ -151,14 +151,14 @@ void RR_musicUpdate(void) {
         }
         m->levels[1] = g_music_volume_race / 10.0f;
         m->levels[2] = m->levels[3] = g_music_volume_menu / 10.0f;
-        if (g_state != g_music_last_state || g_music_last_in_game != g_music_volume_race || g_music_last_elsewhere != g_music_volume_menu || g_music_last_muted != m->muted) {
+        if (g_state != s_music_last_state || s_music_last_in_game != g_music_volume_race || s_music_last_elsewhere != g_music_volume_menu || s_music_last_muted != m->muted) {
             RR_musicSetTarget(m);
             changed++;
         }
-        g_music_last_state = g_state;
-        g_music_last_in_game = g_music_volume_race;
-        g_music_last_elsewhere = g_music_volume_menu;
-        g_music_last_muted = m->muted;
+        s_music_last_state = g_state;
+        s_music_last_in_game = g_music_volume_race;
+        s_music_last_elsewhere = g_music_volume_menu;
+        s_music_last_muted = m->muted;
         if (m->muted != 0) {
             m->target = 0.0f;
             changed++;
@@ -186,8 +186,8 @@ void RR_musicUpdate(void) {
 void RR_musicSetTarget(Music *m) {
     s32 i = 0;
 
-    while (g_music_state_levels[i].state != 58 && g_music_state_levels[i].state != g_state) {
+    while (s_music_state_levels[i].state != 58 && s_music_state_levels[i].state != g_state) {
         i++;
     }
-    m->target = m->levels[g_music_state_levels[i].level];
+    m->target = m->levels[s_music_state_levels[i].level];
 }

@@ -12,16 +12,16 @@
 
 extern Racer g_racers[];
 extern s32 g_name_index;          // letter being entered
-extern u8 g_name_letter;           // first letter offered; never read
+extern u8 s_name_letter;           // first letter offered; never read
 extern s32 g_repair_costs[];
 extern s32 g_busted_fines[];        // fine per level
 extern s32 g_cop_picture;          // which cop picture (1 or 2), 0 = pick one
-extern f32 g_end_line_time;          // time between two lines of the screen
+extern f32 s_end_line_time;          // time between two lines of the screen
 extern s32 g_race_index;          // race, index in the level's list
 extern s32 g_race_shown;
-extern s32 g_prize_money;          // prize money of the last race
-extern s32 g_consolation_prize;
-extern char *g_consolation_prizes[];
+extern s32 s_prize_money;          // prize money of the last race
+extern s32 s_consolation_prize;
+extern char *s_consolation_prizes[];
 extern u8 g_menu_text_color[4];
 extern u8 g_money_color[4];
 extern u8 g_highlight_color[4];
@@ -29,14 +29,14 @@ extern f32 g_panel_color[4];
 extern s32 g_career_race_counts[];        // per level
 extern s32 g_level_weapon[][2];
 extern s32 g_menu_cursor;
-extern s32 g_game_over_sounded;          // the sound has been started
+extern s32 s_game_over_sounded;          // the sound has been started
 extern s32 g_screen_width;
 extern s32 g_screen_height;
 extern s32 g_controller_mask;
 extern s32 g_pickup_max;          // most pickups on the road at once
 extern f32 g_opponent_skill;
-extern f32 g_opponent_skill_min;          // the least and the most it can be
-extern f32 g_opponent_skill_max;
+extern f32 s_opponent_skill_min;          // the least and the most it can be
+extern f32 s_opponent_skill_max;
 extern u32 g_cop_count;
 extern s32 g_speed_class;
 
@@ -86,7 +86,7 @@ void RR_nameEntryEnter(void) {
 
     RR_screenReset();
     g_name_index = 0;
-    g_name_letter = 'M';
+    s_name_letter = 'M';
     for (i = 0; i < 11; i++) {
         g_player_info.name[i] = '_';
     }
@@ -134,7 +134,7 @@ void RR_bustedPost(void) {
 
 // Whether line n of the screen isn't due yet.
 s32 RR_lineWaiting(s32 n) {
-    if ((n + 1) * g_end_line_time < g_state_time) {
+    if ((n + 1) * s_end_line_time < g_state_time) {
         return 0;
     }
     return 1;
@@ -148,17 +148,17 @@ void RR_raceEndEnter(void) {
     RR_screenReset();
     n = ((u32)g_player_info.wins[g_player_info.level] >> (g_race_index * 4)) & 15;
     r = g_racers;
-    g_prize_money = g_race_setup.prize[r->info->place] / (n + 1);
-    g_player_info.money += g_prize_money;
+    s_prize_money = g_race_setup.prize[r->info->place] / (n + 1);
+    g_player_info.money += s_prize_money;
     g_player_info.money += (g_player_info.level + 1) * RR_combatBonus(r);
-    if (g_prize_money <= 0) {
+    if (s_prize_money <= 0) {
         RR_sfxRaceLost();
         RR_musicFadeOut();
     }
     g_player_info.races_finished++;
     g_player_info.race_time += r->race_time;
-    g_consolation_prize = RR_randI(21);
-    g_player_info.consolation_prizes[g_consolation_prize]++;
+    s_consolation_prize = RR_randI(21);
+    g_player_info.consolation_prizes[s_consolation_prize]++;
 }
 
 void RR_raceEndRender(void) {
@@ -173,7 +173,7 @@ void RR_raceEndRender(void) {
     }
     if (g_race_setup.prize[r->info->place] > 0) {
         if (!RR_lineWaiting(1)) {
-            sprintf(buf, "You get $%ld", g_prize_money);
+            sprintf(buf, "You get $%ld", s_prize_money);
             RR_textDraw(buf, 44.0f, 86.0f, g_menu_text_color, 3, 0.75f);
             if (bonus > 0) {
                 sprintf(buf, "+ $%d combat bonus", bonus);
@@ -192,7 +192,7 @@ void RR_raceEndRender(void) {
         last = 2;
         if (!RR_lineWaiting(1)) {
             RR_textDraw("Received consolation prize:", 44.0f, 112.0f, g_menu_text_color, 3, 0.75f);
-            RR_textDraw(g_consolation_prizes[g_consolation_prize], 44.0f, 128.0f, g_money_color, 3, 1.0f);
+            RR_textDraw(s_consolation_prizes[s_consolation_prize], 44.0f, 128.0f, g_money_color, 3, 1.0f);
         }
     }
     if (!RR_lineWaiting(last)) {
@@ -214,8 +214,8 @@ void RR_qualifiedEnter(void) {
     RR_screenReset();
     n = ((u32)g_player_info.wins[g_player_info.level] >> (g_race_index * 4)) & 15;
     r = g_racers;
-    g_prize_money = g_race_setup.prize[r->info->place] / (n + 1);
-    g_player_info.money += g_prize_money;
+    s_prize_money = g_race_setup.prize[r->info->place] / (n + 1);
+    g_player_info.money += s_prize_money;
     g_player_info.money += (g_player_info.level + 1) * RR_combatBonus(r);
     g_player_info.races_finished++;
     g_player_info.race_time += r->race_time;
@@ -297,7 +297,7 @@ void RR_qualifiedRender(void) {
 
     sprintf(buf, "You placed %s", g_place_names[r->info->place]);
     RR_textDraw(buf, 44.0f, 60.0f, g_menu_text_color, 3, 1.0f);
-    sprintf(buf, "You get $%ld", g_prize_money);
+    sprintf(buf, "You get $%ld", s_prize_money);
     RR_textDraw(buf, 44.0f, 88.0f, g_money_color, 3, 1.0f);
     if (bonus > 0) {
         sprintf(buf, "+ $%d combat bonus", bonus);
@@ -357,13 +357,13 @@ void RR_qualifiedRender(void) {
 }
 
 void RR_gameOverPost(void) {
-    if (g_game_over_sounded == 0) {
+    if (s_game_over_sounded == 0) {
         RR_sfxGameOver();
-        g_game_over_sounded++;
+        s_game_over_sounded++;
     }
     if (g_menu_buttons[0] & 0x9000) {
         RR_stateRequest(g_state_links[g_state].next);
-        g_game_over_sounded = 0;
+        s_game_over_sounded = 0;
     }
 }
 
@@ -435,8 +435,8 @@ void RR_levelRaceEnter(void) {
     if (g_career_race_counts[g_player_info.level] < 2) {
         g_opponent_skill = 0.5f;
     } else {
-        step = (g_opponent_skill_max - g_opponent_skill_min) / (g_career_race_counts[g_player_info.level] - 1);
-        g_opponent_skill = RR_clampF(g_opponent_skill_min + won * step, 0.01f, 0.99f);
+        step = (s_opponent_skill_max - s_opponent_skill_min) / (g_career_race_counts[g_player_info.level] - 1);
+        g_opponent_skill = RR_clampF(s_opponent_skill_min + won * step, 0.01f, 0.99f);
     }
     g_racer_count = g_race_setup.count[0] < 2 ? 1 : g_race_setup.count[0];
     g_cop_count = g_race_setup.count[6];

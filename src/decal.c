@@ -3,9 +3,9 @@
 #include "decal.h"
 
 extern u32 g_decal_pool_size;          // how many there are
-extern Decal *g_decal_pool;       // all of them
-extern s32 g_decal_used;          // in use
-extern Decal *g_decal_free;
+extern Decal *s_decal_pool;       // all of them
+extern s32 s_decal_used;          // in use
+extern Decal *s_decal_free;
 
 void *RR_heapAlloc(s32 heap, u32 size);
 void RR_heapFree(s32 heap, void *ptr);
@@ -14,35 +14,35 @@ void RR_nodeRemoveList(Node *n);
 void RR_decalPoolInit(void) {
     s16 i;
 
-    if (g_decal_pool != NULL) {
-        RR_heapFree(0, g_decal_pool);
+    if (s_decal_pool != NULL) {
+        RR_heapFree(0, s_decal_pool);
     }
-    g_decal_pool = RR_heapAlloc(0, g_decal_pool_size * sizeof(Decal));
-    g_decal_free = g_decal_pool;
+    s_decal_pool = RR_heapAlloc(0, g_decal_pool_size * sizeof(Decal));
+    s_decal_free = s_decal_pool;
     for (i = 0; i < g_decal_pool_size - 1; i++) {
-        g_decal_pool[i].type = 0;
-        g_decal_pool[i].pos.x = g_decal_pool[i].pos.y = g_decal_pool[i].pos.z = 0.0f;
-        g_decal_pool[i].rot.x = g_decal_pool[i].rot.y = g_decal_pool[i].rot.z = 0.0f;
-        g_decal_pool[i].rot.w = 1.0f;
-        g_decal_pool[i].frames_left = -1;
-        g_decal_pool[i].model = NULL;
-        g_decal_pool[i].unk28 = 0;
-        g_decal_pool[i].prev = NULL;
-        g_decal_pool[i].next = &g_decal_pool[i + 1];
+        s_decal_pool[i].type = 0;
+        s_decal_pool[i].pos.x = s_decal_pool[i].pos.y = s_decal_pool[i].pos.z = 0.0f;
+        s_decal_pool[i].rot.x = s_decal_pool[i].rot.y = s_decal_pool[i].rot.z = 0.0f;
+        s_decal_pool[i].rot.w = 1.0f;
+        s_decal_pool[i].frames_left = -1;
+        s_decal_pool[i].model = NULL;
+        s_decal_pool[i].unk28 = 0;
+        s_decal_pool[i].prev = NULL;
+        s_decal_pool[i].next = &s_decal_pool[i + 1];
     }
-    g_decal_pool[g_decal_pool_size - 1].type = 0;
-    g_decal_pool[g_decal_pool_size - 1].pos.x = g_decal_pool[g_decal_pool_size - 1].pos.y = g_decal_pool[g_decal_pool_size - 1].pos.z = 0.0f;
-    g_decal_pool[g_decal_pool_size - 1].rot.x = g_decal_pool[g_decal_pool_size - 1].rot.y = g_decal_pool[g_decal_pool_size - 1].rot.z = 0.0f;
-    g_decal_pool[g_decal_pool_size - 1].rot.w = 1.0f;
-    g_decal_pool[g_decal_pool_size - 1].frames_left = -1;
-    g_decal_pool[g_decal_pool_size - 1].model = NULL;
-    g_decal_pool[g_decal_pool_size - 1].unk28 = 0;
-    g_decal_pool[g_decal_pool_size - 1].prev = NULL;
-    g_decal_pool[g_decal_pool_size - 1].next = NULL;
+    s_decal_pool[g_decal_pool_size - 1].type = 0;
+    s_decal_pool[g_decal_pool_size - 1].pos.x = s_decal_pool[g_decal_pool_size - 1].pos.y = s_decal_pool[g_decal_pool_size - 1].pos.z = 0.0f;
+    s_decal_pool[g_decal_pool_size - 1].rot.x = s_decal_pool[g_decal_pool_size - 1].rot.y = s_decal_pool[g_decal_pool_size - 1].rot.z = 0.0f;
+    s_decal_pool[g_decal_pool_size - 1].rot.w = 1.0f;
+    s_decal_pool[g_decal_pool_size - 1].frames_left = -1;
+    s_decal_pool[g_decal_pool_size - 1].model = NULL;
+    s_decal_pool[g_decal_pool_size - 1].unk28 = 0;
+    s_decal_pool[g_decal_pool_size - 1].prev = NULL;
+    s_decal_pool[g_decal_pool_size - 1].next = NULL;
 }
 
 void RR_decalFree(Decal *p) {
-    g_decal_used--;
+    s_decal_used--;
     if (p != NULL && p->type != 0) {
         p->type = 0;
         p->pos.x = p->pos.y = p->pos.z = 0.0f;
@@ -53,18 +53,18 @@ void RR_decalFree(Decal *p) {
         p->model = NULL;
         p->unk28 = 0;
         p->prev = NULL;
-        p->next = g_decal_free;
-        g_decal_free = p;
+        p->next = s_decal_free;
+        s_decal_free = p;
     }
 }
 
 Decal *RR_decalAlloc(void) {
     Decal *p;
 
-    g_decal_used++;
-    p = g_decal_free;
+    s_decal_used++;
+    p = s_decal_free;
     if (p != NULL) {
-        g_decal_free = p->next;
+        s_decal_free = p->next;
         p->next = NULL;
     }
     return p;

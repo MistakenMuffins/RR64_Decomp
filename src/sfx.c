@@ -10,9 +10,9 @@
 #include "sound.h"
 
 extern Racer g_racers[];
-extern f32 g_player_shout_time;      // when RR_sfxPlayerCopShout last played
-extern f32 g_engine_start_length;      // how long an engine's starting sound lasts
-extern f32 g_siren_volume;
+extern f32 s_player_shout_time;      // when RR_sfxPlayerCopShout last played
+extern f32 s_engine_start_length;      // how long an engine's starting sound lasts
+extern f32 s_siren_volume;
 
 s32 RR_randI(s32 n);
 f32 RR_maxF(f32 a, f32 b);
@@ -58,10 +58,10 @@ void RR_sfxPlayerCopShout(Rider *r) {
     f32 pan;
     s32 priority;
 
-    if (g_clock - 3.0f < g_player_shout_time) {
+    if (g_clock - 3.0f < s_player_shout_time) {
         return;
     }
-    g_player_shout_time = g_clock;
+    s_player_shout_time = g_clock;
     RR_riderSoundVolume(r, &vol, &pan, &priority);
     priority = 100;
     if (vol < 18.0f) {
@@ -421,7 +421,7 @@ s32 RR_sfxCrashScenery(Bike *k, f32 hit) {
 // The tyres of a rolling bike, by surface. 1 while it's to be heard.
 s32 RR_sfxRoll(Bike *k) {
     SfxSlot *slot = &g_sfx_slots[k->racer->id][SFX_ROLL];
-    EngineSfx *e = g_engine_sfx[k->kind];
+    EngineSfx *e = s_engine_sfx[k->kind];
     u16 surface = k->obj[2].surface;
     f32 pitch;
     f32 vol;
@@ -506,7 +506,7 @@ s32 RR_sfxRoll(Bike *k) {
 // The engine of a player's bike: the starting sound, then idling, pulling or coasting.
 s32 RR_sfxEngine(Bike *k) {
     SfxSlot *slot = &g_sfx_slots[k->racer->id][SFX_ENGINE];
-    EngineSfx *e = g_engine_sfx[k->kind];
+    EngineSfx *e = s_engine_sfx[k->kind];
     f32 vol;
     f32 pan;
     s32 priority;
@@ -525,7 +525,7 @@ s32 RR_sfxEngine(Bike *k) {
         slot->frame = g_frame_count;
     }
     if (slot->id == e->start) {
-        if (g_engine_start_length < g_clock - slot->time && slot->id == 0xF1) {
+        if (s_engine_start_length < g_clock - slot->time && slot->id == 0xF1) {
             MusHandleStop(slot->handle, 0);
             slot->handle = -1;
         }
@@ -605,14 +605,14 @@ void RR_sfxSiren(Bike *k) {
         RR_bikeSoundVolume(k, &vol, &pan, &priority);
         priority = 100;
         if (k->racer->is_cpu == 0) {
-            if (g_player_shout_time < g_clock - 5.0f) {
+            if (s_player_shout_time < g_clock - 5.0f) {
                 return;
             }
             vol *= 0.7f;
         } else {
             vol = (vol - 24.64f) * 1.3f;
         }
-        if (vol > 18.0f && (slot->frame != g_frame_count || g_siren_volume < vol)) {
+        if (vol > 18.0f && (slot->frame != g_frame_count || s_siren_volume < vol)) {
             if (slot->handle == -1 || !MusHandleAsk(slot->handle)) {
                 slot->handle = RR_soundPlay(0x49, vol, pan, 0, priority);
                 slot->time = g_clock;
@@ -620,7 +620,7 @@ void RR_sfxSiren(Bike *k) {
                 MusHandleSetVolume(slot->handle, vol);
             }
             slot->frame = g_frame_count;
-            g_siren_volume = vol;
+            s_siren_volume = vol;
         }
     }
 }
@@ -675,7 +675,7 @@ void RR_sfxCopShoutStop(Rider *a, Rider *r) {
 
 s32 RR_sfxScrape(Bike *k) {
     SfxSlot *slot = &g_sfx_slots[k->racer->id][SFX_SCRAPE];
-    EngineSfx *e = g_engine_sfx[k->kind];
+    EngineSfx *e = s_engine_sfx[k->kind];
     f32 vol;
     f32 pan;
     s32 priority;

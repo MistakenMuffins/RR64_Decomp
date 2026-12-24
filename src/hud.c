@@ -7,7 +7,7 @@
 #include "sprite.h"
 #include "text.h"
 
-extern f32 g_hud_smooth[4];
+extern f32 s_hud_smooth[4];
 extern Racer g_racers[];
 extern s32 g_view_racer[];        // racer shown in each view
 extern s32 g_split_screen;          // view layout (0: one view, 1: two, 2: four)
@@ -29,7 +29,7 @@ void RR_eventMessageDraw(EventMessage *p);
 s32 RR_racerArrow(s32 racer, f32 *r, f32 *g, f32 *b);
 
 void RR_hudReset(void) {
-    g_hud_smooth[0] = g_hud_smooth[1] = g_hud_smooth[2] = g_hud_smooth[3] = 0.0f;
+    s_hud_smooth[0] = s_hud_smooth[1] = s_hud_smooth[2] = s_hud_smooth[3] = 0.0f;
 }
 
 // gSPScisTextureRectangle with s = t = dsdx = dtdy = 0
@@ -44,12 +44,12 @@ void RR_hudReset(void) {
 #define VIEW_BIT(i) (1 << (i))
 #define VIEWED(i) racers[views[i]]
 
-#define SMOOTH_SPEED(i) g_hud_smooth[i] = g_hud_smooth[i] * 0.9f + VIEWED(i).bike->speedometer * 0.1f
+#define SMOOTH_SPEED(i) s_hud_smooth[i] = s_hud_smooth[i] * 0.9f + VIEWED(i).bike->speedometer * 0.1f
 
 #define DRAW_SPEED(i, x, y, scale)                                                             \
     if (flags[i]) {                                                                            \
         SMOOTH_SPEED(i);                                                                       \
-        sprintf(buf, "%.3ld", (s32)(g_hud_smooth[i] * 2.237f));                                \
+        sprintf(buf, "%.3ld", (s32)(s_hud_smooth[i] * 2.237f));                                \
         RR_textDrawEx(buf, sx * x, sy * y, 0, 255, 50, 255, 0, 0, 0, 128, 1, 1, 0, scale);     \
     }
 
@@ -208,7 +208,7 @@ void RR_raceHudRender(s32 parts) {
             if (flags[0]) {
                 RR_speedometerDraw(sx * 260.0f, sy * 190.0f, 1.5f,
                               VIEWED(0).bike->avg_rpm / VIEWED(0).bike->params.max_rpm,
-                              g_hud_smooth[0] * 2.237f, VIEWED(0).bike->gear);
+                              s_hud_smooth[0] * 2.237f, VIEWED(0).bike->gear);
             }
         } else if (g_split_screen == 1) {
             DRAW_SPEED(0, 250.0f, 90.0f, 1.0f)

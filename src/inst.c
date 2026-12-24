@@ -3,11 +3,11 @@
 #include "common.h"
 #include "model.h"
 
-extern Inst *g_inst_pool;
+extern Inst *s_inst_pool;
 extern u32 g_inst_pool_size;
-extern Inst *g_inst_free;
-extern s32 g_inst_used;
-extern Vec4f g_lod_offsets;
+extern Inst *s_inst_free;
+extern s32 s_inst_used;
+extern Vec4f s_lod_offsets;
 extern s32 g_view_camera;
 extern s32 g_view_layout;
 extern s32 g_view_cols[3];
@@ -26,53 +26,53 @@ void RR_instPoolInit(void) {
     u32 i;
     s32 j;
 
-    if (g_inst_pool != NULL) {
-        RR_heapFree(0, g_inst_pool);
+    if (s_inst_pool != NULL) {
+        RR_heapFree(0, s_inst_pool);
     }
-    g_inst_pool = RR_heapAlloc(0, g_inst_pool_size * sizeof(Inst));
-    g_inst_free = g_inst_pool;
+    s_inst_pool = RR_heapAlloc(0, g_inst_pool_size * sizeof(Inst));
+    s_inst_free = s_inst_pool;
     for (i = 0; i < g_inst_pool_size - 1; i++) {
-        g_inst_pool[i].type = 0;
-        g_inst_pool[i].owner.link = NULL;
-        RR_vec4Zero(&g_inst_pool[i].unk18);
-        g_inst_pool[i].model = NULL;
-        g_inst_pool[i].lod = 0;
-        g_inst_pool[i].shared = 0;
+        s_inst_pool[i].type = 0;
+        s_inst_pool[i].owner.link = NULL;
+        RR_vec4Zero(&s_inst_pool[i].unk18);
+        s_inst_pool[i].model = NULL;
+        s_inst_pool[i].lod = 0;
+        s_inst_pool[i].shared = 0;
         for (j = 0; j < 4; j++) {
-            g_inst_pool[i].mtx_bufs[j].mtx[0] = NULL;
-            g_inst_pool[i].mtx_bufs[j].mtx[1] = NULL;
+            s_inst_pool[i].mtx_bufs[j].mtx[0] = NULL;
+            s_inst_pool[i].mtx_bufs[j].mtx[1] = NULL;
         }
         for (j = 0; j < 3; j++) {
-            g_inst_pool[i].lods[j] = NULL;
-            g_inst_pool[i].list[j] = NULL;
-            g_inst_pool[i].tex_count[j] = 0;
+            s_inst_pool[i].lods[j] = NULL;
+            s_inst_pool[i].list[j] = NULL;
+            s_inst_pool[i].tex_count[j] = 0;
         }
         for (j = 0; j < 4; j++) {
-            g_inst_pool[i].lod_dist[j] = 0;
+            s_inst_pool[i].lod_dist[j] = 0;
         }
-        g_inst_pool[i].prev = NULL;
-        g_inst_pool[i].next = &g_inst_pool[i + 1];
+        s_inst_pool[i].prev = NULL;
+        s_inst_pool[i].next = &s_inst_pool[i + 1];
     }
-    g_inst_pool[g_inst_pool_size - 1].type = 0;
-    g_inst_pool[g_inst_pool_size - 1].owner.link = NULL;
-    RR_vec4Zero(&g_inst_pool[i].unk18);
-    g_inst_pool[g_inst_pool_size - 1].model = NULL;
-    g_inst_pool[g_inst_pool_size - 1].lod = 0;
-    g_inst_pool[g_inst_pool_size - 1].shared = 0;
+    s_inst_pool[g_inst_pool_size - 1].type = 0;
+    s_inst_pool[g_inst_pool_size - 1].owner.link = NULL;
+    RR_vec4Zero(&s_inst_pool[i].unk18);
+    s_inst_pool[g_inst_pool_size - 1].model = NULL;
+    s_inst_pool[g_inst_pool_size - 1].lod = 0;
+    s_inst_pool[g_inst_pool_size - 1].shared = 0;
     for (j = 0; j < 4; j++) {
-        g_inst_pool[g_inst_pool_size - 1].mtx_bufs[j].mtx[0] = NULL;
-        g_inst_pool[g_inst_pool_size - 1].mtx_bufs[j].mtx[1] = NULL;
+        s_inst_pool[g_inst_pool_size - 1].mtx_bufs[j].mtx[0] = NULL;
+        s_inst_pool[g_inst_pool_size - 1].mtx_bufs[j].mtx[1] = NULL;
     }
     for (j = 0; j < 3; j++) {
-        g_inst_pool[g_inst_pool_size - 1].lods[j] = NULL;
-        g_inst_pool[g_inst_pool_size - 1].list[j] = NULL;
-        g_inst_pool[g_inst_pool_size - 1].tex_count[j] = 0;
+        s_inst_pool[g_inst_pool_size - 1].lods[j] = NULL;
+        s_inst_pool[g_inst_pool_size - 1].list[j] = NULL;
+        s_inst_pool[g_inst_pool_size - 1].tex_count[j] = 0;
     }
     for (j = 0; j < 4; j++) {
-        g_inst_pool[g_inst_pool_size - 1].lod_dist[j] = 0;
+        s_inst_pool[g_inst_pool_size - 1].lod_dist[j] = 0;
     }
-    g_inst_pool[g_inst_pool_size - 1].prev = NULL;
-    g_inst_pool[g_inst_pool_size - 1].next = NULL;
+    s_inst_pool[g_inst_pool_size - 1].prev = NULL;
+    s_inst_pool[g_inst_pool_size - 1].next = NULL;
 }
 
 void RR_instFree(Inst *p) {
@@ -80,7 +80,7 @@ void RR_instFree(Inst *p) {
     s32 j;
     s32 i;
 
-    g_inst_used--;
+    s_inst_used--;
     if (p == NULL || p->type == 0) {
         return;
     }
@@ -114,19 +114,19 @@ void RR_instFree(Inst *p) {
     for (j = 0; j < 4; j++) {
         p->lod_dist[j] = 0;
     }
-    head = g_inst_free;
+    head = s_inst_free;
     p->prev = NULL;
-    g_inst_free = p;
+    s_inst_free = p;
     p->next = head;
 }
 
 Inst *RR_instAlloc(void) {
     Inst *p;
 
-    g_inst_used++;
-    p = g_inst_free;
+    s_inst_used++;
+    p = s_inst_free;
     if (p != NULL) {
-        g_inst_free = p->next;
+        s_inst_free = p->next;
         p->next = NULL;
     }
     return p;
@@ -188,7 +188,7 @@ void RR_instListPrepend(Inst **list, Inst *p) {
 }
 
 void RR_instSetLodOffsets(Vec4f *pos) {
-    RR_vec4Copy(pos, &g_lod_offsets);
+    RR_vec4Copy(pos, &s_lod_offsets);
 }
 
 void RR_instUpdateLod(Inst *p) {
@@ -205,9 +205,9 @@ void RR_instUpdateLod(Inst *p) {
     // address (.rider) from the first one's register, as in the ROM.
     // The original may have been two f32 [4] arrays, one of them read one past its end (it matches too).
     if (p->type == 2) {
-        RR_vec4Add(&g_lod_dists.base, &g_lod_offsets, &d);
+        RR_vec4Add(&g_lod_dists.base, &s_lod_offsets, &d);
     } else {
-        RR_vec4Add(&g_lod_dists.base, &g_lod_offsets, &d);
+        RR_vec4Add(&g_lod_dists.base, &s_lod_offsets, &d);
     }
     if (p->type == 2) {
         RR_vec4Add(&d, &g_lod_dists.rider, &d);

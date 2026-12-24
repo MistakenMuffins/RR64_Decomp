@@ -69,7 +69,7 @@ typedef struct GridCell {
     u32 rom;
     u32 time;               // frame it was last wanted in
     u8 type;                // 1: may be loaded, 2: empty, 3: wanted, 4: loading, 5: loaded
-    s8 list;                // 0xD, index in g_cell_lists (-1: none)
+    s8 list;                // 0xD, index in s_cell_lists (-1: none)
     u16 size;               // in 8-byte units
 } GridCell;
 

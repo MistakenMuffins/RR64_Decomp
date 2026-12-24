@@ -1,6 +1,6 @@
 // Bundles (0x8000D0C0 - 0x8000D728): node files hold trees of objects that refer to each other by
 // offsets. These walk a loaded file, turn the offsets into pointers and note where things are.
-// g_op_names has the original names of the object types (0x44 is "op_N64AnimationBundle").
+// s_op_names has the original names of the object types (0x44 is "op_N64AnimationBundle").
 #include "common.h"
 #include "model.h"
 #include "anim.h"
@@ -46,7 +46,7 @@ typedef struct BundleItem {
     u16 tree;               // 0xE, offset; an op_N64Object's in 8-byte units
 } BundleItem;
 
-// 0x47, not in g_op_names: two lists of children, one after the other.
+// 0x47, not in s_op_names: two lists of children, one after the other.
 typedef struct SkinBundle {
     u32 type;
     u8 pad4[8];
@@ -60,13 +60,13 @@ typedef struct OpName {
     char *name;
 } OpName;
 
-extern s32 g_anim_load_bone;          // bones so far in the animation being loaded
-extern s32 g_weapon_anim_load_bone;
-extern OpName g_op_names[98];
+extern s32 s_anim_load_bone;          // bones so far in the animation being loaded
+extern s32 s_weapon_anim_load_bone;
+extern OpName s_op_names[98];
 extern s32 g_anim_last;          // animations of the current set
-extern s32 g_weapon_anim_last;
+extern s32 s_weapon_anim_last;
 extern s32 g_anim_set;          // current set
-extern s32 g_lod_load_count;          // levels of detail so far
+extern s32 s_lod_load_count;          // levels of detail so far
 extern AnimTrack g_anims[][85][11];
 extern AnimTrack g_weapon_anims[][4];
 
@@ -90,17 +90,17 @@ void RR_animBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
             }
             break;
         case 0x1A:
-            g_anim_load_bone = 0;
+            s_anim_load_bone = 0;
             g_anim_set = ((AnimObj *)obj)->set;
             g_anim_last++;
             RR_animBundleLoad((ModelObj *)((AnimObj *)obj)->bones, obj, depth + 1);
             break;
         case 0x19:
             cur = (AnimCursor *)obj;
-            g_anims[g_anim_set][g_anim_last][g_anim_load_bone].cur = cur;
-            g_anims[g_anim_set][g_anim_last][g_anim_load_bone].rot = cur->keys;
-            g_anims[g_anim_set][g_anim_last][g_anim_load_bone].pos = (PosKey *)&cur->keys[cur->rot_count];
-            g_anim_load_bone++;
+            g_anims[g_anim_set][g_anim_last][s_anim_load_bone].cur = cur;
+            g_anims[g_anim_set][g_anim_last][s_anim_load_bone].rot = cur->keys;
+            g_anims[g_anim_set][g_anim_last][s_anim_load_bone].pos = (PosKey *)&cur->keys[cur->rot_count];
+            s_anim_load_bone++;
             next = (ModelObj *)((u8 *)cur + (sizeof(AnimCursor) + cur->rot_count * sizeof(RotKey)
                                              + cur->pos_count * sizeof(PosKey)));
             type = next->type;
@@ -131,19 +131,19 @@ void RR_boneAnimBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth) {
             }
             break;
         case 0x1A:
-            g_weapon_anim_load_bone = 0;
+            s_weapon_anim_load_bone = 0;
             g_anim_set = ((AnimObj *)obj)->set;
-            g_weapon_anim_last++;
+            s_weapon_anim_last++;
             RR_boneAnimBundleLoad((ModelObj *)((AnimObj *)obj)->bones, obj, depth + 1);
             break;
         case 0x19:
             cur = (AnimCursor *)obj;
-            g_weapon_anims[g_weapon_anim_last][g_weapon_anim_load_bone].cur = cur;
-            g_weapon_anims[g_weapon_anim_last][g_weapon_anim_load_bone].rot = cur->keys;
-            g_weapon_anims[g_weapon_anim_last][g_weapon_anim_load_bone].pos = (PosKey *)&cur->keys[cur->rot_count];
+            g_weapon_anims[s_weapon_anim_last][s_weapon_anim_load_bone].cur = cur;
+            g_weapon_anims[s_weapon_anim_last][s_weapon_anim_load_bone].rot = cur->keys;
+            g_weapon_anims[s_weapon_anim_last][s_weapon_anim_load_bone].pos = (PosKey *)&cur->keys[cur->rot_count];
             next = (ModelObj *)((u8 *)cur + (sizeof(AnimCursor) + cur->rot_count * sizeof(RotKey)
                                              + cur->pos_count * sizeof(PosKey)));
-            g_weapon_anim_load_bone++;
+            s_weapon_anim_load_bone++;
             type = next->type;
             if (type == 0x19) {
                 RR_boneAnimBundleLoad(next, obj, depth + 1);
@@ -159,7 +159,7 @@ void RR_lodBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out
 
     switch (obj->type) {
         case 0x42:
-            g_lod_load_count = 0;
+            s_lod_load_count = 0;
             ref = ((LodBundle *)obj)->children;
             count = ((LodBundle *)obj)->count;
             for (i = 0; i < count; i++) {
@@ -168,8 +168,8 @@ void RR_lodBundleLoad(ModelObj *obj, ModelObj *parent, s32 depth, ModelObj **out
             }
             break;
         case 0x43:
-            out[g_lod_load_count] = (ModelObj *)((u8 *)obj + ((BundleItem *)obj)->tree);
-            g_lod_load_count++;
+            out[s_lod_load_count] = (ModelObj *)((u8 *)obj + ((BundleItem *)obj)->tree);
+            s_lod_load_count++;
             break;
     }
 }
@@ -233,7 +233,7 @@ char *RR_opName(s32 type) {
     s32 i;
     OpName *p;
 
-    for (i = 0, p = g_op_names; i < 98; i++, p++) {
+    for (i = 0, p = s_op_names; i < 98; i++, p++) {
         if (p->type == type) {
             return p->name;
         }

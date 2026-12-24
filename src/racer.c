@@ -1,7 +1,7 @@
 // Racer controls and prediction helpers (0x8004EAD0 - 0x8004F640): RR_racerRunControls runs a
 // racer's two control hooks (change the controls, then apply them); the rest are small helpers
 // on per-racer tables indexed by Racer.id: a smoothed speed along the bike's heading
-// (g_smooth_speed), a smoothed 2D acceleration (g_smooth_accel), predicted positions after t seconds,
+// (s_smooth_speed), a smoothed 2D acceleration (s_smooth_accel), predicted positions after t seconds,
 // and track-distance differences between two racers. RR_cpuDrive is the computer riders' driving.
 #include "common.h"
 #include "bike.h"
@@ -11,11 +11,11 @@
 
 extern f32 g_clock;
 extern u32 g_state_frames;
-extern s16 g_stuck_checks[];
-extern f32 g_smooth_speed[];
-extern Vec2f g_smooth_accel[];
-extern f32 g_speed_smooth_time;
-extern f32 g_accel_smooth_time;
+extern s16 s_stuck_checks[];
+extern f32 s_smooth_speed[];
+extern Vec2f s_smooth_accel[];
+extern f32 s_speed_smooth_time;
+extern f32 s_accel_smooth_time;
 
 void RR_bikeSoundsUpdate(Bike *k);
 void RR_vec2Copy(Vec2f *src, Vec2f *dst);
@@ -241,48 +241,48 @@ s32 RR_cpuIsStuck(Racer *r) {
     if (r->cpu->left_shoulder < y && y < r->cpu->right_shoulder) {
         return 0;
     }
-    if (g_smooth_speed[r->id] < 11.17575f) {
-        g_stuck_checks[r->id]++;
+    if (s_smooth_speed[r->id] < 11.17575f) {
+        s_stuck_checks[r->id]++;
     } else {
-        g_stuck_checks[r->id] = 0;
+        s_stuck_checks[r->id] = 0;
     }
-    if (g_stuck_checks[r->id] >= 3) {
-        g_stuck_checks[r->id] = 0;
+    if (s_stuck_checks[r->id] >= 3) {
+        s_stuck_checks[r->id] = 0;
         return 1;
     }
     return 0;
 }
 
 f32 RR_racerSmoothSpeed(Racer *r) {
-    return g_smooth_speed[r->id];
+    return s_smooth_speed[r->id];
 }
 
 void RR_racerSmoothSpeedReset(Racer *r) {
-    g_smooth_speed[r->id] = 0.0f;
+    s_smooth_speed[r->id] = 0.0f;
 }
 
-// Smooths the speed over g_speed_smooth_time seconds.
+// Smooths the speed over s_speed_smooth_time seconds.
 void RR_racerSmoothSpeedUpdate(Racer *r) {
-    f32 n = RR_clampF(g_speed_smooth_time * g_frame_rate, 1.0f, 10000.0f);
+    f32 n = RR_clampF(s_speed_smooth_time * g_frame_rate, 1.0f, 10000.0f);
     f32 s = RR_racerForwardSpeed(r);
 
-    g_smooth_speed[r->id] = (n - 1.0f) * g_smooth_speed[r->id] / n + s / n;
+    s_smooth_speed[r->id] = (n - 1.0f) * s_smooth_speed[r->id] / n + s / n;
 }
 
 void RR_racerSmoothAccel(Vec2f *out, Racer *r) {
-    RR_vec2Copy(&g_smooth_accel[r->id], out);
+    RR_vec2Copy(&s_smooth_accel[r->id], out);
 }
 
 void RR_racerSmoothAccelReset(Racer *r) {
-    g_smooth_accel[r->id].x = 0.0f;
-    g_smooth_accel[r->id].y = 0.0f;
+    s_smooth_accel[r->id].x = 0.0f;
+    s_smooth_accel[r->id].y = 0.0f;
 }
 
-// Smooths the acceleration over g_accel_smooth_time seconds.
+// Smooths the acceleration over s_accel_smooth_time seconds.
 void RR_racerSmoothAccelUpdate(Racer *r) {
-    f32 n = RR_clampF(g_accel_smooth_time * g_frame_rate, 1.0f, 10000.0f);
+    f32 n = RR_clampF(s_accel_smooth_time * g_frame_rate, 1.0f, 10000.0f);
     f32 m = n - 1.0f;
 
-    g_smooth_accel[r->id].x = m * g_smooth_accel[r->id].x / n + r->bike->body.accel.x / n;
-    g_smooth_accel[r->id].y = m * g_smooth_accel[r->id].y / n + r->bike->body.accel.y / n;
+    s_smooth_accel[r->id].x = m * s_smooth_accel[r->id].x / n + r->bike->body.accel.x / n;
+    s_smooth_accel[r->id].y = m * s_smooth_accel[r->id].y / n + r->bike->body.accel.y / n;
 }

@@ -9,31 +9,31 @@ osMemSize      = 0x80000318;
 osAppNMIBuffer = 0x8000031C;
 
 /* Ends of the music banks src/audio.c copies from ROM (each is the next one's start). */
-g_sample_bank_rom_end = 0xB1312CF0;
-g_fx_bank_rom_end = 0xB1E08380;
-g_song1_rom_end = 0xB1E083F0;
-g_song2_rom_end = 0xB1E08460;
-g_song3_rom_end = 0xB1E084D0;
-g_song4_rom_end = 0xB1E08540;
-g_song5_rom_end = 0xB1E085B0;
-g_song6_rom_end = 0xB1E08620;
-g_song7_rom_end = 0xB1E08690;
+s_sample_bank_rom_end = 0xB1312CF0;
+s_fx_bank_rom_end = 0xB1E08380;
+s_song1_rom_end = 0xB1E083F0;
+s_song2_rom_end = 0xB1E08460;
+s_song3_rom_end = 0xB1E084D0;
+s_song4_rom_end = 0xB1E08540;
+s_song5_rom_end = 0xB1E085B0;
+s_song6_rom_end = 0xB1E08620;
+s_song7_rom_end = 0xB1E08690;
 
 /* End of the UI sprite bank's header (src/game_thread.c); its pixels start there. */
-g_ui_sprites_rom_header_end = 0xB1E0A7B0;
+s_ui_sprites_rom_header_end = 0xB1E0A7B0;
 
 /* Ends of the start-up files src/load.c loads from ROM (most are the next one's start). */
-g_rider_anims_rom_end = 0xB018B280;
-g_decal_models_rom_end = 0xB018D380;
-g_font_medium_rom_end = 0xB1018100;
-g_font_small_rom_end = 0xB1019180;
-g_font_large_rom_end = 0xB101A200;
-g_font_large_2_rom_end = 0xB101B280;
-g_font_large_3_rom_end = 0xB101C300;
-g_speedometer_rom_end = 0xB101D440;
-g_weapon_anims_rom_end = 0xB12FA240;
-g_weapon_models_rom_end = 0xB1303200;
-g_spawn_points_rom_end = 0xB1305500;
+s_rider_anims_rom_end = 0xB018B280;
+s_decal_models_rom_end = 0xB018D380;
+s_font_medium_rom_end = 0xB1018100;
+s_font_small_rom_end = 0xB1019180;
+s_font_large_rom_end = 0xB101A200;
+s_font_large_2_rom_end = 0xB101B280;
+s_font_large_3_rom_end = 0xB101C300;
+s_speedometer_rom_end = 0xB101D440;
+s_weapon_anims_rom_end = 0xB12FA240;
+s_weapon_models_rom_end = 0xB1303200;
+s_spawn_points_rom_end = 0xB1305500;
 
 /* The RSP programs. They lie inside .text, where tools/make_symbols.py takes no data symbols. */
 n_aspMainTextStart = 0x8007DC90;

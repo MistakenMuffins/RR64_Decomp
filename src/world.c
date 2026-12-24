@@ -77,9 +77,9 @@ void RR_envColorBlack(void);
 void RR_envColorWhite(void);
 void RR_primColorClear(void);
 
-extern TrackFile g_track_file_rom;    // cartridge addresses: the track file,
-extern u8 g_models_rom;           // the models (scalar u8: see -G1 in tools/egcs_cc.sh)
-extern u8 g_scenery_rom;           // and the scenery
+extern TrackFile s_track_file_rom;    // cartridge addresses: the track file,
+extern u8 s_models_rom;           // the models (scalar u8: see -G1 in tools/egcs_cc.sh)
+extern u8 s_scenery_rom;           // and the scenery
 
 extern s32 g_view_current;
 extern s32 g_brightness;
@@ -87,35 +87,35 @@ extern u16 g_untextured_hidden;
 extern s32 g_view_mtx_buffer;          // matrix buffer
 extern s32 g_view_basis_loaded;          // basis whose matrices are loaded
 extern s32 g_split_screen;          // view layout (0: one view, 1: two, 2: four)
-extern u32 g_world_updates[4];       // per view: updates done
-extern s32 g_model_count;          // models in g_models
-extern u16 g_cell_loading;          // set: a cell is being loaded
-extern f32 g_world_view_angle;          // direction the camera looks in
-extern s32 g_cells_behind;
-extern s32 g_cells_beside;
-extern u16 g_draw_collision;          // set: draw the cells from their collision triangles
-extern s32 g_model_group_sizes[];
+extern u32 s_world_updates[4];       // per view: updates done
+extern s32 s_model_count;          // models in g_models
+extern u16 s_cell_loading;          // set: a cell is being loaded
+extern f32 s_world_view_angle;          // direction the camera looks in
+extern s32 s_cells_behind;
+extern s32 s_cells_beside;
+extern u16 s_draw_collision;          // set: draw the cells from their collision triangles
+extern s32 s_model_group_sizes[];
 extern OSMesgQueue g_load_async_done_queue;  // loads done that nobody waited for
 extern s32 g_tris_drawn;
 extern Gfx g_scratch_gfx[];        // scratch list, to measure
-extern Mtx *g_cell_mtxs[2][4];   // cell matrices: buffer, view
-extern u16 g_in_cell_mtx;
-extern Gfx *g_cell_lists[CELL_LISTS];
-extern Vec3f g_world_origin;        // middle of the camera's cell
-extern s32 g_view_cell_x;          // the camera's cell
-extern s32 g_view_cell_y;
-extern s32 g_shared_texture_count;
-extern u16 g_cell_waiting;          // set while waiting for a cell to load
-extern TrackFile *g_track_file;
-extern SceneryFile *g_scenery_file;
-extern CellList g_view_cells[PHASES][4];
-extern s32 g_cell_mtx_view;          // view and matrix buffer being drawn
-extern s32 g_cell_mtx_buffer;
-extern TrackFile *g_track_file_base;
-extern ModelFile *g_model_file;
-extern Node *g_model_nodes[];      // the models' node lists
-extern CellList *g_view_cells_now;    // the current view's
-extern Gfx *g_cell_list_ends[CELL_LISTS]; // the end commands of g_cell_lists
+extern Mtx *s_cell_mtxs[2][4];   // cell matrices: buffer, view
+extern u16 s_in_cell_mtx;
+extern Gfx *s_cell_lists[CELL_LISTS];
+extern Vec3f s_world_origin;        // middle of the camera's cell
+extern s32 s_view_cell_x;          // the camera's cell
+extern s32 s_view_cell_y;
+extern s32 s_shared_texture_count;
+extern u16 s_cell_waiting;          // set while waiting for a cell to load
+extern TrackFile *s_track_file;
+extern SceneryFile *s_scenery_file;
+extern CellList s_view_cells[PHASES][4];
+extern s32 s_cell_mtx_view;          // view and matrix buffer being drawn
+extern s32 s_cell_mtx_buffer;
+extern TrackFile *s_track_file_base;
+extern ModelFile *s_model_file;
+extern Node *s_model_nodes[];      // the models' node lists
+extern CellList *s_view_cells_now;    // the current view's
+extern Gfx *s_cell_list_ends[CELL_LISTS]; // the end commands of s_cell_lists
 
 void RR_cellDrawDirect(GridCellData *data);
 void RR_cellPartDraw(GridPart *part, u32 flags);
@@ -133,42 +133,42 @@ void RR_worldInit(void) {
     s32 i;
     s32 j;
 
-    g_world_updates[0] = 0;
-    g_world_updates[1] = 0;
-    g_world_updates[2] = 0;
-    g_world_updates[3] = 0;
-    RR_loadAlloc(&g_track_file, 0, HEADER_SIZE(TrackFile, FileEntry), (u32)&g_track_file_rom);
-    g_track_file_base = g_track_file;
-    g_world_size = g_track_file->size;
-    g_grid_width = g_track_file->width;
-    g_cell_size = g_track_file->cell_size;
-    g_shared_texture_count = g_track_file->texture_count;
-    g_grid_sub_shift = g_track_file->sub_shift;
-    RR_heapFree(0, g_track_file);
-    RR_loadAlloc(&g_track_file, 0,
-                  (g_shared_texture_count + g_grid_width * g_grid_width) * sizeof(FileEntry) + HEADER_SIZE(TrackFile, FileEntry),
-                  (u32)&g_track_file_rom);
-    g_track_file_base = g_track_file;
-    e = g_track_file->entries;
+    s_world_updates[0] = 0;
+    s_world_updates[1] = 0;
+    s_world_updates[2] = 0;
+    s_world_updates[3] = 0;
+    RR_loadAlloc(&s_track_file, 0, HEADER_SIZE(TrackFile, FileEntry), (u32)&s_track_file_rom);
+    s_track_file_base = s_track_file;
+    g_world_size = s_track_file->size;
+    g_grid_width = s_track_file->width;
+    g_cell_size = s_track_file->cell_size;
+    s_shared_texture_count = s_track_file->texture_count;
+    g_grid_sub_shift = s_track_file->sub_shift;
+    RR_heapFree(0, s_track_file);
+    RR_loadAlloc(&s_track_file, 0,
+                  (s_shared_texture_count + g_grid_width * g_grid_width) * sizeof(FileEntry) + HEADER_SIZE(TrackFile, FileEntry),
+                  (u32)&s_track_file_rom);
+    s_track_file_base = s_track_file;
+    e = s_track_file->entries;
     g_grid_cells = RR_heapAlloc(0, g_grid_width * g_grid_width * sizeof(GridCell));
-    g_shared_textures = RR_heapAlloc(0, g_shared_texture_count * sizeof(SharedTexture));
-    for (i = 0; i < g_shared_texture_count; i++) {
+    g_shared_textures = RR_heapAlloc(0, s_shared_texture_count * sizeof(SharedTexture));
+    for (i = 0; i < s_shared_texture_count; i++) {
         g_shared_textures[i].ptr = NULL;
         g_shared_textures[i].state = 1;
-        g_shared_textures[i].rom = (u8 *)&e[i] - (u8 *)g_track_file_base + e[i].offset + (u32)&g_track_file_rom;
+        g_shared_textures[i].rom = (u8 *)&e[i] - (u8 *)s_track_file_base + e[i].offset + (u32)&s_track_file_rom;
         g_shared_textures[i].size = e[i].size >> 3;
         g_shared_textures[i].time = 0;
     }
     for (i = 0; i < g_grid_width; i++) {
         for (j = 0; j < g_grid_width; j++) {
-            if (e[g_shared_texture_count + (i * g_grid_width + j)].offset != 0) {
+            if (e[s_shared_texture_count + (i * g_grid_width + j)].offset != 0) {
                 g_grid_cells[i * g_grid_width + j].data = NULL;
                 g_grid_cells[i * g_grid_width + j].type = 1;
                 g_grid_cells[i * g_grid_width + j].list = -1;
                 g_grid_cells[i * g_grid_width + j].rom =
-                    (u8 *)&e[g_shared_texture_count + (i * g_grid_width + j)] - (u8 *)g_track_file_base +
-                    e[g_shared_texture_count + (i * g_grid_width + j)].offset + (u32)&g_track_file_rom;
-                g_grid_cells[i * g_grid_width + j].size = e[g_shared_texture_count + (i * g_grid_width + j)].size >> 3;
+                    (u8 *)&e[s_shared_texture_count + (i * g_grid_width + j)] - (u8 *)s_track_file_base +
+                    e[s_shared_texture_count + (i * g_grid_width + j)].offset + (u32)&s_track_file_rom;
+                g_grid_cells[i * g_grid_width + j].size = e[s_shared_texture_count + (i * g_grid_width + j)].size >> 3;
             } else {
                 g_grid_cells[i * g_grid_width + j].data = NULL;
                 g_grid_cells[i * g_grid_width + j].type = 2;
@@ -180,19 +180,19 @@ void RR_worldInit(void) {
     }
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 31; j++) {
-            g_view_cells[0][i].cells[j] = NULL;
-            g_view_cells[1][i].cells[j] = NULL;
-            g_view_cells[2][i].cells[j] = NULL;
+            s_view_cells[0][i].cells[j] = NULL;
+            s_view_cells[1][i].cells[j] = NULL;
+            s_view_cells[2][i].cells[j] = NULL;
         }
-        g_view_cells[0][i].count = 0;
-        g_view_cells[1][i].count = 0;
-        g_view_cells[2][i].count = 0;
+        s_view_cells[0][i].count = 0;
+        s_view_cells[1][i].count = 0;
+        s_view_cells[2][i].count = 0;
     }
     func_8007A3E0();
-    RR_heapFree(0, g_track_file_base);
+    RR_heapFree(0, s_track_file_base);
     for (i = 0; i < 4; i++) {
-        g_cell_mtxs[0][i] = RR_heapAlloc(0, CELL_LISTS * sizeof(Mtx));
-        g_cell_mtxs[1][i] = RR_heapAlloc(0, CELL_LISTS * sizeof(Mtx));
+        s_cell_mtxs[0][i] = RR_heapAlloc(0, CELL_LISTS * sizeof(Mtx));
+        s_cell_mtxs[1][i] = RR_heapAlloc(0, CELL_LISTS * sizeof(Mtx));
     }
 }
 
@@ -204,22 +204,22 @@ void RR_sceneryModelsInit(void) {
     FileEntry *e;
     ModelFile *file;
 
-    file = g_model_file;
+    file = s_model_file;
     n = file->count;
-    g_model_count = n;
+    s_model_count = n;
     size = n * sizeof(FileEntry) + HEADER_SIZE(ModelFile, FileEntry);
     RR_heapFree(0, file);
-    RR_loadAlloc(&g_model_file, 0, size, (u32)&g_models_rom);
-    file = g_model_file;
+    RR_loadAlloc(&s_model_file, 0, size, (u32)&s_models_rom);
+    file = s_model_file;
     e = file->entries;
     for (i = 0; i < n; i++) {
         g_models[i].ptr = NULL;
-        g_models[i].rom = (u8 *)&e[i] - (u8 *)file + e[i].offset + (u32)&g_models_rom;
+        g_models[i].rom = (u8 *)&e[i] - (u8 *)file + e[i].offset + (u32)&s_models_rom;
         g_models[i].size = e[i].size;
         g_models[i].time = 0;
-        g_model_nodes[i] = NULL;
+        s_model_nodes[i] = NULL;
     }
-    RR_heapFree(0, g_model_file);
+    RR_heapFree(0, s_model_file);
 }
 
 // Loads the tables of the scenery and of its models.
@@ -232,14 +232,14 @@ void RR_sceneryInit(void) {
     s32 n;
     u32 entry;              // cartridge address of offsets[n]
 
-    if (g_model_file != NULL) {
-        RR_heapFree(0, g_model_file);
+    if (s_model_file != NULL) {
+        RR_heapFree(0, s_model_file);
     }
-    RR_loadAlloc(&g_model_file, 0, HEADER_SIZE(ModelFile, FileEntry), (u32)&g_models_rom);
-    RR_loadAlloc(&g_scenery_file, 0, g_grid_width * g_grid_width * sizeof(s32) + HEADER_SIZE(SceneryFile, s32),
-                  (u32)&g_scenery_rom);
+    RR_loadAlloc(&s_model_file, 0, HEADER_SIZE(ModelFile, FileEntry), (u32)&s_models_rom);
+    RR_loadAlloc(&s_scenery_file, 0, g_grid_width * g_grid_width * sizeof(s32) + HEADER_SIZE(SceneryFile, s32),
+                  (u32)&s_scenery_rom);
     RR_sceneryModelsInit();
-    file = g_scenery_file;
+    file = s_scenery_file;
     offsets = file->offsets;
     g_scenery_cells = RR_heapAlloc(0, g_grid_width * g_grid_width * sizeof(SceneryCell));
     for (i = 0; i < g_grid_width; i++) {
@@ -248,7 +248,7 @@ void RR_sceneryInit(void) {
             if (offsets[n] != 0) {
                 g_scenery_cells[n].data = NULL;
                 g_scenery_cells[n].state = 1;
-                entry = (u32)((SceneryFile *)&g_scenery_rom)->offsets + n * sizeof(offsets[0]);
+                entry = (u32)((SceneryFile *)&s_scenery_rom)->offsets + n * sizeof(offsets[0]);
                 g_scenery_cells[n].rom = entry + offsets[n];
                 RR_loadAlloc(&hdr, 0, sizeof(SceneryHdr), g_scenery_cells[n].rom);
                 g_scenery_cells[n].size = hdr->size;
@@ -279,13 +279,13 @@ void RR_worldReset(u16 models) {
     s32 i;
     s32 j;
 
-    g_world_updates[0] = 0;
-    g_world_updates[1] = 0;
-    g_world_updates[2] = 0;
-    g_world_updates[3] = 0;
-    if (g_cell_loading) {
+    s_world_updates[0] = 0;
+    s_world_updates[1] = 0;
+    s_world_updates[2] = 0;
+    s_world_updates[3] = 0;
+    if (s_cell_loading) {
         osRecvMesg(&g_load_async_done_queue, NULL, 0);
-        g_cell_loading = 0;
+        s_cell_loading = 0;
     }
     for (i = 0; i < g_grid_width; i++) {
         for (j = 0; j < g_grid_width; j++) {
@@ -294,10 +294,10 @@ void RR_worldReset(u16 models) {
                     RR_heapFree(1, g_grid_cells[i * g_grid_width + j].data);
                 }
                 if (g_grid_cells[i * g_grid_width + j].list != -1) {
-                    if (g_cell_lists[g_grid_cells[i * g_grid_width + j].list] != NULL) {
-                        RR_heapFree(2, g_cell_lists[g_grid_cells[i * g_grid_width + j].list]);
+                    if (s_cell_lists[g_grid_cells[i * g_grid_width + j].list] != NULL) {
+                        RR_heapFree(2, s_cell_lists[g_grid_cells[i * g_grid_width + j].list]);
                     }
-                    g_cell_lists[g_grid_cells[i * g_grid_width + j].list] = NULL;
+                    s_cell_lists[g_grid_cells[i * g_grid_width + j].list] = NULL;
                     g_grid_cells[i * g_grid_width + j].list = -1;
                 }
                 g_grid_cells[i * g_grid_width + j].data = NULL;
@@ -310,7 +310,7 @@ void RR_worldReset(u16 models) {
             }
         }
     }
-    for (i = 0; i < g_shared_texture_count; i++) {
+    for (i = 0; i < s_shared_texture_count; i++) {
         if (g_shared_textures[i].ptr != NULL) {
             RR_heapFree(3, g_shared_textures[i].ptr);
         }
@@ -319,19 +319,19 @@ void RR_worldReset(u16 models) {
         g_shared_textures[i].time = 0;
     }
     if (models) {
-        for (i = 0; i < g_model_count; i++) {
+        for (i = 0; i < s_model_count; i++) {
             if (g_models[i].ptr != NULL) {
                 RR_heapFree(5, g_models[i].ptr);
             }
-            if (g_model_nodes[i] != NULL) {
-                RR_nodeRemoveList(g_model_nodes[i]);
+            if (s_model_nodes[i] != NULL) {
+                RR_nodeRemoveList(s_model_nodes[i]);
             }
             g_models[i].ptr = NULL;
             g_models[i].time = 0;
-            g_model_nodes[i] = NULL;
+            s_model_nodes[i] = NULL;
         }
     }
-    g_cell_loading = 0;
+    s_cell_loading = 0;
 }
 
 // Forgets the textures (a fifth of them each frame) that weren't drawn lately and that no listed cell uses.
@@ -348,7 +348,7 @@ void RR_worldTexturesExpire(void) {
     s32 word;
     u32 bit;
 
-    for (i = frame - frame / 5 * 5; i < g_shared_texture_count; i += 5) {
+    for (i = frame - frame / 5 * 5; i < s_shared_texture_count; i += 5) {
         if (tex[i].state == 5 && tex[i].time + 5 < frame) {
             word = i / 32;
             bit = 1 << (i % 32);
@@ -361,7 +361,7 @@ void RR_worldTexturesExpire(void) {
             }
             for (view = 0; view < views; view++) {
                 for (phase = 0; phase < PHASES; phase++) {
-                    list = &g_view_cells[phase][view];
+                    list = &s_view_cells[phase][view];
                     for (k = 0; k < list->count; k++) {
                         data = list->cells[k]->data;
                         if (data != NULL) {
@@ -394,7 +394,7 @@ void RR_cellTexturesFree(void) {
     s32 word;
     u32 bit;
 
-    for (i = 0; i < g_shared_texture_count; i++) {
+    for (i = 0; i < s_shared_texture_count; i++) {
         if (tex[i].state == 5) {
             word = i / 32;
             bit = 1 << (i % 32);
@@ -407,7 +407,7 @@ void RR_cellTexturesFree(void) {
             }
             for (view = 0; view < views; view++) {
                 for (phase = 0; phase < PHASES; phase++) {
-                    list = &g_view_cells[phase][view];
+                    list = &s_view_cells[phase][view];
                     for (k = 0; k < list->count; k++) {
                         data = list->cells[k]->data;
                         if (data != NULL) {
@@ -433,7 +433,7 @@ s32 RR_modelIndex(s32 group, s32 id) {
     s32 n = 0;
 
     for (i = 0; i < group; i++) {
-        n += g_model_group_sizes[i];
+        n += s_model_group_sizes[i];
     }
     return n + id;
 }
@@ -452,7 +452,7 @@ void RR_worldModelsExpire(void) {
     DfEnt *d;
     CellList *list;
 
-    for (i = frame - frame / 5 * 5; i < g_model_count; i += 5) {
+    for (i = frame - frame / 5 * 5; i < s_model_count; i += 5) {
         if (g_models[i].ptr != NULL && (u32)(g_models[i].time + 30) < frame) {
             if (g_split_screen == 0) {
                 views = 1;
@@ -463,7 +463,7 @@ void RR_worldModelsExpire(void) {
             }
             for (view = 0; view < views; view++) {
                 for (phase = 0; phase < PHASES; phase++) {
-                    list = &g_view_cells[phase][view];
+                    list = &s_view_cells[phase][view];
                     for (k = 0; k < list->count; k++) {
                         block = g_scenery_cells[list->index[k]].data;
                         if (block != NULL) {
@@ -478,9 +478,9 @@ void RR_worldModelsExpire(void) {
                     }
                 }
             }
-            if (g_model_nodes[i] != NULL) {
-                RR_nodeRemoveList(g_model_nodes[i]);
-                g_model_nodes[i] = NULL;
+            if (s_model_nodes[i] != NULL) {
+                RR_nodeRemoveList(s_model_nodes[i]);
+                s_model_nodes[i] = NULL;
             }
             RR_heapFree(5, g_models[i].ptr);
             g_models[i].ptr = NULL;
@@ -497,16 +497,16 @@ void RR_worldSetOrigin(Vec3f *eye, Vec3f *at, Vec3f *out) {
 
     RR_clampF(at->x, -31000.0f, 31000.0f);
     RR_clampF(at->y, -31000.0f, 31000.0f);
-    g_view_cell_x = (at->x * 4.0f + ((g_grid_width * g_cell_size) >> 1)) / g_cell_size;
-    g_view_cell_y = (at->y * 4.0f + ((g_grid_width * g_cell_size) >> 1)) / g_cell_size;
-    *x = g_view_cell_x * g_cell_size - ((g_grid_width * g_cell_size) >> 1) + (g_cell_size >> 1);
-    *y = g_view_cell_y * g_cell_size - ((g_grid_width * g_cell_size) >> 1) + (g_cell_size >> 1);
+    s_view_cell_x = (at->x * 4.0f + ((g_grid_width * g_cell_size) >> 1)) / g_cell_size;
+    s_view_cell_y = (at->y * 4.0f + ((g_grid_width * g_cell_size) >> 1)) / g_cell_size;
+    *x = s_view_cell_x * g_cell_size - ((g_grid_width * g_cell_size) >> 1) + (g_cell_size >> 1);
+    *y = s_view_cell_y * g_cell_size - ((g_grid_width * g_cell_size) >> 1) + (g_cell_size >> 1);
     out->z = 0.0f;
-    RR_vec3Copy(out, &g_world_origin);
+    RR_vec3Copy(out, &s_world_origin);
     RR_vec3Scale(out, out, 0.25f);
     RR_vec3Sub(at, out, at);
     RR_vec3Sub(eye, out, eye);
-    g_world_view_angle = RR_angleWrap(RR_atan2Fast(at->x - eye->x, at->y - eye->y));
+    s_world_view_angle = RR_angleWrap(RR_atan2Fast(at->x - eye->x, at->y - eye->y));
 }
 
 // Loads the textures of a cell.
@@ -547,8 +547,8 @@ void RR_cellModelsLoad(s32 i) {
             if (g_models[id].ptr == NULL) {
                 RR_loadAlloc(&g_models[id], 5, g_models[id].size, g_models[id].rom);
             }
-            if (g_model_nodes[id] == NULL) {
-                g_model_nodes[id] =
+            if (s_model_nodes[id] == NULL) {
+                s_model_nodes[id] =
                     RR_nodeListBuild((ModelObj *)((u8 *)g_models[id].ptr + g_models[id].ptr->tree * 8));
             }
         }
@@ -588,15 +588,15 @@ void RR_worldUpdate(s32 view) {
     pick = -1;
     waited = 0;
     n = 0;
-    updates = g_world_updates[view];
+    updates = s_world_updates[view];
     oldest = frame = g_frame_count;
-    beside = g_cells_beside;
-    cur = &g_view_cells[updates % PHASES][view];
-    old = &g_view_cells[(updates + 1) % PHASES][view];
-    angle = g_world_view_angle;
-    behind = g_cells_behind;
+    beside = s_cells_beside;
+    cur = &s_view_cells[updates % PHASES][view];
+    old = &s_view_cells[(updates + 1) % PHASES][view];
+    angle = s_world_view_angle;
+    behind = s_cells_behind;
     dist = RR_viewGetFarScaled(0);
-    g_world_updates[view]++;
+    s_world_updates[view]++;
     if (dist >= 3000.0f) {
         far = 4;
     } else if (dist >= 2000.0f) {
@@ -656,11 +656,11 @@ void RR_worldUpdate(s32 view) {
         max_y = 1;
         min_y = -1;
     }
-    g_view_cells_now = cur;
+    s_view_cells_now = cur;
     index = cur->index;
     for (i = min_x; i < max_x + 1; i++) {
         for (j = min_y; j < max_y + 1; j++) {
-            index[n] = (g_view_cell_x + i) * g_grid_width + (g_view_cell_y + j);
+            index[n] = (s_view_cell_x + i) * g_grid_width + (s_view_cell_y + j);
             if (index[n] < 0) {
                 index[n] = 0;
             }
@@ -679,15 +679,15 @@ void RR_worldUpdate(s32 view) {
         } else if (old->cells[i]->type == 4) {
             if (old->cells[i]->time < frame - 1) {
                 waited = 1;
-                g_cell_waiting = 1;
+                s_cell_waiting = 1;
                 osRecvMesg(&g_load_async_done_queue, NULL, 1);
-                g_cell_waiting = 0;
-                g_cell_loading = 0;
+                s_cell_waiting = 0;
+                s_cell_loading = 0;
                 drop = 1;
                 old->cells[i]->type = 5;
             } else if (old->cells[i]->time == frame - 1) {
                 osRecvMesg(&g_load_async_done_queue, NULL, 1);
-                g_cell_loading = 0;
+                s_cell_loading = 0;
                 // The ROM does this: the numbers come from the new list, the cells from the old one.
                 RR_cellSceneryLoad(index[i]);
                 RR_cellModelsLoad(index[i]);
@@ -700,9 +700,9 @@ void RR_worldUpdate(s32 view) {
             old->cells[i]->type = 1;
             RR_heapFree(1, old->cells[i]->data);
             if (old->cells[i]->list != -1) {
-                if (g_cell_lists[old->cells[i]->list] != NULL) {
-                    RR_heapFree(2, g_cell_lists[old->cells[i]->list]);
-                    g_cell_lists[old->cells[i]->list] = NULL;
+                if (s_cell_lists[old->cells[i]->list] != NULL) {
+                    RR_heapFree(2, s_cell_lists[old->cells[i]->list]);
+                    s_cell_lists[old->cells[i]->list] = NULL;
                 }
                 old->cells[i]->list = -1;
             }
@@ -729,7 +729,7 @@ void RR_worldUpdate(s32 view) {
         } else if (cur->cells[i]->type == 4) {
             waited = 1;
             if (osRecvMesg(&g_load_async_done_queue, NULL, 0) == 0) {
-                g_cell_loading = 0;
+                s_cell_loading = 0;
                 RR_cellSceneryLoad(index[i]);
                 RR_cellModelsLoad(index[i]);
                 RR_cellTexturesLoad(cur->cells[i]->data);
@@ -738,9 +738,9 @@ void RR_worldUpdate(s32 view) {
             }
         }
     }
-    g_cell_loading &= waited;
-    if (!g_cell_loading && pick != -1) {
-        g_cell_loading = 1;
+    s_cell_loading &= waited;
+    if (!s_cell_loading && pick != -1) {
+        s_cell_loading = 1;
         cells = cur->cells;
         RR_loadAllocAsync(&cells[pick]->data, 1, cells[pick]->size * 8, cells[pick]->rom);
         cells[pick]->type = 4;
@@ -762,16 +762,16 @@ void RR_worldLoadAround(s32 view, f32 x, f32 y, u16 textures, u16 scenery) {
     s32 j;
     s32 drop;
 
-    cur = &g_view_cells[g_world_updates[view] % PHASES][view];
-    old = &g_view_cells[(g_world_updates[view] + 1) % PHASES][view];
-    g_world_updates[view]++;
+    cur = &s_view_cells[s_world_updates[view] % PHASES][view];
+    old = &s_view_cells[(s_world_updates[view] + 1) % PHASES][view];
+    s_world_updates[view]++;
     index = cur->index;
     half = (g_grid_width * g_cell_size) >> 1;
     cx = (x * 4.0f + half) / g_cell_size;
     cy = (y * 4.0f + half) / g_cell_size;
     RR_clampI(cx, 3, 66);
     RR_clampI(cy, 3, 66);
-    g_view_cells_now = cur;
+    s_view_cells_now = cur;
     for (i = -1; i < 2; i++) {
         for (j = -1; j < 2; j++) {
             index[n] = (cx + i) * g_grid_width + (cy + j);
@@ -793,16 +793,16 @@ void RR_worldLoadAround(s32 view, f32 x, f32 y, u16 textures, u16 scenery) {
         } else if (old->cells[i]->type == 4) {
             osRecvMesg(&g_load_async_done_queue, NULL, 1);
             drop = 1;
-            g_cell_loading = 0;
+            s_cell_loading = 0;
             old->cells[i]->type = 5;
         }
         if (drop) {
             old->cells[i]->type = 1;
             RR_heapFree(1, old->cells[i]->data);
             if (old->cells[i]->list != -1) {
-                if (g_cell_lists[old->cells[i]->list] != NULL) {
-                    RR_heapFree(2, g_cell_lists[old->cells[i]->list]);
-                    g_cell_lists[old->cells[i]->list] = NULL;
+                if (s_cell_lists[old->cells[i]->list] != NULL) {
+                    RR_heapFree(2, s_cell_lists[old->cells[i]->list]);
+                    s_cell_lists[old->cells[i]->list] = NULL;
                 }
                 old->cells[i]->list = -1;
             }
@@ -835,7 +835,7 @@ void RR_worldLoadAround(s32 view, f32 x, f32 y, u16 textures, u16 scenery) {
 
 // Draws the current view's cells that are in sight, then their scenery.
 void RR_worldDraw(s32 view) {
-    CellList *list = g_view_cells_now;
+    CellList *list = s_view_cells_now;
     s32 count = list->count;
     u16 visible[32];
     CullBox box;
@@ -843,18 +843,18 @@ void RR_worldDraw(s32 view) {
     s32 i;
 
     g_view_basis_loaded = -1;
-    g_cell_mtx_buffer = g_view_mtx_buffer;
-    g_cell_mtx_view = g_view_current;
+    s_cell_mtx_buffer = g_view_mtx_buffer;
+    s_cell_mtx_view = g_view_current;
     RR_envColorBlack();
     RR_viewLoadMatrices(0);
     gDPSetPrimColor(g_gfx_head++, g_brightness, g_brightness, g_brightness, 0xFF);
-    gSPSegment(g_gfx_head++, 5, g_cell_mtxs[g_cell_mtx_buffer][g_cell_mtx_view]);
+    gSPSegment(g_gfx_head++, 5, s_cell_mtxs[s_cell_mtx_buffer][s_cell_mtx_view]);
     for (i = 0; i < count; i++) {
         if (list->cells[i]->type == 5) {
             data = list->cells[i]->data;
             if (data != NULL) {
-                data->pos.x = data->origin_x - g_world_origin.x;
-                data->pos.y = data->origin_y - g_world_origin.y;
+                data->pos.x = data->origin_x - s_world_origin.x;
+                data->pos.y = data->origin_y - s_world_origin.y;
                 data->pos.z = 0.0f;
                 box.min_y = data->pos.y + data->box.min_y;
                 box.max_y = data->pos.y + data->box.max_y;
@@ -862,9 +862,9 @@ void RR_worldDraw(s32 view) {
                 box.max_x = data->pos.x + data->box.max_x;
                 visible[i] = RR_cullBoxVisible(&box);
                 if (visible[i]) {
-                    gSPDisplayList(g_gfx_head++, g_cell_lists[list->cells[i]->list]);
+                    gSPDisplayList(g_gfx_head++, s_cell_lists[list->cells[i]->list]);
                     RR_cellMatrixSet(list->cells[i]);
-                    gSPEndDisplayList(g_cell_list_ends[list->cells[i]->list]);
+                    gSPEndDisplayList(s_cell_list_ends[list->cells[i]->list]);
                 }
             }
         }
@@ -878,7 +878,7 @@ void RR_worldDraw(s32 view) {
         if (list->cells[i]->type == 5) {
             data = list->cells[i]->data;
             if (data != NULL && visible[i]) {
-                RR_cellSceneryDraw(data->origin_x, data->origin_y, g_world_origin.x, g_world_origin.y);
+                RR_cellSceneryDraw(data->origin_x, data->origin_y, s_world_origin.x, s_world_origin.y);
             }
         }
     }
@@ -886,7 +886,7 @@ void RR_worldDraw(s32 view) {
 
 // Draws the current view's cells without their display lists.
 void RR_worldDrawDirect(void) {
-    CellList *list = g_view_cells_now;
+    CellList *list = s_view_cells_now;
     s32 count = list->count;
     GridCellData *data;
     s32 i;
@@ -897,8 +897,8 @@ void RR_worldDrawDirect(void) {
         if (list->cells[i]->type == 5) {
             data = list->cells[i]->data;
             if (data != NULL) {
-                data->pos.x = data->origin_x - g_world_origin.x;
-                data->pos.y = data->origin_y - g_world_origin.y;
+                data->pos.x = data->origin_x - s_world_origin.x;
+                data->pos.y = data->origin_y - s_world_origin.y;
                 data->pos.z = 0.0f;
                 RR_cellDrawDirect(data);
             }
@@ -924,13 +924,13 @@ void RR_cellDrawDirect(GridCellData *arg) {
         mf[2][1] *= 0.5f;
         mf[2][2] *= 0.5f;
         mf[2][3] *= 0.5f;
-        g_in_cell_mtx = 1;
+        s_in_cell_mtx = 1;
         RR_mtxF2L(mf, &mtx);
-        g_in_cell_mtx = 0;
+        s_in_cell_mtx = 0;
         RR_mtxLoad(&mtx);
         count = data->part_count;
         refs = data->parts;
-        if (!g_draw_collision) {
+        if (!s_draw_collision) {
             for (i = 0; i < count; i++) {
                 ref = &refs[i];
                 part = (GridPart *)((u8 *)ref + ref->offset);
@@ -1067,7 +1067,7 @@ void RR_cellSceneryDraw(f32 x, f32 y, f32 scene_x, f32 scene_y) {
                     if (g_frame_count > g_models[id].time) {
                         g_models[id].time = g_frame_count;
                     }
-                    node = g_model_nodes[id];
+                    node = s_model_nodes[id];
                     if (node != NULL) {
                         if (d->model_group == 1) {
                             RR_nodeToSceneFacing(node, &item->pos, &item->rot, 2);
@@ -1081,8 +1081,8 @@ void RR_cellSceneryDraw(f32 x, f32 y, f32 scene_x, f32 scene_y) {
                         if (g_models[id].ptr == NULL) {
                             RR_loadAlloc(&g_models[id], 5, g_models[id].size, g_models[id].rom);
                         }
-                        if (g_model_nodes[id] == NULL) {
-                            g_model_nodes[id] = RR_nodeListBuild(
+                        if (s_model_nodes[id] == NULL) {
+                            s_model_nodes[id] = RR_nodeListBuild(
                                 (ModelObj *)((u8 *)g_models[id].ptr + g_models[id].ptr->tree * 8));
                         }
                     }
@@ -1264,23 +1264,23 @@ void RR_cellListMake(GridCell *cell) {
     s32 i;
 
     for (i = 0; i < CELL_LISTS; i++) {
-        if (g_cell_lists[i] == NULL) {
+        if (s_cell_lists[i] == NULL) {
             slot = i;
             cell->list = slot;
             break;
         }
     }
     size = RR_cellListMeasure(cell->data, &mtx_count, &tex_count);
-    g_cell_lists[slot] = RR_heapAlloc(2, size);
-    g_cell_list_ends[slot] = (Gfx *)((u8 *)g_cell_lists[slot] + size) - 1;
-    RR_cellListBuild(cell->data, g_cell_lists[slot], slot);
+    s_cell_lists[slot] = RR_heapAlloc(2, size);
+    s_cell_list_ends[slot] = (Gfx *)((u8 *)s_cell_lists[slot] + size) - 1;
+    RR_cellListBuild(cell->data, s_cell_lists[slot], slot);
 }
 
 // Writes the cell's matrix for the view being drawn.
 void RR_cellMatrixSet(GridCell *cell) {
     f32 mf[4][4];
     GridCellData *data = cell->data;
-    Mtx *mtx = &g_cell_mtxs[g_cell_mtx_buffer][g_cell_mtx_view][cell->list];
+    Mtx *mtx = &s_cell_mtxs[s_cell_mtx_buffer][s_cell_mtx_view][cell->list];
 
     RR_quatToMatrix(&data->rot, &data->pos, mf);
     mf[2][0] *= 0.5f;

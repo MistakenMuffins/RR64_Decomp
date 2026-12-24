@@ -23,7 +23,7 @@
 #include "state.h"
 #include "text.h"
 
-// A line of the scrolling credits (g_credits; text NULL ends the table).
+// A line of the scrolling credits (s_credits; text NULL ends the table).
 typedef struct {
     char *text;             // left column
     char *text2;            // right column
@@ -38,36 +38,36 @@ typedef struct {
     f32 rgba[4];
 } BoxCmd;
 
-extern f32 g_pulse_color_f[4];
+extern f32 s_pulse_color_f[4];
 extern u8 g_pulse_color[4];
 extern s32 g_menu_input[4];
-extern f32 g_stick_repeat_time[4];
-extern f32 g_menu_repeat_time[4];
+extern f32 s_stick_repeat_time[4];
+extern f32 s_menu_repeat_time[4];
 extern s32 g_screen_width;
 extern s32 g_screen_height;
 extern u16 g_intro_skip;
 extern SpriteBank *g_ui_sprites;
 extern f32 g_legal_bg_color[4];
-extern char *g_legal_text[];
-extern u8 g_intro_text_color[4];
+extern char *s_legal_text[];
+extern u8 s_intro_text_color[4];
 extern u16 g_low_memory;
 extern s32 g_title_frames;
-extern u8 g_welcome_colors[24][3];
-extern u8 g_welcome_color[4];
-extern f32 g_welcome_speed[24][2];
-extern f32 g_welcome_angle[24][2];
-extern f32 g_welcome_radius;
-extern f32 g_welcome_spin;
-extern f32 g_welcome_alpha;
+extern u8 s_welcome_colors[24][3];
+extern u8 s_welcome_color[4];
+extern f32 s_welcome_speed[24][2];
+extern f32 s_welcome_angle[24][2];
+extern f32 s_welcome_radius;
+extern f32 s_welcome_spin;
+extern f32 s_welcome_alpha;
 extern f32 g_pulse_yellow[4];
 extern f32 g_pulse_grey[4];
-extern Vec2f g_welcome_pos[24];
-extern u16 g_preview_track_map;
-extern u16 g_track_map_stale;
-extern f32 g_track_map_eye_x;
-extern f32 g_track_map_eye_z;
+extern Vec2f s_welcome_pos[24];
+extern u16 s_preview_track_map;
+extern u16 s_track_map_stale;
+extern f32 s_track_map_eye_x;
+extern f32 s_track_map_eye_z;
 extern f32 g_track_map_angle_goal;
-extern f32 g_track_map_angle;
+extern f32 s_track_map_angle;
 extern u8 g_menu_text_color[4];
 extern Racer g_racers[];
 extern u32 g_noncop_count;     // racers without the cops
@@ -78,93 +78,93 @@ extern s32 g_resize_clear_frames;
 extern s32 g_music_volume_menu;     // music volume "Elsewhere", 0 - 10
 extern s32 g_music_volume_race;     // music volume "In Game", 0 - 10
 extern s32 g_menu_cursor;
-extern s32 g_options_page;     // options page: 0 menu, 1 settings, 2 credits, 4 controls
-extern CreditLine g_credits[];
-extern s32 g_reward_page;
-extern f32 g_credits_y;
-extern MenuLine g_options_lines[];
-extern char *g_control_names[]; // what each control does
-extern u8 *g_control_buttons[];   // and its buttons
-extern f32 g_preview_rider_z;
-extern char *g_bike_names[];
+extern s32 s_options_page;     // options page: 0 menu, 1 settings, 2 credits, 4 controls
+extern CreditLine s_credits[];
+extern s32 s_reward_page;
+extern f32 s_credits_y;
+extern MenuLine s_options_lines[];
+extern char *s_control_names[]; // what each control does
+extern u8 *s_control_buttons[];   // and its buttons
+extern f32 s_preview_rider_z;
+extern char *s_bike_names[];
 extern u8 g_highlight_color[4];
-extern f32 g_bike_stat_color[4];
-extern s8 g_bike_stats[][3];
+extern f32 s_bike_stat_color[4];
+extern s8 s_bike_stats[][3];
 extern f32 g_panel_color[4];
-extern f32 g_menu_slide;     // slide of the lower menu lines, 1 to 0
-extern f32 g_menu_slide_x;  // how far; RR_multiSetupRender only matches with this name (docs/compiler.md)
-extern u32 g_setup_skill;     // opponents' skill, 0 - 4
-extern s32 g_setup_opponents;     // opponents, 0 - 2
-extern s32 g_setup_traffic;     // traffic, 0 - 3
-extern s32 g_setup_cops;     // cops, 0 - 3
-extern s32 g_setup_peds;     // pedestrians, 0 - 3
+extern f32 s_menu_slide;     // slide of the lower menu lines, 1 to 0
+extern f32 s_menu_slide_x_max;  // how far; RR_multiSetupRender only matches with this name (docs/compiler.md)
+extern u32 s_setup_skill;     // opponents' skill, 0 - 4
+extern s32 s_setup_opponents;     // opponents, 0 - 2
+extern s32 s_setup_traffic;     // traffic, 0 - 3
+extern s32 s_setup_cops;     // cops, 0 - 3
+extern s32 s_setup_peds;     // pedestrians, 0 - 3
 extern s32 g_game_mode;
 extern u16 g_skin_picked[4];    // the skin was picked by hand
-extern MenuLine g_setup_lines[];
-extern Vec3f g_setup_preview_pos;
-extern f32 g_setup_preview_dist;
-extern s32 g_setup_page;     // page: 0 the options, 1 the bike
-extern s32 g_setup_changed;     // something changed: 1 stop at the ends of the lists, 2 wrap around
-extern f32 g_setup_slide;     // slide of the setup lines, 0 to 1
-extern f32 g_setup_slide_rate;
-extern f32 g_setup_slide_x;
-extern f32 g_backdrop_z;
-extern LevelChoice g_level_choices[8];
-extern s32 g_level_choice;     // index in g_level_choices
+extern MenuLine s_setup_lines[];
+extern Vec3f s_setup_preview_pos;
+extern f32 s_setup_preview_dist;
+extern s32 s_setup_page;     // page: 0 the options, 1 the bike
+extern s32 s_setup_changed;     // something changed: 1 stop at the ends of the lists, 2 wrap around
+extern f32 s_setup_slide;     // slide of the setup lines, 0 to 1
+extern f32 s_setup_slide_rate;
+extern f32 s_setup_slide_x;
+extern f32 s_backdrop_z;
+extern LevelChoice s_level_choices[8];
+extern s32 s_level_choice;     // index in s_level_choices
 extern s32 g_racer_skins[];
 extern s32 g_racer_bikes[];
 extern s32 g_picked_bikes[];
 extern u32 g_picked_skins[];   // skin per player
-extern u8 g_default_skins[];    // default skin per bike
+extern u8 s_default_skins[];    // default skin per bike
 extern u16 g_levels_unlocked[15]; // levels and race lists unlocked
 extern s32 g_track_index;
 extern s32 g_race_track;
-extern char *g_track_name;
+extern char *s_track_name;
 extern u32 g_cop_count;
 extern f32 g_opponent_skill;
-extern f32 g_track_length;
+extern f32 s_track_length;
 extern s32 g_shop_cursor;     // bike shown, index in the level's list
-extern s32 g_shop_bike_counts[];   // per level
+extern s32 s_shop_bike_counts[];   // per level
 extern BikeForSale *g_shop_bikes[]; // the bikes for sale, per level
-extern s32 g_scooter_tracks[];   // tracks of the races of levels 5, 6 and 7
-extern s32 g_insanity_tracks[];
-extern s32 g_cop_mode_tracks[];
-extern RaceSetup *g_level_races[]; // per level
+extern s32 s_scooter_tracks[];   // tracks of the races of levels 5, 6 and 7
+extern s32 s_insanity_tracks[];
+extern s32 s_cop_mode_tracks[];
+extern RaceSetup *s_level_races[]; // per level
 extern s32 g_level_race_counts[];   // per level
-extern f32 g_cops_per_km;
-extern f32 g_peds_per_km;
-extern f32 g_traffic_per_km;
+extern f32 s_cops_per_km;
+extern f32 s_peds_per_km;
+extern f32 s_traffic_per_km;
 extern u32 g_bike_pool_size;     // Bike and Rider count
 extern Bike *g_bikes;
 extern Rider *g_riders;
-extern u8 g_disabled_color[4];
-extern char *g_pak_none_text;   // "NO CONTROLLER PAK DETECTED"
-extern char *g_pak_cannot_save_text;   // "GAME CANNOT BE SAVED"
-extern char *g_pak_corrupted_text;   // "Corrupted Controller Pak Found"
-extern char *g_pak_new_text;   // "New Controller PAK Inserted"
-extern u32 g_pak_repair;     // Controller Pak repair: 0 none, 1 failed or done, above that frames left of trying
-extern s32 g_pak_error_shown;     // the pak error on screen
-extern s32 g_pak_error_delay;     // frames until its message shows
+extern u8 s_disabled_color[4];
+extern char *s_pak_none_text;   // "NO CONTROLLER PAK DETECTED"
+extern char *s_pak_cannot_save_text;   // "GAME CANNOT BE SAVED"
+extern char *s_pak_corrupted_text;   // "Corrupted Controller Pak Found"
+extern char *s_pak_new_text;   // "New Controller PAK Inserted"
+extern u32 s_pak_repair;     // Controller Pak repair: 0 none, 1 failed or done, above that frames left of trying
+extern s32 s_pak_error_shown;     // the pak error on screen
+extern s32 s_pak_error_delay;     // frames until its message shows
 extern u16 g_pak_pages_full;     // no free pages on the pak
 extern s32 g_repair_costs[];
 extern s32 g_busted_fines[]; // fine per level
 extern s32 g_cop_picture;   // which cop picture (1 or 2), 0 = pick one
-extern Vec2f g_talk_picture_pos; // the picture of whoever speaks: cop, mechanic, gang
-extern Vec2f g_talk_panel_pos;
-extern Vec2f g_talk_panel_size;
-extern Vec2f g_talk_text_pos;
+extern Vec2f s_talk_picture_pos; // the picture of whoever speaks: cop, mechanic, gang
+extern Vec2f s_talk_panel_pos;
+extern Vec2f s_talk_panel_size;
+extern Vec2f s_talk_text_pos;
 extern u8 g_money_color[4];
-extern s32 g_shop_page;          // shop page: 0 = the bikes, 1 = the gang's words
-extern Vec3f g_shop_preview_pos;
-extern f32 g_shop_preview_dist;
+extern s32 s_shop_page;          // shop page: 0 = the bikes, 1 = the gang's words
+extern Vec3f s_shop_preview_pos;
+extern f32 s_shop_preview_dist;
 extern s32 g_level_weapon[][2];
 extern s32 g_career_race_counts[];        // per level
 extern s32 g_skin_count;
-extern s32 g_pause_page;
+extern s32 s_pause_page;
 extern u16 g_pause_camera_adjust;          // the page adjusts the camera with the C buttons
-extern MenuLine g_pause_lines[];
-extern MenuLine g_pause_quit_lines[];
-extern MenuLine g_pause_options_lines[];
+extern MenuLine s_pause_lines[];
+extern MenuLine s_pause_quit_lines[];
+extern MenuLine s_pause_options_lines[];
 extern s32 g_pause_player;
 extern u16 g_pause_resume;
 extern u16 g_pause_quit;
@@ -172,51 +172,51 @@ extern s32 g_frames_to_skip;
 extern s32 g_screen_change_delay;
 extern s32 g_brightness;
 extern s32 g_split_screen;
-extern BoxCmd *g_box_queue_top;
-extern BoxCmd g_box_queue[];
-extern f32 g_hint_plus_color[4];
-extern f32 g_hint_b_color[4];
-extern f32 g_hint_a_color[4];
-extern u8 g_hint_text_color[4];
-extern f32 g_menu_slide_rate;
-extern f32 g_menu_slide_min_step;
-extern f32 g_menu_slide_max_step;
-extern f32 g_name_cursor_color[4];
-extern u8 g_name_grid[][10]; // name entry: the letter grid, "" ends it; ' ' is DONE, '@' a space
-extern Vec2f g_name_grid_pos;
-extern Vec2f g_name_cell_size;
-extern Vec2f g_name_text_pos;
-extern Vec2f g_name_cursor;    // cursor, in pixels from the grid's corner
-extern Vec2f g_name_cursor_speed;
+extern BoxCmd *s_box_queue_top;
+extern BoxCmd s_box_queue[];
+extern f32 s_hint_plus_color[4];
+extern f32 s_hint_b_color[4];
+extern f32 s_hint_a_color[4];
+extern u8 s_hint_text_color[4];
+extern f32 s_menu_slide_rate;
+extern f32 s_menu_slide_min_step;
+extern f32 s_menu_slide_max_step;
+extern f32 s_name_cursor_color[4];
+extern u8 s_name_grid[][10]; // name entry: the letter grid, "" ends it; ' ' is DONE, '@' a space
+extern Vec2f s_name_grid_pos;
+extern Vec2f s_name_cell_size;
+extern Vec2f s_name_text_pos;
+extern Vec2f s_name_cursor;    // cursor, in pixels from the grid's corner
+extern Vec2f s_name_cursor_speed;
 extern s32 g_name_index;      // letter being entered
-extern u8 g_alert_color[4];
-extern u8 g_message_box_color[4];
-extern s32 g_level_menu_page;      // level menu page: 0 menu, 1 save, 2 "Overwrite?", 3 "Quit Game?"
-extern s32 g_overwrite_slot;
-extern f32 g_save_message_until;      // when the message in g_save_message goes away
-extern char g_save_message[40];
-extern RaceSetup *g_career_races[]; // races of each level
-extern s32 g_multi_skill;      // opponents' skill, 0 - 4
-extern s32 g_multi_opponents;
-extern s32 g_multi_traffic;
-extern s32 g_multi_cops;      // cops (never shown)
-extern s32 g_multi_peds;      // pedestrians, 0 - 3
-extern s32 g_preview_sprite;
-extern s32 g_arena_sprites[];
-extern MenuLine g_multi_game_lines[]; // lines of the vs. setup, page 0
-extern MenuLine g_multi_race_lines[]; // and page 1
-extern char *g_help_thrash[];  // what the kinds of game are about, NULL ends each
-extern char *g_help_laps[];
-extern char *g_help_tag[];
-extern char *g_help_deathmatch[];
-extern char *g_help_ped_hunt[];
+extern u8 s_alert_color[4];
+extern u8 s_message_box_color[4];
+extern s32 s_level_menu_page;      // level menu page: 0 menu, 1 save, 2 "Overwrite?", 3 "Quit Game?"
+extern s32 s_overwrite_slot;
+extern f32 s_save_message_until;      // when the message in s_save_message goes away
+extern char s_save_message[40];
+extern RaceSetup *s_career_races[]; // races of each level
+extern s32 s_multi_skill;      // opponents' skill, 0 - 4
+extern s32 s_multi_opponents;
+extern s32 s_multi_traffic;
+extern s32 s_multi_cops;      // cops (never shown)
+extern s32 s_multi_peds;      // pedestrians, 0 - 3
+extern s32 s_preview_sprite;
+extern s32 s_arena_sprites[];
+extern MenuLine s_multi_game_lines[]; // lines of the vs. setup, page 0
+extern MenuLine s_multi_race_lines[]; // and page 1
+extern char *s_help_thrash[];  // what the kinds of game are about, NULL ends each
+extern char *s_help_laps[];
+extern char *s_help_tag[];
+extern char *s_help_deathmatch[];
+extern char *s_help_ped_hunt[];
 extern s32 g_multi_page;      // page: 0 kind of game, 1 the race, 2 the bikes
-extern s32 g_multi_player_state[4];   // players: 0 not in, 1 picking a bike, 2 ready
-extern s32 g_multi_bike_cursor[];    // bike shown, index in the level's list
+extern s32 s_multi_player_state[4];   // players: 0 not in, 1 picking a bike, 2 ready
+extern s32 s_multi_bike_cursor[];    // bike shown, index in the level's list
 extern s32 g_multi_players;
-extern s8 g_multi_line_enabled[6];    // which lines of page 1 from the third on can be changed
-extern s32 g_arena_tracks[];
-extern char *g_mode_names[];  // names of the kinds of game
+extern s8 s_multi_line_enabled[6];    // which lines of page 1 from the third on can be changed
+extern s32 s_arena_tracks[];
+extern char *s_mode_names[];  // names of the kinds of game
 extern u16 g_pad_playing[4];
 
 void RR_pakStateReset(void);
@@ -278,32 +278,32 @@ void RR_pakMenuRender(void);
 s32 RR_saveWrite(s32 slot, PlayerInfo *data);
 
 // The bikes' names, used only from .data (still asm).
-const char g_str_bike_police[] = "Police";
-const char g_str_bike_hammerhead[] = "Hammerhead";
-const char g_str_bike_executioner[] = "Executioner";
-const char g_str_bike_dmg_750[] = "DMG 750";
-const char g_str_bike_scootster_125[] = "Scootster 125";
-const char g_str_bike_razorback_1600[] = "Razorback 1600";
-const char g_str_bike_rattler_1500[] = "Rattler 1500";
-const char g_str_bike_razorback_1200[] = "Razorback 1200";
-const char g_str_bike_rattler_1100[] = "Rattler 1100";
-const char g_str_bike_razorback_900[] = "Razorback 900";
-const char g_str_bike_rattler_950[] = "Rattler 950";
-const char g_str_bike_razorback_750[] = "Razorback 750";
-const char g_str_bike_rattler_800[] = "Rattler 800";
-const char g_str_bike_razorback_650[] = "Razorback 650";
-const char g_str_bike_rattler_600[] = "Rattler 600";
-const char g_str_bike_unused[] = "Unused";
-const char g_str_bike_dumoto_1100[] = "DuMoto 1100";
-const char g_str_bike_firecracker_1300[] = "Firecracker 1300";
-const char g_str_bike_dumoto_959[] = "DuMoto 959";
-const char g_str_bike_firecracker_900[] = "Firecracker 900";
-const char g_str_bike_dumoto_750[] = "DuMoto 750";
-const char g_str_bike_firecracker_700[] = "Firecracker 700";
-const char g_str_bike_dumoto_600[] = "DuMoto 600";
-const char g_str_bike_firecracker_650[] = "Firecracker 650";
-const char g_str_bike_firecracker_400[] = "Firecracker 400";
-const char g_str_bike_dumoto_500[] = "DuMoto 500";
+const char s_str_bike_police[] = "Police";
+const char s_str_bike_hammerhead[] = "Hammerhead";
+const char s_str_bike_executioner[] = "Executioner";
+const char s_str_bike_dmg_750[] = "DMG 750";
+const char s_str_bike_scootster_125[] = "Scootster 125";
+const char s_str_bike_razorback_1600[] = "Razorback 1600";
+const char s_str_bike_rattler_1500[] = "Rattler 1500";
+const char s_str_bike_razorback_1200[] = "Razorback 1200";
+const char s_str_bike_rattler_1100[] = "Rattler 1100";
+const char s_str_bike_razorback_900[] = "Razorback 900";
+const char s_str_bike_rattler_950[] = "Rattler 950";
+const char s_str_bike_razorback_750[] = "Razorback 750";
+const char s_str_bike_rattler_800[] = "Rattler 800";
+const char s_str_bike_razorback_650[] = "Razorback 650";
+const char s_str_bike_rattler_600[] = "Rattler 600";
+const char s_str_bike_unused[] = "Unused";
+const char s_str_bike_dumoto_1100[] = "DuMoto 1100";
+const char s_str_bike_firecracker_1300[] = "Firecracker 1300";
+const char s_str_bike_dumoto_959[] = "DuMoto 959";
+const char s_str_bike_firecracker_900[] = "Firecracker 900";
+const char s_str_bike_dumoto_750[] = "DuMoto 750";
+const char s_str_bike_firecracker_700[] = "Firecracker 700";
+const char s_str_bike_dumoto_600[] = "DuMoto 600";
+const char s_str_bike_firecracker_650[] = "Firecracker 650";
+const char s_str_bike_firecracker_400[] = "Firecracker 400";
+const char s_str_bike_dumoto_500[] = "DuMoto 500";
 
 void RR_colorCopy(u8 *dst, u8 *src) {
     dst[0] = src[0];
@@ -312,20 +312,20 @@ void RR_colorCopy(u8 *dst, u8 *src) {
     dst[3] = src[3];
 }
 
-// Blends colours a and b (f32 rgba) by a cosine of the clock, into g_pulse_color_f and
+// Blends colours a and b (f32 rgba) by a cosine of the clock, into s_pulse_color_f and
 // g_pulse_color (u8 rgba).
 void RR_colorPulse(f32 *a, f32 *b) {
     f32 t = __cosf(g_clock * 10.0f) * 0.5f + 0.5f;
     f32 u = 1.0f - t;
 
-    g_pulse_color_f[0] = a[0] * t + b[0] * u;
-    g_pulse_color[0] = g_pulse_color_f[0] * 255.0f;
-    g_pulse_color_f[1] = a[1] * t + b[1] * u;
-    g_pulse_color[1] = g_pulse_color_f[1] * 255.0f;
-    g_pulse_color_f[2] = a[2] * t + b[2] * u;
-    g_pulse_color[2] = g_pulse_color_f[2] * 255.0f;
-    g_pulse_color_f[3] = a[3] * t + b[3] * u;
-    g_pulse_color[3] = g_pulse_color_f[3] * 255.0f;
+    s_pulse_color_f[0] = a[0] * t + b[0] * u;
+    g_pulse_color[0] = s_pulse_color_f[0] * 255.0f;
+    s_pulse_color_f[1] = a[1] * t + b[1] * u;
+    g_pulse_color[1] = s_pulse_color_f[1] * 255.0f;
+    s_pulse_color_f[2] = a[2] * t + b[2] * u;
+    g_pulse_color[2] = s_pulse_color_f[2] * 255.0f;
+    s_pulse_color_f[3] = a[3] * t + b[3] * u;
+    g_pulse_color[3] = s_pulse_color_f[3] * 255.0f;
 }
 
 // Sets the d-pad bits for a pushed stick, at most every 0.05 s.
@@ -333,22 +333,22 @@ void RR_menuStickToDpad(void) {
     s32 i;
 
     for (i = 0; i < 4; i++) {
-        if (g_stick_repeat_time[i] < g_clock || g_clock + 10000.0f < g_stick_repeat_time[i]) {
+        if (s_stick_repeat_time[i] < g_clock || g_clock + 10000.0f < s_stick_repeat_time[i]) {
             if (g_stick_x[i] > 60) {
                 g_menu_buttons[i] |= 0x100;
-                g_stick_repeat_time[i] = g_clock + 0.05f;
+                s_stick_repeat_time[i] = g_clock + 0.05f;
             }
             if (g_stick_x[i] < -60) {
                 g_menu_buttons[i] |= 0x200;
-                g_stick_repeat_time[i] = g_clock + 0.05f;
+                s_stick_repeat_time[i] = g_clock + 0.05f;
             }
             if (g_stick_y[i] > 40) {
                 g_menu_buttons[i] |= 0x800;
-                g_stick_repeat_time[i] = g_clock + 0.05f;
+                s_stick_repeat_time[i] = g_clock + 0.05f;
             }
             if (g_stick_y[i] < -40) {
                 g_menu_buttons[i] |= 0x400;
-                g_stick_repeat_time[i] = g_clock + 0.05f;
+                s_stick_repeat_time[i] = g_clock + 0.05f;
             }
         }
     }
@@ -370,46 +370,46 @@ void RR_menuInputUpdate(void) {
     now = g_clock;
     for (i = 0; i < 4; i++) {
         g_menu_input[i] = 0;
-        if (g_menu_repeat_time[i] < now || now + 10000.0f < g_menu_repeat_time[i]) {
+        if (s_menu_repeat_time[i] < now || now + 10000.0f < s_menu_repeat_time[i]) {
             if (g_menu_buttons[i] & 0x1000) {
                 g_menu_input[i] = 1;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             } else if (g_menu_buttons[i] & 0x8000) {
                 g_menu_input[i] = 4;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             } else if (g_menu_buttons[i] & 0x4000) {
                 g_menu_input[i] = 2;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             } else if (g_menu_buttons[i] & 0x100) {
                 g_menu_input[i] = 0x40;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             } else if (g_menu_buttons[i] & 0x200) {
                 g_menu_input[i] = 0x20;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             } else if (g_menu_buttons[i] & 0x800) {
                 g_menu_input[i] = 8;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             } else if (g_menu_buttons[i] & 0x400) {
                 g_menu_input[i] = 0x10;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             } else if (g_menu_buttons[i] & 1) {
                 g_menu_input[i] = 0x40;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             } else if (g_menu_buttons[i] & 2) {
                 g_menu_input[i] = 0x20;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             } else if (g_menu_buttons[i] & 8) {
                 g_menu_input[i] |= 0x200;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             } else if (g_menu_buttons[i] & 4) {
                 g_menu_input[i] |= 0x400;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             } else if (g_menu_buttons[i] & 0x10) {
                 g_menu_input[i] |= 0x80;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             } else if (g_menu_buttons[i] & 0x2000) {
                 g_menu_input[i] |= 0x100;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             }
         }
     }
@@ -429,37 +429,37 @@ void RR_menuInputStartOnly(void) {
     now = g_clock;
     for (i = 0; i < 4; i++) {
         g_menu_input[i] = 0;
-        if (g_menu_repeat_time[i] < now || now + 10000.0f < g_menu_repeat_time[i]) {
+        if (s_menu_repeat_time[i] < now || now + 10000.0f < s_menu_repeat_time[i]) {
             if (g_menu_buttons[i] & 0x1000) {
                 g_menu_input[i] = 1;
-                g_menu_repeat_time[i] = now + 0.3f;
+                s_menu_repeat_time[i] = now + 0.3f;
             }
         }
     }
 }
 
 // The legal text and the Controller Pak messages, used only from .data (still asm).
-const char g_str_legal_licensed_by[] = "Licensed by Nintendo";
-const char g_str_legal_nintendo_inc[] = "Nintendo of America Inc.";
-const char g_str_legal_and_trademarks_of[] = "and registered trademarks of";
-const char g_str_legal_n_logo[] = "and the 3-D \"N\" logo are trademarks";
-const char g_str_legal_nintendo_seal[] = "Nintendo, The Official Seal, Nintendo 64";
-const char g_str_legal_thq_rights[] = "TM THQ Inc. All rights reserved.";
-const char g_str_legal_pcpl_logo[] = "Pacific Coast Power & Light Co. Logo";
-const char g_str_legal_thq_trademarks[] = "are trademarks of THQ Inc.";
-const char g_str_legal_by_ea[] = "by Electronic Arts. THQ and the THQ logo";
-const char g_str_legal_thq_license[] = "by THQ Inc. under exclusive license";
-const char g_str_legal_published[] = "Road Rash 64 is published and distributed";
-const char g_str_legal_other_countries[] = "and/or other countries.";
-const char g_str_legal_of_ea[] = "of Electronic Arts in the U.S.";
-const char g_str_legal_trademark[] = "trademark or registered trademark";
-const char g_str_legal_rights_reserved[] = "All rights reserved. Road Rash is a";
-const char g_str_legal_copyright[] = "Road Rash (c) 1998, 1999 Electronic Arts.";
-const char g_str_pak_not_detected[] = "NO CONTROLLER PAK DETECTED";
-const char g_str_pak_cannot_save[] = "GAME CANNOT BE SAVED";
-const char g_str_pak_file_invalid[] = "Controller PAK File Invalid";
-const char g_str_pak_corrupted[] = "Corrupted Controller Pak Found";
-const char g_str_pak_new_pak[] = "New Controller PAK Inserted";
+const char s_str_legal_licensed_by[] = "Licensed by Nintendo";
+const char s_str_legal_nintendo_inc[] = "Nintendo of America Inc.";
+const char s_str_legal_and_trademarks_of[] = "and registered trademarks of";
+const char s_str_legal_n_logo[] = "and the 3-D \"N\" logo are trademarks";
+const char s_str_legal_nintendo_seal[] = "Nintendo, The Official Seal, Nintendo 64";
+const char s_str_legal_thq_rights[] = "TM THQ Inc. All rights reserved.";
+const char s_str_legal_pcpl_logo[] = "Pacific Coast Power & Light Co. Logo";
+const char s_str_legal_thq_trademarks[] = "are trademarks of THQ Inc.";
+const char s_str_legal_by_ea[] = "by Electronic Arts. THQ and the THQ logo";
+const char s_str_legal_thq_license[] = "by THQ Inc. under exclusive license";
+const char s_str_legal_published[] = "Road Rash 64 is published and distributed";
+const char s_str_legal_other_countries[] = "and/or other countries.";
+const char s_str_legal_of_ea[] = "of Electronic Arts in the U.S.";
+const char s_str_legal_trademark[] = "trademark or registered trademark";
+const char s_str_legal_rights_reserved[] = "All rights reserved. Road Rash is a";
+const char s_str_legal_copyright[] = "Road Rash (c) 1998, 1999 Electronic Arts.";
+const char s_str_pak_not_detected[] = "NO CONTROLLER PAK DETECTED";
+const char s_str_pak_cannot_save[] = "GAME CANNOT BE SAVED";
+const char s_str_pak_file_invalid[] = "Controller PAK File Invalid";
+const char s_str_pak_corrupted[] = "Corrupted Controller Pak Found";
+const char s_str_pak_new_pak[] = "New Controller PAK Inserted";
 
 // State 1: three logos, the legal text, the Expansion Pak note, then the title page.
 void RR_introRender(void) {
@@ -484,15 +484,15 @@ void RR_introRender(void) {
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
     } else if (g_frame_count < 500) {
         RR_rectFill(0.0f, 0.0f, sx * 320.0f, sy * 240.0f, g_legal_bg_color);
-        for (i = 0, y = 30.0f; g_legal_text[i] != NULL; i++, y += 12.0f) {
-            RR_textDraw(g_legal_text[i], 40.0f, y, g_intro_text_color, 3, 0.6f);
+        for (i = 0, y = 30.0f; s_legal_text[i] != NULL; i++, y += 12.0f) {
+            RR_textDraw(s_legal_text[i], 40.0f, y, s_intro_text_color, 3, 0.6f);
         }
     } else if (g_frame_count < 600) {
         if (g_low_memory) {
-            RR_textDraw("Expansion Pak Supported", 40.0f, 100.0f, g_intro_text_color, 3, 0.6f);
-            RR_textDraw("Expansion Pak Not Detected", 40.0f, 120.0f, g_intro_text_color, 3, 0.6f);
+            RR_textDraw("Expansion Pak Supported", 40.0f, 100.0f, s_intro_text_color, 3, 0.6f);
+            RR_textDraw("Expansion Pak Not Detected", 40.0f, 120.0f, s_intro_text_color, 3, 0.6f);
         } else {
-            RR_textDraw("Expansion Pak Enhanced", 40.0f, 100.0f, g_intro_text_color, 3, 0.6f);
+            RR_textDraw("Expansion Pak Enhanced", 40.0f, 100.0f, s_intro_text_color, 3, 0.6f);
         }
     } else {
         RR_spriteDraw(g_ui_sprites, 9, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
@@ -533,10 +533,10 @@ void RR_levelWelcomeRender(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
     if (g_state_frames < 3) {
         for (i = 0; i < 24; i++) {
-            g_welcome_speed[i][0] = RR_randF(6.0f) - 3.0f;
-            g_welcome_speed[i][1] = RR_randF(6.0f) - 3.0f;
-            g_welcome_angle[i][0] = RR_randF(6.0f) - 3.0f;
-            g_welcome_angle[i][1] = RR_randF(6.0f) - 3.0f;
+            s_welcome_speed[i][0] = RR_randF(6.0f) - 3.0f;
+            s_welcome_speed[i][1] = RR_randF(6.0f) - 3.0f;
+            s_welcome_angle[i][0] = RR_randF(6.0f) - 3.0f;
+            s_welcome_angle[i][1] = RR_randF(6.0f) - 3.0f;
         }
     }
     sprintf(buf, "Welcome to Level %d", g_player_info.level + 1);
@@ -544,17 +544,17 @@ void RR_levelWelcomeRender(void) {
     RR_buttonGlyphsDraw(tmp, 40.0f, 196.0f);
     for (i = 0; i < 24; i++) {
         j = i % 24;
-        g_welcome_angle[i][0] += g_welcome_speed[i][0] * g_welcome_spin;
-        g_welcome_angle[i][1] += g_welcome_speed[i][1] * g_welcome_spin;
-        g_welcome_pos[i].x = g_welcome_radius * __cosf(g_welcome_angle[i][0]);
-        g_welcome_pos[i].y = g_welcome_radius * __sinf(g_welcome_angle[i][1]);
-        alpha = RR_clampF(g_welcome_alpha * 255.0f * (g_welcome_radius - RR_vec2Length(&g_welcome_pos[i])) / g_welcome_radius,
+        s_welcome_angle[i][0] += s_welcome_speed[i][0] * s_welcome_spin;
+        s_welcome_angle[i][1] += s_welcome_speed[i][1] * s_welcome_spin;
+        s_welcome_pos[i].x = s_welcome_radius * __cosf(s_welcome_angle[i][0]);
+        s_welcome_pos[i].y = s_welcome_radius * __sinf(s_welcome_angle[i][1]);
+        alpha = RR_clampF(s_welcome_alpha * 255.0f * (s_welcome_radius - RR_vec2Length(&s_welcome_pos[i])) / s_welcome_radius,
                           0.0f, 255.0f);
-        RR_textDrawEx(buf, g_welcome_pos[i].x + 80.0f, g_welcome_pos[i].y + 118.0f, g_welcome_colors[j][0],
-                      g_welcome_colors[j][1], g_welcome_colors[j][2], alpha,
+        RR_textDrawEx(buf, s_welcome_pos[i].x + 80.0f, s_welcome_pos[i].y + 118.0f, s_welcome_colors[j][0],
+                      s_welcome_colors[j][1], s_welcome_colors[j][2], alpha,
                       0, 0, 0, 0, 3, 0, 0, 1.0f);
     }
-    RR_textDrawEx(buf, 80.0f, 118.0f, g_welcome_color[0], g_welcome_color[1], g_welcome_color[2], 255, 0, 0, 0, 0, 3,
+    RR_textDrawEx(buf, 80.0f, 118.0f, s_welcome_color[0], s_welcome_color[1], s_welcome_color[2], 255, 0, 0, 0, 0, 3,
                   0, 0, 1.0f);
     RR_buttonHintsDraw(0, 0, " CONTINUE");
     if (g_menu_buttons[0] & 0x9000) {
@@ -636,153 +636,153 @@ void RR_raceEndBackdropDraw(void) {
 }
 
 // The credits, used only from .data (still asm); " " is also an empty button hint.
-const char g_str_credits_ltig[] = "LTIG";
-const char g_str_credits_ltig_publisher[] = "(C) 1998 Warner-Tamerlane Publishing Corp. (BMI)";
-const char g_str_credits_the_club[] = "The Club";
-const char g_str_credits_the_club_recording[] = "(P) 1995 Atlantic Recording Corporation for the";
-const char g_str_credits_acuff_rose[] = "Acuff-Rose Music, Inc. (BMI)";
-const char g_str_credits_mean_machine_publisher[] = "(C) 1995 Warner-Tamerlane Publishing Corp. (BMI)/";
-const char g_str_credits_mean_machine[] = "Mean Machine";
-const char g_str_credits_sugar_ray[] = "Sugar Ray";
-const char g_str_credits_mesa_recording[] = "(P) 1997 Mesa/Bluemoon Recordings, Inc./";
-const char g_str_credits_kelptone[] = "(C) 1998 Kelptone Publishing (ASCAP),";
-const char g_str_credits_sponge_cookie[] = "Sponge Cookie";
-const char g_str_credits_mikis_lush_beehive[] = "Miki's Lush Beehive";
-const char g_str_credits_the_mermen[] = "The Mermen";
-const char g_str_credits_atlantic_distributed[] = "Distributed by Atlantic Recording Corporation.";
-const char g_str_credits_pioneer_recording[] = "(P) 1998 Pioneer Music Group.  Manufactured and";
-const char g_str_credits_whigville[] = "(C) 1998 Whigville Music Publishing (ASCAP),";
-const char g_str_credits_another[] = "Another";
-const char g_str_credits_full_on_the_mouth[] = "FULL ON THE MOUTH";
-const char g_str_credits_world_outside_us[] = "World outside of the United States";
-const char g_str_credits_us_and_wea[] = "United States and WEA International, Inc. for the";
-const char g_str_credits_atlantic_recording[] = "(P) 1998 Atlantic Recording Corporation for the";
-const char g_str_credits_all_rights_reserved[] = "All Rights Reserved.";
-const char g_str_credits_sunday_matinee[] = "(C) 1998 Sunday Matinee Music (ASCAP),";
-const char g_str_credits_not_your_fault[] = "Not Your Fault";
-const char g_str_credits_livin_life[] = "Livin' Life";
-const char g_str_credits_civ[] = "CIV";
-const char g_str_credits_music_heading[] = "      Road Rash 64 Music";
-const char g_str_credits_scandisk[] = "Scandisk";
-const char g_str_credits_software_creations[] = "Software Creations";
-const char g_str_credits_intersolv_inc[] = "Intersolv, Inc.";
-const char g_str_credits_premia_corp[] = "Premia Corp.";
-const char g_str_credits_sn_systems[] = "SN Systems";
-const char g_str_credits_special_thanks_heading[] = "      Special Thanks To";
-const char g_str_credits_robs_cycle_shop[] = "Rob's Cycle Shop, San Jose, CA";
-const char g_str_credits_old_man_murray[] = "Old Man Murray";
-const char g_str_credits_jawbox_line[] = "Jawbox, Helmet, Kyuss, DJ Hak";
-const char g_str_credits_nick_cave_line[] = "Nick Cave, Leonard Cohen,";
-const char g_str_credits_292_hours[] = "292 hours of Hole and counting . . .";
-const char g_str_credits_garbage_line[] = "Garbage, Night Ranger, Seal,";
-const char g_str_credits_genesis_line[] = "Genesis, RUSH, Berlin,";
-const char g_str_credits_vaneigem_line[] = "Raoul Vaneigem, Bob Black";
-const char g_str_credits_lehane_line[] = "Dennis Lehane, Octavia Butler, ";
-const char g_str_credits_dawkins_line[] = "Richard Dawkins, Daniel Dennett,";
-const char g_str_credits_the_calculus[] = "The Calculus (5th Ed.)";
-const char g_str_credits_supported_us[] = "supported us through the long year.";
-const char g_str_credits_friends_and_families[] = "and all our friends and families who";
-const char g_str_credits_bob_line[] = "Bob, Seanbaby, Tim, Steve,";
-const char g_str_credits_elicia_line[] = "Elicia, NAM, Karen, Robyn, Renee,";
-const char g_str_credits_felicia_line[] = "Felicia Walker, Paisley,";
-const char g_str_credits_all_who_had_faith[] = "all who had faith,";
-const char g_str_credits_chris_line[] = "Chris, Deb, Ryk, Chris, Dave, Dave,";
-const char g_str_credits_charlotte_line[] = "Charlotte, Katie, Prairie,";
-const char g_str_credits_dave_anderson_line[] = "Dave Anderson, James Cook,";
-const char g_str_credits_nicole_shears_line[] = "Nicole Shears, Casey,";
-const char g_str_credits_jessica_barnett[] = "Jessica Barnett, ";
-const char g_str_credits_team_thanks_heading[] = "       The Team Thanks";
-const char g_str_credits_raelea_apolito[] = "Raelea Apolito";
-const char g_str_credits_scott_travis[] = "Scott Travis";
-const char g_str_credits_ed_ramiro[] = "Ed Ramiro";
-const char g_str_credits_leland_mah[] = "Leland Mah";
-const char g_str_credits_robert_baumsteiger[] = "Robert Baumsteiger";
-const char g_str_credits_jon_osborn[] = "Jon Osborn";
-const char g_str_credits_david_hoffman[] = "David Hoffman";
-const char g_str_credits_carolina_beroza[] = "Carolina Beroza";
-const char g_str_credits_steve_ryno[] = "Steve Ryno";
-const char g_str_credits_brian_farrell[] = "Brian Farrell";
-const char g_str_credits_thanks_heading[] = "           Thanks To";
-const char g_str_credits_greg_donovan[] = "Greg Donovan";
-const char g_str_credits_asst_product_manager[] = "Asst. Product Manager";
-const char g_str_credits_mike_murray[] = "Mike Murray";
-const char g_str_credits_product_manager[] = "Product Manager";
-const char g_str_credits_scott_mainster[] = "Scott Mainster";
-const char g_str_credits_jason_predmore[] = "Jason Predmore";
-const char g_str_credits_jason_de_heras[] = "Jason De Heras";
-const char g_str_credits_eric_feldman[] = "Eric Feldman";
-const char g_str_credits_victor_biron[] = "Victor Biron";
-const char g_str_credits_david_arranaga[] = "David Arranaga";
-const char g_str_credits_tom_anderson[] = "Tom Anderson";
-const char g_str_credits_jason_lewis[] = "Jason Lewis";
-const char g_str_credits_jason_pislaan[] = "Jason Pislaan";
-const char g_str_credits_ryan_kull[] = "Ryan Kull";
-const char g_str_credits_james_ritchie[] = "James Ritchie";
-const char g_str_credits_lee_hernandez[] = "Lee Hernandez";
-const char g_str_credits_bobby_silver[] = "Bobby Silver";
-const char g_str_credits_josh_austin[] = "Josh Austin";
-const char g_str_credits_carlos_ramirez[] = "Carlos Ramirez";
-const char g_str_credits_sean_vahle[] = "Sean Vahle";
-const char g_str_credits_greg_manley[] = "Greg Manley";
-const char g_str_credits_mike_sparks[] = "Mike Sparks";
-const char g_str_credits_qa_testers_heading[] = "            QA Testers";
-const char g_str_credits_erik_van_rooy[] = "Erik van Rooy";
-const char g_str_credits_lead_tester[] = "Lead Tester";
-const char g_str_credits_donn_w_nauert[] = "Donn W. Nauert";
-const char g_str_credits_director_of_qa[] = "Director of QA";
-const char g_str_credits_andrew_brown[] = "Andrew Brown";
-const char g_str_credits_associate_producer[] = "Associate Producer";
-const char g_str_credits_gabriel_jones[] = "Gabriel Jones";
-const char g_str_credits_producer[] = "Producer";
-const char g_str_credits_scott_krager[] = "Scott Krager";
-const char g_str_credits_mike_rubinelli[] = "Mike Rubinelli";
-const char g_str_credits_vp_product_development[] = "VP Product Development";
-const char g_str_credits_thq_heading[] = "           THQ, Inc.";
-const char g_str_credits_jenifer_bacon[] = "Jenifer Bacon";
-const char g_str_credits_art_director[] = "Art Director";
-const char g_str_credits_dennis_harper[] = "Dennis Harper";
-const char g_str_credits_vp_of_development[] = "VP of Development";
-const char g_str_credits_president_and_ceo[] = "President and CEO";
-const char g_str_credits_pcpl[] = "Pacific Coast Power and Light";
-const char g_str_credits_jeff_homan[] = "Jeff Homan";
-const char g_str_credits_chris_thornton[] = "Chris Thornton";
-const char g_str_credits_testing[] = "Testing";
-const char g_str_credits_sarah_smith[] = "Sarah Smith";
-const char g_str_credits_net_and_office_admin[] = "Net and Office Admin";
-const char g_str_credits_don_traeger[] = "Don Traeger";
-const char g_str_credits_executive_producer[] = "Executive Producer";
-const char g_str_credits_ken_weller[] = "Ken Weller";
-const char g_str_credits_nina_rolle[] = "Nina Rolle";
-const char g_str_credits_carla_kihlstedt[] = "Carla Kihlstedt";
-const char g_str_credits_nils_frykdahl[] = "Nils Frykdahl";
-const char g_str_credits_voices[] = "Voices";
-const char g_str_credits_kyle_council[] = "Kyle Council";
-const char g_str_credits_animations[] = "Animations";
-const char g_str_credits_paul_hellier[] = "Paul Hellier";
-const char g_str_credits_threading_and_sprites[] = "Threading and Sprites";
-const char g_str_credits_eu_ming_lee[] = "Eu-Ming Lee";
-const char g_str_credits_vrml2psx[] = "VRML2PSX";
-const char g_str_credits_and_music_editing[] = "and Music Editing";
-const char g_str_credits_additional_sound_fx[] = "Additional Sound FX";
-const char g_str_credits_assisted_by_heading[] = "          Assisted by";
-const char g_str_credits_steve_kirk[] = "Steve Kirk";
-const char g_str_credits_audio[] = "Audio";
-const char g_str_credits_richard_mcgovern[] = "Richard McGovern";
-const char g_str_credits_game_designer[] = "Game Designer";
-const char g_str_credits_brian_walker[] = "Brian Walker";
-const char g_str_credits_chris_adams[] = "Chris Adams";
-const char g_str_credits_ben_ridgway[] = "Ben Ridgway";
-const char g_str_credits_artists[] = "Artists";
-const char g_str_credits_john_grigsby[] = "John Grigsby";
-const char g_str_credits_leif_terry[] = "Leif Terry";
-const char g_str_credits_programmers[] = "Programmers";
-const char g_str_credits_dane_shears[] = "Dane Shears";
-const char g_str_credits_lead_artist[] = "Lead Artist";
-const char g_str_credits_lead_programmer[] = "Lead Programmer";
-const char g_str_credits_cory_ondrejka[] = "Cory Ondrejka";
-const char g_str_credits_project_lead[] = "Project Lead";
-const char g_str_blank[] = " ";
-const char g_str_credits_team_heading[] = "    The Road Rash 64 Team";
+const char s_str_credits_ltig[] = "LTIG";
+const char s_str_credits_ltig_publisher[] = "(C) 1998 Warner-Tamerlane Publishing Corp. (BMI)";
+const char s_str_credits_the_club[] = "The Club";
+const char s_str_credits_the_club_recording[] = "(P) 1995 Atlantic Recording Corporation for the";
+const char s_str_credits_acuff_rose[] = "Acuff-Rose Music, Inc. (BMI)";
+const char s_str_credits_mean_machine_publisher[] = "(C) 1995 Warner-Tamerlane Publishing Corp. (BMI)/";
+const char s_str_credits_mean_machine[] = "Mean Machine";
+const char s_str_credits_sugar_ray[] = "Sugar Ray";
+const char s_str_credits_mesa_recording[] = "(P) 1997 Mesa/Bluemoon Recordings, Inc./";
+const char s_str_credits_kelptone[] = "(C) 1998 Kelptone Publishing (ASCAP),";
+const char s_str_credits_sponge_cookie[] = "Sponge Cookie";
+const char s_str_credits_mikis_lush_beehive[] = "Miki's Lush Beehive";
+const char s_str_credits_the_mermen[] = "The Mermen";
+const char s_str_credits_atlantic_distributed[] = "Distributed by Atlantic Recording Corporation.";
+const char s_str_credits_pioneer_recording[] = "(P) 1998 Pioneer Music Group.  Manufactured and";
+const char s_str_credits_whigville[] = "(C) 1998 Whigville Music Publishing (ASCAP),";
+const char s_str_credits_another[] = "Another";
+const char s_str_credits_full_on_the_mouth[] = "FULL ON THE MOUTH";
+const char s_str_credits_world_outside_us[] = "World outside of the United States";
+const char s_str_credits_us_and_wea[] = "United States and WEA International, Inc. for the";
+const char s_str_credits_atlantic_recording[] = "(P) 1998 Atlantic Recording Corporation for the";
+const char s_str_credits_all_rights_reserved[] = "All Rights Reserved.";
+const char s_str_credits_sunday_matinee[] = "(C) 1998 Sunday Matinee Music (ASCAP),";
+const char s_str_credits_not_your_fault[] = "Not Your Fault";
+const char s_str_credits_livin_life[] = "Livin' Life";
+const char s_str_credits_civ[] = "CIV";
+const char s_str_credits_music_heading[] = "      Road Rash 64 Music";
+const char s_str_credits_scandisk[] = "Scandisk";
+const char s_str_credits_software_creations[] = "Software Creations";
+const char s_str_credits_intersolv_inc[] = "Intersolv, Inc.";
+const char s_str_credits_premia_corp[] = "Premia Corp.";
+const char s_str_credits_sn_systems[] = "SN Systems";
+const char s_str_credits_special_thanks_heading[] = "      Special Thanks To";
+const char s_str_credits_robs_cycle_shop[] = "Rob's Cycle Shop, San Jose, CA";
+const char s_str_credits_old_man_murray[] = "Old Man Murray";
+const char s_str_credits_jawbox_line[] = "Jawbox, Helmet, Kyuss, DJ Hak";
+const char s_str_credits_nick_cave_line[] = "Nick Cave, Leonard Cohen,";
+const char s_str_credits_292_hours[] = "292 hours of Hole and counting . . .";
+const char s_str_credits_garbage_line[] = "Garbage, Night Ranger, Seal,";
+const char s_str_credits_genesis_line[] = "Genesis, RUSH, Berlin,";
+const char s_str_credits_vaneigem_line[] = "Raoul Vaneigem, Bob Black";
+const char s_str_credits_lehane_line[] = "Dennis Lehane, Octavia Butler, ";
+const char s_str_credits_dawkins_line[] = "Richard Dawkins, Daniel Dennett,";
+const char s_str_credits_the_calculus[] = "The Calculus (5th Ed.)";
+const char s_str_credits_supported_us[] = "supported us through the long year.";
+const char s_str_credits_friends_and_families[] = "and all our friends and families who";
+const char s_str_credits_bob_line[] = "Bob, Seanbaby, Tim, Steve,";
+const char s_str_credits_elicia_line[] = "Elicia, NAM, Karen, Robyn, Renee,";
+const char s_str_credits_felicia_line[] = "Felicia Walker, Paisley,";
+const char s_str_credits_all_who_had_faith[] = "all who had faith,";
+const char s_str_credits_chris_line[] = "Chris, Deb, Ryk, Chris, Dave, Dave,";
+const char s_str_credits_charlotte_line[] = "Charlotte, Katie, Prairie,";
+const char s_str_credits_dave_anderson_line[] = "Dave Anderson, James Cook,";
+const char s_str_credits_nicole_shears_line[] = "Nicole Shears, Casey,";
+const char s_str_credits_jessica_barnett[] = "Jessica Barnett, ";
+const char s_str_credits_team_thanks_heading[] = "       The Team Thanks";
+const char s_str_credits_raelea_apolito[] = "Raelea Apolito";
+const char s_str_credits_scott_travis[] = "Scott Travis";
+const char s_str_credits_ed_ramiro[] = "Ed Ramiro";
+const char s_str_credits_leland_mah[] = "Leland Mah";
+const char s_str_credits_robert_baumsteiger[] = "Robert Baumsteiger";
+const char s_str_credits_jon_osborn[] = "Jon Osborn";
+const char s_str_credits_david_hoffman[] = "David Hoffman";
+const char s_str_credits_carolina_beroza[] = "Carolina Beroza";
+const char s_str_credits_steve_ryno[] = "Steve Ryno";
+const char s_str_credits_brian_farrell[] = "Brian Farrell";
+const char s_str_credits_thanks_heading[] = "           Thanks To";
+const char s_str_credits_greg_donovan[] = "Greg Donovan";
+const char s_str_credits_asst_product_manager[] = "Asst. Product Manager";
+const char s_str_credits_mike_murray[] = "Mike Murray";
+const char s_str_credits_product_manager[] = "Product Manager";
+const char s_str_credits_scott_mainster[] = "Scott Mainster";
+const char s_str_credits_jason_predmore[] = "Jason Predmore";
+const char s_str_credits_jason_de_heras[] = "Jason De Heras";
+const char s_str_credits_eric_feldman[] = "Eric Feldman";
+const char s_str_credits_victor_biron[] = "Victor Biron";
+const char s_str_credits_david_arranaga[] = "David Arranaga";
+const char s_str_credits_tom_anderson[] = "Tom Anderson";
+const char s_str_credits_jason_lewis[] = "Jason Lewis";
+const char s_str_credits_jason_pislaan[] = "Jason Pislaan";
+const char s_str_credits_ryan_kull[] = "Ryan Kull";
+const char s_str_credits_james_ritchie[] = "James Ritchie";
+const char s_str_credits_lee_hernandez[] = "Lee Hernandez";
+const char s_str_credits_bobby_silver[] = "Bobby Silver";
+const char s_str_credits_josh_austin[] = "Josh Austin";
+const char s_str_credits_carlos_ramirez[] = "Carlos Ramirez";
+const char s_str_credits_sean_vahle[] = "Sean Vahle";
+const char s_str_credits_greg_manley[] = "Greg Manley";
+const char s_str_credits_mike_sparks[] = "Mike Sparks";
+const char s_str_credits_qa_testers_heading[] = "            QA Testers";
+const char s_str_credits_erik_van_rooy[] = "Erik van Rooy";
+const char s_str_credits_lead_tester[] = "Lead Tester";
+const char s_str_credits_donn_w_nauert[] = "Donn W. Nauert";
+const char s_str_credits_director_of_qa[] = "Director of QA";
+const char s_str_credits_andrew_brown[] = "Andrew Brown";
+const char s_str_credits_associate_producer[] = "Associate Producer";
+const char s_str_credits_gabriel_jones[] = "Gabriel Jones";
+const char s_str_credits_producer[] = "Producer";
+const char s_str_credits_scott_krager[] = "Scott Krager";
+const char s_str_credits_mike_rubinelli[] = "Mike Rubinelli";
+const char s_str_credits_vp_product_development[] = "VP Product Development";
+const char s_str_credits_thq_heading[] = "           THQ, Inc.";
+const char s_str_credits_jenifer_bacon[] = "Jenifer Bacon";
+const char s_str_credits_art_director[] = "Art Director";
+const char s_str_credits_dennis_harper[] = "Dennis Harper";
+const char s_str_credits_vp_of_development[] = "VP of Development";
+const char s_str_credits_president_and_ceo[] = "President and CEO";
+const char s_str_credits_pcpl[] = "Pacific Coast Power and Light";
+const char s_str_credits_jeff_homan[] = "Jeff Homan";
+const char s_str_credits_chris_thornton[] = "Chris Thornton";
+const char s_str_credits_testing[] = "Testing";
+const char s_str_credits_sarah_smith[] = "Sarah Smith";
+const char s_str_credits_net_and_office_admin[] = "Net and Office Admin";
+const char s_str_credits_don_traeger[] = "Don Traeger";
+const char s_str_credits_executive_producer[] = "Executive Producer";
+const char s_str_credits_ken_weller[] = "Ken Weller";
+const char s_str_credits_nina_rolle[] = "Nina Rolle";
+const char s_str_credits_carla_kihlstedt[] = "Carla Kihlstedt";
+const char s_str_credits_nils_frykdahl[] = "Nils Frykdahl";
+const char s_str_credits_voices[] = "Voices";
+const char s_str_credits_kyle_council[] = "Kyle Council";
+const char s_str_credits_animations[] = "Animations";
+const char s_str_credits_paul_hellier[] = "Paul Hellier";
+const char s_str_credits_threading_and_sprites[] = "Threading and Sprites";
+const char s_str_credits_eu_ming_lee[] = "Eu-Ming Lee";
+const char s_str_credits_vrml2psx[] = "VRML2PSX";
+const char s_str_credits_and_music_editing[] = "and Music Editing";
+const char s_str_credits_additional_sound_fx[] = "Additional Sound FX";
+const char s_str_credits_assisted_by_heading[] = "          Assisted by";
+const char s_str_credits_steve_kirk[] = "Steve Kirk";
+const char s_str_credits_audio[] = "Audio";
+const char s_str_credits_richard_mcgovern[] = "Richard McGovern";
+const char s_str_credits_game_designer[] = "Game Designer";
+const char s_str_credits_brian_walker[] = "Brian Walker";
+const char s_str_credits_chris_adams[] = "Chris Adams";
+const char s_str_credits_ben_ridgway[] = "Ben Ridgway";
+const char s_str_credits_artists[] = "Artists";
+const char s_str_credits_john_grigsby[] = "John Grigsby";
+const char s_str_credits_leif_terry[] = "Leif Terry";
+const char s_str_credits_programmers[] = "Programmers";
+const char s_str_credits_dane_shears[] = "Dane Shears";
+const char s_str_credits_lead_artist[] = "Lead Artist";
+const char s_str_credits_lead_programmer[] = "Lead Programmer";
+const char s_str_credits_cory_ondrejka[] = "Cory Ondrejka";
+const char s_str_credits_project_lead[] = "Project Lead";
+const char s_str_blank[] = " ";
+const char s_str_credits_team_heading[] = "    The Road Rash 64 Team";
 
 // The reward for finishing a level: "Congratulations!" circling over the turning bikes, then a
 // cheat code to try (which one depends on g_player_info.first_gang), then the scrolling credits.
@@ -799,7 +799,7 @@ void RR_codeRewardRender(void) {
     f32 x, y, h, s, v, scale;
     u8 a;
 
-    switch (g_reward_page) {
+    switch (s_reward_page) {
     case 0:
         RR_spriteDraw(g_ui_sprites, 0x28, sx * 227.5f, sy * 37.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0xC10, 0);
@@ -808,10 +808,10 @@ void RR_codeRewardRender(void) {
         RR_rewardSceneDraw();
         if (g_state_frames < 3) {
             for (i = 0; i < 24; i++) {
-                g_welcome_speed[i][0] = RR_randF(6.0f) - 3.0f;
-                g_welcome_speed[i][1] = RR_randF(6.0f) - 3.0f;
-                g_welcome_angle[i][0] = RR_randF(6.0f) - 3.0f;
-                g_welcome_angle[i][1] = RR_randF(6.0f) - 3.0f;
+                s_welcome_speed[i][0] = RR_randF(6.0f) - 3.0f;
+                s_welcome_speed[i][1] = RR_randF(6.0f) - 3.0f;
+                s_welcome_angle[i][0] = RR_randF(6.0f) - 3.0f;
+                s_welcome_angle[i][1] = RR_randF(6.0f) - 3.0f;
             }
         }
         alpha = RR_clampF(1.0f - (g_state_time - 5.0f) * 0.18f, 0.0f, 1.0f);
@@ -819,22 +819,22 @@ void RR_codeRewardRender(void) {
             sprintf(buf, "Congratulations!");
             for (i = 0; i < 24; i++) {
                 j = i % 24;
-                g_welcome_angle[i][0] += g_welcome_speed[i][0] * g_welcome_spin;
-                g_welcome_angle[i][1] += g_welcome_speed[i][1] * g_welcome_spin;
-                g_welcome_pos[i].x = g_welcome_radius * __cosf(g_welcome_angle[i][0]);
-                g_welcome_pos[i].y = g_welcome_radius * __sinf(g_welcome_angle[i][1]);
-                c = RR_clampF(g_welcome_alpha * 255.0f * (g_welcome_radius - RR_vec2Length(&g_welcome_pos[i])) / g_welcome_radius,
+                s_welcome_angle[i][0] += s_welcome_speed[i][0] * s_welcome_spin;
+                s_welcome_angle[i][1] += s_welcome_speed[i][1] * s_welcome_spin;
+                s_welcome_pos[i].x = s_welcome_radius * __cosf(s_welcome_angle[i][0]);
+                s_welcome_pos[i].y = s_welcome_radius * __sinf(s_welcome_angle[i][1]);
+                c = RR_clampF(s_welcome_alpha * 255.0f * (s_welcome_radius - RR_vec2Length(&s_welcome_pos[i])) / s_welcome_radius,
                               0.0f, 255.0f);
-                RR_textDrawEx(buf, g_welcome_pos[i].x + 95.0f, g_welcome_pos[i].y + 118.0f, g_welcome_colors[j][0],
-                              g_welcome_colors[j][1], g_welcome_colors[j][2], (u8)c * alpha,
+                RR_textDrawEx(buf, s_welcome_pos[i].x + 95.0f, s_welcome_pos[i].y + 118.0f, s_welcome_colors[j][0],
+                              s_welcome_colors[j][1], s_welcome_colors[j][2], (u8)c * alpha,
                               0, 0, 0, 0, 3, 0, 0, 1.0f);
             }
-            RR_textDrawEx(buf, 95.0f, 118.0f, g_welcome_color[0], g_welcome_color[1], g_welcome_color[2],
+            RR_textDrawEx(buf, 95.0f, 118.0f, s_welcome_color[0], s_welcome_color[1], s_welcome_color[2],
                           alpha * 255.0f, 0, 0, 0, 0, 3, 0, 0, 1.0f);
         }
         RR_buttonHintsDraw(0, 0, " CONTINUE");
         if (g_menu_input[0] & 5) {
-            g_reward_page = 1;
+            s_reward_page = 1;
         }
         break;
     case 1:
@@ -867,13 +867,13 @@ void RR_codeRewardRender(void) {
         RR_textDraw(msg, x, y, col, 3, 1.0f);
         RR_buttonHintsDraw(0, 0, " CONTINUE");
         if (g_menu_input[0] & 5) {
-            g_reward_page = 2;
+            s_reward_page = 2;
         }
         break;
     case 2:
         RR_rectFill(0.0f, 0.0f, sx * 320.0f, sy * 240.0f, g_legal_bg_color);
-        y = g_credits_y;
-        for (i = 0; g_credits[i].text != NULL && y <= 240.0f; i++) {
+        y = s_credits_y;
+        for (i = 0; s_credits[i].text != NULL && y <= 240.0f; i++) {
             if (y > -16.0f) {
                 if (y < 29.0f) {
                     a = (y - -16.0f) * 255.0f / 45.0f;
@@ -882,20 +882,20 @@ void RR_codeRewardRender(void) {
                 } else {
                     a = 255;
                 }
-                if (g_credits[i].big) {
+                if (s_credits[i].big) {
                     scale = 1.0f;
                     h = 0.0f;
                 } else {
                     scale = 0.8f;
                     h = 2.0f;
                 }
-                RR_textDrawEx(g_credits[i].text, 30.0f, y + h, g_menu_text_color[0], g_menu_text_color[1],
-                              g_menu_text_color[2], a, 0, 0, 0, 0, g_credits[i].font, 0, 0, scale);
-                RR_textDrawEx(g_credits[i].text2, 155.0f, y, g_menu_text_color[0], g_menu_text_color[1],
-                              g_menu_text_color[2], a, 0, 0, 0, 0, g_credits[i].font, 0, 0, 1.0f);
+                RR_textDrawEx(s_credits[i].text, 30.0f, y + h, g_menu_text_color[0], g_menu_text_color[1],
+                              g_menu_text_color[2], a, 0, 0, 0, 0, s_credits[i].font, 0, 0, scale);
+                RR_textDrawEx(s_credits[i].text2, 155.0f, y, g_menu_text_color[0], g_menu_text_color[1],
+                              g_menu_text_color[2], a, 0, 0, 0, 0, s_credits[i].font, 0, 0, 1.0f);
             }
-            h = g_credits[i].font == 3 ? 24.0f : 18.0f;
-            h += h * g_credits[i].gap / 127.0f;
+            h = s_credits[i].font == 3 ? 24.0f : 18.0f;
+            h += h * s_credits[i].gap / 127.0f;
             y += h;
         }
         s = g_stick_y[g_racers[0].id];
@@ -908,17 +908,17 @@ void RR_codeRewardRender(void) {
         }
         v = RR_clampF(v, -50.0f, 50.0f);
         if (y > -16.0f) {
-            g_credits_y -= 0.3f;
+            s_credits_y -= 0.3f;
         }
-        if (g_credits_y < 195.0f) {
-            g_credits_y += v / 10.0f;
+        if (s_credits_y < 195.0f) {
+            s_credits_y += v / 10.0f;
         }
         if (y <= 74.0f) {
             RR_buttonHintsDraw(0, 0, " CONTINUE");
         }
         if (((g_menu_input[0] & 4) && y <= -16.0f) || (g_menu_input[0] & 1)) {
-            g_reward_page = 0;
-            g_credits_y = 240.0f;
+            s_reward_page = 0;
+            s_credits_y = 240.0f;
             RR_stateRequest(1);
         }
         break;
@@ -926,33 +926,33 @@ void RR_codeRewardRender(void) {
 }
 
 // The options pages' text and the buttons for it, used only from .data (still asm).
-const char g_str_options_control_setup[] = "Control Setup";
-const char g_str_options_show_team_credits[] = "Show Team Credits";
-const char g_str_options_elsewhere[] = "  Elsewhere:";
-const char g_str_options_in_game[] = "  In Game:";
-const char g_str_options_music_volume[] = "Music Volume";
-const char g_str_options_game_resolution[] = "Game Resolution:";
-const char g_str_controls_wheel_jam[] = "      Wheel Jam";
-const char g_str_controls_weapon_select[] = "Weapon Select";
-const char g_str_controls_kick[] = "Kick";
-const char g_str_controls_backhand[] = "Backhand";
-const char g_str_controls_punch[] = "Punch";
-const char g_str_controls_steal_weapon_2[] = "while fist selected)";
-const char g_str_controls_steal_weapon[] = "Steal Weapon (Tap";
-const char g_str_controls_taunt[] = "Taunt";
-const char g_str_controls_wheelie[] = "Wheelie";
-const char g_str_controls_brake[] = "      Brake";
-const char g_str_controls_accelerate[] = "Accelerate";
-const char g_str_controls_steer[] = "  Steer with Control Stick";
-const char g_str_controls_glyphs_wheel_jam[] = "v&>";
-const char g_str_controls_glyph_c_up[] = "^";
-const char g_str_controls_glyph_c_left[] = "<";
-const char g_str_controls_glyph_c_down[] = "v";
-const char g_str_controls_glyph_c_right[] = ">";
-const char g_str_controls_glyph_l[] = "L";
-const char g_str_a[] = "A";
-const char g_str_controls_glyphs_brake[] = "R|B";
-const char g_str_controls_glyph_z[] = "Z";
+const char s_str_options_control_setup[] = "Control Setup";
+const char s_str_options_show_team_credits[] = "Show Team Credits";
+const char s_str_options_elsewhere[] = "  Elsewhere:";
+const char s_str_options_in_game[] = "  In Game:";
+const char s_str_options_music_volume[] = "Music Volume";
+const char s_str_options_game_resolution[] = "Game Resolution:";
+const char s_str_controls_wheel_jam[] = "      Wheel Jam";
+const char s_str_controls_weapon_select[] = "Weapon Select";
+const char s_str_controls_kick[] = "Kick";
+const char s_str_controls_backhand[] = "Backhand";
+const char s_str_controls_punch[] = "Punch";
+const char s_str_controls_steal_weapon_2[] = "while fist selected)";
+const char s_str_controls_steal_weapon[] = "Steal Weapon (Tap";
+const char s_str_controls_taunt[] = "Taunt";
+const char s_str_controls_wheelie[] = "Wheelie";
+const char s_str_controls_brake[] = "      Brake";
+const char s_str_controls_accelerate[] = "Accelerate";
+const char s_str_controls_steer[] = "  Steer with Control Stick";
+const char s_str_controls_glyphs_wheel_jam[] = "v&>";
+const char s_str_controls_glyph_c_up[] = "^";
+const char s_str_controls_glyph_c_left[] = "<";
+const char s_str_controls_glyph_c_down[] = "v";
+const char s_str_controls_glyph_c_right[] = ">";
+const char s_str_controls_glyph_l[] = "L";
+const char s_str_a[] = "A";
+const char s_str_controls_glyphs_brake[] = "R|B";
+const char s_str_controls_glyph_z[] = "Z";
 
 // The options: the menu itself (page 0), music volume and resolution (1), the credits (2) and the
 // list of controls (4).
@@ -969,28 +969,28 @@ void RR_optionsMenuRender(void) {
     f32 pos, h, s, scale, vx, vy;
     u8 a;
 
-    g_preview_track_map = 1;
+    s_preview_track_map = 1;
     g_noncop_count = 11;
     RR_colorPulse(g_pulse_yellow, g_pulse_grey);
-    switch (g_options_page) {
+    switch (s_options_page) {
     case 0:
         RR_spriteDraw(g_ui_sprites, 0xD, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
         if (g_menu_cursor == 0) {
             RR_spriteDraw(g_ui_sprites, 0x11, sx * 156.0f, sy * 99.5f, 0.0f, 0, 0, sx, sy,
-                          g_pulse_color_f[0], 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+                          s_pulse_color_f[0], 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
         }
         if (g_menu_cursor == 1) {
             RR_spriteDraw(g_ui_sprites, 0xF, sx * 178.0f, sy * 124.5f, 0.0f, 0, 0, sx, sy,
-                          g_pulse_color_f[0], 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+                          s_pulse_color_f[0], 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
         }
         if (g_menu_cursor == 2) {
             RR_spriteDraw(g_ui_sprites, 0xE, sx * 162.0f, sy * 148.5f, 0.0f, 0, 0, sx, sy,
-                          g_pulse_color_f[0], 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+                          s_pulse_color_f[0], 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
         }
         if (g_menu_cursor == 3) {
             RR_spriteDraw(g_ui_sprites, 0x10, sx * 157.0f, sy * 172.0f, 0.0f, 0, 0, sx, sy,
-                          g_pulse_color_f[0], 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
+                          s_pulse_color_f[0], 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
         }
         if (g_menu_input[0] & 4) {
             if (g_menu_cursor == 0) {
@@ -1002,7 +1002,7 @@ void RR_optionsMenuRender(void) {
                 g_race_shown = -1;
                 RR_stateRequest(0x22);
             } else if (g_menu_cursor == 3) {
-                g_options_page = 1;
+                s_options_page = 1;
                 g_menu_cursor = 0;
             } else if (g_menu_cursor == 5) {
                 RR_stateRequest(0x24);
@@ -1021,7 +1021,7 @@ void RR_optionsMenuRender(void) {
                 g_race_shown = -1;
                 RR_stateRequest(0x22);
             } else if (g_menu_cursor == 3) {
-                g_options_page = 1;
+                s_options_page = 1;
                 g_menu_cursor = 0;
             }
             g_menu_cursor = 0;
@@ -1087,8 +1087,8 @@ void RR_optionsMenuRender(void) {
             g_music_volume_race = RR_wrapI(g_music_volume_race, 0, 10);
             g_music_volume_menu = RR_wrapI(g_music_volume_menu, 0, 10);
         }
-        for (i = 0; g_options_lines[i].text != NULL; i++) {
-            MenuLine *o = &g_options_lines[i];
+        for (i = 0; s_options_lines[i].text != NULL; i++) {
+            MenuLine *o = &s_options_lines[i];
 
             if (o->x > 0.0f) {
                 x = o->x;
@@ -1138,22 +1138,22 @@ void RR_optionsMenuRender(void) {
         }
         RR_buttonHintsDraw(0, " BACK", 0);
         if (g_menu_input[0] & 3) {
-            g_options_page = 0;
+            s_options_page = 0;
             g_menu_cursor = 0;
         } else if (g_menu_input[0] & 4) {
             if (g_menu_cursor == 4) {
-                g_options_page = 2;
+                s_options_page = 2;
                 g_menu_cursor = 0;
             } else if (g_menu_cursor == 5) {
-                g_options_page = 4;
+                s_options_page = 4;
                 g_menu_cursor = 0;
             }
         }
         break;
     case 2:
         RR_rectFill(0.0f, 0.0f, sx * 320.0f, sy * 240.0f, g_legal_bg_color);
-        pos = g_credits_y;
-        for (i = 0; g_credits[i].text != NULL && pos <= 240.0f; i++) {
+        pos = s_credits_y;
+        for (i = 0; s_credits[i].text != NULL && pos <= 240.0f; i++) {
             if (pos > -16.0f) {
                 if (pos < 29.0f) {
                     a = (pos - -16.0f) * 255.0f / 45.0f;
@@ -1162,20 +1162,20 @@ void RR_optionsMenuRender(void) {
                 } else {
                     a = 255;
                 }
-                if (g_credits[i].big) {
+                if (s_credits[i].big) {
                     scale = 1.0f;
                     h = 0.0f;
                 } else {
                     scale = 0.8f;
                     h = 2.0f;
                 }
-                RR_textDrawEx(g_credits[i].text, 30.0f, pos + h, g_menu_text_color[0], g_menu_text_color[1],
-                              g_menu_text_color[2], a, 0, 0, 0, 0, g_credits[i].font, 0, 0, scale);
-                RR_textDrawEx(g_credits[i].text2, 155.0f, pos, g_menu_text_color[0], g_menu_text_color[1],
-                              g_menu_text_color[2], a, 0, 0, 0, 0, g_credits[i].font, 0, 0, 1.0f);
+                RR_textDrawEx(s_credits[i].text, 30.0f, pos + h, g_menu_text_color[0], g_menu_text_color[1],
+                              g_menu_text_color[2], a, 0, 0, 0, 0, s_credits[i].font, 0, 0, scale);
+                RR_textDrawEx(s_credits[i].text2, 155.0f, pos, g_menu_text_color[0], g_menu_text_color[1],
+                              g_menu_text_color[2], a, 0, 0, 0, 0, s_credits[i].font, 0, 0, 1.0f);
             }
-            h = g_credits[i].font == 3 ? 24.0f : 18.0f;
-            h += h * g_credits[i].gap / 127.0f;
+            h = s_credits[i].font == 3 ? 24.0f : 18.0f;
+            h += h * s_credits[i].gap / 127.0f;
             pos += h;
         }
         // y is reused for the stick from here (the ROM keeps both in one register).
@@ -1189,33 +1189,33 @@ void RR_optionsMenuRender(void) {
         }
         y = RR_clampF(y, -50.0f, 50.0f);
         if (pos > -16.0f) {
-            g_credits_y -= 0.3f;
+            s_credits_y -= 0.3f;
         }
-        if (g_credits_y < 195.0f) {
-            g_credits_y += y / 10.0f;
+        if (s_credits_y < 195.0f) {
+            s_credits_y += y / 10.0f;
         }
         if (pos <= 74.0f) {
             RR_buttonHintsDraw(0, 0, " CONTINUE");
         }
         if (g_menu_input[0] & 6) {
-            g_options_page = 1;
+            s_options_page = 1;
             g_menu_cursor = 0;
-            g_credits_y = 240.0f;
+            s_credits_y = 240.0f;
         } else if (g_menu_input[0] & 1) {
-            g_options_page = 0;
+            s_options_page = 0;
             g_menu_cursor = 0;
-            g_credits_y = 240.0f;
+            s_credits_y = 240.0f;
         }
         break;
     case 4:
         RR_spriteDraw(g_ui_sprites, 0x18, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
         RR_strCopy(buf, "Controls");
-        glyphs = g_control_buttons;
+        glyphs = s_control_buttons;
         RR_textDraw(buf, 40.0f, 58.0f, g_pulse_color, 3, 0.95f);
         x = 40.0f;
         y = 80.0f;
-        for (i = 0, name = g_control_names; *name != NULL; name++, i++) {
+        for (i = 0, name = s_control_names; *name != NULL; name++, i++) {
             RR_buttonGlyphsDraw(glyphs[i], x, y);
             RR_textDraw(*name, x + 20.0f, y + 2.0f, g_menu_text_color, 2, 1.0f);
             y += 18.0f;
@@ -1228,10 +1228,10 @@ void RR_optionsMenuRender(void) {
         }
         RR_buttonHintsDraw(0, 0, " DONE");
         if (g_menu_input[0] & 6) {
-            g_options_page = 1;
+            s_options_page = 1;
             g_menu_cursor = 0;
         } else if (g_menu_input[0] & 1) {
-            g_options_page = 0;
+            s_options_page = 0;
             g_menu_cursor = 0;
         }
         break;
@@ -1239,7 +1239,7 @@ void RR_optionsMenuRender(void) {
     RR_cheatInput();
 }
 
-// The track preview: with g_preview_track_map == 0 the arena's picture (sprite g_preview_sprite) on two
+// The track preview: with s_preview_track_map == 0 the arena's picture (sprite s_preview_sprite) on two
 // shadow bars; otherwise the 3D track map on the menu background, turning towards
 // g_track_map_angle_goal. Loads the model first if g_object_insts is still empty.
 void RR_trackPreviewDraw(void) {
@@ -1260,7 +1260,7 @@ void RR_trackPreviewDraw(void) {
     Vec3f up;
     f32 rgba[4];
 
-    if (g_preview_track_map == 0) {
+    if (s_preview_track_map == 0) {
         w = sx * 120.0f;
         h = sy * 86.0f;
         x = sx * 190.0f;
@@ -1273,7 +1273,7 @@ void RR_trackPreviewDraw(void) {
         rgba[3] = 0.5f;
         RR_boxQueue(x + w * 0.5, y - h * 0.5 + bh, bw, h, rgba);
         RR_boxQueue(x - w * 0.5 + bw, y + h * 0.5, w - bw, bh, rgba);
-        RR_spriteDraw(g_ui_sprites, g_preview_sprite, x, y, 0.0f, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f,
+        RR_spriteDraw(g_ui_sprites, s_preview_sprite, x, y, 0.0f, 0, 0, 1.0f, 1.0f, 1.0f, 1.0f,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
         return;
     }
@@ -1285,15 +1285,15 @@ void RR_trackPreviewDraw(void) {
             return;
         }
     }
-    if (g_preview_track_map == 0) {
+    if (s_preview_track_map == 0) {
         RR_spriteDraw(g_ui_sprites, 0x23, sx * 220.0f, sy * 130.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
         return;
     }
-    if (g_track_map_stale) {
+    if (s_track_map_stale) {
         RR_trackMapBuild();
         a = g_object_insts;
-        g_track_map_stale = 0;
+        s_track_map_stale = 0;
     }
     up.x = 0.0f;
     up.y = 0.0f;
@@ -1302,11 +1302,11 @@ void RR_trackPreviewDraw(void) {
     at.z = 0.0f;
     eye.y = 0.0f;
     up.z = 1.0f;
-    eye.z = g_track_map_eye_z;
+    eye.z = s_track_map_eye_z;
     RR_envColorWhite();
     RR_viewSetLayout(0);
     pos[0].x = 0.0f;
-    eye.x = g_track_map_eye_x;
+    eye.x = s_track_map_eye_x;
     pos[0].y = 50.0f;
     pos[0].z = -100.0f;
     RR_viewSelect(0, 0, 0);
@@ -1319,9 +1319,9 @@ void RR_trackPreviewDraw(void) {
     RR_viewBuildMatrices();
     rot.x = 0.0f;
     rot.y = 0.0f;
-    rot.z = g_track_map_angle + RR_angleDiff(g_track_map_angle_goal, g_track_map_angle) * 0.05f;
+    rot.z = s_track_map_angle + RR_angleDiff(g_track_map_angle_goal, s_track_map_angle) * 0.05f;
     xf = a->model->xform;
-    g_track_map_angle = rot.z;
+    s_track_map_angle = rot.z;
     RR_eulerToQuat(&rot, &xf->rot);
     RR_vec3Zero(&pos[0]);
     RR_vec3Copy(&pos[0], &a->model->xform->pos);
@@ -1515,14 +1515,14 @@ void RR_bikeLineupDraw(s32 n, Vec3f *unused, f32 dist) {
         RR_vec3Copy(&offs[i], &bike->model->xform->pos);
         rider_xform = rider->model->xform;
         bike_xform = bike->model->xform;
-        rider_xform->pos.x = bike_xform->pos.x + __cosf(rot.z) * g_bike_param_table[bike->index].rider_x * 100.0f;
+        rider_xform->pos.x = bike_xform->pos.x + __cosf(rot.z) * s_bike_param_table[bike->index].rider_x * 100.0f;
         rider_xform = rider->model->xform;
         bike_xform = bike->model->xform;
-        rider_xform->pos.y = bike_xform->pos.y + __sinf(rot.z) * g_bike_param_table[bike->index].rider_x * 100.0f;
+        rider_xform->pos.y = bike_xform->pos.y + __sinf(rot.z) * s_bike_param_table[bike->index].rider_x * 100.0f;
         if (rider->owner.rider->kind == 0) {
-            rider->model->xform->pos.z = bike->model->xform->pos.z + g_bike_param_table[bike->index].rider_height * 100.0f + g_preview_rider_z - 6.0f;
+            rider->model->xform->pos.z = bike->model->xform->pos.z + s_bike_param_table[bike->index].rider_height * 100.0f + s_preview_rider_z - 6.0f;
         } else {
-            rider->model->xform->pos.z = bike->model->xform->pos.z + g_bike_param_table[bike->index].rider_height * 100.0f + g_preview_rider_z + 3.0f;
+            rider->model->xform->pos.z = bike->model->xform->pos.z + s_bike_param_table[bike->index].rider_height * 100.0f + s_preview_rider_z + 3.0f;
         }
         RR_modelDraw(bike->model, 0);
         RR_modelDrawSkin(rider->model, 0);
@@ -1532,17 +1532,17 @@ void RR_bikeLineupDraw(s32 n, Vec3f *unused, f32 dist) {
 }
 
 // The race setup's labels, used only from .data (still asm).
-const char g_str_setup_options[] = "Options";
-const char g_str_setup_race[] = "Race:";
-const char g_str_setup_level[] = "Level:";
-const char g_str_setup_cop_mode[] = "Cop Mode";
-const char g_str_setup_insanity[] = "Insanity";
-const char g_str_setup_scooter[] = "Scooter";
-const char g_str_setup_level_5[] = "5";
-const char g_str_setup_level_4[] = "4";
-const char g_str_setup_level_3[] = "3";
-const char g_str_setup_level_2[] = "2";
-const char g_str_setup_level_1[] = "1";
+const char s_str_setup_options[] = "Options";
+const char s_str_setup_race[] = "Race:";
+const char s_str_setup_level[] = "Level:";
+const char s_str_setup_cop_mode[] = "Cop Mode";
+const char s_str_setup_insanity[] = "Insanity";
+const char s_str_setup_scooter[] = "Scooter";
+const char s_str_setup_level_5[] = "5";
+const char s_str_setup_level_4[] = "4";
+const char s_str_setup_level_3[] = "3";
+const char s_str_setup_level_2[] = "2";
+const char s_str_setup_level_1[] = "1";
 
 // Name, then Acceleration / Handling / Durability bars of bike g_shop_bike.bike at (x, y).
 void RR_bikeStatsDraw(f32 x, f32 y) {
@@ -1550,21 +1550,21 @@ void RR_bikeStatsDraw(f32 x, f32 y) {
     f32 sy = g_screen_height / 240.0f;
     f32 w;
 
-    RR_textDraw(g_bike_names[g_shop_bike.bike], x - 5.0f, y - 24.0f, g_highlight_color, 3, 0.9f);
+    RR_textDraw(s_bike_names[g_shop_bike.bike], x - 5.0f, y - 24.0f, g_highlight_color, 3, 0.9f);
 
     RR_textDraw("Acceleration", x, y, g_menu_text_color, 2, 1.0f);
-    w = g_bike_stats[g_shop_bike.bike][0] * 0.7f * sx;
-    RR_boxQueue(x * sx, (y + 16.0f) * sy, w * sx, 6.0f * sy, g_bike_stat_color);
+    w = s_bike_stats[g_shop_bike.bike][0] * 0.7f * sx;
+    RR_boxQueue(x * sx, (y + 16.0f) * sy, w * sx, 6.0f * sy, s_bike_stat_color);
     RR_boxQueue((x + 2.0f) * sx, (y + 18.0f) * sy, w * sx, 6.0f * sy, g_legal_bg_color);
 
     RR_textDraw("Handling", x, y + 26.0f, g_menu_text_color, 2, 1.0f);
-    w = g_bike_stats[g_shop_bike.bike][1] * 0.7f * sx;
-    RR_boxQueue(x * sx, (y + 42.0f) * sy, w * sx, 6.0f * sy, g_bike_stat_color);
+    w = s_bike_stats[g_shop_bike.bike][1] * 0.7f * sx;
+    RR_boxQueue(x * sx, (y + 42.0f) * sy, w * sx, 6.0f * sy, s_bike_stat_color);
     RR_boxQueue((x + 2.0f) * sx, (y + 44.0f) * sy, w * sx, 6.0f * sy, g_legal_bg_color);
 
     RR_textDraw("Durability", x, y + 52.0f, g_menu_text_color, 2, 1.0f);
-    w = g_bike_stats[g_shop_bike.bike][2] * 0.7f * sx;
-    RR_boxQueue(x * sx, (y + 68.0f) * sy, w * sx, 6.0f * sy, g_bike_stat_color);
+    w = s_bike_stats[g_shop_bike.bike][2] * 0.7f * sx;
+    RR_boxQueue(x * sx, (y + 68.0f) * sy, w * sx, 6.0f * sy, s_bike_stat_color);
     RR_boxQueue((x + 2.0f) * sx, (y + 70.0f) * sy, w * sx, 6.0f * sy, g_legal_bg_color);
 }
 
@@ -1588,7 +1588,7 @@ void RR_raceSetupRender(void) {
     RR_cheatInput();
     RR_spriteDraw(g_ui_sprites, 0x12, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0xC10, 0);
-    RR_spriteDraw(g_ui_sprites, 0x13, sx * 229.0f, sy * 35.0f, g_backdrop_z, 0, 0, sx, sy, 1.0f, 1.0f,
+    RR_spriteDraw(g_ui_sprites, 0x13, sx * 229.0f, sy * 35.0f, s_backdrop_z, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x410, 0);
     RR_colorPulse(g_pulse_yellow, g_pulse_grey);
     if (g_cheats[CHEAT_ALL_LEVELS]) {
@@ -1613,26 +1613,26 @@ void RR_raceSetupRender(void) {
     } else if (g_cheats[CHEAT_2]) {
         RR_levelUnlock(1, 1);
     }
-    switch (g_setup_page) {
+    switch (s_setup_page) {
     case 0:
         switch (g_menu_cursor) {
         case 0:
             if (g_menu_input[0] & 0x40) {
-                g_level_choice++;
+                s_level_choice++;
                 dir = 1;
-                g_setup_changed = 1;
+                s_setup_changed = 1;
             } else if (g_menu_input[0] & 0x20) {
-                g_level_choice--;
+                s_level_choice--;
                 dir = -1;
-                g_setup_changed = 1;
+                s_setup_changed = 1;
             }
             break;
         case 1:
             if (g_menu_input[0] & 0x40) {
-                g_setup_changed = 2;
+                s_setup_changed = 2;
                 g_race_index++;
             } else if (g_menu_input[0] & 0x20) {
-                g_setup_changed = 2;
+                s_setup_changed = 2;
                 g_race_index--;
             }
             break;
@@ -1640,105 +1640,105 @@ void RR_raceSetupRender(void) {
             break;
         case 3:
             if (g_menu_input[0] & 0x40) {
-                g_setup_changed = 1;
-                g_setup_skill++;
+                s_setup_changed = 1;
+                s_setup_skill++;
             } else if (g_menu_input[0] & 0x20) {
-                g_setup_changed = 1;
-                g_setup_skill--;
+                s_setup_changed = 1;
+                s_setup_skill--;
             }
             break;
         case 4:
             if (g_menu_input[0] & 0x40) {
-                g_setup_opponents++;
-                g_setup_changed = 1;
+                s_setup_opponents++;
+                s_setup_changed = 1;
             } else if (g_menu_input[0] & 0x20) {
-                g_setup_opponents--;
-                g_setup_changed = 1;
+                s_setup_opponents--;
+                s_setup_changed = 1;
             }
-            if (g_setup_opponents == 2 && g_setup_cops == 3) {
-                g_setup_cops = 2;
+            if (s_setup_opponents == 2 && s_setup_cops == 3) {
+                s_setup_cops = 2;
             }
             break;
         case 5:
             if (g_menu_input[0] & 0x40) {
-                g_setup_changed = 1;
-                g_setup_cops++;
+                s_setup_changed = 1;
+                s_setup_cops++;
             } else if (g_menu_input[0] & 0x20) {
-                g_setup_changed = 1;
-                g_setup_cops--;
+                s_setup_changed = 1;
+                s_setup_cops--;
             }
-            if (g_setup_opponents == 2 && g_setup_cops == 3) {
-                g_setup_opponents = 1;
+            if (s_setup_opponents == 2 && s_setup_cops == 3) {
+                s_setup_opponents = 1;
             }
             break;
         case 6:
             if (g_menu_input[0] & 0x40) {
-                g_setup_traffic++;
-                g_setup_changed = 1;
+                s_setup_traffic++;
+                s_setup_changed = 1;
             } else if (g_menu_input[0] & 0x20) {
-                g_setup_traffic--;
-                g_setup_changed = 1;
+                s_setup_traffic--;
+                s_setup_changed = 1;
             }
-            if (g_setup_traffic == 3 && g_setup_peds == 3) {
-                g_setup_peds = 2;
+            if (s_setup_traffic == 3 && s_setup_peds == 3) {
+                s_setup_peds = 2;
             }
             break;
         case 7:
             if (g_menu_input[0] & 0x40) {
-                g_setup_peds++;
-                g_setup_changed = 1;
+                s_setup_peds++;
+                s_setup_changed = 1;
             } else if (g_menu_input[0] & 0x20) {
-                g_setup_peds--;
-                g_setup_changed = 1;
+                s_setup_peds--;
+                s_setup_changed = 1;
             }
-            if (g_setup_peds == 3 && g_setup_traffic == 3) {
-                g_setup_traffic = 2;
+            if (s_setup_peds == 3 && s_setup_traffic == 3) {
+                s_setup_traffic = 2;
             }
             break;
         }
-        if (g_setup_changed != 0) {
-            if (g_setup_changed == 1) {
-                g_level_choice = RR_clampI(g_level_choice, 0, 7);
-                while (g_levels_unlocked[g_level_choices[g_level_choice].level] == 0) {
-                    g_level_choice += dir;
-                    g_level_choice = RR_wrapI(g_level_choice, 0, 7);
+        if (s_setup_changed != 0) {
+            if (s_setup_changed == 1) {
+                s_level_choice = RR_clampI(s_level_choice, 0, 7);
+                while (g_levels_unlocked[s_level_choices[s_level_choice].level] == 0) {
+                    s_level_choice += dir;
+                    s_level_choice = RR_wrapI(s_level_choice, 0, 7);
                 }
-                g_cur_level = g_level_choices[g_level_choice].level;
-                g_game_mode = g_level_choices[g_level_choice].mode;
+                g_cur_level = s_level_choices[s_level_choice].level;
+                g_game_mode = s_level_choices[s_level_choice].mode;
                 g_race_index = RR_clampI(g_race_index, 0, g_level_race_counts[g_cur_level] - 1);
-                g_setup_skill = RR_clampI(g_setup_skill, 0, 4);
-                if (g_level_choices[g_level_choice].level == 6) {
-                    g_setup_opponents = RR_clampI(g_setup_opponents, 0, 1);
-                } else if (g_level_choices[g_level_choice].level == 5) {
-                    g_setup_opponents = RR_clampI(g_setup_opponents, 0, 1);
+                s_setup_skill = RR_clampI(s_setup_skill, 0, 4);
+                if (s_level_choices[s_level_choice].level == 6) {
+                    s_setup_opponents = RR_clampI(s_setup_opponents, 0, 1);
+                } else if (s_level_choices[s_level_choice].level == 5) {
+                    s_setup_opponents = RR_clampI(s_setup_opponents, 0, 1);
                 } else {
-                    g_setup_opponents = RR_clampI(g_setup_opponents, 0, 2);
+                    s_setup_opponents = RR_clampI(s_setup_opponents, 0, 2);
                 }
-                g_setup_cops = RR_clampI(g_setup_cops, 0, 3);
-                g_setup_traffic = RR_clampI(g_setup_traffic, 0, 3);
-                g_setup_peds = RR_clampI(g_setup_peds, 0, 3);
+                s_setup_cops = RR_clampI(s_setup_cops, 0, 3);
+                s_setup_traffic = RR_clampI(s_setup_traffic, 0, 3);
+                s_setup_peds = RR_clampI(s_setup_peds, 0, 3);
             } else {
-                g_level_choice = RR_wrapI(g_level_choice, 0, 7);
-                while (g_levels_unlocked[g_level_choices[g_level_choice].level] == 0) {
-                    g_level_choice += dir;
-                    g_level_choice = RR_wrapI(g_level_choice, 0, 7);
+                s_level_choice = RR_wrapI(s_level_choice, 0, 7);
+                while (g_levels_unlocked[s_level_choices[s_level_choice].level] == 0) {
+                    s_level_choice += dir;
+                    s_level_choice = RR_wrapI(s_level_choice, 0, 7);
                 }
-                g_cur_level = g_level_choices[g_level_choice].level;
-                g_game_mode = g_level_choices[g_level_choice].mode;
+                g_cur_level = s_level_choices[s_level_choice].level;
+                g_game_mode = s_level_choices[s_level_choice].mode;
                 g_race_index = RR_wrapI(g_race_index, 0, g_level_race_counts[g_cur_level] - 1);
-                g_setup_skill = RR_wrapI(g_setup_skill, 0, 4);
-                if (g_level_choices[g_level_choice].level == 6) {
-                    g_setup_opponents = RR_clampI(g_setup_opponents, 0, 1);
-                } else if (g_level_choices[g_level_choice].level == 5) {
-                    g_setup_opponents = RR_clampI(g_setup_opponents, 0, 1);
+                s_setup_skill = RR_wrapI(s_setup_skill, 0, 4);
+                if (s_level_choices[s_level_choice].level == 6) {
+                    s_setup_opponents = RR_clampI(s_setup_opponents, 0, 1);
+                } else if (s_level_choices[s_level_choice].level == 5) {
+                    s_setup_opponents = RR_clampI(s_setup_opponents, 0, 1);
                 } else {
-                    g_setup_opponents = RR_clampI(g_setup_opponents, 0, 2);
+                    s_setup_opponents = RR_clampI(s_setup_opponents, 0, 2);
                 }
-                g_setup_cops = RR_wrapI(g_setup_cops, 0, 3);
-                g_setup_traffic = RR_wrapI(g_setup_traffic, 0, 3);
-                g_setup_peds = RR_clampI(g_setup_peds, 0, 3);
+                s_setup_cops = RR_wrapI(s_setup_cops, 0, 3);
+                s_setup_traffic = RR_wrapI(s_setup_traffic, 0, 3);
+                s_setup_peds = RR_clampI(s_setup_peds, 0, 3);
             }
-            switch (g_setup_skill) {
+            switch (s_setup_skill) {
             case 0:
                 g_opponent_skill = 0.0f;
                 break;
@@ -1756,7 +1756,7 @@ void RR_raceSetupRender(void) {
                 g_opponent_skill = 0.5f;
                 break;
             }
-            switch (g_setup_opponents) {
+            switch (s_setup_opponents) {
             case 0:
                 g_noncop_count = 5;
                 break;
@@ -1774,65 +1774,65 @@ void RR_raceSetupRender(void) {
                 if (g_bike_pool_size > 12) {
                     g_noncop_count = 12;
                 } else {
-                    g_setup_opponents = 2;
+                    s_setup_opponents = 2;
                     g_noncop_count = 2;
                 }
                 break;
             }
-            switch (g_setup_cops) {
+            switch (s_setup_cops) {
             case 0:
                 g_cop_count = 0;
-                g_cops_per_km = 0.0f;
+                s_cops_per_km = 0.0f;
                 break;
             case 1:
                 g_cop_count = 1;
-                g_cops_per_km = 0.2f;
+                s_cops_per_km = 0.2f;
                 break;
             case 2:
                 g_cop_count = 2;
-                g_cops_per_km = 0.25f;
+                s_cops_per_km = 0.25f;
                 break;
             case 3:
                 g_cop_count = 3;
-                g_cops_per_km = 1.0f;
+                s_cops_per_km = 1.0f;
                 break;
             }
             if (g_noncop_count + g_cop_count > g_bike_pool_size) {
                 g_cop_count = g_bike_pool_size - g_noncop_count;
             }
-            switch (g_setup_peds) {
+            switch (s_setup_peds) {
             case 0:
-                g_peds_per_km = 0.0f;
+                s_peds_per_km = 0.0f;
                 break;
             case 1:
-                g_peds_per_km = 1.0f;
+                s_peds_per_km = 1.0f;
                 break;
             case 2:
-                g_peds_per_km = !g_low_memory ? 2.5f : 1.5f;
+                s_peds_per_km = !g_low_memory ? 2.5f : 1.5f;
                 break;
             case 3:
                 if (g_low_memory) {
-                    g_peds_per_km = 2.25f;
+                    s_peds_per_km = 2.25f;
                 } else {
-                    g_peds_per_km = 3.0f;
+                    s_peds_per_km = 3.0f;
                 }
                 break;
             }
-            switch (g_setup_traffic) {
+            switch (s_setup_traffic) {
             case 0:
-                g_traffic_per_km = 0.0f;
+                s_traffic_per_km = 0.0f;
                 break;
             case 1:
-                g_traffic_per_km = 1.5f;
+                s_traffic_per_km = 1.5f;
                 break;
             case 2:
-                g_traffic_per_km = !g_low_memory ? 5.0f : 2.5f;
+                s_traffic_per_km = !g_low_memory ? 5.0f : 2.5f;
                 break;
             case 3:
                 if (g_low_memory) {
-                    g_traffic_per_km = 4.0f;
+                    s_traffic_per_km = 4.0f;
                 } else {
-                    g_traffic_per_km = 9.0f;
+                    s_traffic_per_km = 9.0f;
                 }
                 break;
             }
@@ -1841,30 +1841,30 @@ void RR_raceSetupRender(void) {
                     g_race_setup.type = 6;
                     g_race_setup.level = g_cur_level;
                     g_race_setup.mode = 1;
-                    g_race_setup.track = g_scooter_tracks[g_race_index];
+                    g_race_setup.track = s_scooter_tracks[g_race_index];
                 } else if (g_cur_level == 6) {
                     g_race_setup.type = 7;
                     g_race_setup.level = g_cur_level;
                     g_race_setup.mode = 1;
-                    g_race_setup.track = g_insanity_tracks[g_race_index];
+                    g_race_setup.track = s_insanity_tracks[g_race_index];
                 } else if (g_cur_level == 7) {
                     g_race_setup.type = 5;
                     g_race_setup.level = g_cur_level;
                     g_race_setup.mode = 8;
-                    g_race_setup.track = g_cop_mode_tracks[g_race_index];
+                    g_race_setup.track = s_cop_mode_tracks[g_race_index];
                 }
             } else {
-                g_race_setup = g_level_races[g_cur_level][g_race_index];
+                g_race_setup = s_level_races[g_cur_level][g_race_index];
             }
             g_track_index = g_race_track = g_race_setup.track;
-            g_track_length = RR_routeLength(&g_routes[g_track_index]);
-            RR_strCopyN(g_track_name, g_routes[g_track_index].name, 0x18);
-            g_track_map_stale = 1;
-            g_setup_changed = 0;
+            s_track_length = RR_routeLength(&g_routes[g_track_index]);
+            RR_strCopyN(s_track_name, g_routes[g_track_index].name, 0x18);
+            s_track_map_stale = 1;
+            s_setup_changed = 0;
             g_race_shown = g_race_index;
-            g_race_setup.traffic_per_km = g_traffic_per_km;
-            g_race_setup.peds_per_km = g_peds_per_km;
-            g_race_setup.cops_per_km = g_cops_per_km;
+            g_race_setup.traffic_per_km = s_traffic_per_km;
+            g_race_setup.peds_per_km = s_peds_per_km;
+            g_race_setup.cops_per_km = s_cops_per_km;
         }
         if (g_menu_input[0] & 8) {
             g_menu_cursor--;
@@ -1874,19 +1874,19 @@ void RR_raceSetupRender(void) {
         g_menu_cursor = RR_wrapI(g_menu_cursor, 0, 7);
         RR_menuSlideUpdate();
         if (g_menu_cursor >= 2) {
-            g_setup_slide -= g_setup_slide * g_setup_slide_rate;
-            if (g_setup_slide < 0.001f) {
-                g_setup_slide = 0.0f;
+            s_setup_slide -= s_setup_slide * s_setup_slide_rate;
+            if (s_setup_slide < 0.001f) {
+                s_setup_slide = 0.0f;
             }
         } else {
-            g_setup_slide += g_setup_slide_rate;
-            if (g_setup_slide > 1.0f) {
-                g_setup_slide = 1.0f;
+            s_setup_slide += s_setup_slide_rate;
+            if (s_setup_slide > 1.0f) {
+                s_setup_slide = 1.0f;
             }
         }
         x = y = top = 0.0f;
-        for (i = 0; g_menu_cursor < 2 ? i < 3 : g_setup_lines[i].text != NULL; i++) {
-            p = &g_setup_lines[i];
+        for (i = 0; g_menu_cursor < 2 ? i < 3 : s_setup_lines[i].text != NULL; i++) {
+            p = &s_setup_lines[i];
             if (p->x > 0.0f) {
                 x = p->x;
             } else {
@@ -1898,14 +1898,14 @@ void RR_raceSetupRender(void) {
                 y -= p->y;
             }
             if (i >= 3) {
-                lx = x + g_setup_slide_x * g_setup_slide;
+                lx = x + s_setup_slide_x * s_setup_slide;
             } else {
-                lx = x + g_menu_slide_x * g_menu_slide;
+                lx = x + s_menu_slide_x_max * s_menu_slide;
             }
             buf[0] = 0;
             switch (i) {
             case 0:
-                sprintf(buf, "%s", g_level_choices[g_level_choice].name);
+                sprintf(buf, "%s", s_level_choices[s_level_choice].name);
                 break;
             case 1:
                 sprintf(buf, "%d", g_race_index + 1);
@@ -1913,7 +1913,7 @@ void RR_raceSetupRender(void) {
             case 2:
                 break;
             case 3:
-                switch (g_setup_skill) {
+                switch (s_setup_skill) {
                 case 0:
                     RR_strCopy(buf, "Easiest Opponents");
                     break;
@@ -1932,7 +1932,7 @@ void RR_raceSetupRender(void) {
                 }
                 break;
             case 4:
-                switch (g_setup_opponents) {
+                switch (s_setup_opponents) {
                 case 0:
                     RR_strCopy(buf, "A Few Opponents");
                     break;
@@ -1945,7 +1945,7 @@ void RR_raceSetupRender(void) {
                 }
                 break;
             case 5:
-                switch (g_setup_cops) {
+                switch (s_setup_cops) {
                 case 0:
                     RR_strCopy(buf, "No Cops");
                     break;
@@ -1961,7 +1961,7 @@ void RR_raceSetupRender(void) {
                 }
                 break;
             case 6:
-                switch (g_setup_traffic) {
+                switch (s_setup_traffic) {
                 case 0:
                     RR_strCopy(buf, "No Traffic");
                     break;
@@ -1977,7 +1977,7 @@ void RR_raceSetupRender(void) {
                 }
                 break;
             case 7:
-                switch (g_setup_peds) {
+                switch (s_setup_peds) {
                 case 0:
                     RR_strCopy(buf, "No Pedestrians");
                     break;
@@ -2009,10 +2009,10 @@ void RR_raceSetupRender(void) {
         }
         if (g_menu_cursor < 2) {
             y = 178.0f;
-            RR_textDraw(g_track_name, 44.0f, y, g_menu_text_color, 2, 1.0f);
+            RR_textDraw(s_track_name, 44.0f, y, g_menu_text_color, 2, 1.0f);
             top = y - 3.0f;
             y += 16.0f;
-            sprintf(buf, "Race length: %.2f km", g_track_length * 0.001f);
+            sprintf(buf, "Race length: %.2f km", s_track_length * 0.001f);
             RR_textDraw(buf, 44.0f, y, g_menu_text_color, 2, 1.0f);
             y += 16.0f;
             RR_boxQueue(sx * 40.0f, sy * top, 148.0f, sy * (y - top + 3.0f), g_panel_color);
@@ -2023,48 +2023,48 @@ void RR_raceSetupRender(void) {
             RR_menuMapFree();
             RR_stateRequest(g_state_links[33].alt);
             g_menu_cursor = 0;
-            g_setup_changed = 1;
-            g_setup_slide = 1.0f;
-            g_menu_slide = 1.0f;
+            s_setup_changed = 1;
+            s_setup_slide = 1.0f;
+            s_menu_slide = 1.0f;
         } else if (g_menu_input[0] & 5) {
             RR_menuMapFree();
-            g_setup_page = 1;
+            s_setup_page = 1;
             g_menu_cursor = 0;
             g_skin_picked[0] = 0;
-            g_setup_changed = 1;
-            g_setup_slide = 1.0f;
-            g_menu_slide = 1.0f;
+            s_setup_changed = 1;
+            s_setup_slide = 1.0f;
+            s_menu_slide = 1.0f;
         }
         break;
     case 1:
-        RR_spriteDraw(g_ui_sprites, 0x16, sx * 195.0f, sy * 143.0f, g_backdrop_z, 0, 0, sx, sy, 1.0f,
+        RR_spriteDraw(g_ui_sprites, 0x16, sx * 195.0f, sy * 143.0f, s_backdrop_z, 0, 0, sx, sy, 1.0f,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x410, 0);
         if (g_menu_input[0] & 0x40) {
-            g_setup_changed = 1;
+            s_setup_changed = 1;
             g_shop_cursor++;
         } else if (g_menu_input[0] & 0x20) {
-            g_setup_changed = 1;
+            s_setup_changed = 1;
             g_shop_cursor--;
         }
         if (g_menu_input[0] & 8) {
             g_skin_picked[0] = 1;
-            g_setup_changed = 2;
+            s_setup_changed = 2;
             g_picked_skins[0]++;
         } else if (g_menu_input[0] & 0x10) {
             g_skin_picked[0] = 1;
-            g_setup_changed = 2;
+            s_setup_changed = 2;
             g_picked_skins[0]--;
         }
-        if (g_setup_changed != 0) {
-            if (g_setup_changed == 1) {
-                g_shop_cursor = RR_clampI(g_shop_cursor, 0, g_shop_bike_counts[g_cur_level] - 1);
+        if (s_setup_changed != 0) {
+            if (s_setup_changed == 1) {
+                g_shop_cursor = RR_clampI(g_shop_cursor, 0, s_shop_bike_counts[g_cur_level] - 1);
                 if (g_cheats[CHEAT_8]) {
                     g_picked_skins[0] = RR_clampI(g_picked_skins[0], 0, 0x2C);
                 } else {
                     g_picked_skins[0] = RR_clampI(g_picked_skins[0], 0, 0x27);
                 }
             } else {
-                g_shop_cursor = RR_wrapI(g_shop_cursor, 0, g_shop_bike_counts[g_cur_level] - 1);
+                g_shop_cursor = RR_wrapI(g_shop_cursor, 0, s_shop_bike_counts[g_cur_level] - 1);
                 if (g_cheats[CHEAT_8]) {
                     g_picked_skins[0] = RR_wrapI(g_picked_skins[0], 0, 0x2C);
                 } else {
@@ -2075,7 +2075,7 @@ void RR_raceSetupRender(void) {
             g_picked_bikes[0] = g_shop_bike.bike;
             g_racer_bikes[0] = g_shop_bike.bike;
             if (g_skin_picked[0] == 0) {
-                g_picked_skins[0] = g_default_skins[g_shop_bike.bike];
+                g_picked_skins[0] = s_default_skins[g_shop_bike.bike];
             }
         }
         g_riders->weapon_node = NULL;
@@ -2091,22 +2091,22 @@ void RR_raceSetupRender(void) {
             }
             RR_instAddMenuRider(g_riders, 0, g_picked_skins[0], g_shop_bike.bike);
             if (RR_instAddMenuBike(g_bikes, 0, g_shop_bike.bike)) {
-                RR_bikeLineupDraw(1, &g_setup_preview_pos, g_setup_preview_dist);
+                RR_bikeLineupDraw(1, &s_setup_preview_pos, s_setup_preview_dist);
             }
         }
         RR_bikeStatsDraw(40.0f, 56.0f);
         RR_buttonHintsDraw(0, " BACK", " RACE");
         if (g_menu_input[0] & 2) {
-            g_setup_page = 0;
+            s_setup_page = 0;
             g_menu_cursor = 0;
-            g_setup_changed = 1;
+            s_setup_changed = 1;
             RR_menuSlideStart();
         } else if (g_menu_input[0] & 5) {
             RR_instsFreeAll();
-            g_setup_page = 0;
+            s_setup_page = 0;
             RR_stateRequest(0x11);
             g_menu_cursor = 0;
-            g_setup_changed = 1;
+            s_setup_changed = 1;
             RR_menuSlideStart();
         }
         break;
@@ -2143,13 +2143,13 @@ void RR_gameSelectRender(void) {
     if (err == 0) {
         s32 full = 1;
 
-        if (g_pak_repair != 0) {
+        if (s_pak_repair != 0) {
             y += 8.0f;
             RR_textDraw("Repair Successful!", 43.0f, y, g_highlight_color, 2, 1.0f);
             y += 16.0f;
             RR_textDraw("A-Button to Continue", 43.0f, y, g_highlight_color, 3, 1.0f);
         } else {
-            g_pak_repair = 0;
+            s_pak_repair = 0;
             RR_colorCopy(color, g_menu_text_color);
             RR_textDraw("Load Game", 40.0f, y, color, 3, 1.0f);
             y += 24.0f;
@@ -2191,7 +2191,7 @@ void RR_gameSelectRender(void) {
                 sprintf(buf, "CONTROLLER PAK FULL");
                 RR_textDraw(buf, 48.0f, y, g_highlight_color, 2, 1.0f);
                 y += 16.0f;
-                sprintf(buf, (char *)g_str_pak_cannot_save);
+                sprintf(buf, (char *)s_str_pak_cannot_save);
                 RR_textDraw(buf, 48.0f, y, g_highlight_color, 2, 1.0f);
                 y += 16.0f;
                 if (g_pak_pages_full) {
@@ -2204,43 +2204,43 @@ void RR_gameSelectRender(void) {
             RR_buttonHintsDraw(0, " BACK", " DONE");
         }
     } else {
-        if (g_pak_error_delay) {
-            g_pak_error_delay--;
+        if (s_pak_error_delay) {
+            s_pak_error_delay--;
         }
-        if (g_pak_error[0] != g_pak_error_shown) {
-            g_pak_error_delay = 30;
-            g_pak_error_shown = g_pak_error[0];
+        if (g_pak_error[0] != s_pak_error_shown) {
+            s_pak_error_delay = 30;
+            s_pak_error_shown = g_pak_error[0];
         }
-        RR_colorCopy(color, g_disabled_color);
+        RR_colorCopy(color, s_disabled_color);
         RR_textDraw("Load Game", 40.0f, y, color, 3, 1.0f);
         y += 32.0f;
         RR_colorCopy(color, g_highlight_color);
         top = y;
-        if (g_pak_error_delay == 0) {
+        if (s_pak_error_delay == 0) {
             switch (err) {
             case -1:
             case 1:
-                RR_textDraw(g_pak_none_text, 43.0f, y, color, 2, 1.0f);
+                RR_textDraw(s_pak_none_text, 43.0f, y, color, 2, 1.0f);
                 y += 16.0f;
-                RR_textDraw(g_pak_cannot_save_text, 43.0f, y, color, 2, 1.0f);
+                RR_textDraw(s_pak_cannot_save_text, 43.0f, y, color, 2, 1.0f);
                 y += 16.0f;
                 RR_textDraw("To Save Insert Controller Pak Now", 43.0f, y, color, 2, 1.0f);
                 y += 16.0f;
-                g_pak_repair = 0;
+                s_pak_repair = 0;
                 break;
             case 2:
-                RR_textDraw(g_pak_new_text, 43.0f, y, color, 2, 1.0f);
+                RR_textDraw(s_pak_new_text, 43.0f, y, color, 2, 1.0f);
                 y += 16.0f;
                 RR_textDraw("A-Button to Continue", 43.0f, y, color, 2, 1.0f);
                 y += 16.0f;
-                g_pak_repair = 0;
+                s_pak_repair = 0;
                 break;
             case 5:
             case 10:
             default:
-                RR_textDraw(g_pak_corrupted_text, 43.0f, y, color, 2, 1.0f);
+                RR_textDraw(s_pak_corrupted_text, 43.0f, y, color, 2, 1.0f);
                 y += 16.0f;
-                if (g_pak_repair == 0) {
+                if (s_pak_repair == 0) {
                     RR_textDraw("A-Button Repairs", 43.0f, y, color, 2, 1.0f);
                     y += 16.0f;
                     RR_textDraw("(Saved Data May Be Lost!)", 43.0f, y, color, 2, 1.0f);
@@ -2249,7 +2249,7 @@ void RR_gameSelectRender(void) {
                     y += 16.0f;
                     RR_textDraw("without saving", 43.0f, y, color, 2, 1.0f);
                     y += 16.0f;
-                } else if (g_pak_repair < 2) {
+                } else if (s_pak_repair < 2) {
                     RR_textDraw("Repair Failed!", 43.0f, y, color, 2, 1.0f);
                     y += 16.0f;
                     RR_textDraw("B-Button to Continue", 43.0f, y, color, 2, 1.0f);
@@ -2268,26 +2268,26 @@ void RR_gameSelectRender(void) {
             }
         }
     }
-    if (g_pak_repair > 1) {
-        g_pak_repair--;
+    if (s_pak_repair > 1) {
+        s_pak_repair--;
     }
     if (g_menu_input[0] & 5) {
         if (err == 1) {
-            g_pak_repair = 0;
+            s_pak_repair = 0;
             RR_playerInfoReset(&g_player_info);
             RR_strCopy(g_player_info.name, "Player 1");
             g_player_info.money = 2000;
             g_player_info.gang = 8;
             RR_stateRequest(0x2C);
         } else if (err == 10 || err == 5) {
-            if (g_pak_repair == 0) {
-                g_pak_repair = 15;
+            if (s_pak_repair == 0) {
+                s_pak_repair = 15;
                 RR_sfxNotice();
                 RR_pakReinit();
             }
         } else if (err == 0) {
-            if (g_pak_repair != 0) {
-                g_pak_repair = 0;
+            if (s_pak_repair != 0) {
+                s_pak_repair = 0;
             } else if (g_menu_cursor == 0) {
                 RR_playerInfoReset(&g_player_info);
                 RR_strCopy(g_player_info.name, "Player 1");
@@ -2304,7 +2304,7 @@ void RR_gameSelectRender(void) {
         g_menu_cursor = 0;
     } else if (g_menu_input[0] & 2) {
         if (err == 10 || err == 5) {
-            g_pak_repair = 0;
+            s_pak_repair = 0;
             RR_playerInfoReset(&g_player_info);
             RR_strCopy(g_player_info.name, "Player 1");
             g_player_info.money = 2000;
@@ -2349,23 +2349,23 @@ void RR_gameSelectRender(void) {
 }
 
 // The multiplayer setup's labels and what its kinds of game are about, used only from .data (still asm).
-const char g_str_multi_players[] = "Players:";
-const char g_str_multi_game_type[] = "Game Type:";
-const char g_str_multi_about_thrash_2[] = "by any means necessary.";
-const char g_str_multi_about_thrash_1[] = "Just like thrash mode. Finish first,";
-const char g_str_multi_about_laps_2[] = "for more dangerous racing.";
-const char g_str_multi_about_laps_1[] = "Special arena tracks,";
-const char g_str_multi_about_tag_4[] = "anyone else makes them 'IT'.";
-const char g_str_multi_about_tag_3[] = "If you are 'IT', crashing";
-const char g_str_multi_about_tag_2[] = "Crash 'IT' for a point.";
-const char g_str_multi_about_tag_1[] = "First player to three points wins.";
-const char g_str_multi_about_deathmatch_4[] = "points.";
-const char g_str_multi_about_deathmatch_3[] = "Knock off other players to gain";
-const char g_str_multi_about_deathmatch_2[] = "Complete a lap for a point.";
-const char g_str_multi_about_deathmatch_1[] = "First player to seven points wins.";
-const char g_str_multi_about_ped_hunt_3[] = "the highest point total wins.";
-const char g_str_multi_about_ped_hunt_2[] = "When the first player finishes,";
-const char g_str_multi_about_ped_hunt_1[] = "Run over pedestrians for points.";
+const char s_str_multi_players[] = "Players:";
+const char s_str_multi_game_type[] = "Game Type:";
+const char s_str_multi_about_thrash_2[] = "by any means necessary.";
+const char s_str_multi_about_thrash_1[] = "Just like thrash mode. Finish first,";
+const char s_str_multi_about_laps_2[] = "for more dangerous racing.";
+const char s_str_multi_about_laps_1[] = "Special arena tracks,";
+const char s_str_multi_about_tag_4[] = "anyone else makes them 'IT'.";
+const char s_str_multi_about_tag_3[] = "If you are 'IT', crashing";
+const char s_str_multi_about_tag_2[] = "Crash 'IT' for a point.";
+const char s_str_multi_about_tag_1[] = "First player to three points wins.";
+const char s_str_multi_about_deathmatch_4[] = "points.";
+const char s_str_multi_about_deathmatch_3[] = "Knock off other players to gain";
+const char s_str_multi_about_deathmatch_2[] = "Complete a lap for a point.";
+const char s_str_multi_about_deathmatch_1[] = "First player to seven points wins.";
+const char s_str_multi_about_ped_hunt_3[] = "the highest point total wins.";
+const char s_str_multi_about_ped_hunt_2[] = "When the first player finishes,";
+const char s_str_multi_about_ped_hunt_1[] = "Run over pedestrians for points.";
 
 // Vs. mode setup: the type of game and the number of players (page 0), the race's options (1), and
 // each player's bike and skin (2).
@@ -2422,18 +2422,18 @@ void RR_multiSetupRender(void) {
         case 0:
             if (g_menu_input[0] & 0x40) {
                 g_game_mode++;
-                g_setup_changed = 1;
+                s_setup_changed = 1;
             } else if (g_menu_input[0] & 0x20) {
                 g_game_mode--;
-                g_setup_changed = 1;
+                s_setup_changed = 1;
             }
             break;
         case 1:
             if (g_menu_input[0] & 0x40) {
-                g_setup_changed = 1;
+                s_setup_changed = 1;
                 g_multi_players++;
             } else if (g_menu_input[0] & 0x20) {
-                g_setup_changed = 1;
+                s_setup_changed = 1;
                 g_multi_players--;
             }
             break;
@@ -2447,8 +2447,8 @@ void RR_multiSetupRender(void) {
         if (!(g_cont_pattern & 8)) {
             g_multi_players = RR_clampI(g_multi_players, 1, 3);
         }
-        if (g_setup_changed != 0) {
-            if (g_setup_changed == 1) {
+        if (s_setup_changed != 0) {
+            if (s_setup_changed == 1) {
                 g_game_mode = RR_clampI(g_game_mode, 1, 7);
                 if (g_game_mode != 5) {
                     g_multi_players = RR_clampI(g_multi_players, 1, 4);
@@ -2473,97 +2473,97 @@ void RR_multiSetupRender(void) {
                 g_multi_players = RR_clampI(g_multi_players, 1, 3);
             }
             for (i = 0; i < 6; i++) {
-                g_multi_line_enabled[i] = 1;
+                s_multi_line_enabled[i] = 1;
             }
             switch (g_game_mode) {
             case 1:
-                g_preview_track_map = 1;
-                g_multi_skill = 2;
-                g_multi_opponents = 1;
-                g_multi_cops = 0;
-                g_multi_line_enabled[3] = 0;
-                g_multi_traffic = 1;
-                g_multi_peds = 0;
-                g_multi_line_enabled[5] = 0;
+                s_preview_track_map = 1;
+                s_multi_skill = 2;
+                s_multi_opponents = 1;
+                s_multi_cops = 0;
+                s_multi_line_enabled[3] = 0;
+                s_multi_traffic = 1;
+                s_multi_peds = 0;
+                s_multi_line_enabled[5] = 0;
                 break;
             case 2:
-                g_preview_track_map = 0;
-                g_multi_skill = 2;
-                g_multi_opponents = 1;
-                g_multi_cops = 0;
-                g_multi_line_enabled[3] = 0;
-                g_multi_traffic = 0;
-                g_multi_line_enabled[4] = 0;
-                g_multi_peds = 0;
-                g_multi_line_enabled[5] = 0;
+                s_preview_track_map = 0;
+                s_multi_skill = 2;
+                s_multi_opponents = 1;
+                s_multi_cops = 0;
+                s_multi_line_enabled[3] = 0;
+                s_multi_traffic = 0;
+                s_multi_line_enabled[4] = 0;
+                s_multi_peds = 0;
+                s_multi_line_enabled[5] = 0;
                 break;
             case 3:
-                g_preview_track_map = 0;
-                g_multi_skill = 2;
-                g_multi_opponents = 1;
-                g_multi_cops = 0;
-                g_multi_line_enabled[3] = 0;
-                g_multi_traffic = 0;
-                g_multi_line_enabled[4] = 0;
-                g_multi_peds = 0;
-                g_multi_line_enabled[5] = 0;
+                s_preview_track_map = 0;
+                s_multi_skill = 2;
+                s_multi_opponents = 1;
+                s_multi_cops = 0;
+                s_multi_line_enabled[3] = 0;
+                s_multi_traffic = 0;
+                s_multi_line_enabled[4] = 0;
+                s_multi_peds = 0;
+                s_multi_line_enabled[5] = 0;
                 break;
             case 4:
-                g_preview_track_map = 0;
-                g_multi_skill = 2;
-                g_multi_opponents = 1;
-                g_multi_cops = 0;
-                g_multi_line_enabled[3] = 0;
-                g_multi_traffic = 0;
-                g_multi_line_enabled[4] = 0;
-                g_multi_peds = 0;
-                g_multi_line_enabled[5] = 0;
+                s_preview_track_map = 0;
+                s_multi_skill = 2;
+                s_multi_opponents = 1;
+                s_multi_cops = 0;
+                s_multi_line_enabled[3] = 0;
+                s_multi_traffic = 0;
+                s_multi_line_enabled[4] = 0;
+                s_multi_peds = 0;
+                s_multi_line_enabled[5] = 0;
                 break;
             case 7:
-                g_preview_track_map = 0;
-                g_multi_skill = 2;
+                s_preview_track_map = 0;
+                s_multi_skill = 2;
                 if (g_multi_players == 1) {
-                    g_multi_opponents = 1;
-                    g_multi_line_enabled[2] = 0;
+                    s_multi_opponents = 1;
+                    s_multi_line_enabled[2] = 0;
                 } else {
-                    g_multi_opponents = 0;
+                    s_multi_opponents = 0;
                 }
-                g_multi_cops = 0;
-                g_multi_line_enabled[3] = 0;
-                g_multi_traffic = 0;
-                g_multi_line_enabled[4] = 0;
-                g_multi_peds = 0;
-                g_multi_line_enabled[5] = 0;
+                s_multi_cops = 0;
+                s_multi_line_enabled[3] = 0;
+                s_multi_traffic = 0;
+                s_multi_line_enabled[4] = 0;
+                s_multi_peds = 0;
+                s_multi_line_enabled[5] = 0;
                 break;
             case 5:
-                g_preview_track_map = 1;
-                g_multi_skill = 2;
-                g_multi_opponents = 1;
-                g_multi_cops = 0;
-                g_multi_line_enabled[3] = 0;
-                g_multi_traffic = 0;
-                g_multi_line_enabled[4] = 0;
-                g_multi_peds = 3;
-                g_multi_line_enabled[5] = 0;
+                s_preview_track_map = 1;
+                s_multi_skill = 2;
+                s_multi_opponents = 1;
+                s_multi_cops = 0;
+                s_multi_line_enabled[3] = 0;
+                s_multi_traffic = 0;
+                s_multi_line_enabled[4] = 0;
+                s_multi_peds = 3;
+                s_multi_line_enabled[5] = 0;
                 break;
             case 6:
-                g_preview_track_map = 0;
-                g_multi_skill = 2;
+                s_preview_track_map = 0;
+                s_multi_skill = 2;
                 if (g_multi_players == 1) {
-                    g_multi_opponents = 1;
-                    g_multi_line_enabled[2] = 0;
+                    s_multi_opponents = 1;
+                    s_multi_line_enabled[2] = 0;
                 } else {
-                    g_multi_opponents = 0;
+                    s_multi_opponents = 0;
                 }
-                g_multi_cops = 0;
-                g_multi_line_enabled[3] = 0;
-                g_multi_traffic = 0;
-                g_multi_line_enabled[4] = 0;
-                g_multi_peds = 0;
-                g_multi_line_enabled[5] = 0;
+                s_multi_cops = 0;
+                s_multi_line_enabled[3] = 0;
+                s_multi_traffic = 0;
+                s_multi_line_enabled[4] = 0;
+                s_multi_peds = 0;
+                s_multi_line_enabled[5] = 0;
                 break;
             }
-            g_setup_changed = 0;
+            s_setup_changed = 0;
         }
         if (g_menu_input[0] & 8) {
             g_menu_cursor--;
@@ -2572,8 +2572,8 @@ void RR_multiSetupRender(void) {
         }
         g_menu_cursor = RR_wrapI(g_menu_cursor, 0, 1);
         RR_menuSlideUpdate();
-        for (i = 0; g_multi_game_lines[i].text != NULL; i++) {
-            line = &g_multi_game_lines[i];
+        for (i = 0; s_multi_game_lines[i].text != NULL; i++) {
+            line = &s_multi_game_lines[i];
             if (line->x > 0.0f) {
                 x = line->x;
             } else {
@@ -2584,11 +2584,11 @@ void RR_multiSetupRender(void) {
             } else {
                 y -= line->y;
             }
-            line_x = x + g_menu_slide_x * g_menu_slide;
+            line_x = x + s_menu_slide_x_max * s_menu_slide;
             buf[0] = 0;
             switch (i) {
             case 0:
-                sprintf(buf, g_mode_names[g_game_mode]);
+                sprintf(buf, s_mode_names[g_game_mode]);
                 break;
             case 1:
                 sprintf(buf, "%d", g_multi_players);
@@ -2603,7 +2603,7 @@ void RR_multiSetupRender(void) {
                 RR_textDraw(line->text, line_x, y, color, line->font, line->scale);
             }
             if (buf[0]) {
-                value_x = line->value_x > 0.0f ? line->value_x + g_menu_slide_x * g_menu_slide : line_x - line->value_x;
+                value_x = line->value_x > 0.0f ? line->value_x + s_menu_slide_x_max * s_menu_slide : line_x - line->value_x;
                 value_y = line->value_y > 0.0f ? line->value_y : y - line->value_y;
                 RR_textDraw(buf, value_x, value_y, color, line->font, line->scale);
             }
@@ -2612,20 +2612,20 @@ void RR_multiSetupRender(void) {
         case 2:
         case 3:
         case 4:
-            help = g_help_laps;
+            help = s_help_laps;
             break;
         case 7:
-            help = g_help_tag;
+            help = s_help_tag;
             break;
         case 5:
-            help = g_help_ped_hunt;
+            help = s_help_ped_hunt;
             break;
         case 6:
-            help = g_help_deathmatch;
+            help = s_help_deathmatch;
             break;
         case 1:
         default:
-            help = g_help_thrash;
+            help = s_help_thrash;
             break;
         }
         x = 44.0f;
@@ -2641,12 +2641,12 @@ void RR_multiSetupRender(void) {
         if (g_menu_input[0] & 2) {
             RR_stateRequest(g_state_links[35].alt);
             g_menu_cursor = 1;
-            g_setup_changed = 1;
+            s_setup_changed = 1;
             RR_menuSlideStart();
         } else if (g_menu_input[0] & 5) {
             g_multi_page = 1;
             g_menu_cursor = 0;
-            g_setup_changed = 1;
+            s_setup_changed = 1;
             RR_menuSlideStart();
         }
         break;
@@ -2658,19 +2658,19 @@ void RR_multiSetupRender(void) {
             if (g_menu_input[0] & 0x40) {
                 g_cur_level++;
                 dir = 1;
-                g_setup_changed = 1;
+                s_setup_changed = 1;
             } else if (g_menu_input[0] & 0x20) {
                 g_cur_level--;
                 dir = -1;
-                g_setup_changed = 1;
+                s_setup_changed = 1;
             }
             break;
         case 1:
             if (g_menu_input[0] & 0x40) {
-                g_setup_changed = 2;
+                s_setup_changed = 2;
                 g_race_index++;
             } else if (g_menu_input[0] & 0x20) {
-                g_setup_changed = 2;
+                s_setup_changed = 2;
                 g_race_index--;
             }
             break;
@@ -2678,52 +2678,52 @@ void RR_multiSetupRender(void) {
             break;
         case 3:
             if (g_menu_input[0] & 0x40) {
-                g_setup_changed = 1;
-                g_multi_skill++;
+                s_setup_changed = 1;
+                s_multi_skill++;
             } else if (g_menu_input[0] & 0x20) {
-                g_setup_changed = 1;
-                g_multi_skill--;
+                s_setup_changed = 1;
+                s_multi_skill--;
             }
             break;
         case 4:
             if (g_menu_input[0] & 0x40) {
-                g_setup_changed = 1;
-                g_multi_opponents++;
+                s_setup_changed = 1;
+                s_multi_opponents++;
             } else if (g_menu_input[0] & 0x20) {
-                g_setup_changed = 1;
-                g_multi_opponents--;
+                s_setup_changed = 1;
+                s_multi_opponents--;
             }
             break;
         case 5:
             if (g_menu_input[0] & 0x40) {
-                g_setup_changed = 1;
-                g_multi_cops++;
+                s_setup_changed = 1;
+                s_multi_cops++;
             } else if (g_menu_input[0] & 0x20) {
-                g_setup_changed = 1;
-                g_multi_cops--;
+                s_setup_changed = 1;
+                s_multi_cops--;
             }
             break;
         case 6:
             if (g_menu_input[0] & 0x40) {
-                g_setup_changed = 1;
-                g_multi_traffic++;
+                s_setup_changed = 1;
+                s_multi_traffic++;
             } else if (g_menu_input[0] & 0x20) {
-                g_setup_changed = 1;
-                g_multi_traffic--;
+                s_setup_changed = 1;
+                s_multi_traffic--;
             }
             break;
         case 7:
             if (g_menu_input[0] & 0x40) {
-                g_setup_changed = 1;
-                g_multi_peds++;
+                s_setup_changed = 1;
+                s_multi_peds++;
             } else if (g_menu_input[0] & 0x20) {
-                g_setup_changed = 1;
-                g_multi_peds--;
+                s_setup_changed = 1;
+                s_multi_peds--;
             }
             break;
         }
-        if (g_setup_changed != 0) {
-            if (g_setup_changed == 1) {
+        if (s_setup_changed != 0) {
+            if (s_setup_changed == 1) {
                 if (g_game_mode == 1 || g_game_mode == 5) {
                     g_cur_level = RR_clampI(g_cur_level, 0, 6);
                     while (g_levels_unlocked[g_cur_level] == 0) {
@@ -2738,11 +2738,11 @@ void RR_multiSetupRender(void) {
                     }
                 }
                 g_race_index = RR_clampI(g_race_index, 0, g_level_race_counts[g_cur_level] - 1);
-                g_multi_skill = RR_clampI(g_multi_skill, 0, 4);
-                g_multi_opponents = RR_clampI(g_multi_opponents, 0, 1);
-                g_multi_cops = RR_clampI(g_multi_cops, 0, 3);
-                g_multi_traffic = RR_clampI(g_multi_traffic, 0, 1);
-                g_multi_peds = RR_clampI(g_multi_peds, 0, 3);
+                s_multi_skill = RR_clampI(s_multi_skill, 0, 4);
+                s_multi_opponents = RR_clampI(s_multi_opponents, 0, 1);
+                s_multi_cops = RR_clampI(s_multi_cops, 0, 3);
+                s_multi_traffic = RR_clampI(s_multi_traffic, 0, 1);
+                s_multi_peds = RR_clampI(s_multi_peds, 0, 3);
             } else {
                 if (g_game_mode == 1 || g_game_mode == 5) {
                     g_cur_level = RR_wrapI(g_cur_level, 0, 6);
@@ -2750,16 +2750,16 @@ void RR_multiSetupRender(void) {
                     g_cur_level = RR_wrapI(g_cur_level, 8, 14);
                 }
                 g_race_index = RR_wrapI(g_race_index, 0, g_level_race_counts[g_cur_level] - 1);
-                g_multi_skill = RR_wrapI(g_multi_skill, 0, 4);
-                g_multi_opponents = RR_wrapI(g_multi_opponents, 0, 1);
-                g_multi_cops = RR_wrapI(g_multi_cops, 0, 3);
-                g_multi_traffic = RR_wrapI(g_multi_traffic, 0, 1);
-                g_multi_peds = RR_clampI(g_multi_peds, 0, 3);
+                s_multi_skill = RR_wrapI(s_multi_skill, 0, 4);
+                s_multi_opponents = RR_wrapI(s_multi_opponents, 0, 1);
+                s_multi_cops = RR_wrapI(s_multi_cops, 0, 3);
+                s_multi_traffic = RR_wrapI(s_multi_traffic, 0, 1);
+                s_multi_peds = RR_clampI(s_multi_peds, 0, 3);
             }
-            if (g_preview_track_map == 0) {
-                g_preview_sprite = g_arena_sprites[g_race_index];
+            if (s_preview_track_map == 0) {
+                s_preview_sprite = s_arena_sprites[g_race_index];
             }
-            switch (g_multi_skill) {
+            switch (s_multi_skill) {
             case 0:
                 g_opponent_skill = 0.0f;
                 break;
@@ -2778,7 +2778,7 @@ void RR_multiSetupRender(void) {
                 break;
             }
             g_player_count = g_multi_players;
-            switch (g_multi_opponents) {
+            switch (s_multi_opponents) {
             case 0:
                 g_noncop_count = g_multi_players;
                 break;
@@ -2803,38 +2803,38 @@ void RR_multiSetupRender(void) {
                 break;
             }
             g_cop_count = 0;
-            g_cops_per_km = 0.0f;
-            switch (g_multi_peds) {
+            s_cops_per_km = 0.0f;
+            switch (s_multi_peds) {
             case 0:
-                g_peds_per_km = 0.0f;
+                s_peds_per_km = 0.0f;
                 break;
             case 1:
-                g_peds_per_km = 1.0f;
+                s_peds_per_km = 1.0f;
                 break;
             case 2:
                 if (g_bike_pool_size >= 14) {
-                    g_peds_per_km = 3.0f;
+                    s_peds_per_km = 3.0f;
                 } else {
-                    g_peds_per_km = 1.5f;
+                    s_peds_per_km = 1.5f;
                 }
                 break;
             case 3:
                 if (g_bike_pool_size >= 14) {
-                    g_peds_per_km = 6.0f;
+                    s_peds_per_km = 6.0f;
                 } else {
-                    g_peds_per_km = 2.0f;
+                    s_peds_per_km = 2.0f;
                 }
                 break;
             }
-            switch (g_multi_traffic) {
+            switch (s_multi_traffic) {
             case 0:
-                g_traffic_per_km = 0.0f;
+                s_traffic_per_km = 0.0f;
                 break;
             case 1:
                 if (g_player_count == 2) {
-                    g_traffic_per_km = 2.0f;
+                    s_traffic_per_km = 2.0f;
                 } else {
-                    g_traffic_per_km = 1.0f;
+                    s_traffic_per_km = 1.0f;
                 }
                 break;
             }
@@ -2843,61 +2843,61 @@ void RR_multiSetupRender(void) {
                     g_race_setup.type = 6;
                     g_race_setup.level = g_cur_level;
                     g_race_setup.mode = 1;
-                    g_race_setup.track = g_scooter_tracks[g_race_index];
+                    g_race_setup.track = s_scooter_tracks[g_race_index];
                 } else if (g_cur_level == 6) {
                     g_race_setup.type = 7;
                     g_race_setup.level = g_cur_level;
                     g_race_setup.mode = 1;
-                    g_race_setup.track = g_insanity_tracks[g_race_index];
+                    g_race_setup.track = s_insanity_tracks[g_race_index];
                 } else if (g_cur_level == 7) {
                     g_race_setup.type = 5;
                     g_race_setup.level = g_cur_level;
                     g_race_setup.mode = 8;
-                    g_race_setup.track = g_cop_mode_tracks[g_race_index];
+                    g_race_setup.track = s_cop_mode_tracks[g_race_index];
                 } else if (g_cur_level >= 8) {
                     g_race_setup.type = 1;
-                    g_race_setup.track = g_arena_tracks[g_race_index];
+                    g_race_setup.track = s_arena_tracks[g_race_index];
                 }
             } else {
-                g_race_setup = g_level_races[g_cur_level][g_race_index];
+                g_race_setup = s_level_races[g_cur_level][g_race_index];
             }
             g_track_index = g_race_track = g_race_setup.track;
-            g_track_length = RR_routeLength(&g_routes[g_track_index]);
-            RR_strCopyN(g_track_name, g_routes[g_track_index].name, 0x18);
-            g_track_map_stale = 1;
-            g_setup_changed = 0;
+            s_track_length = RR_routeLength(&g_routes[g_track_index]);
+            RR_strCopyN(s_track_name, g_routes[g_track_index].name, 0x18);
+            s_track_map_stale = 1;
+            s_setup_changed = 0;
             g_race_shown = g_race_index;
-            g_race_setup.traffic_per_km = g_traffic_per_km;
-            g_race_setup.peds_per_km = g_peds_per_km;
-            g_race_setup.cops_per_km = g_cops_per_km;
+            g_race_setup.traffic_per_km = s_traffic_per_km;
+            g_race_setup.peds_per_km = s_peds_per_km;
+            g_race_setup.cops_per_km = s_cops_per_km;
         }
         if (g_menu_input[0] & 8) {
             g_menu_cursor--;
             g_menu_cursor = RR_wrapI(g_menu_cursor, 0, 7);
-            while (g_menu_cursor >= 2 && !g_multi_line_enabled[g_menu_cursor - 2]) {
+            while (g_menu_cursor >= 2 && !s_multi_line_enabled[g_menu_cursor - 2]) {
                 g_menu_cursor--;
             }
         } else if (g_menu_input[0] & 0x10) {
             g_menu_cursor++;
             g_menu_cursor = RR_wrapI(g_menu_cursor, 0, 7);
-            while (g_menu_cursor >= 2 && g_menu_cursor < 8 && !g_multi_line_enabled[g_menu_cursor - 2]) {
+            while (g_menu_cursor >= 2 && g_menu_cursor < 8 && !s_multi_line_enabled[g_menu_cursor - 2]) {
                 g_menu_cursor++;
                 g_menu_cursor = RR_wrapI(g_menu_cursor, 0, 7);
             }
         }
         g_menu_cursor = RR_wrapI(g_menu_cursor, 0, 7);
         RR_menuSlideUpdate();
-        for (i = 0; g_multi_race_lines[i].text != NULL; i++) {
-            if (i == 2 && !g_multi_line_enabled[0]) {
+        for (i = 0; s_multi_race_lines[i].text != NULL; i++) {
+            if (i == 2 && !s_multi_line_enabled[0]) {
                 break;
             }
             if (i >= 3 && g_menu_cursor < 2) {
                 break;
             }
-            if (i >= 2 && !g_multi_line_enabled[i - 2]) {
+            if (i >= 2 && !s_multi_line_enabled[i - 2]) {
                 continue;
             }
-            line = &g_multi_race_lines[i];
+            line = &s_multi_race_lines[i];
             if (line->x > 0.0f) {
                 x = line->x;
             } else {
@@ -2908,14 +2908,14 @@ void RR_multiSetupRender(void) {
             } else {
                 y -= line->y;
             }
-            line_x = x + g_menu_slide_x * g_menu_slide;
+            line_x = x + s_menu_slide_x_max * s_menu_slide;
             buf[0] = 0;
             switch (i) {
             case 0:
                 if (g_cur_level < 8) {
-                    sprintf(buf, "%s", g_level_choices[g_cur_level].name);
+                    sprintf(buf, "%s", s_level_choices[g_cur_level].name);
                 } else {
-                    sprintf(buf, "%s", g_level_choices[g_cur_level - 8].name);
+                    sprintf(buf, "%s", s_level_choices[g_cur_level - 8].name);
                 }
                 break;
             case 1:
@@ -2924,7 +2924,7 @@ void RR_multiSetupRender(void) {
             case 2:
                 break;
             case 3:
-                switch (g_multi_skill) {
+                switch (s_multi_skill) {
                 case 0:
                     RR_strCopy(buf, "Easiest Opponents");
                     break;
@@ -2943,7 +2943,7 @@ void RR_multiSetupRender(void) {
                 }
                 break;
             case 4:
-                switch (g_multi_opponents) {
+                switch (s_multi_opponents) {
                 case 0:
                     RR_strCopy(buf, "No CPU Opponents");
                     break;
@@ -2955,7 +2955,7 @@ void RR_multiSetupRender(void) {
             case 5:
                 break;
             case 6:
-                switch (g_multi_traffic) {
+                switch (s_multi_traffic) {
                 case 0:
                     RR_strCopy(buf, "No Traffic");
                     break;
@@ -2965,7 +2965,7 @@ void RR_multiSetupRender(void) {
                 }
                 break;
             case 7:
-                switch (g_multi_peds) {
+                switch (s_multi_peds) {
                 case 0:
                     RR_strCopy(buf, "No Pedestrians");
                     break;
@@ -2990,7 +2990,7 @@ void RR_multiSetupRender(void) {
                 RR_textDraw(line->text, line_x, y, color, line->font, line->scale);
             }
             if (buf[0]) {
-                value_x = line->value_x > 0.0f ? line->value_x + g_menu_slide_x * g_menu_slide : line_x - line->value_x;
+                value_x = line->value_x > 0.0f ? line->value_x + s_menu_slide_x_max * s_menu_slide : line_x - line->value_x;
                 value_y = line->value_y > 0.0f ? line->value_y : y - line->value_y;
                 RR_textDraw(buf, value_x, value_y, color, line->font, line->scale);
             }
@@ -3001,20 +3001,20 @@ void RR_multiSetupRender(void) {
             RR_menuMapFree();
             g_multi_page = 0;
             g_menu_cursor = 0;
-            g_setup_changed = 1;
+            s_setup_changed = 1;
             RR_menuSlideStart();
         } else if (g_menu_input[0] & 5) {
             RR_menuMapFree();
             g_multi_page = 2;
             g_menu_cursor = 0;
-            g_setup_changed = 1;
+            s_setup_changed = 1;
             RR_menuSlideStart();
             for (j = 0; j < 4; j++) {
                 if (j < g_multi_players) {
-                    g_multi_player_state[j] = 1;
+                    s_multi_player_state[j] = 1;
                     g_pad_playing[j] = 1;
                 } else {
-                    g_multi_player_state[j] = 0;
+                    s_multi_player_state[j] = 0;
                     g_pad_playing[j] = 0;
                 }
                 g_skin_picked[j] = 0;
@@ -3044,43 +3044,43 @@ void RR_multiSetupRender(void) {
                           1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0xC10, 0);
         }
         for (i = 0; i < g_multi_players; i++) {
-            if (g_multi_player_state[i] == 1) {
+            if (s_multi_player_state[i] == 1) {
                 if (g_menu_input[i] & 0x40) {
-                    g_setup_changed = 1;
-                    g_multi_bike_cursor[i]++;
+                    s_setup_changed = 1;
+                    s_multi_bike_cursor[i]++;
                 } else if (g_menu_input[i] & 0x20) {
-                    g_setup_changed = 1;
-                    g_multi_bike_cursor[i]--;
+                    s_setup_changed = 1;
+                    s_multi_bike_cursor[i]--;
                 }
                 if (g_menu_input[i] & 8) {
                     g_skin_picked[i] = 1;
-                    g_setup_changed = 2;
+                    s_setup_changed = 2;
                     g_picked_skins[i]++;
                 } else if (g_menu_input[i] & 0x10) {
                     g_skin_picked[i] = 1;
-                    g_setup_changed = 2;
+                    s_setup_changed = 2;
                     g_picked_skins[i]--;
                 }
             }
-            if (g_setup_changed != 0) {
-                if (g_setup_changed == 1) {
-                    g_multi_bike_cursor[i] = RR_clampI(g_multi_bike_cursor[i], 0, g_shop_bike_counts[g_cur_level] - 1);
+            if (s_setup_changed != 0) {
+                if (s_setup_changed == 1) {
+                    s_multi_bike_cursor[i] = RR_clampI(s_multi_bike_cursor[i], 0, s_shop_bike_counts[g_cur_level] - 1);
                     if (g_cheats[CHEAT_8]) {
                         g_picked_skins[i] = RR_clampI(g_picked_skins[i], 0, 0x2C);
                     } else {
                         g_picked_skins[i] = RR_clampI(g_picked_skins[i], 0, 0x27);
                     }
                 } else {
-                    g_multi_bike_cursor[i] = RR_wrapI(g_multi_bike_cursor[i], 0, g_shop_bike_counts[g_cur_level] - 1);
+                    s_multi_bike_cursor[i] = RR_wrapI(s_multi_bike_cursor[i], 0, s_shop_bike_counts[g_cur_level] - 1);
                     if (g_cheats[CHEAT_8]) {
                         g_picked_skins[i] = RR_wrapI(g_picked_skins[i], 0, 0x2C);
                     } else {
                         g_picked_skins[i] = RR_wrapI(g_picked_skins[i], 0, 0x27);
                     }
                 }
-                g_racer_bikes[i] = g_picked_bikes[i] = g_shop_bikes[g_cur_level][g_multi_bike_cursor[i]].bike;
+                g_racer_bikes[i] = g_picked_bikes[i] = g_shop_bikes[g_cur_level][s_multi_bike_cursor[i]].bike;
                 if (g_skin_picked[i] == 0) {
-                    g_picked_skins[i] = g_default_skins[g_racer_bikes[i]];
+                    g_picked_skins[i] = s_default_skins[g_racer_bikes[i]];
                 }
                 g_racer_skins[i] = g_picked_skins[i];
             }
@@ -3114,7 +3114,7 @@ void RR_multiSetupRender(void) {
                     break;
                 }
             }
-            if (g_multi_player_state[i] == 1) {
+            if (s_multi_player_state[i] == 1) {
                 RR_textDraw("Select Bike", x, y, g_menu_text_color, 2, 1.0f);
             } else {
                 RR_textDraw("Get Ready", x, y, g_menu_text_color, 2, 1.0f);
@@ -3147,31 +3147,31 @@ void RR_multiSetupRender(void) {
         }
         for (i = 0; i < g_multi_players; i++) {
             if (g_menu_input[i] & 2) {
-                if (g_multi_player_state[i] == 2) {
-                    g_multi_player_state[i] = 1;
+                if (s_multi_player_state[i] == 2) {
+                    s_multi_player_state[i] = 1;
                 } else if (i == 0) {
                     g_multi_page = 1;
                     g_menu_cursor = 0;
-                    g_setup_changed = 1;
+                    s_setup_changed = 1;
                 }
             } else if ((g_menu_input[i] & 1) || (g_menu_input[i] & 4)) {
-                if (g_multi_player_state[i] == 0) {
-                    g_multi_player_state[i] = 1;
-                } else if (g_multi_player_state[i] == 1) {
-                    g_multi_player_state[i] = 2;
+                if (s_multi_player_state[i] == 0) {
+                    s_multi_player_state[i] = 1;
+                } else if (s_multi_player_state[i] == 1) {
+                    s_multi_player_state[i] = 2;
                     g_pad_playing[i] = 1;
                 }
             }
         }
         for (i = 0; i < g_multi_players; i++) {
-            if (g_multi_player_state[i] != 2) {
+            if (s_multi_player_state[i] != 2) {
                 break;
             }
         }
         if (i == g_multi_players) {
             g_menu_cursor = 0;
             g_multi_page = 0;
-            g_setup_changed = 1;
+            s_setup_changed = 1;
             RR_stateRequest(0x1B);
         }
         break;
@@ -3204,7 +3204,7 @@ void RR_levelMenuRender(void) {
     RR_spriteDraw(g_ui_sprites, 0x23, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0xC10, 0);
     RR_colorPulse(g_pulse_yellow, g_pulse_grey);
-    switch (g_level_menu_page) {
+    switch (s_level_menu_page) {
     case 0:
         g_cur_level = g_player_info.level;
         if (g_race_index >= g_career_race_counts[g_player_info.level]) {
@@ -3214,12 +3214,12 @@ void RR_levelMenuRender(void) {
             g_race_index = g_career_race_counts[g_player_info.level] - 1;
         }
         if (g_race_index != g_race_shown) {
-            g_race_setup = g_career_races[g_player_info.level][g_race_index];
+            g_race_setup = s_career_races[g_player_info.level][g_race_index];
             g_track_index = g_race_track = g_race_setup.track;
-            race.route = &g_routes[g_career_races[g_player_info.level][g_race_index].track];
-            g_track_length = RR_routeLength(race.route);
-            RR_strCopyN(g_track_name, g_routes[g_track_index].name, 0x18);
-            g_track_map_stale = 1;
+            race.route = &g_routes[s_career_races[g_player_info.level][g_race_index].track];
+            s_track_length = RR_routeLength(race.route);
+            RR_strCopyN(s_track_name, g_routes[g_track_index].name, 0x18);
+            s_track_map_stale = 1;
             g_race_shown = g_race_index;
         }
         g_game_mode = g_race_setup.mode;
@@ -3278,7 +3278,7 @@ void RR_levelMenuRender(void) {
             if (g_clock - (s32)g_clock > 0.5f) {
                 RR_colorCopy(col, g_menu_text_color);
             } else {
-                RR_colorCopy(col, g_alert_color);
+                RR_colorCopy(col, s_alert_color);
             }
         } else {
             RR_colorCopy(col, g_menu_text_color);
@@ -3309,12 +3309,12 @@ void RR_levelMenuRender(void) {
             y = 162.0f;
             x = 159.0f;
         }
-        RR_textDraw(g_track_name, 44.0f, y, g_menu_text_color, 2, 1.0f);
+        RR_textDraw(s_track_name, 44.0f, y, g_menu_text_color, 2, 1.0f);
         y += 16.0f;
         sprintf(buf, "First prize: $%ld", g_race_setup.prize[0] / (times_qualified + 1));
         RR_textDraw(buf, 44.0f, y, g_menu_text_color, 2, 1.0f);
         y += 16.0f;
-        sprintf(buf, "Race length: %.2f km", g_track_length * 0.001f);
+        sprintf(buf, "Race length: %.2f km", s_track_length * 0.001f);
         RR_textDraw(buf, 44.0f, y, g_menu_text_color, 2, 1.0f);
         y += 16.0f;
         RR_boxQueue(sx * 40.0f, x * sy, 148.0f, (y + 3.0f - x) * sy, g_panel_color);
@@ -3322,7 +3322,7 @@ void RR_levelMenuRender(void) {
         RR_buttonHintsDraw(0, " EXIT", " DONE");
         if (g_menu_input[0] & 2) {
             RR_menuMapFree();
-            g_level_menu_page = 3;
+            s_level_menu_page = 3;
             g_menu_cursor = 1;
         } else if (g_menu_input[0] & 5) {
             RR_menuMapFree();
@@ -3338,11 +3338,11 @@ void RR_levelMenuRender(void) {
                 break;
             case 3:
                 RR_pakStateReset();
-                g_level_menu_page = 1;
+                s_level_menu_page = 1;
                 g_menu_cursor = 0;
                 break;
             case 4:
-                g_level_menu_page = 3;
+                s_level_menu_page = 3;
                 g_menu_cursor = 1;
                 break;
             }
@@ -3404,7 +3404,7 @@ void RR_levelMenuRender(void) {
                 sprintf(buf, "CONTROLLER PAK FULL");
                 RR_textDraw(buf, 48.0f, y, g_highlight_color, 2, 1.0f);
                 y += 16.0f;
-                sprintf(buf, (char *)g_str_pak_cannot_save);
+                sprintf(buf, (char *)s_str_pak_cannot_save);
                 RR_textDraw(buf, 48.0f, y, g_highlight_color, 2, 1.0f);
                 y += 16.0f;
                 if (g_pak_pages_full) {
@@ -3415,23 +3415,23 @@ void RR_levelMenuRender(void) {
                 RR_textDraw(buf, 48.0f, y, g_highlight_color, 2, 1.0f);
             }
         } else {
-            if (g_pak_error_delay != 0) {
-                g_pak_error_delay--;
+            if (s_pak_error_delay != 0) {
+                s_pak_error_delay--;
             }
-            if (g_pak_error[0] != g_pak_error_shown) {
-                g_pak_error_delay = 30;
-                g_pak_error_shown = g_pak_error[0];
+            if (g_pak_error[0] != s_pak_error_shown) {
+                s_pak_error_delay = 30;
+                s_pak_error_shown = g_pak_error[0];
             }
-            if (g_pak_error_delay == 0) {
+            if (s_pak_error_delay == 0) {
                 switch (err) {
                 case -1:
                 case 1:
-                    sprintf(g_save_message, "%s", g_pak_none_text);
-                    g_save_message_until = g_clock + 2.5f;
+                    sprintf(s_save_message, "%s", s_pak_none_text);
+                    s_save_message_until = g_clock + 2.5f;
                     break;
                 case 2:
-                    sprintf(g_save_message, "%s", g_pak_new_text);
-                    g_save_message_until = g_clock + 2.5f;
+                    sprintf(s_save_message, "%s", s_pak_new_text);
+                    s_save_message_until = g_clock + 2.5f;
                     break;
                 case 3:
                 case 4:
@@ -3442,37 +3442,37 @@ void RR_levelMenuRender(void) {
                 case 9:
                 case 10:
                 default:
-                    sprintf(g_save_message, "%s", g_pak_corrupted_text);
-                    g_save_message_until = g_clock + 2.5f;
+                    sprintf(s_save_message, "%s", s_pak_corrupted_text);
+                    s_save_message_until = g_clock + 2.5f;
                     break;
                 }
                 y += 8.0f;
-                if (g_save_message_until > g_clock && g_save_message_until - g_clock > 0.5f) {
-                    RR_textDrawEx(g_save_message, sx * 56.0f, y * sy, g_highlight_color[0], g_highlight_color[1],
-                                  g_highlight_color[2], g_highlight_color[3], g_message_box_color[0], g_message_box_color[1],
-                                  g_message_box_color[2], g_message_box_color[3], 2, 1, 1, 1.0f);
+                if (s_save_message_until > g_clock && s_save_message_until - g_clock > 0.5f) {
+                    RR_textDrawEx(s_save_message, sx * 56.0f, y * sy, g_highlight_color[0], g_highlight_color[1],
+                                  g_highlight_color[2], g_highlight_color[3], s_message_box_color[0], s_message_box_color[1],
+                                  s_message_box_color[2], s_message_box_color[3], 2, 1, 1, 1.0f);
                     y += 30.0f;
                     if (err != 2) {
                         RR_textDrawEx("B-Button Continues Without Saving", sx * 56.0f, y * sy,
                                       g_highlight_color[0], g_highlight_color[1], g_highlight_color[2], g_highlight_color[3],
-                                      g_message_box_color[0], g_message_box_color[1], g_message_box_color[2], g_message_box_color[3], 2,
+                                      s_message_box_color[0], s_message_box_color[1], s_message_box_color[2], s_message_box_color[3], 2,
                                       1, 1, 1.0f);
                     } else {
                         RR_textDrawEx("A-Button Continues", sx * 56.0f, y * sy, g_highlight_color[0],
-                                      g_highlight_color[1], g_highlight_color[2], g_highlight_color[3], g_message_box_color[0],
-                                      g_message_box_color[1], g_message_box_color[2], g_message_box_color[3], 2, 1, 1, 1.0f);
+                                      g_highlight_color[1], g_highlight_color[2], g_highlight_color[3], s_message_box_color[0],
+                                      s_message_box_color[1], s_message_box_color[2], s_message_box_color[3], 2, 1, 1, 1.0f);
                         y += 30.0f;
                         RR_textDrawEx("B-Button Continues Without Saving", sx * 56.0f, y * sy,
                                       g_highlight_color[0], g_highlight_color[1], g_highlight_color[2], g_highlight_color[3],
-                                      g_message_box_color[0], g_message_box_color[1], g_message_box_color[2], g_message_box_color[3], 2,
+                                      s_message_box_color[0], s_message_box_color[1], s_message_box_color[2], s_message_box_color[3], 2,
                                       1, 1, 1.0f);
                     }
                 }
             }
         }
         if (g_menu_input[0] & 2) {
-            g_save_message_until = 0.0f;
-            g_level_menu_page = 0;
+            s_save_message_until = 0.0f;
+            s_level_menu_page = 0;
             g_menu_cursor = 0;
             return;
         }
@@ -3482,15 +3482,15 @@ void RR_levelMenuRender(void) {
                 switch (slot_state) {
                 case 1:
                     RR_saveWrite(g_menu_cursor, &g_player_info);
-                    sprintf(g_save_message, "Game Saved!");
-                    g_save_message_until = g_clock + 2.0f;
+                    sprintf(s_save_message, "Game Saved!");
+                    s_save_message_until = g_clock + 2.0f;
                     break;
                 case 0:
                     break;
                 case 2:
                     RR_pakDetect();
-                    g_overwrite_slot = g_menu_cursor;
-                    g_level_menu_page = 2;
+                    s_overwrite_slot = g_menu_cursor;
+                    s_level_menu_page = 2;
                     g_menu_cursor = 1;
                     return;
                 }
@@ -3520,7 +3520,7 @@ void RR_levelMenuRender(void) {
                 if (slot_state == 1) {
                     sprintf(buf, "--- Empty ---");
                 }
-                if (g_overwrite_slot == i) {
+                if (s_overwrite_slot == i) {
                     RR_colorCopy(col, g_pulse_color);
                 } else {
                     RR_colorCopy(col, g_menu_text_color);
@@ -3555,23 +3555,23 @@ void RR_levelMenuRender(void) {
             RR_textDraw("No", 40.0f, y, col, 3, 1.0f);
         } else {
             y = 74.0f;
-            if (g_pak_error_delay != 0) {
-                g_pak_error_delay--;
+            if (s_pak_error_delay != 0) {
+                s_pak_error_delay--;
             }
-            if (g_pak_error[0] != g_pak_error_shown) {
-                g_pak_error_delay = 20;
-                g_pak_error_shown = g_pak_error[0];
+            if (g_pak_error[0] != s_pak_error_shown) {
+                s_pak_error_delay = 20;
+                s_pak_error_shown = g_pak_error[0];
             }
-            if (g_pak_error_delay == 0) {
+            if (s_pak_error_delay == 0) {
                 switch (err) {
                 case -1:
                 case 1:
-                    sprintf(g_save_message, "%s", g_pak_none_text);
-                    g_save_message_until = g_clock + 2.5f;
+                    sprintf(s_save_message, "%s", s_pak_none_text);
+                    s_save_message_until = g_clock + 2.5f;
                     break;
                 case 2:
-                    sprintf(g_save_message, "%s", g_pak_new_text);
-                    g_save_message_until = g_clock + 2.5f;
+                    sprintf(s_save_message, "%s", s_pak_new_text);
+                    s_save_message_until = g_clock + 2.5f;
                     break;
                 case 3:
                 case 4:
@@ -3582,36 +3582,36 @@ void RR_levelMenuRender(void) {
                 case 9:
                 case 10:
                 default:
-                    sprintf(g_save_message, "%s", g_pak_corrupted_text);
-                    g_save_message_until = g_clock + 2.5f;
+                    sprintf(s_save_message, "%s", s_pak_corrupted_text);
+                    s_save_message_until = g_clock + 2.5f;
                     break;
                 }
                 y += 8.0f;
-                if (g_save_message_until > g_clock && g_save_message_until - g_clock > 0.5f) {
-                    RR_textDrawEx(g_save_message, sx * 56.0f, y * sy, g_highlight_color[0], g_highlight_color[1],
-                                  g_highlight_color[2], g_highlight_color[3], g_message_box_color[0], g_message_box_color[1],
-                                  g_message_box_color[2], g_message_box_color[3], 2, 1, 1, 1.0f);
+                if (s_save_message_until > g_clock && s_save_message_until - g_clock > 0.5f) {
+                    RR_textDrawEx(s_save_message, sx * 56.0f, y * sy, g_highlight_color[0], g_highlight_color[1],
+                                  g_highlight_color[2], g_highlight_color[3], s_message_box_color[0], s_message_box_color[1],
+                                  s_message_box_color[2], s_message_box_color[3], 2, 1, 1, 1.0f);
                     y += 30.0f;
                     if (err != 2) {
                         RR_textDrawEx("B-Button Continues Without Saving", sx * 56.0f, y * sy,
                                       g_highlight_color[0], g_highlight_color[1], g_highlight_color[2], g_highlight_color[3],
-                                      g_message_box_color[0], g_message_box_color[1], g_message_box_color[2], g_message_box_color[3], 2,
+                                      s_message_box_color[0], s_message_box_color[1], s_message_box_color[2], s_message_box_color[3], 2,
                                       1, 1, 1.0f);
                     } else {
                         RR_textDrawEx("A-Button Continues", sx * 56.0f, y * sy, g_highlight_color[0],
-                                      g_highlight_color[1], g_highlight_color[2], g_highlight_color[3], g_message_box_color[0],
-                                      g_message_box_color[1], g_message_box_color[2], g_message_box_color[3], 2, 1, 1, 1.0f);
+                                      g_highlight_color[1], g_highlight_color[2], g_highlight_color[3], s_message_box_color[0],
+                                      s_message_box_color[1], s_message_box_color[2], s_message_box_color[3], 2, 1, 1, 1.0f);
                         y += 30.0f;
                         RR_textDrawEx("B-Button Continues Without Saving", sx * 56.0f, y * sy,
                                       g_highlight_color[0], g_highlight_color[1], g_highlight_color[2], g_highlight_color[3],
-                                      g_message_box_color[0], g_message_box_color[1], g_message_box_color[2], g_message_box_color[3], 2,
+                                      s_message_box_color[0], s_message_box_color[1], s_message_box_color[2], s_message_box_color[3], 2,
                                       1, 1, 1.0f);
                     }
                 }
             }
         }
         if (g_menu_input[0] & 2) {
-            g_level_menu_page = 1;
+            s_level_menu_page = 1;
             g_menu_cursor = 0;
             return;
         }
@@ -3619,16 +3619,16 @@ void RR_levelMenuRender(void) {
             if (err == 0) {
                 switch (g_menu_cursor) {
                 case 0:
-                    RR_saveWrite(g_overwrite_slot, &g_player_info);
-                    sprintf(g_save_message, "Game Saved!");
-                    g_save_message_until = g_clock + 2.0f;
-                    g_level_menu_page = 1;
+                    RR_saveWrite(s_overwrite_slot, &g_player_info);
+                    sprintf(s_save_message, "Game Saved!");
+                    s_save_message_until = g_clock + 2.0f;
+                    s_level_menu_page = 1;
                     g_menu_cursor = 0;
                     return;
                 case 1:
-                    sprintf(g_save_message, "Save Cancelled");
-                    g_save_message_until = g_clock + 2.0f;
-                    g_level_menu_page = 1;
+                    sprintf(s_save_message, "Save Cancelled");
+                    s_save_message_until = g_clock + 2.0f;
+                    s_level_menu_page = 1;
                     g_menu_cursor = 0;
                     return;
                 }
@@ -3662,19 +3662,19 @@ void RR_levelMenuRender(void) {
         }
         RR_textDraw("No", 120.0f, y, col, 3, 1.0f);
         if (g_menu_input[0] & 2) {
-            g_level_menu_page = 0;
+            s_level_menu_page = 0;
             g_menu_cursor = 0;
             return;
         }
         if (g_menu_input[0] & 5) {
             switch (g_menu_cursor) {
             case 0:
-                g_level_menu_page = 0;
+                s_level_menu_page = 0;
                 g_menu_cursor = 0;
                 RR_stateRequest(0x20);
                 return;
             case 1:
-                g_level_menu_page = 0;
+                s_level_menu_page = 0;
                 g_menu_cursor = 0;
                 return;
             }
@@ -3712,31 +3712,31 @@ void RR_nameEntryRender(void) {
     RR_textDraw("Enter Name:", 40.0f, 46.0f, g_menu_text_color, 2, 1.0f);
     i = 0;
     max_col = 0;
-    for (row = 0; g_name_grid[row][0]; row++) {
+    for (row = 0; s_name_grid[row][0]; row++) {
         if (row > max_row) {
             max_row = row;
         }
-        for (i = 0; g_name_grid[row][i]; i++) {
-            buf[0] = g_name_grid[row][i];
+        for (i = 0; s_name_grid[row][i]; i++) {
+            buf[0] = s_name_grid[row][i];
             buf[1] = 0;
             if (i > max_col) {
                 max_col = i;
             }
-            x = g_name_grid_pos.x + i * g_name_cell_size.x;
-            y = g_name_grid_pos.y + row * g_name_cell_size.y;
-            if (i == (s32)(g_name_cursor.x / g_name_cell_size.x) && row == (s32)(g_name_cursor.y / g_name_cell_size.y)) {
+            x = s_name_grid_pos.x + i * s_name_cell_size.x;
+            y = s_name_grid_pos.y + row * s_name_cell_size.y;
+            if (i == (s32)(s_name_cursor.x / s_name_cell_size.x) && row == (s32)(s_name_cursor.y / s_name_cell_size.y)) {
                 if (buf[0] == ' ') {
-                    x = g_name_grid_pos.x + max_col * 0.4f * g_name_cell_size.x;
-                    y = g_name_grid_pos.y + max_row * g_name_cell_size.y;
+                    x = s_name_grid_pos.x + max_col * 0.4f * s_name_cell_size.x;
+                    y = s_name_grid_pos.y + max_row * s_name_cell_size.y;
                     RR_colorCopy(col, g_pulse_color);
                     RR_textDraw("[", x - 2.0f, y, g_highlight_color, 3, 1.0f);
                     RR_textDraw("]", x + 34.0f, y, g_highlight_color, 3, 1.0f);
-                    RR_boxQueue(x, y + 2.0f, 41.0f, 17.0f, g_name_cursor_color);
+                    RR_boxQueue(x, y + 2.0f, 41.0f, 17.0f, s_name_cursor_color);
                 } else {
                     RR_colorCopy(col, g_pulse_color);
                     RR_textDraw("[", x - 10.0f, y + 1.0f, g_highlight_color, 3, 1.0f);
                     RR_textDraw("]", x + 8.0f, y + 1.0f, g_highlight_color, 3, 1.0f);
-                    RR_boxQueue(x - 6.0f, y + 3.0f, 20.0f, 17.0f, g_name_cursor_color);
+                    RR_boxQueue(x - 6.0f, y + 3.0f, 20.0f, 17.0f, s_name_cursor_color);
                 }
             } else {
                 RR_colorCopy(col, g_menu_text_color);
@@ -3745,11 +3745,11 @@ void RR_nameEntryRender(void) {
         }
     }
     sprintf(buf, "DONE");
-    x = g_name_grid_pos.x + i * 0.4f * g_name_cell_size.x;
-    y = g_name_grid_pos.y + 1.0f + max_row * g_name_cell_size.y;
-    i = g_name_cursor.x / g_name_cell_size.x;
-    row = g_name_cursor.y / g_name_cell_size.y;
-    letter = g_name_grid[row][i];
+    x = s_name_grid_pos.x + i * 0.4f * s_name_cell_size.x;
+    y = s_name_grid_pos.y + 1.0f + max_row * s_name_cell_size.y;
+    i = s_name_cursor.x / s_name_cell_size.x;
+    row = s_name_cursor.y / s_name_cell_size.y;
+    letter = s_name_grid[row][i];
     if (letter == ' ') {
         RR_colorCopy(col, g_pulse_color);
     } else {
@@ -3757,25 +3757,25 @@ void RR_nameEntryRender(void) {
     }
     RR_textDraw(buf, x, y, col, 3, 0.82f);
     if (g_stick_x[0] >= 0) {
-        g_name_cursor.x += g_name_cursor_speed.x * RR_clampF(g_stick_x[0] - 10.0f, 0.0f, 60.0f);
+        s_name_cursor.x += s_name_cursor_speed.x * RR_clampF(g_stick_x[0] - 10.0f, 0.0f, 60.0f);
     } else {
-        g_name_cursor.x += g_name_cursor_speed.x * RR_clampF(g_stick_x[0] + 10.0f, -60.0f, 0.0f);
+        s_name_cursor.x += s_name_cursor_speed.x * RR_clampF(g_stick_x[0] + 10.0f, -60.0f, 0.0f);
     }
     if (g_stick_y[0] >= 0) {
-        g_name_cursor.y -= g_name_cursor_speed.x * RR_clampF(g_stick_y[0] - 10.0f, 0.0f, 60.0f);
+        s_name_cursor.y -= s_name_cursor_speed.x * RR_clampF(g_stick_y[0] - 10.0f, 0.0f, 60.0f);
     } else {
-        g_name_cursor.y -= g_name_cursor_speed.y * RR_clampF(g_stick_y[0] + 10.0f, -60.0f, 0.0f);
+        s_name_cursor.y -= s_name_cursor_speed.y * RR_clampF(g_stick_y[0] + 10.0f, -60.0f, 0.0f);
     }
-    g_name_cursor.x = RR_clampF(g_name_cursor.x, 0.0f, (max_col + 1) * g_name_cell_size.x - 1.0f);
-    g_name_cursor.y = RR_clampF(g_name_cursor.y, 0.0f, (max_row + 1) * g_name_cell_size.y - 1.0f);
+    s_name_cursor.x = RR_clampF(s_name_cursor.x, 0.0f, (max_col + 1) * s_name_cell_size.x - 1.0f);
+    s_name_cursor.y = RR_clampF(s_name_cursor.y, 0.0f, (max_row + 1) * s_name_cell_size.y - 1.0f);
     for (i = 0; g_player_info.name[i]; i++) {
         buf[0] = g_player_info.name[i];
         buf[1] = 0;
         if (i > max_col) {
             max_col = i;
         }
-        x = g_name_text_pos.x + i * 12.0f;
-        y = g_name_text_pos.y;
+        x = s_name_text_pos.x + i * 12.0f;
+        y = s_name_text_pos.y;
         if (i == g_name_index) {
             RR_colorCopy(col, g_pulse_color);
         } else {
@@ -3784,9 +3784,9 @@ void RR_nameEntryRender(void) {
         RR_textDraw(buf, x, y, col, 3, 1.0f);
     }
     if ((g_menu_buttons[0] & 0x8000) && g_state_time > 0.5f) {
-        i = g_name_cursor.x / g_name_cell_size.x;
-        row = g_name_cursor.y / g_name_cell_size.y;
-        letter = g_name_grid[row][i];
+        i = s_name_cursor.x / s_name_cell_size.x;
+        row = s_name_cursor.y / s_name_cell_size.y;
+        letter = s_name_grid[row][i];
         if (letter == ' ') {
             for (i = g_name_index; i < 12; i++) {
                 if (g_player_info.name[i] == '_') {
@@ -3831,7 +3831,7 @@ void RR_bustedFineRender(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
     RR_spriteDraw(g_ui_sprites, 0x2A, sx * 227.5f, sy * 37.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
-    RR_boxQueue(g_talk_panel_pos.x, g_talk_panel_pos.y, g_talk_panel_size.x, g_talk_panel_size.y, g_panel_color);
+    RR_boxQueue(s_talk_panel_pos.x, s_talk_panel_pos.y, s_talk_panel_size.x, s_talk_panel_size.y, g_panel_color);
     if (g_cop_picture == 0) {
         s32 roll = RR_randI(100);
         s32 pic = 2;
@@ -3841,10 +3841,10 @@ void RR_bustedFineRender(void) {
         g_cop_picture = pic;
     }
     if (g_cop_picture == 1) {
-        RR_spriteDraw(g_ui_sprites, 0x20, g_talk_picture_pos.x * sx, g_talk_picture_pos.y * sy, 0.0f, 0, 0, sx,
+        RR_spriteDraw(g_ui_sprites, 0x20, s_talk_picture_pos.x * sx, s_talk_picture_pos.y * sy, 0.0f, 0, 0, sx,
                       sy, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
     } else if (g_cop_picture == 2) {
-        RR_spriteDraw(g_ui_sprites, 0x21, g_talk_picture_pos.x * sx, g_talk_picture_pos.y * sy, 0.0f, 0, 0, sx,
+        RR_spriteDraw(g_ui_sprites, 0x21, s_talk_picture_pos.x * sx, s_talk_picture_pos.y * sy, 0.0f, 0, 0, sx,
                       sy, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
     }
     sprintf(line1, "You're busted!");
@@ -3854,9 +3854,9 @@ void RR_bustedFineRender(void) {
     } else {
         sprintf(line3, "Too bad you can't pay it!");
     }
-    RR_textDraw(line1, g_talk_text_pos.x, g_talk_text_pos.y, g_menu_text_color, 2, 1.0f);
-    RR_textDraw(line2, g_talk_text_pos.x, g_talk_text_pos.y + 21.0f, g_money_color, 3, 1.0f);
-    RR_textDraw(line3, g_talk_text_pos.x, g_talk_text_pos.y + 48.0f, g_menu_text_color, 2, 1.0f);
+    RR_textDraw(line1, s_talk_text_pos.x, s_talk_text_pos.y, g_menu_text_color, 2, 1.0f);
+    RR_textDraw(line2, s_talk_text_pos.x, s_talk_text_pos.y + 21.0f, g_money_color, 3, 1.0f);
+    RR_textDraw(line3, s_talk_text_pos.x, s_talk_text_pos.y + 48.0f, g_menu_text_color, 2, 1.0f);
     RR_buttonHintsDraw(0, 0, " CONTINUE");
     if (g_menu_input[0] & 5) {
         if (g_player_info.money >= 0) {
@@ -3880,8 +3880,8 @@ void RR_repairBillRender(void) {
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
     RR_spriteDraw(g_ui_sprites, 0x2B, sx * 227.5f, sy * 37.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
-    RR_boxQueue(g_talk_panel_pos.x, g_talk_panel_pos.y, g_talk_panel_size.x, g_talk_panel_size.y, g_panel_color);
-    RR_spriteDraw(g_ui_sprites, 0x22, g_talk_picture_pos.x * sx, g_talk_picture_pos.y * sy, 0.0f, 0, 0, sx, sy,
+    RR_boxQueue(s_talk_panel_pos.x, s_talk_panel_pos.y, s_talk_panel_size.x, s_talk_panel_size.y, g_panel_color);
+    RR_spriteDraw(g_ui_sprites, 0x22, s_talk_picture_pos.x * sx, s_talk_picture_pos.y * sy, 0.0f, 0, 0, sx, sy,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
     sprintf(line1, "I can fix anything!");
     sprintf(line2, "Parts and Labor: $%ld", g_repair_costs[g_player_info.level]);
@@ -3890,9 +3890,9 @@ void RR_repairBillRender(void) {
     } else {
         sprintf(line3, "Too bad you can't pay!");
     }
-    RR_textDraw(line1, g_talk_text_pos.x, g_talk_text_pos.y, g_menu_text_color, 2, 1.0f);
-    RR_textDraw(line2, g_talk_text_pos.x, g_talk_text_pos.y + 21.0f, g_money_color, 3, 0.9f);
-    RR_textDraw(line3, g_talk_text_pos.x, g_talk_text_pos.y + 48.0f, g_menu_text_color, 2, 1.0f);
+    RR_textDraw(line1, s_talk_text_pos.x, s_talk_text_pos.y, g_menu_text_color, 2, 1.0f);
+    RR_textDraw(line2, s_talk_text_pos.x, s_talk_text_pos.y + 21.0f, g_money_color, 3, 0.9f);
+    RR_textDraw(line3, s_talk_text_pos.x, s_talk_text_pos.y + 48.0f, g_menu_text_color, 2, 1.0f);
     RR_buttonHintsDraw(0, 0, " CONTINUE");
     if (g_menu_input[0] & 5) {
         if (g_player_info.money >= 0) {
@@ -3987,18 +3987,18 @@ void RR_bikeShopRender(void) {
 
     RR_spriteDraw(g_ui_sprites, 0x23, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0xC10, 0);
-    RR_spriteDraw(g_ui_sprites, 0x26, sx * 227.5f, sy * 37.0f, g_backdrop_z, 0, 0, sx, sy, 1.0f, 1.0f,
+    RR_spriteDraw(g_ui_sprites, 0x26, sx * 227.5f, sy * 37.0f, s_backdrop_z, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x410, 0);
-    if (g_shop_page == 0) {
-        RR_spriteDraw(g_ui_sprites, 0x25, sx * 195.0f, sy * 143.0f, g_backdrop_z, 0, 0, sx, sy, 1.0f,
+    if (s_shop_page == 0) {
+        RR_spriteDraw(g_ui_sprites, 0x25, sx * 195.0f, sy * 143.0f, s_backdrop_z, 0, 0, sx, sy, 1.0f,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x410, 0);
         level = g_player_info.level + 1;
         if (level == 5) {
             level = 6;
         }
         if (g_shop_cursor < 0) {
-            g_shop_cursor = g_shop_bike_counts[level] - 1;
-        } else if (g_shop_cursor >= g_shop_bike_counts[level]) {
+            g_shop_cursor = s_shop_bike_counts[level] - 1;
+        } else if (g_shop_cursor >= s_shop_bike_counts[level]) {
             g_shop_cursor = 0;
         }
         g_shop_bike = g_shop_bikes[level][g_shop_cursor];
@@ -4006,7 +4006,7 @@ void RR_bikeShopRender(void) {
         g_picked_bikes[0] = g_shop_bike.bike;
         g_racer_bikes[0] = g_shop_bike.bike;
         if (g_skin_picked[0] == 0) {
-            g_picked_skins[0] = g_default_skins[g_shop_bike.bike];
+            g_picked_skins[0] = s_default_skins[g_shop_bike.bike];
         }
         g_riders->weapon_node = NULL;
         if (g_bike_insts != NULL) {
@@ -4019,7 +4019,7 @@ void RR_bikeShopRender(void) {
         }
         RR_instAddMenuRider(g_riders, 0, g_picked_skins[0], g_shop_bike.bike);
         if (RR_instAddMenuBike(g_bikes, 0, g_shop_bike.bike)) {
-            RR_bikeLineupDraw(1, &g_shop_preview_pos, g_shop_preview_dist);
+            RR_bikeLineupDraw(1, &s_shop_preview_pos, s_shop_preview_dist);
         }
         sprintf(cost, "$%ld", g_shop_bike.price);
         sprintf(money, "$%ld", g_player_info.money);
@@ -4030,12 +4030,12 @@ void RR_bikeShopRender(void) {
                       g_menu_text_color[2], g_menu_text_color[3], 0, 0, 0, 255, 2, 1, 1, 1.0f);
         RR_textDraw(money, 50.0f, 176.0f, g_money_color, 3, 1.0f);
         RR_bikeStatsDraw(40.0f, 56.0f);
-        for (i = 0; i < g_shop_bike_counts[level]; i++) {
+        for (i = 0; i < s_shop_bike_counts[level]; i++) {
             if (g_player_info.money >= g_shop_bikes[level][i].price) {
                 break;
             }
         }
-        if (i == g_shop_bike_counts[level]) {
+        if (i == s_shop_bike_counts[level]) {
             RR_textDraw("You need more money!", 128.0f, 114.0f, g_highlight_color, 2, 1.0f);
             RR_textDraw("Go back and win", 128.0f, 128.0f, g_highlight_color, 2, 1.0f);
             RR_textDraw("more races to", 128.0f, 142.0f, g_highlight_color, 2, 1.0f);
@@ -4059,7 +4059,7 @@ void RR_bikeShopRender(void) {
                         g_player_info.gang = 6;
                     }
                 }
-                g_shop_page = 1;
+                s_shop_page = 1;
             }
             g_menu_cursor = 0;
         } else if (g_menu_input[0] & 0x40) {
@@ -4161,13 +4161,13 @@ void RR_bikeShopRender(void) {
             }
             break;
         }
-        RR_boxQueue(g_talk_panel_pos.x, g_talk_panel_pos.y, g_talk_panel_size.x, g_talk_panel_size.y, g_panel_color);
-        RR_spriteDraw(g_ui_sprites, sprite, g_talk_picture_pos.x * sx, g_talk_picture_pos.y * sy, 0.0f, 0, 0, sx, sy,
+        RR_boxQueue(s_talk_panel_pos.x, s_talk_panel_pos.y, s_talk_panel_size.x, s_talk_panel_size.y, g_panel_color);
+        RR_spriteDraw(g_ui_sprites, sprite, s_talk_picture_pos.x * sx, s_talk_picture_pos.y * sy, 0.0f, 0, 0, sx, sy,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
-        RR_textDraw(line1, g_talk_text_pos.x, g_talk_text_pos.y, g_menu_text_color, 2, 0.9f);
-        RR_textDraw(line2, g_talk_text_pos.x, g_talk_text_pos.y + 16.0f, g_menu_text_color, 2, 0.9f);
-        RR_textDraw(line3, g_talk_text_pos.x, g_talk_text_pos.y + 32.0f, g_menu_text_color, 2, 1.0f);
-        RR_textDraw(line4, g_talk_text_pos.x, g_talk_text_pos.y + 49.0f, g_menu_text_color, 2, 0.85f);
+        RR_textDraw(line1, s_talk_text_pos.x, s_talk_text_pos.y, g_menu_text_color, 2, 0.9f);
+        RR_textDraw(line2, s_talk_text_pos.x, s_talk_text_pos.y + 16.0f, g_menu_text_color, 2, 0.9f);
+        RR_textDraw(line3, s_talk_text_pos.x, s_talk_text_pos.y + 32.0f, g_menu_text_color, 2, 1.0f);
+        RR_textDraw(line4, s_talk_text_pos.x, s_talk_text_pos.y + 49.0f, g_menu_text_color, 2, 0.85f);
         if (g_menu_input[0] & 0x18) {
             g_menu_cursor ^= 1;
         }
@@ -4176,7 +4176,7 @@ void RR_bikeShopRender(void) {
                 RR_colorCopy(join_color, g_pulse_color);
                 RR_colorCopy(solo_color, g_menu_text_color);
             } else {
-                RR_colorCopy(join_color, g_disabled_color);
+                RR_colorCopy(join_color, s_disabled_color);
                 RR_colorCopy(solo_color, g_menu_text_color);
                 g_menu_cursor = 1;
             }
@@ -4199,7 +4199,7 @@ void RR_bikeShopRender(void) {
             } else {
                 g_player_info.gang = RR_bikeIsThrasher(g_player_info.bike) ? 5 : 6;
             }
-            g_shop_page = 0;
+            s_shop_page = 0;
             g_menu_cursor = 0;
             for (i = 0; i < g_career_race_counts[g_player_info.level]; i++) {
                 if (!((0xF << (i * 4)) & g_player_info.wins[g_player_info.level])) {
@@ -4243,14 +4243,14 @@ void RR_gangShopRender(void) {
 
     RR_spriteDraw(g_ui_sprites, 0x23, sx * 160.0f, sy * 120.0f, 0.0f, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0xC10, 0);
-    RR_spriteDraw(g_ui_sprites, 0x26, sx * 227.5f, sy * 37.0f, g_backdrop_z, 0, 0, sx, sy, 1.0f, 1.0f,
+    RR_spriteDraw(g_ui_sprites, 0x26, sx * 227.5f, sy * 37.0f, s_backdrop_z, 0, 0, sx, sy, 1.0f, 1.0f,
                   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x410, 0);
-    if (g_shop_page == 0) {
-        RR_spriteDraw(g_ui_sprites, 0x25, sx * 195.0f, sy * 143.0f, g_backdrop_z, 0, 0, sx, sy, 1.0f,
+    if (s_shop_page == 0) {
+        RR_spriteDraw(g_ui_sprites, 0x25, sx * 195.0f, sy * 143.0f, s_backdrop_z, 0, 0, sx, sy, 1.0f,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x410, 0);
         if (g_shop_cursor < 0) {
-            g_shop_cursor = g_shop_bike_counts[g_player_info.level] - 1;
-        } else if (g_shop_cursor >= g_shop_bike_counts[g_player_info.level]) {
+            g_shop_cursor = s_shop_bike_counts[g_player_info.level] - 1;
+        } else if (g_shop_cursor >= s_shop_bike_counts[g_player_info.level]) {
             g_shop_cursor = 0;
         }
         g_shop_bike = g_shop_bikes[g_player_info.level][g_shop_cursor];
@@ -4258,7 +4258,7 @@ void RR_gangShopRender(void) {
         g_picked_bikes[0] = g_shop_bike.bike;
         g_racer_bikes[0] = g_shop_bike.bike;
         if (g_skin_picked[0] == 0) {
-            g_picked_skins[0] = g_default_skins[g_shop_bike.bike];
+            g_picked_skins[0] = s_default_skins[g_shop_bike.bike];
         }
         g_riders->weapon_node = NULL;
         if (g_bike_insts != NULL) {
@@ -4271,7 +4271,7 @@ void RR_gangShopRender(void) {
         }
         RR_instAddMenuRider(g_riders, 0, g_picked_skins[0], g_shop_bike.bike);
         if (RR_instAddMenuBike(g_bikes, 0, g_shop_bike.bike)) {
-            RR_bikeLineupDraw(1, &g_shop_preview_pos, g_shop_preview_dist);
+            RR_bikeLineupDraw(1, &s_shop_preview_pos, s_shop_preview_dist);
         }
         sprintf(cost, "$%ld", g_shop_bike.price);
         sprintf(money, "$%ld", g_player_info.money);
@@ -4297,7 +4297,7 @@ void RR_gangShopRender(void) {
                 } else if (RR_bikeIsRumbler(g_player_info.bike)) {
                     g_player_info.gang = 6;
                 }
-                g_shop_page = 1;
+                s_shop_page = 1;
             }
             g_menu_cursor = 0;
         } else if (g_menu_input[0] & 0x40) {
@@ -4334,27 +4334,27 @@ void RR_gangShopRender(void) {
                 sprintf(line1, "Win some races and");
                 sprintf(line2, "maybe we'll let you");
                 sprintf(line3, "join the Thrashers!");
-                sprintf(line4, (char *)g_str_blank);
+                sprintf(line4, (char *)s_str_blank);
             } else {
                 sprite = 0x1D;
                 sprintf(line1, "Win some races and");
                 sprintf(line2, "maybe we'll let you");
                 sprintf(line3, "join the Rumblers!");
-                sprintf(line4, (char *)g_str_blank);
+                sprintf(line4, (char *)s_str_blank);
             }
             break;
         }
-        RR_boxQueue(g_talk_panel_pos.x, g_talk_panel_pos.y, g_talk_panel_size.x, g_talk_panel_size.y, g_panel_color);
-        RR_spriteDraw(g_ui_sprites, sprite, g_talk_picture_pos.x * sx, g_talk_picture_pos.y * sy, 0.0f, 0, 0, sx, sy,
+        RR_boxQueue(s_talk_panel_pos.x, s_talk_panel_pos.y, s_talk_panel_size.x, s_talk_panel_size.y, g_panel_color);
+        RR_spriteDraw(g_ui_sprites, sprite, s_talk_picture_pos.x * sx, s_talk_picture_pos.y * sy, 0.0f, 0, 0, sx, sy,
                       1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0x400, 0);
-        RR_textDraw(line1, g_talk_text_pos.x, g_talk_text_pos.y, g_menu_text_color, 2, 1.0f);
-        RR_textDraw(line2, g_talk_text_pos.x, g_talk_text_pos.y + 16.0f, g_menu_text_color, 2, 1.0f);
-        RR_textDraw(line3, g_talk_text_pos.x, g_talk_text_pos.y + 32.0f, g_menu_text_color, 2, 1.0f);
-        RR_textDraw(line4, g_talk_text_pos.x, g_talk_text_pos.y + 48.0f, g_menu_text_color, 2, 1.0f);
+        RR_textDraw(line1, s_talk_text_pos.x, s_talk_text_pos.y, g_menu_text_color, 2, 1.0f);
+        RR_textDraw(line2, s_talk_text_pos.x, s_talk_text_pos.y + 16.0f, g_menu_text_color, 2, 1.0f);
+        RR_textDraw(line3, s_talk_text_pos.x, s_talk_text_pos.y + 32.0f, g_menu_text_color, 2, 1.0f);
+        RR_textDraw(line4, s_talk_text_pos.x, s_talk_text_pos.y + 48.0f, g_menu_text_color, 2, 1.0f);
         RR_buttonHintsDraw(NULL, NULL, " CONTINUE");
         if (g_menu_input[0] & 2) {
         } else if (g_menu_input[0] & 5) {
-            g_shop_page = 0;
+            s_shop_page = 0;
             g_menu_cursor = 0;
             RR_stateAdvance();
             if (g_player_info.bike < 12) {
@@ -4371,14 +4371,14 @@ void RR_gangShopRender(void) {
 }
 
 // The pause menu's labels, used only from .data (its line tables, still asm).
-const char g_str_quit[] = "Quit";
-const char g_str_resume[] = "Resume";
-const char g_str_quit_race[] = "Quit Race?";
-const char g_str_adjust_camera[] = "Adjust Camera";
-const char g_str_brightness[] = "Brightness:";
-const char g_str_music_volume[] = "Music Volume:";
+const char s_str_quit[] = "Quit";
+const char s_str_resume[] = "Resume";
+const char s_str_quit_race[] = "Quit Race?";
+const char s_str_adjust_camera[] = "Adjust Camera";
+const char s_str_brightness[] = "Brightness:";
+const char s_str_music_volume[] = "Music Volume:";
 
-// The pause menu (g_pause_page is the page): 0 = the main one, 1 = "Quit Race?", 2 = the options
+// The pause menu (s_pause_page is the page): 0 = the main one, 1 = "Quit Race?", 2 = the options
 // (music volume, resolution, brightness), 3 = adjusting the camera with the C buttons (Z resets it).
 void RR_pauseMenuRender(void) {
     f32 x;
@@ -4391,7 +4391,7 @@ void RR_pauseMenuRender(void) {
     RR_musicMute();
     RR_colorPulse(g_pulse_yellow, g_pulse_grey);
     x = y = 0.0f;
-    switch (g_pause_page) {
+    switch (s_pause_page) {
     case 0:
         g_pause_camera_adjust = 0;
         if (g_menu_input[g_pause_player] & 8) {
@@ -4400,20 +4400,20 @@ void RR_pauseMenuRender(void) {
             g_menu_cursor++;
         }
         g_menu_cursor = RR_wrapI(g_menu_cursor, 0, 2);
-        for (i = 0; (g_pause_lines + i)->text != NULL; i++) {
-            if ((g_pause_lines + i)->x > 0.0f) {
-                x = (g_pause_lines + i)->x;
+        for (i = 0; (s_pause_lines + i)->text != NULL; i++) {
+            if ((s_pause_lines + i)->x > 0.0f) {
+                x = (s_pause_lines + i)->x;
             } else {
-                x -= (g_pause_lines + i)->x;
+                x -= (s_pause_lines + i)->x;
             }
-            if ((g_pause_lines + i)->y > 0.0f) {
-                y = (g_pause_lines + i)->y;
+            if ((s_pause_lines + i)->y > 0.0f) {
+                y = (s_pause_lines + i)->y;
             } else {
-                y -= (g_pause_lines + i)->y;
+                y -= (s_pause_lines + i)->y;
             }
-            RR_colorCopy(rgba, i != g_menu_cursor ? (g_pause_lines + i)->color : (g_pause_lines + i)->cursor_color);
-            if ((g_pause_lines + i)->text[0]) {
-                RR_textDraw((g_pause_lines + i)->text, x, y, rgba, (g_pause_lines + i)->font, (g_pause_lines + i)->scale);
+            RR_colorCopy(rgba, i != g_menu_cursor ? (s_pause_lines + i)->color : (s_pause_lines + i)->cursor_color);
+            if ((s_pause_lines + i)->text[0]) {
+                RR_textDraw((s_pause_lines + i)->text, x, y, rgba, (s_pause_lines + i)->font, (s_pause_lines + i)->scale);
             }
         }
         if ((g_menu_input[g_pause_player] & 2) || (g_menu_input[g_pause_player] & 1)) {
@@ -4427,10 +4427,10 @@ void RR_pauseMenuRender(void) {
                 RR_musicFadeIn();
             } else if (g_menu_cursor == 1) {
                 if (g_state == 0x17 || g_state == 0x18) {
-                    g_pause_page = 1;
+                    s_pause_page = 1;
                     g_menu_cursor = 2;
                 } else {
-                    g_pause_page = 0;
+                    s_pause_page = 0;
                     g_menu_cursor = 0;
                     g_screen_change_delay = 5;
                     g_frames_to_skip = 5;
@@ -4438,7 +4438,7 @@ void RR_pauseMenuRender(void) {
                     RR_musicFadeIn();
                 }
             } else if (g_menu_cursor == 2) {
-                g_pause_page = 2;
+                s_pause_page = 2;
                 g_menu_cursor = 0;
             }
         }
@@ -4451,40 +4451,40 @@ void RR_pauseMenuRender(void) {
             g_menu_cursor++;
         }
         g_menu_cursor = RR_wrapI(g_menu_cursor, 1, 2);
-        for (i = 0; (g_pause_quit_lines + i)->text != NULL; i++) {
-            if ((g_pause_quit_lines + i)->x > 0.0f) {
-                x = (g_pause_quit_lines + i)->x;
+        for (i = 0; (s_pause_quit_lines + i)->text != NULL; i++) {
+            if ((s_pause_quit_lines + i)->x > 0.0f) {
+                x = (s_pause_quit_lines + i)->x;
             } else {
-                x -= (g_pause_quit_lines + i)->x;
+                x -= (s_pause_quit_lines + i)->x;
             }
-            if ((g_pause_quit_lines + i)->y > 0.0f) {
-                y = (g_pause_quit_lines + i)->y;
+            if ((s_pause_quit_lines + i)->y > 0.0f) {
+                y = (s_pause_quit_lines + i)->y;
             } else {
-                y -= (g_pause_quit_lines + i)->y;
+                y -= (s_pause_quit_lines + i)->y;
             }
-            RR_colorCopy(rgba, i != g_menu_cursor ? (g_pause_quit_lines + i)->color : (g_pause_quit_lines + i)->cursor_color);
-            if ((g_pause_quit_lines + i)->text[0]) {
-                RR_textDraw((g_pause_quit_lines + i)->text, x, y, rgba, (g_pause_quit_lines + i)->font, (g_pause_quit_lines + i)->scale);
+            RR_colorCopy(rgba, i != g_menu_cursor ? (s_pause_quit_lines + i)->color : (s_pause_quit_lines + i)->cursor_color);
+            if ((s_pause_quit_lines + i)->text[0]) {
+                RR_textDraw((s_pause_quit_lines + i)->text, x, y, rgba, (s_pause_quit_lines + i)->font, (s_pause_quit_lines + i)->scale);
             }
         }
         if (g_menu_input[g_pause_player] & 2) {
-            g_pause_page = 0;
+            s_pause_page = 0;
             g_menu_cursor = 0;
         } else if (g_menu_input[g_pause_player] & 1) {
             g_pause_resume = 1;
-            g_pause_page = 0;
+            s_pause_page = 0;
             g_menu_cursor = 0;
             RR_musicFadeIn();
         } else if (g_menu_input[g_pause_player] & 4) {
             if (g_menu_cursor == 1) {
-                g_pause_page = 0;
+                s_pause_page = 0;
                 g_menu_cursor = 0;
                 g_screen_change_delay = 5;
                 g_frames_to_skip = 5;
                 g_pause_quit = 1;
                 RR_musicFadeIn();
             } else {
-                g_pause_page = 0;
+                s_pause_page = 0;
                 g_menu_cursor = 0;
             }
         }
@@ -4532,8 +4532,8 @@ void RR_pauseMenuRender(void) {
             g_brightness = RR_wrapI(g_brightness, 1, 21);
         }
         g_pause_camera_adjust = g_menu_cursor == 3;
-        for (i = 0; g_pause_options_lines[i].text != NULL; i++) {
-            MenuLine *line = &g_pause_options_lines[i];
+        for (i = 0; s_pause_options_lines[i].text != NULL; i++) {
+            MenuLine *line = &s_pause_options_lines[i];
 
             if (line->x > 0.0f) {
                 x = line->x;
@@ -4572,8 +4572,8 @@ void RR_pauseMenuRender(void) {
                 break;
             }
             RR_colorCopy(rgba, i != g_menu_cursor ? line->color : line->cursor_color);
-            if ((g_pause_options_lines + i)->text[0]) {
-                RR_textDraw((g_pause_options_lines + i)->text, x, y, rgba, (g_pause_options_lines + i)->font, (g_pause_options_lines + i)->scale);
+            if ((s_pause_options_lines + i)->text[0]) {
+                RR_textDraw((s_pause_options_lines + i)->text, x, y, rgba, (s_pause_options_lines + i)->font, (s_pause_options_lines + i)->scale);
             }
             if (buf[0]) {
                 value_x = line->value_x > 0.0f ? line->value_x : x - line->value_x;
@@ -4583,17 +4583,17 @@ void RR_pauseMenuRender(void) {
         }
         if (g_menu_input[g_pause_player] & 2) {
             g_pause_camera_adjust = 0;
-            g_pause_page = 0;
+            s_pause_page = 0;
             g_menu_cursor = 0;
         } else if (g_menu_input[g_pause_player] & 1) {
             g_pause_resume = 1;
             g_pause_camera_adjust = 0;
-            g_pause_page = 0;
+            s_pause_page = 0;
             g_menu_cursor = 0;
             RR_musicFadeIn();
         } else if (g_menu_input[g_pause_player] & 4) {
             if (g_menu_cursor == 3) {
-                g_pause_page = 3;
+                s_pause_page = 3;
                 g_menu_cursor = 0;
             }
         }
@@ -4603,13 +4603,13 @@ void RR_pauseMenuRender(void) {
         RR_textDraw("Restore Default: Z-Button", 120.0f, 190.0f, g_pulse_color, 2, 0.82f);
         g_pause_camera_adjust = 1;
         if ((g_menu_input[g_pause_player] & 2) || (g_menu_input[g_pause_player] & 4)) {
-            g_pause_page = 2;
+            s_pause_page = 2;
             g_menu_cursor = 0;
             g_pause_camera_adjust = 0;
         } else if (g_menu_input[g_pause_player] & 1) {
             g_pause_resume = 1;
             g_pause_camera_adjust = 0;
-            g_pause_page = 0;
+            s_pause_page = 0;
             g_menu_cursor = 0;
         }
         if (g_menu_input[g_pause_player] & 0x100) {
@@ -4748,28 +4748,28 @@ void RR_buttonHintsDraw(char *plus_hint, char *b_hint, char *a_hint) {
     x = (88.0f - plus_width - b_width - a_width) * 0.5f;
     x += 211.0f;
     if (plus_hint) {
-        RR_textDrawEx("+", x * sx, sy * 206.0f, g_hint_plus_color[0] * 255.0f, g_hint_plus_color[1] * 255.0f,
-                      g_hint_plus_color[2] * 255.0f, g_hint_plus_color[3] * 255.0f, 0, 0, 0, 0, 2, 0, 1, 1.0f);
-        RR_textDraw(plus_hint, x + 6.0f, 207.0f, g_hint_text_color, 2, 0.82f);
+        RR_textDrawEx("+", x * sx, sy * 206.0f, s_hint_plus_color[0] * 255.0f, s_hint_plus_color[1] * 255.0f,
+                      s_hint_plus_color[2] * 255.0f, s_hint_plus_color[3] * 255.0f, 0, 0, 0, 0, 2, 0, 1, 1.0f);
+        RR_textDraw(plus_hint, x + 6.0f, 207.0f, s_hint_text_color, 2, 0.82f);
     }
     x += plus_width;
     if (b_hint) {
-        RR_textDrawEx("B", x * sx, sy * 206.0f, g_hint_b_color[0] * 255.0f, g_hint_b_color[1] * 255.0f,
-                      g_hint_b_color[2] * 255.0f, g_hint_b_color[3] * 255.0f, 0, 0, 0, 0, 2, 0, 1, 1.0f);
-        RR_textDraw(b_hint, x + 6.0f, 207.0f, g_hint_text_color, 2, 0.82f);
+        RR_textDrawEx("B", x * sx, sy * 206.0f, s_hint_b_color[0] * 255.0f, s_hint_b_color[1] * 255.0f,
+                      s_hint_b_color[2] * 255.0f, s_hint_b_color[3] * 255.0f, 0, 0, 0, 0, 2, 0, 1, 1.0f);
+        RR_textDraw(b_hint, x + 6.0f, 207.0f, s_hint_text_color, 2, 0.82f);
     }
     x += b_width;
     if (a_hint) {
-        RR_textDrawEx((char *)g_str_a, x * sx, sy * 206.0f, g_hint_a_color[0] * 255.0f,
-                      g_hint_a_color[1] * 255.0f, g_hint_a_color[2] * 255.0f, g_hint_a_color[3] * 255.0f, 0, 0,
+        RR_textDrawEx((char *)s_str_a, x * sx, sy * 206.0f, s_hint_a_color[0] * 255.0f,
+                      s_hint_a_color[1] * 255.0f, s_hint_a_color[2] * 255.0f, s_hint_a_color[3] * 255.0f, 0, 0,
                       0, 0, 2, 0, 1, 1.0f);
-        RR_textDraw(a_hint, x + 6.0f, 207.0f, g_hint_text_color, 2, 0.82f);
+        RR_textDraw(a_hint, x + 6.0f, 207.0f, s_hint_text_color, 2, 0.82f);
     }
 }
 
 // Queues a filled box; RR_boxQueueFlush draws the queue.
 void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba) {
-    BoxCmd *b = g_box_queue_top;
+    BoxCmd *b = s_box_queue_top;
 
     b->x = x;
     b->y = y;
@@ -4779,16 +4779,16 @@ void RR_boxQueue(f32 x, f32 y, f32 w, f32 h, f32 *rgba) {
     b->rgba[1] = rgba[1];
     b->rgba[2] = rgba[2];
     b->rgba[3] = rgba[3];
-    g_box_queue_top = b + 1;
+    s_box_queue_top = b + 1;
 }
 
 // Draws the queued boxes, last queued first, and empties the queue.
 void RR_boxQueueFlush(void) {
-    for (g_box_queue_top--; g_box_queue_top >= g_box_queue; g_box_queue_top--) {
-        RR_rectFill(g_box_queue_top->x, g_box_queue_top->y, g_box_queue_top->w,
-                    g_box_queue_top->h, g_box_queue_top->rgba);
+    for (s_box_queue_top--; s_box_queue_top >= s_box_queue; s_box_queue_top--) {
+        RR_rectFill(s_box_queue_top->x, s_box_queue_top->y, s_box_queue_top->w,
+                    s_box_queue_top->h, s_box_queue_top->rgba);
     }
-    g_box_queue_top = g_box_queue;
+    s_box_queue_top = s_box_queue;
 }
 
 // Draws a filled rectangle: sets the 2D render state and the primitive colour, then an
@@ -4818,16 +4818,16 @@ void RR_rectFill(f32 x, f32 y, f32 w, f32 h, f32 *rgba) {
     gCmd(g_gfx_head++, 0xF1000000, 0);
 }
 
-// Moves g_menu_slide towards 0 by a clamped fraction of itself; snaps to 0 below 0.001.
+// Moves s_menu_slide towards 0 by a clamped fraction of itself; snaps to 0 below 0.001.
 void RR_menuSlideUpdate(void) {
-    g_menu_slide -= RR_clampF(g_menu_slide * g_menu_slide_rate, g_menu_slide_min_step, g_menu_slide_max_step);
-    if (g_menu_slide < 0.001f) {
-        g_menu_slide = 0.0f;
+    s_menu_slide -= RR_clampF(s_menu_slide * s_menu_slide_rate, s_menu_slide_min_step, s_menu_slide_max_step);
+    if (s_menu_slide < 0.001f) {
+        s_menu_slide = 0.0f;
     }
 }
 
 void RR_menuSlideStart(void) {
-    g_menu_slide = 1.0f;
+    s_menu_slide = 1.0f;
 }
 
 // Draws a string of button codes as glyph sprites, 18 apart: A B Z L R S (Start), ^ < > v
