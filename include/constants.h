@@ -4,6 +4,8 @@
 // Names for the numbers in the game's code, included by common.h. Plain anonymous enums for values that exclude each
 // other, #defines for flag bits and single values. Never give a variable or member an enum type: in this
 // compiler that is unsigned and can change the code.
+// Flags are in hex, a bit each: 0x1, 0x2, 0x4, 0x8, 0x10, 0x20 ... They add up when several are on (0x1 and 0x2: 0x3):
+// RACE_BUTTONS_BRAKE 0x4010 is B 0x4000 and R 0x10. Hex numbers in an enum are plain numbers, one at a time.
 // Where the ROM has its own names they are quoted; "(inferred)" marks what the code does not show outright.
 // Families that stay in their own header: CHEAT_ (cheat.h), SFX_ slots (sfx.h), LOAD_ (load.c), A_ and AL_ (n_audio.h).
 
@@ -104,10 +106,10 @@ enum {
 #define CONTROLLER_BUTTON_B 0x4000          // race: brake
 #define CONTROLLER_BUTTON_Z 0x2000          // race: throttle
 #define CONTROLLER_BUTTON_START 0x1000      // race: pause
-#define CONTROLLER_BUTTON_D_UP 0x800
-#define CONTROLLER_BUTTON_D_DOWN 0x400
-#define CONTROLLER_BUTTON_D_LEFT 0x200
-#define CONTROLLER_BUTTON_D_RIGHT 0x100
+#define CONTROLLER_BUTTON_D_UP 0x800        // D-pad
+#define CONTROLLER_BUTTON_D_DOWN 0x400      // D-pad
+#define CONTROLLER_BUTTON_D_LEFT 0x200      // D-pad
+#define CONTROLLER_BUTTON_D_RIGHT 0x100     // D-pad
 #define CONTROLLER_BUTTON_L 0x20            // race: taunt
 #define CONTROLLER_BUTTON_R 0x10            // race: brake
 #define CONTROLLER_BUTTON_C_UP 0x8          // race: next weapon
@@ -135,10 +137,10 @@ enum {
 #define MENU_INPUT_START 0x1
 #define MENU_INPUT_B 0x2
 #define MENU_INPUT_A 0x4
-#define MENU_INPUT_UP 0x8
-#define MENU_INPUT_DOWN 0x10
-#define MENU_INPUT_LEFT 0x20
-#define MENU_INPUT_RIGHT 0x40
+#define MENU_INPUT_UP 0x8                   // D-pad or stick up
+#define MENU_INPUT_DOWN 0x10                // D-pad or stick down
+#define MENU_INPUT_LEFT 0x20                // D-pad or stick left, C-left
+#define MENU_INPUT_RIGHT 0x40               // D-pad or stick right, C-right
 #define MENU_INPUT_R 0x80
 #define MENU_INPUT_Z 0x100
 #define MENU_INPUT_C_UP 0x200
@@ -298,7 +300,7 @@ enum {
 };
 
 // Body.flags.
-#define BODY_FLAG_AT_REST 0x1
+#define BODY_FLAG_AT_REST 0x1               // slow enough to be stopped dead
 #define BODY_FLAG_NO_REST 0x2           // never put to rest: in the air
 
 // CollideNode.type: what owner is.
@@ -497,7 +499,7 @@ enum {
 // PathNode.flags. 0x20 and 0x40 are another right / left pair whose use isn't known.
 #define PATH_NODE_FLAG_NO_PLACING 0x2       // nobody is put back or placed here
 #define PATH_NODE_FLAG_BLOCKED_RIGHT 0x8    // something to ride round at the right shoulder's outer edge
-#define PATH_NODE_FLAG_BLOCKED_LEFT 0x10
+#define PATH_NODE_FLAG_BLOCKED_LEFT 0x10    // the same at the left shoulder's
 
 // PathNode.lanes, left_shoulder and right_shoulder.
 #define PATH_LANES_EXTRA 0x80               // one more lane
@@ -509,7 +511,7 @@ enum {
 // PathSeg.flags.
 #define PATH_SEG_FLAG_STRAIGHT 0x1          // nearly
 #define PATH_SEG_FLAG_BEND_LEFT 0x2         // in a bend whose chord is on the left (side > 0)
-#define PATH_SEG_FLAG_BEND_RIGHT 0x4
+#define PATH_SEG_FLAG_BEND_RIGHT 0x4        // in a bend whose chord is on the right
 
 #define ROUTE_ROAD_END 0xFF                 // ends Route.road
 
@@ -619,12 +621,12 @@ enum {
 
 // Node.flags.
 #define NODE_FLAG_HIDDEN 0x1                // of a model's first node: not drawn
-#define NODE_FLAG_ENTITY 0x1000
-#define NODE_FLAG_GROUP 0x2000
-#define NODE_FLAG_LAST_IN_GROUP 0x4000
+#define NODE_FLAG_ENTITY 0x1000             // starts a model
+#define NODE_FLAG_GROUP 0x2000              // a bone
+#define NODE_FLAG_LAST_IN_GROUP 0x4000      // drawn last with its bone's matrix
 
 // Texture.flags.
-#define TEXTURE_FLAG_ANIMATED 0x4
+#define TEXTURE_FLAG_ANIMATED 0x4           // has frames that change with time
 #define TEXTURE_FLAG_CUTOUT 0x4000          // see-through parts with hard edges
 #define TEXTURE_FLAG_INTENSITY 0x8000       // else it has a palette
 
@@ -642,9 +644,9 @@ enum {
 };
 
 // The flags of RR_animPose, RR_animPoseBlend, RR_weaponAnimPose ...
-#define ANIM_FLAG_SKIP_BONES_0_6 0x1
+#define ANIM_FLAG_SKIP_BONES_0_6 0x1        // leaves the first seven bones alone
 #define ANIM_FLAG_SKIP_OTHER_BONES 0x2      // the bones from 7 on
-#define ANIM_FLAG_MIRRORED 0x4
+#define ANIM_FLAG_MIRRORED 0x4              // left and right swapped
 #define ANIM_FLAG_T_IS_PART 0x100           // t is the place in the animation, 0 - 1
 #define ANIM_FLAG_WRAP 0x800                // t past the end starts again
 
@@ -679,25 +681,25 @@ enum {
 };
 
 // SpriteArgs.flags, SpriteQueued.flags, the flags of RR_spriteDraw and RR_spriteStreamIn.
-#define SPRITE_FLAG_SECOND_COLOR 0x4
+#define SPRITE_FLAG_SECOND_COLOR 0x4        // also uses colors[4] - [6]
 #define SPRITE_FLAG_WORLD_POS 0x8           // x, y, z is a place in the world
 #define SPRITE_FLAG_DEPTH 0x10              // hidden by what is nearer
 #define SPRITE_FLAG_CORNER 0x20             // x, y is the corner, not the middle
-#define SPRITE_FLAG_MIRROR_X 0x40
-#define SPRITE_FLAG_MIRROR_Y 0x80
+#define SPRITE_FLAG_MIRROR_X 0x40           // left and right swapped
+#define SPRITE_FLAG_MIRROR_Y 0x80           // upside down
 #define SPRITE_FLAG_OWN_PIXELS 0x100        // pixels, palette and entry are passed
 #define SPRITE_FLAG_LOAD_PRIORITY 0x400     // passes 4 to the loader, which never reads it
 #define SPRITE_FLAG_FARTHEST 0x800          // behind everything
 #define SPRITE_FLAG_SHRINK 0x1000           // smaller with the distance
 
 // SpriteEntry.flags.
-#define SPRITE_ENTRY_FLAG_NO_PALETTE 0x1
-#define SPRITE_ENTRY_FLAG_TILED 0x2
+#define SPRITE_ENTRY_FLAG_NO_PALETTE 0x1    // its pixels are not palette numbers
+#define SPRITE_ENTRY_FLAG_TILED 0x2         // drawn in strips of 32 or 64 rows
 #define SPRITE_ENTRY_FLAG_CUTOUT 0x4        // see-through parts with hard edges
 
 // SpriteSlot.flags.
-#define SPRITE_SLOT_FLAG_LOADED 0x1
-#define SPRITE_SLOT_FLAG_LOADING 0x2
+#define SPRITE_SLOT_FLAG_LOADED 0x1         // its pixels are in memory
+#define SPRITE_SLOT_FLAG_LOADING 0x2        // on their way from the cartridge
 
 // SpriteArgs.screen_part, SpriteQueued.screen_part: the part of the screen it is cut to.
 enum {
@@ -803,10 +805,10 @@ enum {
 #define HUD_PART_PLACE 0x2                  // place, score, lap
 #define HUD_PART_GAP 0x4                    // to the nearest racer
 #define HUD_PART_MESSAGES 0x8               // about racer events
-#define HUD_PART_SPEED 0x10
+#define HUD_PART_SPEED 0x10                 // speedometer
 #define HUD_PART_DISTANCE 0x20              // to the finish
-#define HUD_PART_POPUPS 0x40
-#define HUD_PART_ALL 0x7F
+#define HUD_PART_POPUPS 0x40                // the arrow that shows the way
+#define HUD_PART_ALL 0x7F                   // all seven parts above
 
 // The font of RR_textDraw, RR_textDrawEx, MenuLine.
 enum {
@@ -937,8 +939,8 @@ enum {
 #define SOUND_PRIORITY_COP 100              // sirens and shouts
 
 // The flags of MusStop; MusSetMasterVolume takes the same bits.
-#define MUS_STOP_EFFECTS 0x1
-#define MUS_STOP_SONGS 0x2
+#define MUS_STOP_EFFECTS 0x1                // sound effects
+#define MUS_STOP_SONGS 0x2                  // music
 
 // StateVolume.level, index in Music.levels.
 enum {
