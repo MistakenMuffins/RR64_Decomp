@@ -2,7 +2,7 @@
 
 After a race the game reads you your crimes: batteries, accidents caused, hit and runs. What exactly counts, who gets the blame for a crash, and when do you get an award like "Punching bag"?
 
-All of this comes from the code of the USA v1.0 cartridge. The boxed names under each entry lead to the code itself.
+All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. The boxed names under each entry lead to the code itself.
 
 ## The crimes
 
