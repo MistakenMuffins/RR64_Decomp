@@ -4,9 +4,10 @@ How Road Rash 64 works, read from its decompiled code (N64, USA v1.0). The answe
 
 - [Bike health and pickups](bike-health.md): why some bikes take more crashes than others, what a repair gives back, and what lies on the map.
 - [Bugs and unused content](bugs.md): what goes wrong in the game as sold, and what was left in it without a use.
+- [Cops](cops.md): when they show up, whom they chase, how you get busted, and what it is like to play one.
 - [Driving and wheelies](driving.md): why riders hop over cars, how they get through traffic, and how everybody is put back on the road.
 - [Fighting](fighting.md): when riders decide to hit you, how mean each level is, grudges, and what each weapon does.
 - [The rap sheet](rap-sheet.md): what counts as a crime, who gets the blame for a crash, and how you earn the awards.
 - [Traffic](traffic.md): where the cars come from, how they drive, why they stand still in intersections, and where they go.
 
-More topics will follow: the rubber band and the cops.
+One more topic will follow: the rubber band.
