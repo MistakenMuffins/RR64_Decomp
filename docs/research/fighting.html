@@ -93,7 +93,7 @@
 <tr><th scope="row">Baseball bat</th><td>384</td><td>3</td></tr>
 <tr><th scope="row">Baton</th><td>436</td><td>3</td></tr>
 <tr><th scope="row">Pipe wrench, banana</th><td>490</td><td>3</td></tr>
-<tr><th scope="row">Hammer</th><td>548</td><td>3</td></tr>
+<tr><th scope="row">Hammer</th><td>548</td><td>3, sometimes 2</td></tr>
 <tr><th scope="row">Nunchaku, chain</th><td>700</td><td>2</td></tr>
 <tr><th scope="row">Cattle prod</th><td>stuns for 1.5 s</td><td>–</td></tr>
 <tr><th scope="row">Tazer</th><td>stuns for 3 s</td><td>–</td></tr>
@@ -102,6 +102,15 @@
 </table></div>
 <p>A tapped kick does no damage to the rider. It only shoves the bike.</p>
 <p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L64"><code>s_weapon_damage</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L86"><code>g_attack_moves</code></a></p>
+<h3 id="why-two-hammer-hits-can-be-enough">Why two hammer hits can be enough</h3>
+<p>Two hits with the hammer do 1096 damage, 4 short of a knockout. But each blow also takes a little extra health for the force of the impact, and that can close the gap. The rider heals in the meantime, so the second hit has to come quickly: half a second after the first, both together need about 17 extra damage, after one second 29, after two seconds 54.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L833"><code>RR_racerRamRider</code></a></p>
+<h3 id="where-the-force-comes-from">Where the force comes from</h3>
+<p>Every blow moves at the same speed, 30 metres a second on top of your own. What changes is how squarely it lands: a blow straight into the rider counts in full, a glancing one hardly at all. Moving towards each other as it lands adds a little. Twice the force does four times the extra damage.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L119"><code>RR_bodyPairImpulse</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L772"><code>RR_weaponBodyUpdate</code></a></p>
+<h3 id="holding-the-button-doesn-t-hit-harder">Holding the button doesn't hit harder</h3>
+<p>With clubs, bats, hammers and the like, letting go within 0.2 seconds gives a quick jab with your fist. Hold the button longer and the weapon comes out. The chain and the nunchaku are always swung. From then on it makes no difference how long you hold it: the damage and the speed stay the same. Holding only lets you choose the moment.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L425"><code>RR_riderAttackControls</code></a></p>
 </main>
 <footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
 </body>

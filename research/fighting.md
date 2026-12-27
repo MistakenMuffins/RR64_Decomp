@@ -90,10 +90,19 @@ Every rider has 1100 health and gets 25 back each second on the bike. The last c
 | Baseball bat | 384 | 3 |
 | Baton | 436 | 3 |
 | Pipe wrench, banana | 490 | 3 |
-| Hammer | 548 | 3 |
+| Hammer | 548 | 3, sometimes 2 |
 | Nunchaku, chain | 700 | 2 |
 | Cattle prod | stuns for 1.5 s | – |
 | Tazer | stuns for 3 s | – |
 | Mace | blinds for 3 s | – |
 
 A tapped kick does no damage to the rider. It only shoves the bike. `s_weapon_damage`, `g_attack_moves`
+
+### Why two hammer hits can be enough
+Two hits with the hammer do 1096 damage, 4 short of a knockout. But each blow also takes a little extra health for the force of the impact, and that can close the gap. The rider heals in the meantime, so the second hit has to come quickly: half a second after the first, both together need about 17 extra damage, after one second 29, after two seconds 54. `RR_racerRamRider`
+
+### Where the force comes from
+Every blow moves at the same speed, 30 metres a second on top of your own. What changes is how squarely it lands: a blow straight into the rider counts in full, a glancing one hardly at all. Moving towards each other as it lands adds a little. Twice the force does four times the extra damage. `RR_bodyPairImpulse`, `RR_weaponBodyUpdate`
+
+### Holding the button doesn't hit harder
+With clubs, bats, hammers and the like, letting go within 0.2 seconds gives a quick jab with your fist. Hold the button longer and the weapon comes out. The chain and the nunchaku are always swung. From then on it makes no difference how long you hold it: the damage and the speed stay the same. Holding only lets you choose the moment. `RR_riderAttackControls`
