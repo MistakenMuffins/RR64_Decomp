@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/driving.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Driving and wheelies · Road Rash 64 decompilation</title>
+<meta name="description" content="Why does a rider suddenly pull a wheelie and sail over a car? How do the others find their way through traffic, and what do they do when they get stuck? The computer riders press the same buttons as you do, and the code shows when.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>Driving and wheelies</h1>
+<p>Why does a rider suddenly pull a wheelie and sail over a car? How do the others find their way through traffic, and what do they do when they get stuck? The computer riders press the same buttons as you do, and the code shows when.</p>
+<p>All of this comes from reading the code of the USA v1.0 cartridge, not from playing. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#wheelies-over-cars">Wheelies over cars</a><a href="#finding-a-way-through">Finding a way through</a><a href="#bends-and-grip">Bends and grip</a><a href="#stuck-crashed-and-put-back">Stuck, crashed and put back</a><a href="#on-the-grid">On the grid</a></div>
+<h2 id="wheelies-over-cars">Wheelies over cars</h2>
+<h3 id="they-don-t-see-that-car">They don't see that car</h3>
+<p>It looks like showing off, but it isn't. Each rider has certain vehicles that he never dodges. To his steering they aren't there. If one of them is about to be hit, he pulls a wheelie at the last moment and the bike hops over it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/lane.c#L170"><code>RR_cpuAvoidTraffic</code></a></p>
+<h3 id="which-cars-are-his">Which cars are his</h3>
+<p>Every vehicle gets a number when it appears, and the numbers count up. In most races each rider ignores one vehicle in 30, always the ones whose number fits his own. There are no dice in it, and no mood.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/lane.c#L170"><code>RR_cpuAvoidTraffic</code></a></p>
+<h3 id="the-last-three-quarters-of-a-second">The last three quarters of a second</h3>
+<p>He presses the wheelie button when the vehicle is less than 0.75 seconds away and he is roughly in line with it. If he isn't in line, he just rides past. The line is drawn wider than the vehicle, so now and then he pulls a wheelie beside a car that he would have missed anyway.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/lane.c#L170"><code>RR_cpuAvoidTraffic</code></a></p>
+<h3 id="who-does-it-most">Who does it most</h3>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">They ignore</th><th scope="col">Riders</th></tr></thead>
+<tbody>
+<tr><th scope="row">1 in 22</th><td>Best rider of each gang in level 1, and the level 1 cops</td></tr>
+<tr><th scope="row">1 in 25</th><td>Second best of each gang in levels 2, 3 and 4</td></tr>
+<tr><th scope="row">1 in 40</th><td>Third best and below in level 2</td></tr>
+<tr><th scope="row">1 in 30</th><td>Everybody else</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/drive_styles.c#L6"><code>g_drive_styles</code></a></p>
+<h3 id="the-only-reason-for-a-wheelie">The only reason for a wheelie</h3>
+<p>Computer riders never wheelie to attack, to taunt or for fun. They don't do it for things standing in the road either, nor in the first 100 metres of a race.</p>
+<h3 id="you-can-do-it-too">You can do it too</h3>
+<p>The hop is the same for everybody. You need more than 6 metres a second (13 mph) to start a wheelie, and the front wheel has to be up when you hit the vehicle. Being in the air already works as well. The bike is then thrown almost straight up, and the faster you run into the vehicle, the higher it goes.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L52"><code>RR_bikeCanHopOver</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L1744"><code>RR_bikeHitVehicle</code></a></p>
+<h3 id="some-are-too-tall">Some are too tall</h3>
+<p>A vehicle can be hopped over if it is less than 2.05 metres tall, or if its top is no more than 1.6 metres above the middle of your bike. With anything taller you hit the side. The computer riders don't check this, so they wheelie straight into tall ones too.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L1744"><code>RR_bikeHitVehicle</code></a></p>
+<h2 id="finding-a-way-through">Finding a way through</h2>
+<h3 id="a-line-of-their-own">A line of their own</h3>
+<p>Each rider picks a random place across the road and stays there for 15 to 25 seconds, then picks another. He leaves it to dodge something or to <a href="fighting.html#coming-closer">come closer to somebody</a>.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/racer.c#L67"><code>RR_cpuDrive</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/lane.c#L390"><code>RR_cpuPickOffset</code></a></p>
+<h3 id="blind-for-100-metres">Blind for 100 metres</h3>
+<p>For the first 100 metres everybody keeps the line he had on the grid. In that time the riders look at no traffic at all.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/lane.c#L390"><code>RR_cpuPickOffset</code></a></p>
+<h3 id="looking-for-a-gap">Looking for a gap</h3>
+<p>After that, a rider looks at the vehicles he will reach within 2.25 seconds, up to four of them, and at the obstacles he will reach within 1.5 seconds. Whatever is in the way cuts a strip out of the road, and he steers for the nearest gap that is left. While he dodges he steers up to four times as hard as usual.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/lane.c#L170"><code>RR_cpuAvoidTraffic</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/lane.c#L37"><code>RR_cpuPickGap</code></a></p>
+<h3 id="they-give-cars-too-much-room">They give cars too much room</h3>
+<p>The strip for a vehicle is <a href="bugs.html#they-keep-too-far-away-from-cars">wider than it should be</a>, most likely by mistake. So riders swerve further than they need to, and sometimes see no gap where there is one.</p>
+<h3 id="they-don-t-dodge-people">They don't dodge people</h3>
+<p>Only vehicles and fixed things beside or on the road count as in the way. Pedestrians and crashed bikes aren't looked at.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/lane.c#L170"><code>RR_cpuAvoidTraffic</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/route.c#L1473"><code>RR_obstacleAdd</code></a></p>
+<h2 id="bends-and-grip">Bends and grip</h2>
+<h3 id="better-tyres-than-yours">Better tyres than yours</h3>
+<p>Computer riders ride on the same kinds of tyre as you, but theirs grip a little better:</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Level 1</th><th scope="col">Level 2</th><th scope="col">Level 3</th><th scope="col">Level 4</th><th scope="col">Level 5</th></tr></thead>
+<tbody>
+<tr><th scope="row">2–5%</th><td>2–4%</td><td>2–4%</td><td>4%</td><td>6%</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/cpu.c#L145"><code>RR_cpuReset</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/drive_styles.c#L6"><code>g_drive_styles</code></a></p>
+<h3 id="sharper-steering">Sharper steering</h3>
+<p>The level also decides how hard a rider pulls back to his line. The best rider of a gang steers with a strength of 600 in levels 1 to 3, 800 in level 4 and 1600 in level 5. The last of each gang stays at 400, even in level 5, except in level 4 where he has 600.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/drive_styles.c#L6"><code>g_drive_styles</code></a></p>
+<h3 id="braking-for-bends">Braking for bends</h3>
+<p>A rider looks at the bends ahead, as far as he would need to brake down to 35 mph, and brakes for the first one that is too tight for his speed. A slip in the sum makes him <a href="bugs.html#they-brake-too-early-for-bends">brake too early</a>.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace.c#L31"><code>RR_cpuSetThrottle</code></a></p>
+<h3 id="when-the-tyres-let-go">When the tyres let go</h3>
+<p>If both wheels run short of grip, he straightens up bit by bit until they hold again.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/racer.c#L67"><code>RR_cpuDrive</code></a></p>
+<h2 id="stuck-crashed-and-put-back">Stuck, crashed and put back</h2>
+<h3 id="crashing-on-purpose">Crashing on purpose</h3>
+<p>A rider who is off the road and its shoulders, and slower than 25 mph, is checked every 64 frames. After three such checks he crashes himself, because a crash gets him put back on the road.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/racer.c#L266"><code>RR_cpuIsStuck</code></a></p>
+<h3 id="back-on-the-road">Back on the road</h3>
+<p>You and the computer riders are put back 5 seconds after a crash, after 10 seconds in the air, or deep in water. For you, holding the taunt button after a crash makes it take longer. Computer riders are also put back after 4 seconds off the course. That goes for you only in races with several players that aren't on a circuit.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3661"><code>RR_racerCheckRespawn</code></a></p>
+<h3 id="a-free-ride-forward">A free ride forward</h3>
+<p>You aren't put back where you crashed, but further along. The leader gets a tenth of the top speed for each second since the crash, everybody else almost half of it. The next racer ahead sets a limit, so as a rule you don't land in front of him. You also start faster the further back you are, 3.5 metres a second for each place.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/route.c#L328"><code>RR_racerPutBackDist</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/route.c#L340"><code>RR_racerPutBackSpeed</code></a></p>
+<h2 id="on-the-grid">On the grid</h2>
+<h3 id="they-rev-along-with-you">They rev along with you</h3>
+<p>In level 1 the riders on the grid copy your engine. Rev yours before the start and they all rev along. In the other levels they don't.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/cpu.c#L200"><code>RR_cpuWaitControls</code></a></p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>

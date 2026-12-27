@@ -46,7 +46,7 @@ def find_symbols():
     symbols = {}
     for path in sorted((ROOT / "src").rglob("*.c")):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            found = re.match(r"[A-Za-z_][\w \*]*?\b(RR_\w+)\(.*\{$", line) or re.match(r"[A-Za-z_][\w \*]*?\b([sg]_\w+)[\[ ;]", line)
+            found = re.match(r"[A-Za-z_][\w \*]*?\b(RR_\w+)\(.*[{,]$", line) or re.match(r"[A-Za-z_][\w \*]*?\b([sg]_\w+)[\[ ;]", line)
             if found and not line.startswith("extern"):
                 symbols.setdefault(found[1], (path.relative_to(ROOT).as_posix(), number))
     return symbols
