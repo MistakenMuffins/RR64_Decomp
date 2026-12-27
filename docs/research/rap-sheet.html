@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/rap-sheet.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The rap sheet · Road Rash 64 decompilation</title>
+<meta name="description" content="After a race the game reads you your crimes: batteries, accidents caused, hit and runs. What exactly counts, who gets the blame for a crash, and when do you get an award like &quot;Punching bag&quot;?">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>The rap sheet</h1>
+<p>After a race the game reads you your crimes: batteries, accidents caused, hit and runs. What exactly counts, who gets the blame for a crash, and when do you get an award like "Punching bag"?</p>
+<p>All of this comes from the code of the USA v1.0 cartridge. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#the-crimes">The crimes</a><a href="#who-gets-the-blame">Who gets the blame</a><a href="#the-awards">The awards</a><a href="#what-it-is-worth">What it is worth</a><a href="#the-screen">The screen</a></div>
+<h2 id="the-crimes">The crimes</h2>
+<h3 id="five-lines">Five lines</h3>
+<p>These are the crimes on the sheet. One you didn't commit is left out.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Line</th><th scope="col">What counts</th></tr></thead>
+<tbody>
+<tr><th scope="row">Batteries</th><td>Every blow of yours that lands on a rider or a cop</td></tr>
+<tr><th scope="row">Accidents caused</th><td>Riders and cops you knocked out or made crash</td></tr>
+<tr><th scope="row">Hit and runs</th><td>Pedestrians you hit or ran over</td></tr>
+<tr><th scope="row">Resisted arrest</th><td>Blows you took from cops</td></tr>
+<tr><th scope="row">Assaulted officer</th><td>Blows you landed on cops</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1764"><code>RR_statsSoloDraw</code></a></p>
+<h3 id="any-blow-is-a-battery">Any blow is a battery</h3>
+<p>Jab or hammer, it counts as one. So does a blow that only stuns or blinds, and even one on a rider who already lies on the road. A short kick against somebody's bike doesn't count.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L727"><code>RR_attackHitRacer</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L202"><code>RR_collideBikeRider</code></a></p>
+<h3 id="a-blow-on-a-cop-counts-twice">A blow on a cop counts twice</h3>
+<p>It is a battery and an assault on an officer. If it brings him down it is an accident caused as well.</p>
+<h3 id="resisting-arrest-is-getting-hit">Resisting arrest is getting hit</h3>
+<p>You don't have to do anything for this one. The line counts how often the cops hit you, not how often you got away.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L727"><code>RR_attackHitRacer</code></a></p>
+<h3 id="hit-and-run-without-a-bike">Hit and run without a bike</h3>
+<p>A pedestrian counts whether you hit him with a weapon, run him over, or land on him after flying off your bike. If you made somebody crash and his loose bike runs a pedestrian down, that one is yours too. Each pedestrian counts once.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L538"><code>RR_collideRiderProp</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L286"><code>RR_collideBikeProp</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L274"><code>RR_racerRunOverProp</code></a></p>
+<h2 id="who-gets-the-blame">Who gets the blame</h2>
+<h3 id="two-seconds">Two seconds</h3>
+<p>If you hit or bump somebody and he crashes within 2 seconds, the accident is yours. After that it is his own fault. The clock stands still while he is in the air, sliding, stunned or blinded, so it can take longer.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L915"><code>RR_racerNoteBump</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L84"><code>RR_hitInfoTick</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L282"><code>RR_racerCrashCount</code></a></p>
+<h3 id="chains">Chains</h3>
+<p>If the rider you brought down takes others with him, their crashes are yours as well. The game follows the chain back to the one who started it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L282"><code>RR_racerCrashCount</code></a></p>
+<h3 id="a-jammed-wheel-gets-no-credit">A jammed wheel gets no credit <span class="likely">likely</span></h3>
+<p>Put a weapon in somebody's front wheel and he goes over the handlebars, but the accident isn't put on your sheet. That is probably a mistake. The game starts the 2 seconds and forgets to note who did it. If somebody had hit him just before, the accident goes to that one.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L101"><code>RR_racerJamWheel</code></a></p>
+<h2 id="the-awards">The awards</h2>
+<h3 id="you-have-to-be-the-worst">You have to be the worst</h3>
+<p>After the crimes come the awards. You only get one if nobody in the race did it more often, and the computer riders and cops count too. In a tie the award is yours.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Award</th><th scope="col">At least</th><th scope="col">What for</th></tr></thead>
+<tbody>
+<tr><th scope="row">Most wanted</th><td>1</td><td>Cops knocked out or made to crash</td></tr>
+<tr><th scope="row">Punching bag</th><td>2</td><td>Blows taken</td></tr>
+<tr><th scope="row">Master thief</th><td>1</td><td>Weapons snatched</td></tr>
+<tr><th scope="row">Cage rattler</th><td>2</td><td>Blows on vehicles</td></tr>
+<tr><th scope="row">Butterfingers</th><td>1</td><td>Weapons snatched from you</td></tr>
+<tr><th scope="row">Lightning rod</th><td>2</td><td>Times stunned</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1839"><code>RR_statsAwardsDraw</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1564"><code>RR_statTop</code></a></p>
+<h3 id="cage-rattler-is-for-hitting-not-crashing">Cage rattler is for hitting, not crashing</h3>
+<p>Riding into a car doesn't count. You have to hit it with your fist, foot or weapon. The sheet says "Damaged 3 cars!", but it counts blows, so three on the same car will do. The car itself <a href="traffic.html#they-don-t-see-you">feels nothing</a>.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L344"><code>RR_collideRiderTraffic</code></a></p>
+<h3 id="butterfingers-is-only-about-theft">Butterfingers is only about theft</h3>
+<p>A weapon you put in somebody's wheel is gone too, but it doesn't count as lost. Only one that is snatched out of your hand does.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L401"><code>RR_riderTakeWeapon</code></a></p>
+<h3 id="in-the-big-game-there-is-room-for-seven-lines">In the Big Game there is room for seven lines</h3>
+<p>Five crimes and six awards make eleven lines, but in the Big Game an award is left out once the page is full, after seven lines. If you did all five crimes, only two awards can follow, and the last ones on the list have the worst chances. In the other modes the text shrinks until there is room again.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_end.c#L399"><code>RR_levelStatsPost</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1977"><code>RR_statsPost</code></a></p>
+<h2 id="what-it-is-worth">What it is worth</h2>
+<h3 id="the-combat-bonus">The combat bonus</h3>
+<p>The sheet itself pays nothing, but some of the same deeds pay the combat bonus of the Big Game. The sum is multiplied by the level you are on:</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Pays</th><th scope="col">Deed</th></tr></thead>
+<tbody>
+<tr><th scope="row">$10</th><td>Rider of another gang, knocked out or made to crash</td></tr>
+<tr><th scope="row">$20</th><td>Cop, knocked out</td></tr>
+<tr><th scope="row">$1</th><td>Pedestrian</td></tr>
+<tr><th scope="row">Nothing</th><td>Rider of your own gang</td></tr>
+<tr><th scope="row">Nothing</th><td>Cop, made to crash</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_end.c#L40"><code>RR_combatBonus</code></a></p>
+<h3 id="the-knockout-that-doesn-t-pay">The knockout that doesn't pay</h3>
+<p>A blow does its damage in two steps: first the force of the impact, then the weapon. If the force alone takes the last bit of health, the knockout goes on the sheet as an accident, but the game skips the part that notes the gang or the cop. So there is no bonus for it, and a cop knocked out like that doesn't count for "Most wanted". It works the other way round too: if a cop's blow finishes you like that, you go down, but you aren't busted. See also <a href="fighting.html#why-two-hammer-hits-can-be-enough">why two hammer hits can be enough</a>.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L833"><code>RR_racerRamRider</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L727"><code>RR_attackHitRacer</code></a></p>
+<h2 id="the-screen">The screen</h2>
+<h3 id="one-line-every-second-and-a-half">One line every second and a half</h3>
+<p>The lines come one by one, each with its own sound: a smack and a cry for batteries, a shouting cop for resisted arrest, an electric shock for the lightning rod. In the Big Game you can press on at any time. Lines that haven't appeared yet are lost.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1593"><code>RR_statLineHidden</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_end.c#L399"><code>RR_levelStatsPost</code></a></p>
+<h3 id="not-if-you-re-busted-or-wrecked">Not if you're busted or wrecked</h3>
+<p>Riding alone, you only see the sheet if you finish. Get busted or wreck your bike, and the game goes straight to the bad news: in the Big Game that is the fine or the repair bill.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3661"><code>RR_racerCheckRespawn</code></a></p>
+<h3 id="with-several-players">With several players</h3>
+<p>Each crime names only the player who did it most, and is left out if a computer rider did it more often. If nothing is left the sheet says "Nothing of interest". Riding alone you get an empty page instead.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1679"><code>RR_statsMultiDraw</code></a></p>
+<h3 id="as-a-cop">As a cop</h3>
+<p>When you play as a cop there are other lines: how many perps were busted, how many of them by you, and how many are still at large. Get them all and it says "You have laid down the law!"</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1631"><code>RR_statsCopDraw</code></a></p>
+<h3 id="forgotten-at-once">Forgotten at once</h3>
+<p>The counts start from zero in each race. The save file has room for a total of all of them, but it is never filled. <a href="bugs.html#statistics-nobody-sees">Other statistics</a> are saved and never shown.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L65"><code>RR_racerEventsClear</code></a></p>
+<h3 id="counted-but-not-on-the-sheet">Counted, but not on the sheet</h3>
+<p>The game also counts your wheelies, the vehicles you hopped over and the riders of your own gang you brought down. Nothing ever reads those counts.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L269"><code>RR_racerEventAdd</code></a></p>
+<h3 id="a-heading-nobody-sees">A heading nobody sees</h3>
+<p>The cartridge has two pictures for the heading "Rap sheet". The second one lies among the pictures of the Big Game, but the Big Game uses the same one as Thrash mode.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L644"><code>RR_statsBackdropDraw</code></a></p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>
