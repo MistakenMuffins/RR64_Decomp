@@ -2,7 +2,7 @@
 
 Why does a bike last for five crashes in one race and look finished after three in another? Every fall costs the same. What changes is how much health the bike starts with, and the game never gives you the number.
 
-All of this comes from the code of the USA v1.0 cartridge. The boxed names under each entry lead to the code itself.
+All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. The boxed names under each entry lead to the code itself.
 
 ## How much a bike can take
 
