@@ -95,6 +95,7 @@ How a C file is built (all from `make`):
 | `tools/` | Build and matching helpers |
 | `src/` | The game's code in C, by subject: `core`, `gfx`, `menu`, `race`, `physics`, `ai`, `world`, `audio` |
 | `include/` | Constants, basic types, and declarations of the N64 functions that the game calls |
+| `research/` | How the game behaves, for its players. `python -I tools/research.py` makes the site's Research pages from it |
 | `docs/` | Notes on how parts of the game work, on the compiler, and [matching tips](docs/matching-tips.md) |
 
 ## Later: PC port

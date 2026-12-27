@@ -1,0 +1,26 @@
+/* The Research pages: the colours of the home page, set for reading. */
+:root { --night:#1b1014; --panel:#28181b; --line:#4b2d2c; --cream:#f7e8cf; --dim:#cbb09c; --red:#c93327; --orange:#ff9a4d; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; background:var(--night); color:var(--cream); font:17px/1.6 "Segoe UI", system-ui, sans-serif; overflow-wrap:break-word; }
+a { color:var(--orange); text-underline-offset:3px; }
+a:hover { color:var(--cream); }
+a:focus-visible { outline:3px solid var(--cream); outline-offset:3px; }
+.wrap { width:min(760px, 100% - 40px); margin-inline:auto; }
+nav { border-top:6px solid var(--red); border-bottom:1px solid var(--line); }
+nav .wrap { display:flex; flex-wrap:wrap; gap:4px 24px; padding:14px 0; }
+nav a { text-decoration:none; font-weight:600; }
+h1, h2, h3 { font-family:"Bahnschrift", "DIN Alternate", "Arial Narrow", system-ui, sans-serif; line-height:1.15; text-wrap:balance; }
+h1 { font-size:clamp(2.2rem, 7vw, 3.6rem); margin:clamp(36px, 7vw, 64px) 0 1.2rem; }
+h2 { font-size:clamp(1.6rem, 4.5vw, 2.1rem); margin:3.6rem 0 1.2rem; padding-top:1.2rem; border-top:3px solid var(--red); }
+h3 { font-size:1.25rem; margin:2rem 0 .35rem; }
+p { margin:0 0 1rem; }
+h3 + p { margin-bottom:.4rem; }
+ul { margin:0 0 1rem; padding-left:1.2em; }
+li { margin:.4rem 0; }
+code { font:.86em Consolas, ui-monospace, monospace; padding:.12em .4em; background:var(--panel); }
+.names { display:flex; flex-wrap:wrap; gap:4px 12px; }
+.likely { display:inline-block; margin-left:.3em; padding:.1em .55em; border:1px solid var(--dim); color:var(--dim); font:600 .75rem/1.4 "Segoe UI", system-ui, sans-serif; vertical-align:.2em; }
+.contents { display:flex; flex-wrap:wrap; gap:8px 22px; margin:1.6rem 0 0; }
+footer { margin-top:72px; padding:26px 0 40px; border-top:1px solid var(--line); color:var(--dim); font-size:.92rem; }
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/bugs.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bugs and unused content · Road Rash 64 decompilation</title>
+<meta name="description" content="Road Rash 64 left the shop with mistakes in its code, and with things that no player ever saw. The decompiled source marks 179 places where the code does something that was probably not meant. Most of them do nothing you would notice. These are the ones worth knowing.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>Bugs and unused content</h1>
+<p>Road Rash 64 left the shop with mistakes in its code, and with things that no player ever saw. The decompiled source marks 179 places where the code does something that was probably not meant. Most of them do nothing you would notice. These are the ones worth knowing.</p>
+<p><strong>Likely</strong> means that it is probably a mistake, but the code can't prove it. All of this comes from reading the code of the USA v1.0 cartridge, not from playing. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#on-the-road">On the road</a><a href="#computer-riders-and-cops">Computer riders and cops</a><a href="#split-screen-and-several-players">Split screen and several players</a><a href="#menus-cheats-and-saves">Menus, cheats and saves</a><a href="#after-a-very-long-time">After a very long time</a><a href="#unused-content">Unused content</a></div>
+<h2 id="on-the-road">On the road</h2>
+<h3 id="the-wheelie-pose-that-never-shows">The wheelie pose that never shows</h3>
+<p>Riders have a pose of their own for wheelies. The game works it out, then mixes it in with the strength of the wrong timer: the one for being in the air, which is zero at that moment. So the pose is there and never seen.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_anim.c#L76"><code>RR_ridersAnimate</code></a></p>
+<h3 id="sparks-at-the-other-end-of-the-world">Sparks at the other end of the world</h3>
+<p>When a bike slides along on its body, sparks and debris should fly from it. The code hands over the distance from the bike instead of the place, so they fly up near the middle of the map.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L1836"><code>RR_bikeGroundContacts</code></a></p>
+<h3 id="put-back-in-front-of-somebody">Put back in front of somebody</h3>
+<p>Before a rider is put back on the road, the game wants to look whether another one is coming from behind. The test can never be true, so nobody looks, and you can land right in front of a rider.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/route.c#L1165"><code>RR_racerPutBack</code></a></p>
+<h3 id="a-jammed-wheel-comes-free-twice-as-fast">A jammed wheel comes free twice as fast <span class="likely">likely</span></h3>
+<p>Two functions both count the time of a jammed wheel. It lasts 3.5 seconds instead of 7, or 1.5 instead of 3 once the wheel stands.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L1442"><code>RR_bikeWheelUpdateState</code></a></p>
+<h3 id="dust-and-sparks-lean-to-one-side">Dust and sparks lean to one side <span class="likely">likely</span></h3>
+<p>Particles should spread out in a cone. The random numbers only go from 0 to 1, never below, so all of them drift to the same side.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/particle.c#L67"><code>RR_emitterClear</code></a></p>
+<h2 id="computer-riders-and-cops">Computer riders and cops</h2>
+<h3 id="they-forget-to-hit-back">They forget to hit back</h3>
+<p>A rider who gets bumped or hit should decide about revenge sooner. The code writes that down for the wrong rider, so nothing happens until the next normal decision, up to 15 seconds later.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/fight.c#L372"><code>RR_grudgeBump</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/fight.c#L405"><code>RR_grudgeAttack</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/fight.c#L435"><code>RR_grudgeHit</code></a></p>
+<h3 id="riders-ahead-of-you-are-always-slowed">Riders ahead of you are always slowed</h3>
+<p>With one player, riders ahead should be left alone while you go at a normal speed. The test asks for a speed that is below one limit and above a higher one, which can't be. So they are always held back.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L98"><code>RR_racerRubberBand</code></a></p>
+<h3 id="they-brake-too-early-for-bends">They brake too early for bends <span class="likely">likely</span></h3>
+<p>The sum for the speed that has to go before a bend always gives too much. Computer riders brake earlier and harder than they need to.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace.c#L31"><code>RR_cpuSetThrottle</code></a></p>
+<h3 id="they-keep-too-far-away-from-cars">They keep too far away from cars <span class="likely">likely</span></h3>
+<p>A vehicle's whole width is added on each side of it, not half. Riders swerve wider than needed, and see no gap where there is one.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/lane.c#L170"><code>RR_cpuAvoidTraffic</code></a></p>
+<h3 id="police-cars-that-do-nothing">Police cars that do nothing</h3>
+<p>A line of code should keep police cars out of the ordinary traffic. It looks at the number too early and never finds one. So one vehicle in 44 is a police car that just drives along and chases nobody.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/spawn.c#L614"><code>RR_instAddTraffic</code></a></p>
+<h3 id="police-cars-that-never-stop-chasing">Police cars that never stop chasing <span class="likely">likely</span></h3>
+<p>When a police car's time is up, nothing sends it back to its lane. It goes on overtaking with its siren, at 50 metres a second (112 mph).</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L748"><code>RR_trafficUpdate</code></a></p>
+<h2 id="split-screen-and-several-players">Split screen and several players</h2>
+<h3 id="wheels-turn-too-fast">Wheels turn too fast</h3>
+<p>The wheels are turned once for the frame, and then again for each view. On a split screen they spin two to five times too fast. The same skid marks are laid again too, which makes the trails shorter.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_frame.c#L132"><code>RR_raceRender</code></a></p>
+<h3 id="four-players-wrong-skies">Four players, wrong skies</h3>
+<p>With four views, three of them draw their sky across the whole bottom half of the screen, over each other. The top right view gets a piece of the first player's sky.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/gfx/camera.c#L548"><code>RR_skyDraw</code></a></p>
+<h3 id="a-deathmatch-can-miss-its-end">A deathmatch can miss its end <span class="likely">likely</span></h3>
+<p>The race ends when the best score is exactly the goal. Two points at the same moment can jump over it, and then it doesn't end by itself. Tag has the same mistake.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_over.c#L21"><code>RR_raceIsOver</code></a></p>
+<h2 id="menus-cheats-and-saves">Menus, cheats and saves</h2>
+<h3 id="cheat-codes-work-from-the-middle">Cheat codes work from the middle</h3>
+<p>The game keeps your last buttons in a ring and looks for the code from every place in it. So a code also works if you enter its last part first and its first part after that.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/cheat.c#L50"><code>RR_cheatInput</code></a></p>
+<h3 id="one-cheat-blocks-the-others">One cheat blocks the others <span class="likely">likely</span></h3>
+<p>On the race setup only the first active cheat in a list counts. With Cop Mode on, the codes for Insanity and for scooters unlock nothing.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L1767"><code>RR_raceSetupRender</code></a></p>
+<h3 id="the-music-stays-silent">The music stays silent</h3>
+<p>Open the pause menu, go to the camera page and press Start there. It is the only way out of the menu that forgets to fade the music in again.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L4864"><code>RR_pauseMenuRender</code></a></p>
+<h3 id="the-camera-stays-tilted">The camera stays tilted</h3>
+<p>Z on the camera page restores the default. It puts back the zoom and the height, but not the direction, which stays tilted until you press C up or down again.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/gfx/camera.c#L211"><code>RR_cameraResetZoom</code></a></p>
+<h3 id="game-saved-is-never-shown">"Game Saved!" is never shown</h3>
+<p>The message is written, but the part that draws it only runs when there is an error with the Controller Pak. "Save Cancelled" is lost the same way.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L3511"><code>RR_levelMenuRender</code></a></p>
+<h3 id="a-good-save-can-be-deleted">A good save can be deleted</h3>
+<p>When the game looks through the Controller Pak, it checks a slot before it copies the file into it. So it checks the file from the time before. A damaged file can be loaded, and a good game saved over it is deleted by a later check.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/save.c#L355"><code>RR_pakScan</code></a></p>
+<h3 id="the-gangs-words">The gangs' words</h3>
+<p>The menu picks "Rejoin" or "Switch" where they fit, then always shows "Join" and "Go Solo". And the Rumblers' line lacks its closing quotation mark.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L4372"><code>RR_bikeShopRender</code></a></p>
+<h3 id="unplug-controller-1-and-all-are-gone">Unplug controller 1 and all are gone <span class="likely">likely</span></h3>
+<p>Once the first controller has been away for a moment, the game never looks whether it is back. No controller works until the power is switched off.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/core/pad.c#L266"><code>RR_padRead</code></a></p>
+<h2 id="after-a-very-long-time">After a very long time</h2>
+<h3 id="24-hours">24 hours</h3>
+<p>The game's clock starts again after a day. Not everything that remembers a time is put back with it: if you ride as a cop, he doesn't shout any more.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/core/state.c#L255"><code>RR_gameStateTick</code></a></p>
+<h3 id="one-in-33-million">One in 33 million</h3>
+<p>The random numbers have a rare case where the result is one higher than allowed. Whatever is being picked from a list is then taken from behind its end.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/core/util.c#L209"><code>RR_randF</code></a></p>
+<h2 id="unused-content">Unused content</h2>
+<h3 id="riders-that-never-were">Riders that never were</h3>
+<p>Each computer rider has a number for the way he fights, drives and keeps his pace. Five ways to fight, one to drive and one to keep pace belong to nobody. One of those for fighting is broken: its numbers are one place off.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/fight_styles.c"><code>src/ai/fight_styles.c</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/drive_styles.c"><code>src/ai/drive_styles.c</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace_styles.c"><code>src/ai/pace_styles.c</code></a></p>
+<h3 id="the-developers-names">The developers' names</h3>
+<p>Two lists that nothing reads give away what things were called during the work. The kinds of races are <code>NULL</code>, <code>BIG_GAME_0</code> to <code>BIG_GAME_4</code>, <code>Vespa</code>, <code>Rocket</code> and <code>Cop</code>. The gangs are <code>NUL</code>, <code>SA</code>, <code>SB</code>, <code>CA</code>, <code>CB</code>, <code>LS</code>, <code>LC</code>, <code>CP</code> and <code>OT</code>.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/gang.c#L12"><code>s_race_type_names</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/gang.c#L18"><code>s_gang_names</code></a></p>
+<h3 id="ten-route-files">Ten route files</h3>
+<p>The routes once had files of their own, <code>race0.nav</code> to <code>race9.nav</code>. In the finished game all are in one file, and only the names are left.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/route.c#L68"><code>s_route_file_names</code></a></p>
+<h3 id="statistics-nobody-sees">Statistics nobody sees</h3>
+<p>The game counts your races, how often you were busted and wrecked, your time in all races, and your consolation prizes. All of it is saved on the Controller Pak, and no screen ever shows it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race.h"><code>src/race/race.h</code></a></p>
+<h3 id="back-to-the-title">Back to the title</h3>
+<p>After 45 seconds without a button the game could go back to the title by itself. The code is complete, but the switch for it is never turned on.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/core/state.c#L255"><code>RR_gameStateTick</code></a></p>
+<h3 id="messages-never-shown">Messages never shown</h3>
+<p>"Controller PAK File Invalid", "A-Button to Refresh", "Error Erasing Game Note" and "A-Button to continue" are in the game, and nothing shows them.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/save.c"><code>src/menu/save.c</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c"><code>src/menu/frontend.c</code></a></p>
+<h3 id="a-sound-without-a-use">A sound without a use</h3>
+<p>Next to the sounds for choosing a weapon there is one more, with a function that plays it. Nothing calls that function.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/audio/sfx.c#L923"><code>RR_sfxSelectUnused</code></a></p>
+<h3 id="next-song">Next song</h3>
+<p>There is a function that skips to the next song. No button and no menu uses it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/audio/music.c#L229"><code>RR_musicNext</code></a></p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>
