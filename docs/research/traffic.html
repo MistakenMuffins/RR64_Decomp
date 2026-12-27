@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/traffic.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traffic · Road Rash 64 decompilation</title>
+<meta name="description" content="Where do the cars come from, how do they drive, why do some stand still in the middle of an intersection, and where do they go? The other vehicles follow a handful of simple rules, and you are not in any of them.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>Traffic</h1>
+<p>Where do the cars come from, how do they drive, why do some stand still in the middle of an intersection, and where do they go? The other vehicles follow a handful of simple rules, and you are not in any of them.</p>
+<p>All of this comes from reading the code of the USA v1.0 cartridge, not from playing. The counts and distances for the tracks are worked out from the game's own road data. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#where-they-come-from">Where they come from</a><a href="#how-they-drive">How they drive</a><a href="#intersections">Intersections</a><a href="#where-they-go">Where they go</a><a href="#small-things">Small things</a></div>
+<h2 id="where-they-come-from">Where they come from</h2>
+<h3 id="350-metres-ahead-of-you">350 metres ahead of you</h3>
+<p>Vehicles aren't out there waiting. The first one is put on the road once you have ridden 400 to 600 metres, always 350 metres ahead of you. After that the next one comes each time you have covered a certain distance. With several players it goes by the one in front. The computer riders don't count.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L285"><code>RR_trafficSpawn</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L847"><code>RR_raceStart</code></a></p>
+<h3 id="stand-still-and-none-come">Stand still and none come</h3>
+<p>Only the distance you ride brings new vehicles, not the time. If you stop, no more are added.</p>
+<h3 id="how-many-there-are">How many there are</h3>
+<p>The race sets a number of vehicles for each kilometre, and they are spread evenly over the way. The Big Game gets much busier from level to level. The totals are about how many get their turn over a whole race:</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col">Vehicles per km</th><th scope="col">Quietest race</th><th scope="col">Busiest race</th></tr></thead>
+<tbody>
+<tr><th scope="row">Level 1</th><td>0.2–2</td><td>Milk Run, none</td><td>Cakewalk and Bayside, 9</td></tr>
+<tr><th scope="row">Level 2</th><td>1–3.5</td><td>Dangerous Detour, 6</td><td>Easy Rider, 18</td></tr>
+<tr><th scope="row">Level 3</th><td>1–5</td><td>Twistyland, 9</td><td>Smooth Ride, 47</td></tr>
+<tr><th scope="row">Level 4</th><td>2.5–7.5</td><td>The Gauntlet, 37</td><td>Whine Country, 87</td></tr>
+<tr><th scope="row">Level 5</th><td>2–15</td><td>Wrecking Machine, 40</td><td>Marathon, 310</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_tables.c#L76"><code>g_career_races</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L847"><code>RR_raceStart</code></a></p>
+<h3 id="an-empty-first-race">An empty first race</h3>
+<p>Milk Run asks for 0.2 vehicles per kilometre and is about 4.4 kilometres long. That makes less than one vehicle, and the game rounds down. So the first race of the Big Game has no traffic at all. In Marathon, the last one, a new vehicle comes about every 66 metres.</p>
+<h3 id="never-more-than-20">Never more than 20</h3>
+<p>There can be 20 vehicles at a time, or 8 without the Expansion Pak. When all are in use, the next one is simply left out. The same goes for places in the middle of an intersection and for the last 100 metres before the finish.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L285"><code>RR_trafficSpawn</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/core/mem_layout.c#L29"><code>RR_memLayoutInit</code></a></p>
+<h3 id="which-ones">Which ones</h3>
+<p>Each vehicle is drawn by lot from 44:</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Kind</th><th scope="col">Of 44</th></tr></thead>
+<tbody>
+<tr><th scope="row">Cars</th><td>30</td></tr>
+<tr><th scope="row">Pickups and off-roaders</th><td>8</td></tr>
+<tr><th scope="row">Long trucks</th><td>3</td></tr>
+<tr><th scope="row">Ambulances</th><td>2</td></tr>
+<tr><th scope="row">Police car</th><td>1</td></tr>
+</tbody>
+</table></div>
+<p>The police car is in there <a href="bugs.html#police-cars-that-do-nothing">by mistake</a> and only drives along. The ones that chase you are added separately, in races with cops.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/spawn.c#L614"><code>RR_instAddTraffic</code></a></p>
+<h2 id="how-they-drive">How they drive</h2>
+<h3 id="half-of-them-come-towards-you">Half of them come towards you</h3>
+<p>For each vehicle a coin is tossed: with you or against you. Only police cars always go your way.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L171"><code>RR_trafficPlace</code></a></p>
+<h3 id="67-mph-all-of-them">67 mph, all of them</h3>
+<p>Every vehicle wants to go 30 metres a second, 67 mph, whether it is a car or a long truck and whatever the level. It has that speed from the moment it appears. All brake equally hard, and speed up four times more slowly than they brake.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L748"><code>RR_trafficUpdate</code></a></p>
+<h3 id="one-lane">One lane</h3>
+<p>They stay in the lane next to the middle of the road, even where there are more lanes. They never change lanes and never overtake. Only police cars do.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L748"><code>RR_trafficUpdate</code></a></p>
+<h3 id="they-only-know-your-road">They only know your road</h3>
+<p>Vehicles drive along the route of the race and nowhere else. They never turn off, and the side roads are empty.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L748"><code>RR_trafficUpdate</code></a></p>
+<h3 id="they-don-t-see-you">They don't see you</h3>
+<p>A vehicle looks out for other vehicles, and for nothing else. It doesn't brake for you, doesn't swerve and doesn't stop after a crash. If you run into it, it feels nothing and drives on.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L748"><code>RR_trafficUpdate</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L318"><code>RR_collideBikeTraffic</code></a></p>
+<h3 id="queues">Queues</h3>
+<p>If another vehicle is in the way within about 30 metres, the one behind brakes to a stop. If two still come within a metre of each other, they share their speeds, so a standing car can get a push from behind.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L748"><code>RR_trafficUpdate</code></a></p>
+<h3 id="making-way-for-the-police">Making way for the police</h3>
+<p>When a chasing police car comes up behind a vehicle, that vehicle moves to the edge of the road and slows to 15 metres a second, 34 mph. Oncoming ones do the same. They stay like that for good: nothing sends them back to their lane.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L748"><code>RR_trafficUpdate</code></a></p>
+<h2 id="intersections">Intersections</h2>
+<h3 id="they-stop-and-never-go-again">They stop, and never go again</h3>
+<p>There are no traffic lights and no right of way. A vehicle that enters an intersection gets one order: stop. No line of code tells it to go on. So it stands there until it is taken off the road.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L748"><code>RR_trafficUpdate</code></a></p>
+<h3 id="in-the-middle-not-at-the-line">In the middle, not at the line</h3>
+<p>It only starts to brake once it is in the intersection. From 67 mph it needs about 22 metres, so it comes to rest well inside. Those going your way and those coming towards you both do it, each a little way in from their own side.</p>
+<h3 id="at-every-one-of-them">At every one of them</h3>
+<p>The intersections on the 38 tracks of the Big Game are all long enough for that. Each time, vehicles from both sides come to a stop. Two tracks have no intersection on the way: Bumps N Jumps and Tunnel of Love. Crash and Burn has the most, with seven.</p>
+<h3 id="then-the-queue">Then the queue</h3>
+<p>The next vehicle stops behind the first, and so on. So on a busy track, expect cars standing in and before the intersections, more of them the longer it takes you to get there.</p>
+<h3 id="police-cars-roll-on">Police cars roll on</h3>
+<p>A police car that is chasing somebody doesn't stop at intersections. It only slows down to 67 mph.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L748"><code>RR_trafficUpdate</code></a></p>
+<h3 id="the-two-ends">The two ends</h3>
+<p>Vehicles also stop where the route begins and where it ends. The race's road is all they have.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L748"><code>RR_trafficUpdate</code></a></p>
+<h2 id="where-they-go">Where they go</h2>
+<h3 id="gone-with-the-ground">Gone with the ground</h3>
+<p>Nothing counts down and no distance is measured. The world is loaded in squares of 250 metres: the one you are in, one behind you and some ahead. When the square under a vehicle is dropped, the vehicle finds no ground, stops driving and is taken away.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L657"><code>RR_trafficFollowGround</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/world.c#L602"><code>RR_worldUpdate</code></a></p>
+<h3 id="about-250-to-500-metres-behind-you">About 250 to 500 metres behind you</h3>
+<p>That is how far back a vehicle lasts while you look ahead. It depends on where in your square you are. With a split screen it stays as long as any player still has that ground loaded.</p>
+<h3 id="they-don-t-come-back">They don't come back</h3>
+<p>A vehicle that is gone is gone. Turn round and the road behind you is empty, apart from those that haven't been dropped yet.</p>
+<h2 id="small-things">Small things</h2>
+<h3 id="not-every-car-goes-whoosh">Not every car goes whoosh</h3>
+<p>Only 3 in 10 vehicles have a passing sound, and each of those only when you come closer than a distance drawn by lot, up to 100 metres.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L1200"><code>RR_trafficInit</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/audio/sfx.c#L759"><code>RR_sfxTraffic</code></a></p>
+<h3 id="one-ambulance-in-eight">One ambulance in eight</h3>
+<p>Every ambulance could be on a call, but only one in eight has its siren on. It drives like all the others all the same, and stops at the next intersection.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/audio/sfx.c#L759"><code>RR_sfxTraffic</code></a></p>
+<h3 id="the-cars-that-riders-don-t-see">The cars that riders don't see</h3>
+<p>Each vehicle's number decides which computer rider <a href="driving.html#which-cars-are-his">doesn't dodge it</a> and hops over it instead.</p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>
