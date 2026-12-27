@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/fighting.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fighting · Road Rash 64 decompilation</title>
+<meta name="description" content="When do the other riders decide to hit you, and why does it get so much worse from level to level? The code has clear answers. Nobody attacks out of the blue: each rider rolls the dice about you every few seconds, and the level decides how the dice are loaded.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>Fighting</h1>
+<p>When do the other riders decide to hit you, and why does it get so much worse from level to level? The code has clear answers. Nobody attacks out of the blue: each rider rolls the dice about you every few seconds, and the level decides how the dice are loaded.</p>
+<p>All of this comes from reading the code of the USA v1.0 cartridge, not from playing. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#who-gets-picked">Who gets picked</a><a href="#how-mean-each-level-is">How mean each level is</a><a href="#grudges">Grudges</a><a href="#the-attack">The attack</a><a href="#what-a-blow-does">What a blow does</a></div>
+<h2 id="who-gets-picked">Who gets picked</h2>
+<h3 id="two-targets">Two targets</h3>
+<p>Each rider watches two others: whoever leads the race, and whoever is nearest. So if you lead, everybody has an eye on you. Further back, only those who have you next to them think about you.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/fight.c#L532"><code>RR_cpuMainTarget</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/fight.c#L545"><code>RR_racerNearest</code></a></p>
+<h3 id="a-roll-of-the-dice">A roll of the dice</h3>
+<p>For each of the two, a rider asks: do I want to hit this one? A random number gives a yes or a no, and the answer holds for 10 to 15 seconds. Then the dice roll again. That is why somebody can suddenly turn on you, or suddenly lose interest.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/fight.c#L38"><code>RR_cpuAttack</code></a></p>
+<h3 id="what-counts-and-what-doesn-t">What counts and what doesn't</h3>
+<p>The chance goes by your gangs, by whether you are a player or a computer rider, and by what you did before. Your health, your weapon and how long the race still lasts play no part.</p>
+<h2 id="how-mean-each-level-is">How mean each level is</h2>
+<p>This is the chance that an ordinary rider wants to hit you in the Big Game, before you have done anything, and the pause between two attacks. The best riders of each gang differ a little.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col">Level 1</th><th scope="col">Level 2</th><th scope="col">Level 3</th><th scope="col">Level 4</th><th scope="col">Level 5</th></tr></thead>
+<tbody>
+<tr><th scope="row">Rival gang</th><td>21–28%</td><td>56%</td><td>80%</td><td>90%</td><td>100%</td></tr>
+<tr><th scope="row">Your own gang</th><td>6–8%</td><td>12%</td><td>10%</td><td>9%</td><td>8%</td></tr>
+<tr><th scope="row">Cops</th><td>100%</td><td>100%</td><td>100%</td><td>100%</td><td>100%</td></tr>
+<tr><th scope="row">Pause, riders</th><td>2–3 s</td><td>0.8–1.5 s</td><td>0.3–0.5 s</td><td>0.1–0.3 s</td><td>none</td></tr>
+<tr><th scope="row">Pause, cops</th><td>1.5–3 s</td><td>0.75–1.25 s</td><td>0.2–0.4 s</td><td>0–0.2 s</td><td>none</td></tr>
+</tbody>
+</table></div>
+<p>With no pause at all, only the length of the swing itself holds them back.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/fight_styles.c"><code>src/ai/fight_styles.c</code></a></p>
+<h3 id="it-becomes-personal">It becomes personal</h3>
+<p>In level 1 the riders would rather hit each other: the chance for a computer rider of a rival gang is 70%, or 35% for those who ride behind you, against 21 to 28% for you. By level 5 it is the other way round. For you it is 100%, for each other 50%, or 25% behind you.</p>
+<h3 id="in-thrash-your-bike-picks-your-enemies">In Thrash your bike picks your enemies</h3>
+<p>Outside the Big Game you belong to no gang, so the game goes by your bike. On a sport bike the cruiser riders are out to get you, and on a cruiser the sport riders. On a special bike it is everybody. Those on your own kind of bike are calmer, but not as calm as a gang of your own would be.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c"><code>src/race/race_setup.c</code></a></p>
+<h2 id="grudges">Grudges</h2>
+<h3 id="they-remember">They remember</h3>
+<p>Riders keep a list of who swung at them, who hit them and who knocked them out. Each entry raises the chance at the next roll. This is what one blow that lands does to an ordinary rider's chance:</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col">Level 1</th><th scope="col">Level 2</th><th scope="col">Level 3</th><th scope="col">Level 4</th><th scope="col">Level 5</th></tr></thead>
+<tbody>
+<tr><th scope="row">Rival, before</th><td>28%</td><td>56%</td><td>80%</td><td>90%</td><td>100%</td></tr>
+<tr><th scope="row">Rival, after</th><td>67%</td><td>100%</td><td>100%</td><td>100%</td><td>100%</td></tr>
+<tr><th scope="row">Own gang, before</th><td>8%</td><td>12%</td><td>10%</td><td>9%</td><td>8%</td></tr>
+<tr><th scope="row">Own gang, after</th><td>19%</td><td>24%</td><td>17%</td><td>17%</td><td>18%</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/fight.c#L405"><code>RR_grudgeAttack</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/fight.c#L435"><code>RR_grudgeHit</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/fight.c#L458"><code>RR_grudgeKnockout</code></a></p>
+<h3 id="some-of-it-is-forgotten">Some of it is forgotten</h3>
+<p>When you crash and are put back on the road, part of the list is wiped. From level 4 on, every knockout counts for the whole race.</p>
+<h3 id="revenge-comes-late">Revenge comes late</h3>
+<p>A rider who is hit should think again at once. Because of <a href="bugs.html#they-forget-to-hit-back">a bug</a> that doesn't happen, and it can take 15 seconds until the next roll. Only a knockout works as meant: the two riders nearest to you think again within 2 seconds.</p>
+<h3 id="cops-hold-no-grudges">Cops hold no grudges</h3>
+<p>They don't need any. Their chance is 100% from the start.</p>
+<h2 id="the-attack">The attack</h2>
+<h3 id="coming-closer">Coming closer</h3>
+<p>A rider who wants to hit you moves over to a place beside you, on the inside of the next bend. In level 3 an ordinary rider starts at 20 metres from the leader, and the best ones at 40. They don't speed up or brake for it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/lane.c#L390"><code>RR_cpuPickOffset</code></a></p>
+<h3 id="ramming">Ramming</h3>
+<p>In levels 4 and 5 the place they steer for jumps to your other side once they are next to you. You are in between, so they ride right into you.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/lane.c#L478"><code>RR_cpuMainTargetOffset</code></a></p>
+<h3 id="choosing-the-blow">Choosing the blow</h3>
+<p>Punch, backhand or kick, each as a quick tap or a held swing: six moves, all equally likely. They hit with the weapon they hold, and never change it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/gang.c#L55"><code>g_cpu_attacks</code></a></p>
+<h3 id="hitting-the-wrong-one">Hitting the wrong one</h3>
+<p>A blow goes at the nearest rider, and that isn't always the one it was meant for. There is one exception: if the nearest is of the same gang and somebody else within 3 metres isn't, that one gets it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/fight.c#L482"><code>RR_attackSide</code></a></p>
+<h3 id="the-wheel-jam-comes-late">The wheel jam comes late</h3>
+<p>A weapon in your front wheel throws you over the handlebars. Computer riders only try it near the end, after 85 or 90% of the race, and rarely: 5 to 10% of their moves. Except in level 4, where ordinary riders plan it for 70% of them. That number stands out so much that it may be a typing mistake for 7%, but the code can't prove it. Level 1 riders and cops never try.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L101"><code>RR_racerJamWheel</code></a></p>
+<h2 id="what-a-blow-does">What a blow does</h2>
+<p>Every rider has 1100 health and gets 25 back each second on the bike. The last column is worked out from the damage alone. A real fight also has health coming back, and the force of the blow.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Blow</th><th scope="col">Damage</th><th scope="col">Blows to knock you off</th></tr></thead>
+<tbody>
+<tr><th scope="row">Punch, tap or held</th><td>160 / 240</td><td>7 / 5</td></tr>
+<tr><th scope="row">Backhand, tap or held</th><td>180 / 260</td><td>7 / 5</td></tr>
+<tr><th scope="row">Kick, held</th><td>250</td><td>5</td></tr>
+<tr><th scope="row">Pool cue</th><td>313</td><td>4</td></tr>
+<tr><th scope="row">Spiked club</th><td>336</td><td>4</td></tr>
+<tr><th scope="row">Lead pipe</th><td>360</td><td>4</td></tr>
+<tr><th scope="row">Baseball bat</th><td>384</td><td>3</td></tr>
+<tr><th scope="row">Baton</th><td>436</td><td>3</td></tr>
+<tr><th scope="row">Pipe wrench, banana</th><td>490</td><td>3</td></tr>
+<tr><th scope="row">Hammer</th><td>548</td><td>3</td></tr>
+<tr><th scope="row">Nunchaku, chain</th><td>700</td><td>2</td></tr>
+<tr><th scope="row">Cattle prod</th><td>stuns for 1.5 s</td><td>–</td></tr>
+<tr><th scope="row">Tazer</th><td>stuns for 3 s</td><td>–</td></tr>
+<tr><th scope="row">Mace</th><td>blinds for 3 s</td><td>–</td></tr>
+</tbody>
+</table></div>
+<p>A tapped kick does no damage to the rider. It only shoves the bike.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L64"><code>s_weapon_damage</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L86"><code>g_attack_moves</code></a></p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>

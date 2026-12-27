@@ -2,7 +2,7 @@
 
 Run: python -I tools/research.py
 
-Knows only what the pages use: # to ### headings, paragraphs of one line, "- " lists, **bold**, `code`, [text](link).
+Knows only what the pages use: # to ### headings, paragraphs of one line, "- " lists, tables, **bold**, `code`, [text](link).
 A function, variable or file of the game in `code` becomes a link to it on GitHub, at the last commit that changed
 the source, so its line stays right. An RR_ name or src/ path that doesn't exist stops the build.
 """
@@ -72,7 +72,8 @@ def inline(text, symbols, commit):
             continue
         part = html.escape(part, quote=False)
         part = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", part)
-        parts[i] = re.sub(r"\[([^\]]+)\]\(([^)]+?)(\.md)?\)", lambda m: f'<a href="{m[2]}{".html" if m[3] else ""}">{m[1]}</a>', part)
+        parts[i] = re.sub(r"\[([^\]]+)\]\(([^)#]+?)(\.md)?(#[^)]*)?\)",
+                          lambda m: f'<a href="{m[2]}{".html" if m[3] else ""}{m[4] or ""}">{m[1]}</a>', part)
     return "".join(parts)
 
 
@@ -80,9 +81,25 @@ def anchor(text):
     return re.sub(r"[^a-z0-9]+", "-", re.sub(r"\(likely\)", "", text.lower())).strip("-")
 
 
+def table(lines, symbols, commit):
+    """The first line has the headings, the second only dashes. A row's first cell is its heading."""
+    rows = [[inline(cell.strip(), symbols, commit) for cell in line.strip().strip("|").split("|")] for line in lines]
+    if len(rows) < 3 or any(len(row) != len(rows[0]) for row in rows):
+        sys.exit(f"a table's rows differ in length: {lines[0]}")
+    head = "".join(f'<th scope="col">{cell}</th>' if cell else "<td></td>" for cell in rows[0])
+    body = "".join(f'<tr><th scope="row">{row[0]}</th>{"".join(f"<td>{cell}</td>" for cell in row[1:])}</tr>\n' for row in rows[2:])
+    return f'<div class="table" tabindex="0"><table>\n<thead><tr>{head}</tr></thead>\n<tbody>\n{body}</tbody>\n</table></div>'
+
+
 def build(source, symbols, commit):
-    title, description, body, contents, in_list = "", "", [], [], False
-    for line in source.read_text(encoding="utf-8").splitlines():
+    title, description, body, contents, in_list, rows = "", "", [], [], False, []
+    for line in source.read_text(encoding="utf-8").splitlines() + [""]:
+        if line.startswith("|"):
+            rows.append(line)
+            continue
+        if rows:
+            body.append(table(rows, symbols, commit))
+            rows = []
         if in_list and not line.startswith("- "):
             body.append("</ul>")
             in_list = False
@@ -109,8 +126,9 @@ def build(source, symbols, commit):
         else:
             description = description or line
             # The names at a paragraph's end get a line of their own.
-            text, names = re.fullmatch(r"(.*?)((?: `(?:RR_|s_|src/)[^`]+`,?)*)", line).groups()
-            body.append(f"<p>{inline(text, symbols, commit)}</p>")
+            text, names = re.fullmatch(r"(.*?)((?:(?:^| )`(?:RR_|[sg]_|src/)[^`]+`,?)*)", line).groups()
+            if text:
+                body.append(f"<p>{inline(text, symbols, commit)}</p>")
             if names:
                 body.append(f'<p class="names">{inline(names.strip().replace(",", ""), symbols, commit)}</p>')
     if in_list:

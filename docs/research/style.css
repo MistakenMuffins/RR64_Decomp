@@ -22,5 +22,10 @@ code { font:.86em Consolas, ui-monospace, monospace; padding:.12em .4em; backgro
 .names { display:flex; flex-wrap:wrap; gap:4px 12px; }
 .likely { display:inline-block; margin-left:.3em; padding:.1em .55em; border:1px solid var(--dim); color:var(--dim); font:600 .75rem/1.4 "Segoe UI", system-ui, sans-serif; vertical-align:.2em; }
 .contents { display:flex; flex-wrap:wrap; gap:8px 22px; margin:1.6rem 0 0; }
+.table { overflow-x:auto; margin:1.2rem 0; }
+.table:focus-visible { outline:3px solid var(--cream); }
+table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+th, td { padding:.5rem .8rem .5rem 0; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+thead th { color:var(--dim); font-size:.9rem; }
 footer { margin-top:72px; padding:26px 0 40px; border-top:1px solid var(--line); color:var(--dim); font-size:.92rem; }
 @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
