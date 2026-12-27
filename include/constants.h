@@ -7,7 +7,7 @@
 // Flags are in hex, a bit each: 0x1, 0x2, 0x4, 0x8, 0x10, 0x20 ... They add up when several are on (0x1 and 0x2: 0x3):
 // RACE_BUTTONS_BRAKE 0x4010 is B 0x4000 and R 0x10. Hex numbers in an enum are plain numbers, one at a time.
 // Where the ROM has its own names they are quoted; "(inferred)" marks what the code does not show outright.
-// Families that stay in their own header: CHEAT_ (cheat.h), SFX_ slots (sfx.h), LOAD_ (load.c), A_ and AL_ (n_audio.h).
+// Families that stay in their own header: CHEAT_ (cheat.h), SFX_ slots (sfx.h), LOAD_ (load.c).
 
 // ---------------------------------------------------------------- the game: modes, levels, states
 

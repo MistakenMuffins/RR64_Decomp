@@ -4,7 +4,7 @@
 // RR_audioRunTask) let the music library run its audio tasks
 // through our scheduler (g_sched).
 #include "common.h"
-#include "libmus.h"
+#include "audio/music_library.h"
 #include "ultra.h"
 #include "audio/audio.h"
 #include "core/game_thread.h"

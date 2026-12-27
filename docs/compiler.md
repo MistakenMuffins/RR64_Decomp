@@ -203,7 +203,7 @@ What has moved registers or instructions so far, when the logic was already righ
 - **A ROM segment's end and the next one's start at the same address:** if the ROM reloads the
   address, the source used two symbols. Add separate names as aliases in `include/boot_syms.ld`.
 - **Parameters copied to saved registers in another order:** copy them into locals first.
-- **Stack frame 8 bytes too small:** the struct has another field (libmus's `musConfig` has 17).
+- **Stack frame 8 bytes too small:** the struct has another field (`MusConfig` has 17).
 - **A textbin after a C file starts right after the last `jr ra`'s delay slot**, including a
   zero padding word, or the whole ROM shifts.
 
@@ -604,42 +604,7 @@ for tests like these.
   libultra's real types (`s32`/`u32` are `long`, Gfx words `unsigned int`) under a
   compiler that keeps alias sets on split addresses.
 
-## libmus and n_audio (0x8007FD50 - 0x800878B0): their own compiler (2026-12-24)
+## Nintendo's music and audio libraries (0x8007FD50 - 0x800878B0)
 
-The music player of Nintendo's N64 Sound Tools, and the SDK's audio library under it, were not built with egcs and
-asn64, but with gcc 2.7.2 and GNU as 2.6, a pair as used for Nintendo's SDK. `src/audio/libmus/*.c` (0x8007FD50 -
-0x80084970, 134 functions) and `src/audio/n_audio/*.c` (0x80084970 - 0x800878B0, 42) therefore have their own rules in the
-Makefile, with the same tools and flags: one call of the gcc driver, `gcc -O2 -G0 -mips2 -mcpu=r4000`, with no fix-up
-step. All 176 functions match.
-
-Where the tools come from (Linux programs, unpacked into `tools/vendor/`):
-
-| Folder | Files | From |
-|---|---|---|
-| `gcc-2.7.2/` | gcc, cpp, cc1 | github.com/decompals/mips-gcc-2.7.2, release v0.2, `gcc-2.7.2-linux.tar.gz` |
-| `binutils-2.6/` | as | github.com/decompals/mips-binutils-2.6, release v0.4, `binutils-2.6-linux.tar.gz` |
-
-What decides the flags:
-
-- `-O3` inlines more and breaks 5 functions, all in `libmus_player.c`: n_audio alone can't tell it from `-O2`.
-- Without `-mcpu`, 18 of the 176 break. `-mcpu=r4300`, which it does not know, is no better.
-- Not decidable: `-mips3` gives the same code as `-mips2 -mcpu=r4000`, and so does the cc1 of a plain gcc 2.7.2
-  (github.com/decompals/old-gcc, release 0.17, `gcc-2.7.2.tar.gz`, run with `-meb`) in the files tried.
-- SN's `cc1n64.exe` (2.7.2-970404) is a later version and does not match: no 8 unused bytes of stack in functions
-  with a `for` loop up to a variable, and a repeated constant copied with `move`.
-
-How to recognize this code: a nop in front of each `mul.s`/`mult` after a label, a delay slot or another multiply
-(the first VR4300s' multiply bug); `div` before its zero check; `move` written as `addu`; 16-aligned file ends.
-`sqrtf`, `__cosf` and what follows (0x800878B0 on, still asm) show the same marks, so libultra was probably built with
-this pair too. Not tested.
-
-Tips for it:
-
-- An inline function's pointer copied to a second register at each call: its body starts with a local copy of the
-  parameter (`u32 offset = (u32)base;`) or moves it on (`*data++`).
-- A table's address loaded in a loop at every turn instead of once before it: gcc 2.7.2 did not see a loop there.
-  A `goto` back gives that (the two loops that run commands by `jumptable`); `while`, `for` and `do` do not.
-- `/ 65536.0f` turns into a multiply unless the divisor is a variable.
-- Order of chained assignments counts: `ch->tempo = ch->base_tempo = x` stores base_tempo last.
-- A function still in asm works as usual with INCLUDE_ASM. as 2.6 rejects a comment behind `.set noat`: hence
-  `asm_inc_header` in roadrash64.yaml.
+They were built with another compiler than the game and aren't in this project. `make split` takes them out of your own
+ROM as assembly, as it does with libultra behind them. The game's side of them is `src/audio/music_library.h`.

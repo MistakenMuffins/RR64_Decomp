@@ -822,7 +822,7 @@ RR_cellListBuild = 0x8007D664;        // (cell data, gfx, list): writes its disp
 RR_cellListMake = 0x8007D750;         // (cell): allocates and builds its display list
 RR_cellMatrixSet = 0x8007D814;        // (cell): writes its matrix for the current view
 
-// ---- libmus, the music library of Nintendo's SDK (src/audio/libmus/libmus_player.c) ----------
+// ---- The N64's music library: not in this project, names only ----------
 // Its commands (F...), public (Mus...) and internal (__MusInt...) functions, in the library's own names.
 MusStartSongFromMarker = 0x80080180;
 MusStartEffect = 0x800803D0;
@@ -921,7 +921,7 @@ fifo_current = 0x800DF728;
 fifo_limit = 0x800DF72C;
 fifo_addr = 0x800DF730;                    // FifoCommand *
 
-// n_audio (src/audio/n_audio): the library's own names
+// The audio library under it: names only
 n_alAuxBusPull = 0x80084970;
 n_alFxPull = 0x80086200;
 n_alFxParamHdl = 0x80086510;

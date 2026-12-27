@@ -2,7 +2,7 @@
 // numbers, a sound's volume from its distance to player 1, and the last sounds each racer made
 // (g_sfx_slots).
 #include "common.h"
-#include "libmus.h"
+#include "audio/music_library.h"
 #include "audio/sfx.h"
 #include "audio/sound.h"
 #include "core/state.h"

@@ -21,7 +21,6 @@ options:
 
   o_as_suffix: True
   use_legacy_include_asm: False
-  # Without splat's comments behind the .set lines: GNU as 2.6 (libmus) rejects them.
   asm_inc_header: ".set noat\n.set noreorder\n\n"
   mips_abi_float_regs: o32
 
@@ -69,7 +68,6 @@ segments:
     vram: 0x80000440
     follows_vram: entry
     bss_size: 0x3F440   # entry clears 0x800A98C0..0x800E8D00
-    bss_contains_common: True    # gcc 2.7.2 (libmus) keeps its shared variables apart: behind the file's own
     subsegments:
       - [0x1040, rodata]    # SN debug stub: jump table and end of the file's rodata ("\x07.40fake")
       - [0x1070, .rodata, gfx/video]
@@ -195,13 +193,7 @@ segments:
       - [0x8550, .rodata, world/world]
       - [0x85F4, rodata]    # three stray words (0x96, 0x08000800, 0x0C000000): end of the world file's rodata
       - [0x8600, rodata]
-      - [0x8980, .rodata, audio/libmus/libmus_player]
-      - [0x8A60, .rodata, audio/libmus/libmus_fx]
-      - [0x8A70, .rodata, audio/n_audio/n_drvrnew]
-      - [0x8AA0, .rodata, audio/n_audio/n_env]
-      - [0x8B10, .rodata, audio/n_audio/n_resample]
-      - [0x8B20, .rodata, audio/n_audio/n_reverb]
-      - [0x8B60, .rodata, audio/n_audio/n_synthesizer]
+      - [0x8980, rodata]    # the music library's
       - [0x8B80, rodata]
       - [0x9230, asm]    # SN Systems' debug stub: C from another compiler, then hand-written exception code
       - [0xAB60, c, core/main]
@@ -345,36 +337,10 @@ segments:
       - [0x7E4D0, c, world/road_object]
       - [0x7E570, c, menu/cheat]
       - [0x7E888, textbin]    # 8 bytes, "\0\x0ce_mark": end of the cheat file, not code
-      - [0x7E890, textbin]    # audio microcode for the RSP (used by libmus)
+      - [0x7E890, textbin]    # audio microcode for the RSP
       - [0x7F4F0, textbin]    # rspboot, the RSP's boot code
       - [0x7F5C0, textbin]    # F3DEX2 graphics microcode for the RSP
-      - [0x80950, c, audio/libmus/libmus_player]    # Nintendo's music library: gcc 2.7.2 + GNU as 2.6, see docs/compiler.md
-      - [0x841F0, c, audio/libmus/libmus_fx]    # the rest of libmus, built as libmus_player
-      - [0x84A40, c, audio/libmus/libmus_dma]
-      - [0x84E90, c, audio/libmus/libmus_sched]
-      - [0x85040, c, audio/libmus/libmus_thread]
-      - [0x85300, c, audio/libmus/libmus_samples]
-      - [0x85430, c, audio/libmus/libmus_memory]
-      - [0x85570, c, audio/n_audio/n_auxbus]    # n_audio, the SDK's audio library: the same compiler
-      - [0x85610, c, audio/n_audio/n_drvrnew]
-      - [0x85B30, c, audio/n_audio/n_env]
-      - [0x86500, c, audio/n_audio/n_load]
-      - [0x86C20, c, audio/n_audio/n_resample]
-      - [0x86E00, c, audio/n_audio/n_reverb]
-      - [0x877F0, c, audio/n_audio/n_sl]
-      - [0x87870, c, audio/n_audio/n_synaddplayer]
-      - [0x878C0, c, audio/n_audio/n_synallocvoice]
-      - [0x87AA0, c, audio/n_audio/n_syndelete]
-      - [0x87AB0, c, audio/n_audio/n_synsetfxmix]
-      - [0x87B50, c, audio/n_audio/n_synsetpan]
-      - [0x87BE0, c, audio/n_audio/n_synsetpitch]
-      - [0x87C70, c, audio/n_audio/n_synsetvol]
-      - [0x87D20, c, audio/n_audio/n_synstartvoice]
-      - [0x87DB0, c, audio/n_audio/n_synstopvoice]
-      - [0x87E30, c, audio/n_audio/n_synthesizer]
-      - [0x88390, c, audio/n_audio/n_save]
-      - [0x883E0, c, audio/n_audio/n_mainbus]
-      - [0x88460, c, audio/n_audio/n_synallocfx]
+      - [0x80950, asm]    # the N64's music library, then its audio library: not in this project, like libultra behind them
       - [0x884B0, asm]
       - [0x8A9D8, textbin]    # 8 bytes: end of a library file, not code (as code it branches into another piece)
       - [0x8A9E0, asm]
@@ -505,14 +471,7 @@ segments:
       - [0xA834C, data]
       - [0xA8350, .data, menu/cheat]
       - [0xA83F4, data]    # the RSP's data: audio and graphics microcode
-      - [0xA8AD0, .data, audio/libmus/libmus_player]
-      - [0xA8B90, .data, audio/libmus/libmus_fx]
-      - [0xA8DA0, .data, audio/libmus/libmus_sched]
-      - [0xA8DB0, .data, audio/libmus/libmus_thread]
-      - [0xA8DC0, .data, audio/libmus/libmus_samples]
-      - [0xA8DD0, .data, audio/n_audio/n_drvrnew]
-      - [0xA8F60, .data, audio/n_audio/n_env]
-      - [0xA9070, .data, audio/n_audio/n_sl]
+      - [0xA8AD0, data]    # the music and audio libraries'
       - [0xA9080, data]    # libultra's
       - { start: 0xAA490, type: .sdata, name: menu/frontend, linker_section_order: .data }    # its ""
       - [0xAA491, databin]    # the garbage behind it
@@ -599,17 +558,7 @@ segments:
       - { start: 0xAA4C0, type: .bss, vram: 0x800DACD0, name: world/world }
       - { start: 0xAA4C0, type: bss, vram: 0x800DF208, name: bss_800DF208 }
       - { start: 0xAA4C0, type: .bss, vram: 0x800DF210, name: world/road_object }
-      - { start: 0xAA4C0, type: bss, vram: 0x800DF6C4, name: bss_800DF6C4 }
-      - { start: 0xAA4C0, type: .bss, vram: 0x800DF6D0, name: audio/libmus/libmus_player }    # its shared variable comes last
-      - { start: 0xAA4C0, type: bss, vram: 0x800DF744, name: bss_800DF744 }
-      - { start: 0xAA4C0, type: .bss, vram: 0x800DF750, name: audio/libmus/libmus_fx }    # its shared variable comes last
-      - { start: 0xAA4C0, type: bss, vram: 0x800DF778, name: bss_800DF778 }
-      - { start: 0xAA4C0, type: .bss, vram: 0x800DF780, name: audio/libmus/libmus_dma }    # its shared variable comes last
-      - { start: 0xAA4C0, type: bss, vram: 0x800DF7C4, name: bss_800DF7C4 }
-      - { start: 0xAA4C0, type: .bss, vram: 0x800DF7D0, name: audio/libmus/libmus_sched }
-      - { start: 0xAA4C0, type: .bss, vram: 0x800DF7E0, name: audio/libmus/libmus_thread }
-      - { start: 0xAA4C0, type: .bss, vram: 0x800DF9F0, name: audio/libmus/libmus_samples }
-      - { start: 0xAA4C0, type: .bss, vram: 0x800DFA00, name: audio/libmus/libmus_memory }
+      - { start: 0xAA4C0, type: bss, vram: 0x800DF6C4, name: bss_800DF6C4 }    # with the music library's
       - { start: 0xAA4C0, type: bss, vram: 0x800DFA10, name: bss_800DFA10 }    # libultra's
 
   - name: assets

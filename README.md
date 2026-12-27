@@ -23,12 +23,11 @@ itself, and out of my own desire to delve deep into its code and understand how 
 
 - **Compiler found:** egcs 1.1.0 + SN Systems' `asn64` (see
   [docs/compiler.md](docs/compiler.md)).
-- **Data in C:** the game's and its libraries' variables and tables have their values in the C files
+- **Data in C:** the game's variables and tables have their values in the C files
   (see [docs/data.md](docs/data.md)).
-- **100% of the game's code matches:** the game itself and its music and audio
-  libraries are C in `src/` that compiles to the retail ROM, byte for byte.
-- **Not game code, kept as assembly:** Nintendo's N64 OS library with the C library
-  (libultra, libc) and SN Systems' debugger stub.
+- **100% of the game's own code matches:** it is C in `src/` that compiles to the retail ROM, byte for byte.
+- **Not game code, and not in this project:** Nintendo's libraries (libultra with the C library, the music
+  player and the audio library) and SN Systems' debugger stub. `make split` takes them out of your own ROM.
 - **Names:** every function, global variable, type and struct member of the game's code
   has a name, except about 60 variables that nothing uses (`s_unused_` and their address).
   Modes, states, weapons and flags are constants (`include/constants.h`), and graphics
@@ -71,8 +70,6 @@ C needs the original toolchain in `tools/vendor/` (git ignores it; see
 |---|---|
 | `tools/vendor/egcs-1.1.0/` | egcs 1.1.0: run `bash tools/build_egcs.sh` in WSL (needs `gcc-multilib` and `bison`) |
 | `tools/vendor/sn272_0006/` | SN Systems `asn64.exe` (decomp.me `n64_sn272_0006`) |
-| `tools/vendor/gcc-2.7.2/` | gcc 2.7.2 (`gcc`, `cpp`, `cc1`), only for Nintendo's music and audio libraries: [mips-gcc-2.7.2](https://github.com/decompals/mips-gcc-2.7.2) release v0.2, `gcc-2.7.2-linux.tar.gz` |
-| `tools/vendor/binutils-2.6/` | GNU `as` 2.6, the same: [mips-binutils-2.6](https://github.com/decompals/mips-binutils-2.6) release v0.4, `binutils-2.6-linux.tar.gz` |
 
 How a C file is built (all from `make`):
 
@@ -81,9 +78,6 @@ How a C file is built (all from `make`):
 3. `asn64.exe -q -G0` (a Windows program, run directly from WSL) assembles it into
    an SN "LNK" object.
 4. `tools/lnk2elf.py` converts that to an ELF object for the GNU linker.
-
-Nintendo's music and audio libraries (`src/audio/libmus/*.c`, `src/audio/n_audio/`) are the exception: gcc 2.7.2 and GNU as 2.6
-build them directly.
 
 ### Matching a function
 
@@ -100,7 +94,7 @@ build them directly.
 | `symbols/` | Function and variable names worked out so far, and the list of non-C code |
 | `tools/` | Build and matching helpers |
 | `src/` | The game's code in C, by subject: `core`, `gfx`, `menu`, `race`, `physics`, `ai`, `world`, `audio` |
-| `include/` | Constants, basic types, and the headers of Nintendo's libraries |
+| `include/` | Constants, basic types, and declarations of the N64 functions that the game calls |
 | `docs/` | Notes on how parts of the game work, on the compiler, and [matching tips](docs/matching-tips.md) |
 
 ## Later: PC port

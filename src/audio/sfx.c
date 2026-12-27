@@ -2,7 +2,7 @@
 // racer or a vehicle (0x80056000 - 0x800585F4). The helpers that pick a sound at random, work out
 // the volume from the distance and start it are in the next file (0x80058600 on).
 #include "common.h"
-#include "libmus.h"
+#include "audio/music_library.h"
 #include "ai/racer.h"
 #include "audio/sfx.h"
 #include "audio/sound.h"

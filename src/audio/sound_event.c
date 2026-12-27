@@ -2,7 +2,7 @@
 // aren't played at all. The ones for later wait in g_sound_events, sorted by time; RR_gameFrame
 // runs the due ones through RR_soundEventsUpdate.
 #include "common.h"
-#include "libmus.h"
+#include "audio/music_library.h"
 #include "audio/sfx.h"
 #include "audio/sound.h"
 #include "core/state.h"

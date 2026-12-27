@@ -65,20 +65,6 @@ $(BUILD)/src/%.obj: $(BUILD)/src/%.sn.s
 $(BUILD)/src/%.o: $(BUILD)/src/%.obj tools/lnk2elf.py
 	python3 tools/lnk2elf.py $< $@
 
-# libmus, the SDK's music library, was built with gcc 2.7.2 and GNU as 2.6 instead (docs/compiler.md).
-# The gcc driver runs its own cpp, cc1 and that as; -B says where they are.
-LIBMUS_CC := tools/vendor/gcc-2.7.2/gcc -Btools/vendor/gcc-2.7.2/ -Btools/vendor/binutils-2.6/ -c -O2 -G0 \
-             -mips2 -mcpu=r4000 -nostdinc -I include -I src -D_LANGUAGE_C
-
-$(BUILD)/src/audio/libmus/%.o: src/audio/libmus/%.c $(HEADERS) $(wildcard asm/nonmatchings/audio/libmus/*/*.s)
-	@mkdir -p $(dir $@)
-	$(LIBMUS_CC) -o $@ $<
-
-# n_audio, the SDK's audio library under libmus: the same tools and flags.
-$(BUILD)/src/audio/n_audio/%.o: src/audio/n_audio/%.c $(HEADERS) $(wildcard asm/nonmatchings/audio/n_audio/*/*.s)
-	@mkdir -p $(dir $@)
-	$(LIBMUS_CC) -o $@ $<
-
 $(BUILD)/%.o: %.bin
 	@mkdir -p $(dir $@)
 	$(OBJCOPY) -I binary -O elf32-tradbigmips -B mips $< $@

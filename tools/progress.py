@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAIN_VRAM = 0x7FFFF400          # main segment: vram = rom + this
-LIB_START = 0x800878B0          # libultra / libc from here on (sqrtf, gu*, os*)
+LIB_START = 0x8007FD50          # Nintendo's libraries from here on: music, audio, libultra, libc
 STUB = (0x80008630, 0x8000D0C0)  # SN Systems' debugger stub: not game code either
 LIB_NAME = re.compile(r"^(os|__|gu|al[A-Z]|_)")
 
@@ -60,13 +60,13 @@ def main():
         piece = next((p for p in ps if p[0] <= vram < p[1]), None)
         if piece is None:
             continue                      # entry stub etc.
-        if vram >= LIB_START or (piece[2] != "c" and LIB_NAME.match(name)):   # our C counts whatever its name (__MusInt...)
-            status, group = "lib", "library (libultra, libc)"
+        if vram >= LIB_START or LIB_NAME.match(name):
+            status, group = "lib", "Nintendo's libraries"
         elif STUB[0] <= vram < STUB[1] and piece[2] == "asm":
             status, group = "lib", "SN Systems' debugger stub"
         elif piece[2] == "c":
             status = "parked" if name in park else "matched"
-            group = "n_audio" if "/n_audio/" in piece[3] else piece[3].split("/")[-1]   # physics/bike -> bike
+            group = piece[3].split("/")[-1]   # physics/bike -> bike
         else:
             status = "asm"
             group = f"asm {piece[0]:08X}"

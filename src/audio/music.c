@@ -1,7 +1,7 @@
 // The music player (0x80058A70 - 0x80059010): plays the songs in a shuffled order, one after the
 // other, and moves the volume towards the level the current game state wants.
 #include "common.h"
-#include "libmus.h"
+#include "audio/music_library.h"
 #include "audio/audio.h"
 #include "audio/sound.h"
 #include "core/state.h"
