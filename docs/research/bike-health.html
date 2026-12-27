@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/bike-health.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bike health and pickups · Road Rash 64 decompilation</title>
+<meta name="description" content="Why does a bike last for five crashes in one race and look finished after three in another? Every fall costs the same. What changes is how much health the bike starts with, and the game never gives you the number.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>Bike health and pickups</h1>
+<p>Why does a bike last for five crashes in one race and look finished after three in another? Every fall costs the same. What changes is how much health the bike starts with, and the game never gives you the number.</p>
+<p>All of this comes from the code of the USA v1.0 cartridge. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#how-much-a-bike-can-take">How much a bike can take</a><a href="#the-others">The others</a><a href="#repairs">Repairs</a><a href="#pickups">Pickups</a></div>
+<h2 id="how-much-a-bike-can-take">How much a bike can take</h2>
+<h3 id="every-fall-costs-19">Every fall costs 19</h3>
+<p>Whenever you come off the bike, it loses 19 health. It makes no difference how: a car, a wall, a knockout or a weapon in the wheel, at any speed. Bumps and blows that leave you in the saddle cost the bike nothing.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/rider.c#L942"><code>RR_bikeRiderGetOff</code></a></p>
+<h3 id="the-dearer-bike-takes-one-more-crash">The dearer bike takes one more crash</h3>
+<p>The shop sells two bikes for each gang in every level, and one of the two always has 20 health more. It is the dearer one: Firecracker 400, then the DuMotos from the 600 up, and every Razorback. The code does it by the bike's number: odd numbers get the extra 20. That is worth one more crash.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3304"><code>RR_bikeInit</code></a></p>
+<h3 id="which-crash-wrecks-you">Which crash wrecks you</h3>
+<p>This is for one player, starting with a full bar and taking no repairs.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Level of the race</th><th scope="col">Cheaper bike</th><th scope="col">Dearer bike</th></tr></thead>
+<tbody>
+<tr><th scope="row">1 and 2</th><td>4th crash (60 health)</td><td>5th crash (80 health)</td></tr>
+<tr><th scope="row">3</th><td>5th crash (80)</td><td>6th crash (100)</td></tr>
+<tr><th scope="row">4</th><td>6th crash (100)</td><td>7th crash (120)</td></tr>
+<tr><th scope="row">5</th><td>7th crash (120)</td><td>8th crash (140)</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L43"><code>s_bike_max_health</code></a></p>
+<h3 id="three-crashes-and-the-bar-looks-empty">Three crashes and the bar looks empty</h3>
+<p>With a cheaper bike in level 1 or 2, three crashes leave 3 health out of 60. That is a twentieth of the bar, so it looks as if the bike is finished, and the next crash does wreck it. With the dearer bike, 23 out of 80 are still left at that point.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/hud.c#L179"><code>RR_raceHudRender</code></a></p>
+<h3 id="the-bar-doesn-t-tell-you">The bar doesn't tell you</h3>
+<p>The lower of the two bars is the bike, the upper one is you. Both show only how full they are. A full bar looks the same with 60 health as with 140, so one crash takes away almost a third of it on one bike and a seventh on another.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/hud.c#L179"><code>RR_raceHudRender</code></a></p>
+<h3 id="the-level-counts-not-the-bike">The level counts, not the bike</h3>
+<p>The health goes by the level of the race, and of the bike only the extra 20 counts. A level 2 bike in a level 2 race is no tougher than a level 1 bike in level 1, although the shop shows a longer durability bar for it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3304"><code>RR_bikeInit</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L88"><code>s_bike_stats</code></a></p>
+<h3 id="the-special-bikes">The special bikes</h3>
+<p>The Scootster in a scooter race is wrecked on the 6th crash. In an insanity race it is the 8th on a Hammerhead and the 9th on an Executioner.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L43"><code>s_bike_max_health</code></a></p>
+<h2 id="the-others">The others</h2>
+<h3 id="computer-riders-get-half-as-much-again">Computer riders get half as much again</h3>
+<p>Their bikes have one and a half times the health that yours would have. In levels 1 and 2 the riders on the cheaper bikes are wrecked on the 5th crash. Those on the dearer ones take 7, and in later levels everybody lasts longer.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Level of the race</th><th scope="col">Cheaper bike</th><th scope="col">Dearer bike</th></tr></thead>
+<tbody>
+<tr><th scope="row">1 and 2</th><td>5th crash</td><td>7th crash</td></tr>
+<tr><th scope="row">3</th><td>7th crash</td><td>8th crash</td></tr>
+<tr><th scope="row">4</th><td>8th crash</td><td>10th crash</td></tr>
+<tr><th scope="row">5</th><td>10th crash</td><td>12th crash</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L618"><code>RR_raceGridSetup</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/racer_profiles.c#L7"><code>g_racer_profiles</code></a></p>
+<h3 id="cops-can-t-be-wrecked">Cops can't be wrecked</h3>
+<p>A cop's bike loses health like any other, but only racers can be wrecked, and a cop doesn't count as one. A cop who is down is brought back later, further along the road.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3661"><code>RR_racerCheckRespawn</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L266"><code>RR_copSpawn</code></a></p>
+<h3 id="with-several-players">With several players</h3>
+<p>Every player's bike has twice the health. In levels 1 and 2 that means the 7th crash instead of the 4th, or the 9th instead of the 5th. But if you fall more than 500 metres behind the leader you are brought forward, unless it is a circuit, and that costs 19 too. It never wrecks you: at least 1 health is left.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L618"><code>RR_raceGridSetup</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3638"><code>RR_racerCatchUp</code></a></p>
+<h3 id="ped-hunt-deathmatch-and-tag">Ped Hunt, Deathmatch and Tag</h3>
+<p>Here the bike is as good as new every time you are put back on the road, so it can't be wrecked.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3175"><code>RR_bikeReset</code></a></p>
+<h3 id="playing-the-cop">Playing the cop</h3>
+<p>Your bike has 1 health. One fall and the race is over.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3304"><code>RR_bikeInit</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_over.c#L21"><code>RR_raceIsOver</code></a></p>
+<h2 id="repairs">Repairs</h2>
+<h3 id="two-crashes-back">Two crashes back</h3>
+<p>A repair gives the bike 38 health, exactly two crashes, but never more than it started with. Take one after your first crash and half of it is wasted. With a full bar it does nothing, and it is gone all the same.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/rider.c#L1056"><code>RR_riderTakePickup</code></a></p>
+<h3 id="nothing-else-mends-it">Nothing else mends it</h3>
+<p>You heal while you ride, but the bike doesn't. Between crashes its health stays where it is until you find a repair. Every race starts with a full bar.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/rider.c#L709"><code>RR_riderUpdate</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3304"><code>RR_bikeInit</code></a></p>
+<h3 id="saved-while-lying-down">Saved while lying down</h3>
+<p>The game only looks whether the bike is wrecked when you are due back on the road, about five seconds after the crash. A rider who slides or tumbles into a repair in that time still picks it up. That can save a bike that was already done for.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3661"><code>RR_racerCheckRespawn</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L724"><code>RR_riderTouchPickup</code></a></p>
+<h3 id="the-bill">The bill</h3>
+<p>Wreck the bike in the Big Game and you pay $300 in level 1, then $500, $1000, $1500 and $3000.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_tables.c#L6"><code>g_repair_costs</code></a></p>
+<h2 id="pickups">Pickups</h2>
+<h3 id="what-lies-on-the-map">What lies on the map</h3>
+<p>There are 114 fixed places on the whole map, and what lies at each never changes. A race puts out those within 400 metres of its course.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Pickup</th><th scope="col">Places</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row">Repair</th><td>19</td><td>38 health for the bike</td></tr>
+<tr><th scope="row">Quad damage</th><td>16</td><td>Blows do 4 times the damage for 25 seconds</td></tr>
+<tr><th scope="row">Double damage</th><td>13</td><td>Blows do twice the damage for 25 seconds</td></tr>
+<tr><th scope="row">Hammer, pool cue, nunchaku</th><td>9 each</td><td>Weapon</td></tr>
+<tr><th scope="row">Lead pipe</th><td>7</td><td>Weapon</td></tr>
+<tr><th scope="row">Spiked club, chain, cattle prod</th><td>5 each</td><td>Weapon</td></tr>
+<tr><th scope="row">Baseball bat, pipe wrench, tazer</th><td>4 each</td><td>Weapon</td></tr>
+<tr><th scope="row">Baton</th><td>3</td><td>Weapon</td></tr>
+<tr><th scope="row">Mace</th><td>2</td><td>Weapon</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/spawn.c#L157"><code>g_spawn_points</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/route.c#L1638"><code>RR_pickupsPlace</code></a></p>
+<h3 id="taken-is-taken">Taken is taken</h3>
+<p>In the Big Game, and in any other race for one player except as the cop, nothing new appears. What somebody picks up is gone until the next race. Computer riders pick things up too, just by riding into them.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L424"><code>RR_raceSetupSingle</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L987"><code>RR_collidePlacedRun</code></a></p>
+<h3 id="new-ones-with-several-players">New ones with several players</h3>
+<p>With several players, or when you play the cop, something new can appear every 1000 metres, 350 metres ahead of the leader. There are never more than 3 above the number at the start. What it is goes by chance, all 16 kinds alike, so a repair is 1 in 16. In Ped Hunt, Deathmatch and as the cop, quad damage comes instead of a repair. In Tag everybody has quad damage already, so neither damage pickup appears.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L368"><code>RR_pickupSpawn</code></a></p>
+<h3 id="damage-doesn-t-add-up">Damage doesn't add up</h3>
+<p>Only the last damage pickup counts. Take double while you still have quad, and you are down to double. The 25 seconds start again each time. The blows also push harder, 3 times for double and 6 times for quad.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/rider.c#L1056"><code>RR_riderTakePickup</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L1042"><code>RR_attackPushBody</code></a></p>
+<h3 id="four-of-each-weapon">Four of each weapon</h3>
+<p>You can carry four of each kind. A fifth stays on the road. In the Big Game you keep what you picked up for the next race.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/rider.c#L1041"><code>RR_riderAddWeapon</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L811"><code>RR_raceKeepWeapons</code></a></p>
+<h3 id="the-banana-that-isn-t-there">The banana that isn't there</h3>
+<p>The code keeps bananas out of the Big Game before level 5. But none of the 114 places has a banana, so there is nothing to keep out. The only ones on the road are those that appear by chance with several players or as the cop.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/route.c#L1638"><code>RR_pickupsPlace</code></a></p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>

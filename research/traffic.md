@@ -26,7 +26,13 @@ The race sets a number of vehicles for each kilometre, and they are spread evenl
 `g_career_races`, `RR_raceStart`
 
 ### An empty first race
-Milk Run asks for 0.2 vehicles per kilometre and is about 4.4 kilometres long. That makes less than one vehicle, and the game rounds down. So the first race of the Big Game has no traffic at all. In Marathon, the last one, a new vehicle comes about every 66 metres.
+Milk Run asks for 0.2 vehicles per kilometre and is about 4.4 kilometres long. That makes less than one vehicle, and the game rounds down. So the first race of the Big Game has no traffic at all, and playing it shows the same. In Marathon, the last one, a new vehicle comes about every 66 metres.
+
+### Thrash mode is different
+All of that is for the Big Game. In Thrash mode your own traffic setting decides, whatever the track: 1.5 vehicles per kilometre for light traffic, 5 for normal and 9 for heavy, or 2.5 and 4 for the last two without the Expansion Pak. The setting for cops adds a few more. So the same Milk Run that is empty in the Big Game gets about 7 vehicles with the settings the menu starts with. `RR_raceSetupRender`
+
+### Twelve that never move
+Twelve vehicles are part of the scenery. They stand at fixed places in every race and don't count as traffic. Two of them are along Milk Run: a car beside the road after about 1.8 kilometres, and a long truck after about 2.4. `RR_cellSceneryLoad`
 
 ### Never more than 20
 There can be 20 vehicles at a time, or 8 without the Expansion Pak. When all are in use, the next one is simply left out. The same goes for places in the middle of an intersection and for the last 100 metres before the finish. `RR_trafficSpawn`, `RR_memLayoutInit`
