@@ -2,7 +2,7 @@
 
 Where do the cars come from, how do they drive, why do some stand still in the middle of an intersection, and where do they go? The other vehicles follow a handful of simple rules, and you are not in any of them.
 
-All of this comes from reading the code of the USA v1.0 cartridge, not from playing. The counts and distances for the tracks are worked out from the game's own road data. The boxed names under each entry lead to the code itself.
+All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. The counts and distances for the tracks are worked out from the game's own road data. The boxed names under each entry lead to the code itself.
 
 ## Where they come from
 

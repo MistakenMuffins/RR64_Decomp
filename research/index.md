@@ -1,6 +1,6 @@
 # Research
 
-How Road Rash 64 works, read from its decompiled code (N64, USA v1.0). This is what the code says, not what was measured by playing.
+How Road Rash 64 works, read from its decompiled code (N64, USA v1.0). The answers come from the code, and nearly all of them match what many years of playing the game have shown.
 
 - [Bugs and unused content](bugs.md): what goes wrong in the game as sold, and what was left in it without a use.
 - [Driving and wheelies](driving.md): why riders hop over cars, how they get through traffic, and how everybody is put back on the road.

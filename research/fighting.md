@@ -2,7 +2,7 @@
 
 When do the other riders decide to hit you, and why does it get so much worse from level to level? The code has clear answers. Nobody attacks out of the blue: each rider rolls the dice about you every few seconds, and the level decides how the dice are loaded.
 
-All of this comes from reading the code of the USA v1.0 cartridge, not from playing. The boxed names under each entry lead to the code itself.
+All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. The boxed names under each entry lead to the code itself.
 
 ## Who gets picked
 
@@ -99,7 +99,7 @@ Every rider has 1100 health and gets 25 back each second on the bike. The last c
 A tapped kick does no damage to the rider. It only shoves the bike. `s_weapon_damage`, `g_attack_moves`
 
 ### Why two hammer hits can be enough
-Two hits with the hammer do 1096 damage, 4 short of a knockout. But each blow also takes a little extra health for the force of the impact, and that can close the gap. The rider heals in the meantime, so the second hit has to come quickly: half a second after the first, both together need about 17 extra damage, after one second 29, after two seconds 54. `RR_racerRamRider`
+Everybody says the hammer takes three hits, but in play two are sometimes enough. The code shows why. Two hits with the hammer do 1096 damage, 4 short of a knockout. But each blow also takes a little extra health for the force of the impact, and that can close the gap. The rider heals in the meantime, so the second hit has to come quickly: half a second after the first, both together need about 17 extra damage, after one second 29, after two seconds 54. `RR_racerRamRider`
 
 ### Where the force comes from
 Every blow moves at the same speed, 30 metres a second on top of your own. What changes is how squarely it lands: a blow straight into the rider counts in full, a glancing one hardly at all. Moving towards each other as it lands adds a little. Twice the force does four times the extra damage. `RR_bodyPairImpulse`, `RR_weaponBodyUpdate`

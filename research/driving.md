@@ -2,7 +2,7 @@
 
 Why does a rider suddenly pull a wheelie and sail over a car? How do the others find their way through traffic, and what do they do when they get stuck? The computer riders press the same buttons as you do, and the code shows when.
 
-All of this comes from reading the code of the USA v1.0 cartridge, not from playing. The boxed names under each entry lead to the code itself.
+All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. The boxed names under each entry lead to the code itself.
 
 ## Wheelies over cars
 

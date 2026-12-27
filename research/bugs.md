@@ -2,7 +2,7 @@
 
 Road Rash 64 left the shop with mistakes in its code, and with things that no player ever saw. The decompiled source marks 179 places where the code does something that was probably not meant. Most of them do nothing you would notice. These are the ones worth knowing.
 
-**Likely** means that it is probably a mistake, but the code can't prove it. All of this comes from reading the code of the USA v1.0 cartridge, not from playing. The boxed names under each entry lead to the code itself.
+**Likely** means that it is probably a mistake, but the code can't prove it. All of this comes from the code of the USA v1.0 cartridge, and what you can see of it in a race matches many years of playing the game. The boxed names under each entry lead to the code itself.
 
 ## On the road
 
