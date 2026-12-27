@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Road Rash 64 decompilation</title>
+<meta name="description" content="A matching decompilation of Road Rash 64 for the N64: C source that compiles to the retail ROM, byte for byte.">
+<meta name="theme-color" content="#1b1014">
+<!-- One file, nothing loaded from elsewhere. The scene is drawn here: no art, logo or font of the game. -->
+<style>
+  :root { --night:#1b1014; --panel:#28181b; --line:#4b2d2c; --cream:#f7e8cf; --dim:#cbb09c; --red:#c93327; --orange:#ff9a4d; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--night); color:var(--cream); font:17px/1.6 "Segoe UI", system-ui, sans-serif; }
+  a { color:var(--orange); text-underline-offset:3px; }
+  a:hover { color:var(--cream); }
+  a:focus-visible { outline:3px solid var(--cream); outline-offset:3px; }
+  h1, h2 { font-family:"Bahnschrift", "DIN Alternate", "Arial Narrow", system-ui, sans-serif; line-height:1.05; text-wrap:balance; }
+  h1 { font-size:clamp(2.6rem, 9vw, 6rem); margin:0; font-weight:700; }
+  h2 { font-size:clamp(1.6rem, 4vw, 2.2rem); margin:0 0 .7rem; }
+  p { margin:0 0 1rem; max-width:65ch; }
+  code { font:.88em Consolas, ui-monospace, monospace; }
+  .wrap { width:min(1080px, 100% - 40px); margin-inline:auto; }
+
+  .hero { position:relative; overflow:hidden; min-height:min(760px, 100svh); background:linear-gradient(#1b1014, #4a1d2a 38%, #a63a2c 60%, #ff9a4d 74%); }
+  .hero .wrap { position:relative; z-index:1; padding:clamp(36px, 7vh, 76px) 0 330px; }
+  .hero p { font-size:clamp(1.05rem, 2.4vw, 1.3rem); max-width:36em; margin:1.1rem 0 1.6rem; }
+  .scene { position:absolute; left:0; bottom:0; width:100%; height:330px; }
+  .signs { display:flex; flex-wrap:wrap; gap:14px; }
+  .sign { padding:.65em 1.3em; font-weight:700; text-decoration:none; color:#fff; background:var(--red); clip-path:polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+  .sign:hover { background:#a82319; color:#fff; }
+  .sign.plain { background:var(--cream); color:var(--night); }
+  .sign.plain:hover { background:#fff; color:var(--night); }
+  .sign:focus-visible { outline-offset:-5px; }
+
+  section { padding:clamp(44px, 7vw, 76px) 0 0; }
+  .map { display:block; margin-top:1.4rem; border:1px solid var(--line); }
+  .map:hover { border-color:var(--orange); }
+  .map img { display:block; width:100%; height:auto; }
+  .two { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap:clamp(44px, 6vw, 72px); }
+  dl { margin:0; }
+  dl div { padding:.75rem 0; border-top:1px solid var(--line); }
+  dt { font-weight:700; }
+  dd { margin:0; color:var(--dim); }
+  pre { margin:0 0 1rem; padding:1rem 1.2rem; background:var(--panel); overflow-x:auto; line-height:1.7; }
+  footer { margin-top:clamp(48px, 7vw, 80px); padding:28px 0 44px; border-top:1px solid var(--line); color:var(--dim); font-size:.92rem; }
+  footer p { max-width:78ch; }
+  @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>Road&nbsp;Rash&nbsp;64, decompiled</h1>
+    <p>C source for the N64 game (USA v1.0). Built with the original compiler, it gives the retail ROM, byte for byte.</p>
+    <div class="signs">
+      <a class="sign" href="progress.html">Explore the code map</a>
+      <a class="sign plain" href="https://github.com/MistakenMuffins/RR64_Decomp">Source on GitHub</a>
+    </div>
+  </div>
+  <svg class="scene" viewBox="0 0 1600 330" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <circle cx="800" cy="128" r="92" fill="#ffe0a3"/>
+    <path d="M0 150V96l70-20 60 12 80-52 95 6 40 48 120 20 90 40zM1600 150V74l-90-14-55 26-90-6-50 44-130 8-60 18z" fill="#5b2230"/>
+    <path d="M0 142H1600V330H0z" fill="#2a1518"/>
+    <path d="M786 142H814L1230 330H370z" fill="#171114"/>
+    <path d="M786 142h2L400 330H370zM812 142h2L1230 330h-30z" fill="#cbb09c"/>
+    <path d="M799 150h2l1 10h-4zM797.500 170h5l1.500 18h-8zM795 202h10l3 30h-16zM790 252h20l6 50h-32z" fill="#f2b632"/>
+  </svg>
+</header>
+
+<main>
+  <section class="wrap">
+    <h2>All 1,062 game functions match</h2>
+    <p>Each square is one function, sized by its bytes. Open the map to see their names, addresses and sizes.</p>
+    <a class="map" href="progress.html"><img src="progress.svg" width="1000" height="600" alt="Map of the game's functions, grouped by source file. All are green, which means matched."></a>
+  </section>
+
+  <section class="wrap two">
+    <div>
+      <h2>Mission</h2>
+      <p>My mission is to decompile Road Rash 64 and give Road Rash fans a clean, usable project to work from.</p>
+      <p>I do not want money, and I won't be posting donation links or any socials. I am doing this simply for the love of the game itself, and out of my own desire to delve deep into its code and understand how it works.</p>
+      <p>AI tools, mainly Claude, helped to speed up the work.</p>
+    </div>
+    <div>
+      <h2>Build it</h2>
+      <p>You need your own copy of the game. Put the ROM in the project's folder as <code>baserom.us.z64</code>, then in Linux or WSL:</p>
+      <pre><code>make split
+make</code></pre>
+      <p>The compiler and the other tools have to be set up first. <a href="https://github.com/MistakenMuffins/RR64_Decomp#setup">Read the full setup</a>.</p>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>How it works inside</h2>
+    <dl>
+      <div><dt><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/main/docs/main-loop.md">Boot, threads and the main loop</a></dt><dd>How the game starts up and runs a frame.</dd></div>
+      <div><dt><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/main/docs/text-and-fonts.md">Text and fonts</a></dt><dd>The path of a string from the code to the screen.</dd></div>
+      <div><dt><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/main/docs/data.md">Variables and tables</a></dt><dd>How the game's data is defined in C and still lands at the right address.</dd></div>
+      <div><dt><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/main/docs/compiler.md">Which compiler built it</a></dt><dd>The tests that led to egcs 1.1.0 and SN Systems' assembler.</dd></div>
+      <div><dt><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/main/docs/matching-tips.md">Matching tips</a></dt><dd>For changing this code, or for another game with the same compiler.</dd></div>
+    </dl>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>No ROM is included, and none of the game's graphics, models, sounds or tracks. Nintendo's libraries aren't included either: the build takes them out of your own ROM.</p>
+    <p>This is an unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game. Names and trademarks belong to their owners.</p>
+  </div>
+</footer>
+
+</body>
+</html>
