@@ -2,7 +2,7 @@
 
 When do the cops show up, whom are they after, and what does it take to get busted? A cop is a computer rider like the others, with a few rules of his own.
 
-All of this comes from the code of the USA v1.0 cartridge. The number of cops in each race is worked out from the game's own road data. The boxed names under each entry lead to the code itself.
+All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. The number of cops in each race is worked out from the game's own road data. The boxed names under each entry lead to the code itself.
 
 ## When they show up
 
