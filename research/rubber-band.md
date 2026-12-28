@@ -2,7 +2,7 @@
 
 Why can't you shake the others off, and why do you catch them again after a crash? The game ties the riders to you as if with a rubber band: it changes their bikes, and on top of that they wait for you.
 
-All of this comes from the code of the USA v1.0 cartridge. The boxed names under each entry lead to the code itself.
+All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. The boxed names under each entry lead to the code itself.
 
 ## Faster behind, slower ahead
 
