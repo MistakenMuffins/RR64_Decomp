@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/weapons.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The weapons · Road Rash 64 decompilation</title>
+<meta name="description" content="What does each weapon do, how do you steal one, which one do you start with, and who has the wheel jam? There are thirteen weapons, and most of them are the same weapon with a different number.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>The weapons</h1>
+<p>What does each weapon do, how do you steal one, which one do you start with, and who has the wheel jam? There are thirteen weapons, and most of them are the same weapon with a different number.</p>
+<p>All of this comes from the code of the USA v1.0 cartridge. How much damage a blow does is on the <a href="fighting.html#what-a-blow-does">fighting page</a>. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#all-of-them">All of them</a><a href="#the-wheel-jam">The wheel jam</a><a href="#stealing">Stealing</a><a href="#which-ones-you-get">Which ones you get</a><a href="#small-things">Small things</a></div>
+<h2 id="all-of-them">All of them</h2>
+<h3 id="thirteen-weapons">Thirteen weapons</h3>
+<p>Push is how hard a hit shoves the other bike to the side. A held punch has 490.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Weapon</th><th scope="col">What it does</th><th scope="col">Push</th></tr></thead>
+<tbody>
+<tr><th scope="row">Pool cue</th><td>313 damage</td><td>560</td></tr>
+<tr><th scope="row">Spiked club</th><td>336 damage</td><td>580</td></tr>
+<tr><th scope="row">Lead pipe</th><td>360 damage</td><td>600</td></tr>
+<tr><th scope="row">Baseball bat</th><td>384 damage</td><td>620</td></tr>
+<tr><th scope="row">Baton</th><td>436 damage</td><td>660</td></tr>
+<tr><th scope="row">Pipe wrench</th><td>490 damage</td><td>700</td></tr>
+<tr><th scope="row">Banana</th><td>490 damage</td><td>700</td></tr>
+<tr><th scope="row">Hammer</th><td>548 damage</td><td>740</td></tr>
+<tr><th scope="row">Nunchaku</th><td>700 damage</td><td>1000</td></tr>
+<tr><th scope="row">Chain</th><td>700 damage</td><td>1000</td></tr>
+<tr><th scope="row">Cattle prod</th><td>stuns for 1.5 s</td><td>100</td></tr>
+<tr><th scope="row">Tazer</th><td>stuns for 3 s</td><td>none</td></tr>
+<tr><th scope="row">Mace</th><td>blinds for 3 s</td><td>none</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L64"><code>s_weapon_damage</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L45"><code>s_weapon_push</code></a></p>
+<h3 id="eight-weapons-one-swing">Eight weapons, one swing</h3>
+<p>The club, pipe, bat, baton, hammer, cue, wrench and banana are all swung with the very same move. A long pool cue reaches no further than a hammer, and none of them is quicker. Only the damage and the push differ, so among these the hammer is simply the best.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L86"><code>g_attack_moves</code></a></p>
+<h3 id="chain-and-nunchaku-are-slower-but-wider">Chain and nunchaku are slower but wider</h3>
+<p>They take longer to wind up, and they hit in a circle half as big again. There is no quick jab with them either: they are always swung.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L86"><code>g_attack_moves</code></a></p>
+<h3 id="the-banana-is-a-wrench">The banana is a wrench</h3>
+<p>It does the same damage and gives the same push as the pipe wrench. You will hardly ever see one, because <a href="bike-health.html#the-banana-that-isn-t-there">none of the places on the map has it</a>.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L64"><code>s_weapon_damage</code></a></p>
+<h3 id="the-hardest-shove-is-a-kick">The hardest shove is a kick</h3>
+<p>A quick tap on the kick button does no damage at all, but it pushes the other bike with 2000, twice as hard as a chain.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L86"><code>g_attack_moves</code></a></p>
+<h2 id="the-wheel-jam">The wheel jam</h2>
+<h3 id="c-down-and-c-right-together">C-Down and C-Right together</h3>
+<p>This puts your weapon into the other one's front wheel. The wheel stops dead and the bike goes over it. The faster he is, the harder he flies.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L101"><code>RR_racerJamWheel</code></a></p>
+<h3 id="only-with-the-eight-you-swing">Only with the eight you swing</h3>
+<p>The jam needs a club, pipe, bat, baton, hammer, cue, wrench or banana. With your fists or any other weapon the same buttons give a kick.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L425"><code>RR_riderAttackControls</code></a></p>
+<h3 id="it-costs-the-weapon">It costs the weapon</h3>
+<p>You lose the weapon, but only if it goes into the wheel. If you miss, you keep it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L202"><code>RR_collideBikeRider</code></a></p>
+<h2 id="stealing">Stealing</h2>
+<h3 id="punch-into-his-swing">Punch into his swing</h3>
+<p>You need your fists selected, not just a tap with a weapon in hand. Then punch with C-Right while the other one's weapon is coming at you. If your fist meets the weapon, it is yours, and his blow does nothing. The game's control page only says "Steal Weapon (Tap while fist selected)". A held punch works as well. A backhand or a kick doesn't.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L425"><code>RR_collideRiderRider</code></a></p>
+<h3 id="everybody-can-do-it">Everybody can do it</h3>
+<p>The rule is the same for all riders, so they can take yours the same way. He who loses his last one of a kind goes on with the next weapon he has, or with his fists.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L401"><code>RR_riderTakeWeapon</code></a></p>
+<h3 id="a-fifth-one-is-lost">A fifth one is lost</h3>
+<p>If you already have four of that kind you get nothing, but he still loses his.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L401"><code>RR_riderTakeWeapon</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/rider.c#L1041"><code>RR_riderAddWeapon</code></a></p>
+<h2 id="which-ones-you-get">Which ones you get</h2>
+<h3 id="one-with-each-level">One with each level</h3>
+<p>In the Big Game you get a weapon when you enter a level. In Thrash mode it is the one you start with.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Level</th><th scope="col">Sport bike</th><th scope="col">Cruiser</th></tr></thead>
+<tbody>
+<tr><th scope="row">1</th><td>Lead pipe</td><td>Spiked club</td></tr>
+<tr><th scope="row">2</th><td>Baton</td><td>Baseball bat</td></tr>
+<tr><th scope="row">3</th><td>Cattle prod</td><td>Pool cue</td></tr>
+<tr><th scope="row">4</th><td>Mace</td><td>Tazer</td></tr>
+<tr><th scope="row">5</th><td>Pipe wrench</td><td>Hammer</td></tr>
+<tr><th scope="row">Scooters</th><td>Mace</td><td>Cattle prod</td></tr>
+<tr><th scope="row">Insanity</th><td>Hammer</td><td>Hammer</td></tr>
+<tr><th scope="row">Cop Mode</th><td>Baton</td><td>Baton</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L59"><code>g_level_weapon</code></a></p>
+<h3 id="deathmatch-and-tag">Deathmatch and Tag</h3>
+<p>In a Deathmatch the players start with a pipe wrench, in Tag with a hammer.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L618"><code>RR_raceGridSetup</code></a></p>
+<h3 id="computer-riders-carry-one">Computer riders carry one</h3>
+<p>Each of them has a weapon of his own that he brings to every race, whatever the mode. Anything more he has to pick up or steal.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/racer_profiles.c#L7"><code>g_racer_profiles</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L618"><code>RR_raceGridSetup</code></a></p>
+<h3 id="you-keep-them-in-the-big-game">You keep them in the Big Game</h3>
+<p>Whatever you have at the end of a race you have at the start of the next, up to four of each kind. The rest lies on <a href="bike-health.html#what-lies-on-the-map">114 fixed places</a> along the roads.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L811"><code>RR_raceKeepWeapons</code></a></p>
+<h2 id="small-things">Small things</h2>
+<h3 id="new-weapon-new-choice">New weapon, new choice</h3>
+<p>Whatever you pick up or steal goes straight into your hand, even if it is worse than what you had.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/rider.c#L1041"><code>RR_riderAddWeapon</code></a></p>
+<h3 id="which-side-you-hit">Which side you hit</h3>
+<p>The nearest rider decides whether you swing left or right. With nobody close by, it is the side you steer to.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L425"><code>RR_riderAttackControls</code></a></p>
+<h3 id="it-works-on-more-than-riders">It works on more than riders</h3>
+<p>A blow can also hit a vehicle, which is what the <a href="rap-sheet.html#cage-rattler-is-for-hitting-not-crashing">Cage rattler</a> award is about, and any weapon that does damage knocks a pedestrian down.</p>
+<h3 id="nothing-to-wave">Nothing to wave</h3>
+<p>You taunt by waving a weapon. That needs one of the eight you swing. With the prod, tazer, mace, chain or nunchaku in hand, L does nothing.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L425"><code>RR_riderAttackControls</code></a></p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>

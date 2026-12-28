@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/map.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The map · Road Rash 64 decompilation</title>
+<meta name="description" content="Is it one big map or many tracks, how long are the races, what stands along the road, and what happens if you take a shortcut? All races in Road Rash 64 share the same world.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>The map</h1>
+<p>Is it one big map or many tracks, how long are the races, what stands along the road, and what happens if you take a shortcut? All races in Road Rash 64 share the same world.</p>
+<p>All of this comes from the code and the data of the USA v1.0 cartridge. The lengths and counts are worked out from the game's own road data. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#one-world">One world</a><a href="#the-races">The races</a><a href="#shortcuts">Shortcuts</a><a href="#the-ground">The ground</a><a href="#along-the-road">Along the road</a></div>
+<h2 id="one-world">One world</h2>
+<h3 id="every-race-is-on-the-same-map">Every race is on the same map</h3>
+<p>There are no separate tracks. The game has one network of 128 roads, together about 140 kilometres (87 miles), and a race is just a start, a finish and a list of roads to take.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/track_roads.c#L24"><code>RR_trackRoadsLoad</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/route.c#L73"><code>g_routes</code></a></p>
+<h3 id="17-5-kilometres-across">17.5 kilometres across</h3>
+<p>The world is a square of 70 by 70 tiles, each 250 metres wide. About a third of the tiles are empty. The game loads only the ones around you, 31 at most for each player.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/world.c#L134"><code>RR_worldInit</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/world.c#L602"><code>RR_worldUpdate</code></a></p>
+<h3 id="even-the-arenas-are-out-there">Even the arenas are out there</h3>
+<p>Double Eight, Pit of Despair, the Sewers, Figure Eight and the Gravel Pit are places on the same map, out in the south, each with a little road of its own.</p>
+<h3 id="28-roads-without-a-race">28 roads without a race</h3>
+<p>Following all 58 routes from start to finish, 100 of the 128 roads are used. The other 28 belong to no race, about 13 kilometres in all. Most are short links, but one is 3 kilometres long and two others more than 2.</p>
+<h3 id="leave-it-and-you-re-put-back">Leave it and you're put back</h3>
+<p>If you get off the edge of the world, you are put back on the road at once.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3661"><code>RR_racerCheckRespawn</code></a></p>
+<h2 id="the-races">The races</h2>
+<h3 id="how-long-they-are">How long they are</h3>
+<p>These are the lengths the game shows before the race.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Level 1</th><th scope="col">km</th><th scope="col">miles</th></tr></thead>
+<tbody>
+<tr><th scope="row">Milk Run</th><td>4.4</td><td>2.7</td></tr>
+<tr><th scope="row">Bumps N Jumps</th><td>5.0</td><td>3.1</td></tr>
+<tr><th scope="row">Merry-Go-Round</th><td>4.1</td><td>2.5</td></tr>
+<tr><th scope="row">Hard Way</th><td>4.8</td><td>3.0</td></tr>
+<tr><th scope="row">Cakewalk</th><td>4.5</td><td>2.8</td></tr>
+<tr><th scope="row">Bayside</th><td>4.5</td><td>2.8</td></tr>
+</tbody>
+</table></div>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Level 2</th><th scope="col">km</th><th scope="col">miles</th></tr></thead>
+<tbody>
+<tr><th scope="row">Rush Hour</th><td>5.1</td><td>3.2</td></tr>
+<tr><th scope="row">Bridge Toll</th><td>6.0</td><td>3.7</td></tr>
+<tr><th scope="row">Dangerous Detour</th><td>5.6</td><td>3.4</td></tr>
+<tr><th scope="row">Tunnel of Love</th><td>5.6</td><td>3.5</td></tr>
+<tr><th scope="row">The Scenic Route</th><td>5.7</td><td>3.5</td></tr>
+<tr><th scope="row">That Dam Race</th><td>4.1</td><td>2.6</td></tr>
+<tr><th scope="row">Easy Rider</th><td>5.8</td><td>3.6</td></tr>
+<tr><th scope="row">Swift Impact</th><td>5.7</td><td>3.5</td></tr>
+</tbody>
+</table></div>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Level 3</th><th scope="col">km</th><th scope="col">miles</th></tr></thead>
+<tbody>
+<tr><th scope="row">Twistyland</th><td>8.9</td><td>5.5</td></tr>
+<tr><th scope="row">Smack and Run</th><td>7.6</td><td>4.7</td></tr>
+<tr><th scope="row">Wrong Way</th><td>9.9</td><td>6.1</td></tr>
+<tr><th scope="row">The Edge</th><td>8.3</td><td>5.2</td></tr>
+<tr><th scope="row">Lethal Ascent</th><td>8.7</td><td>5.4</td></tr>
+<tr><th scope="row">Whacked Out</th><td>9.1</td><td>5.7</td></tr>
+<tr><th scope="row">Wilderness Retreat</th><td>8.2</td><td>5.1</td></tr>
+<tr><th scope="row">Smooth Ride</th><td>9.8</td><td>6.1</td></tr>
+</tbody>
+</table></div>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Level 4</th><th scope="col">km</th><th scope="col">miles</th></tr></thead>
+<tbody>
+<tr><th scope="row">Ricochet Run</th><td>11.4</td><td>7.1</td></tr>
+<tr><th scope="row">Widow Maker</th><td>11.9</td><td>7.4</td></tr>
+<tr><th scope="row">Beat Down</th><td>15.6</td><td>9.7</td></tr>
+<tr><th scope="row">Weekend Getaway</th><td>12.9</td><td>8.0</td></tr>
+<tr><th scope="row">Roadkill</th><td>10.5</td><td>6.5</td></tr>
+<tr><th scope="row">The Gauntlet</th><td>10.5</td><td>6.5</td></tr>
+<tr><th scope="row">Whine Country</th><td>12.0</td><td>7.5</td></tr>
+<tr><th scope="row">Long Walk Home</th><td>12.5</td><td>7.8</td></tr>
+</tbody>
+</table></div>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Level 5</th><th scope="col">km</th><th scope="col">miles</th></tr></thead>
+<tbody>
+<tr><th scope="row">Cliffs of Insanity</th><td>16.9</td><td>10.5</td></tr>
+<tr><th scope="row">Wrecking Machine</th><td>16.8</td><td>10.4</td></tr>
+<tr><th scope="row">Carnage</th><td>15.3</td><td>9.5</td></tr>
+<tr><th scope="row">Free Fall</th><td>16.5</td><td>10.2</td></tr>
+<tr><th scope="row">Bike Mangler</th><td>16.4</td><td>10.2</td></tr>
+<tr><th scope="row">Devious Highway</th><td>17.5</td><td>10.9</td></tr>
+<tr><th scope="row">Crash and Burn</th><td>17.3</td><td>10.8</td></tr>
+<tr><th scope="row">Marathon</th><td>21.3</td><td>13.3</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/route.c#L73"><code>g_routes</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/route.c#L1357"><code>RR_routeLength</code></a></p>
+<h3 id="the-ones-only-thrash-mode-has">The ones only Thrash mode has</h3>
+<p>Scooters have nine short tracks, Insanity eight. Insanity also uses Marathon, and both use The Wall. Cop Mode has <a href="cops.html#five-tracks-backwards">five of the normal ones, backwards</a>.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Scooters</th><th scope="col">km</th><th scope="col">miles</th></tr></thead>
+<tbody>
+<tr><th scope="row">Rock and Roll</th><td>3.2</td><td>2.0</td></tr>
+<tr><th scope="row">Slow and Steady</th><td>2.5</td><td>1.6</td></tr>
+<tr><th scope="row">Grocery Run</th><td>2.6</td><td>1.6</td></tr>
+<tr><th scope="row">I Think I Can</th><td>5.2</td><td>3.2</td></tr>
+<tr><th scope="row">Carnage</th><td>3.0</td><td>1.9</td></tr>
+<tr><th scope="row">Country Express</th><td>3.8</td><td>2.4</td></tr>
+<tr><th scope="row">Coastal Tour</th><td>4.5</td><td>2.8</td></tr>
+<tr><th scope="row">Terminal Ride</th><td>3.7</td><td>2.3</td></tr>
+<tr><th scope="row">The Wall</th><td>2.2</td><td>1.4</td></tr>
+</tbody>
+</table></div>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Insanity</th><th scope="col">km</th><th scope="col">miles</th></tr></thead>
+<tbody>
+<tr><th scope="row">Pretty Blue</th><td>11.4</td><td>7.1</td></tr>
+<tr><th scope="row">Rocket Race</th><td>12.8</td><td>8.0</td></tr>
+<tr><th scope="row">Impossible Dream</th><td>25.0</td><td>15.6</td></tr>
+<tr><th scope="row">Crashmaster 3000</th><td>18.6</td><td>11.6</td></tr>
+<tr><th scope="row">Low Earth Orbit</th><td>13.8</td><td>8.6</td></tr>
+<tr><th scope="row">Downtown</th><td>13.0</td><td>8.1</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_tables.c#L71"><code>g_scooter_tracks</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_tables.c#L72"><code>g_insanity_tracks</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_tables.c#L73"><code>g_cop_mode_tracks</code></a></p>
+<h3 id="the-longest-of-all">The longest of all</h3>
+<p>Impossible Dream, 25 kilometres. Not even Marathon comes close.</p>
+<h3 id="two-called-carnage">Two called Carnage</h3>
+<p>One is a level 5 race of 15.3 kilometres, the other a scooter race of 3.0. They have nothing in common but the name.</p>
+<h2 id="shortcuts">Shortcuts</h2>
+<h3 id="cheat-much">Cheat much?</h3>
+<p>You may leave the road, and the game keeps count of the distance you save. It has something to say when you have saved this much of the race:</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Saved</th><th scope="col">Message</th></tr></thead>
+<tbody>
+<tr><th scope="row">1%</th><td>"Cheat much?"</td></tr>
+<tr><th scope="row">2.5%</th><td>"Cheating is frowned upon."</td></tr>
+<tr><th scope="row">5%</th><td>"Cheaters never prosper."</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/cpu.c#L467"><code>RR_racerTrackUpdate</code></a></p>
+<h3 id="in-the-big-game-5-ends-the-race">In the Big Game 5% ends the race</h3>
+<p>At the third message your bike stops obeying and rolls out, and six seconds later the race is over for you. In Thrash mode you may go on, but the results list you as "Cheater".</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/cpu.c#L467"><code>RR_racerTrackUpdate</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1347"><code>RR_raceResultsDraw</code></a></p>
+<h3 id="it-all-adds-up">It all adds up</h3>
+<p>It isn't about one big shortcut. Every bit you save during the race goes on the same account. On Milk Run 5% is about 220 metres, on Marathon more than a kilometre.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/cpu.c#L467"><code>RR_racerTrackUpdate</code></a></p>
+<h2 id="the-ground">The ground</h2>
+<h3 id="what-slows-you-down">What slows you down</h3>
+<p>Every bit of ground is one of a dozen kinds, each with its own grip and speed.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Ground</th><th scope="col">Grip</th><th scope="col">Speed lost</th></tr></thead>
+<tbody>
+<tr><th scope="row">Road</th><td>full</td><td>none</td></tr>
+<tr><th scope="row">Soft shoulder</th><td>98%</td><td>4%</td></tr>
+<tr><th scope="row">Rock shoulder</th><td>full</td><td>4%</td></tr>
+<tr><th scope="row">Dirt road</th><td>82%</td><td>4%</td></tr>
+<tr><th scope="row">Dirt or grass</th><td>67%</td><td>15%</td></tr>
+<tr><th scope="row">Rock</th><td>98%</td><td>15%</td></tr>
+<tr><th scope="row">Water</th><td>125%</td><td>30%</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/body.c#L20"><code>g_surface_props</code></a></p>
+<h3 id="glub-glub">Glub glub</h3>
+<p>You can ride through water for almost two seconds. After that you are put back on the road, with "Glub glub" on the screen.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3661"><code>RR_racerCheckRespawn</code></a></p>
+<h2 id="along-the-road">Along the road</h2>
+<h3 id="2-716-things">2,716 things</h3>
+<p>That is how many objects stand by the roads, of 176 kinds. The most common one is the phone pole, 152 of them, followed by pine trees. All of them stand at fixed places in every race.</p>
+<h3 id="where-to-see-what">Where to see what</h3>
+<p>All of these stand within 150 metres of the road:</p>
+<ul>
+<li><strong>Most of the 55 wind turbines:</strong> The Scenic Route, Twistyland, Weekend Getaway, Marathon, Pretty Blue, Impossible Dream</li>
+<li><strong>Radio telescopes:</strong> The Edge, Beat Down, Cliffs of Insanity, Bike Mangler, Downtown</li>
+<li><strong>13 sheep, one dog:</strong> Bumps N Jumps, Easy Rider, Smooth Ride, Whine Country, Free Fall, Marathon, Crashmaster 3000, Country Express</li>
+<li><strong>11 greenhouses:</strong> Whine Country, I Think I Can</li>
+<li><strong>Chinatown's street lamps:</strong> Hard Way, Widow Maker, Crash and Burn, Downtown</li>
+<li><strong>The only elk:</strong> Tunnel of Love, Smooth Ride, Roadkill, Marathon</li>
+<li><strong>Lifeguard towers:</strong> Beat Down, Cliffs of Insanity, Coastal Tour, Wrong Way</li>
+</ul>
+<h3 id="thrash-ridge-vistas">Thrash Ridge Vistas</h3>
+<p>There is one sign with that name on the whole map. You pass it on Long Walk Home and on Devious Highway.</p>
+<h3 id="no-jumping">No jumping</h3>
+<p>Five signs forbid it. They stand along the same roads as the radio telescopes.</p>
+<h3 id="hit-a-cow">Hit a cow</h3>
+<p>There are 18 brown cows by the road, and the game has a sound for hitting one hard. It has another for horses.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/audio/sfx.c#L333"><code>RR_sfxCowHit</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/audio/sfx.c#L356"><code>RR_sfxHorseHit</code></a></p>
+<h3 id="never-put-up">Never put up</h3>
+<p>The cartridge holds many things that are never placed by the road: hot-air balloons, a blimp, a sailing ship, sailboats, a windsurfer, gravestones, cactuses, a caribou, a whole train, and signs for Oaktown, the airport and "Patrolled by aircraft".</p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>

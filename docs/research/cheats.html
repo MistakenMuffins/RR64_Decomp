@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/cheats.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat codes · Road Rash 64 decompilation</title>
+<meta name="description" content="Every cheat code in Road Rash 64, what each one really does, and why some of them seem to do nothing. The game has fifteen, and this is the whole list.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>Cheat codes</h1>
+<p>Every cheat code in Road Rash 64, what each one really does, and why some of them seem to do nothing. The game has fifteen, and this is the whole list.</p>
+<p>All of this comes from the code of the USA v1.0 cartridge. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#how-to-enter-them">How to enter them</a><a href="#the-codes">The codes</a><a href="#what-they-really-do">What they really do</a><a href="#why-some-do-nothing">Why some do nothing</a><a href="#codes-the-game-gives-you">Codes the game gives you</a></div>
+<h2 id="how-to-enter-them">How to enter them</h2>
+<h3 id="where">Where</h3>
+<p>Use the first controller, on the main menu or on the race setup screen. Press the eight buttons one after another. A sound tells you that it worked. There is no time limit.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/cheat.c#L50"><code>RR_cheatInput</code></a></p>
+<h3 id="on-until-you-switch-the-power-off">On until you switch the power off</h3>
+<p>A cheat can't be turned off again. Entering it a second time does nothing.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/cheat.c#L50"><code>RR_cheatInput</code></a></p>
+<h3 id="start-wherever-you-like">Start wherever you like</h3>
+<p>A code <a href="bugs.html#cheat-codes-work-from-the-middle">also works from the middle</a>: its last buttons first, then its first ones.</p>
+<h2 id="the-codes">The codes</h2>
+<h3 id="levels-bikes-and-modes">Levels, bikes and modes</h3>
+<p>The arrows are the C buttons. These count for Thrash mode and for the races with several players. They don't move you up in the Big Game. The last three open levels 2 to 5 as well.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Code</th><th scope="col">Unlocks</th></tr></thead>
+<tbody>
+<tr><th scope="row">C↑ C↑ L C↓ Z L Z C↑</th><td>Everything</td></tr>
+<tr><th scope="row">R C→ Z R L C↑ C← C↑</th><td>Level 2</td></tr>
+<tr><th scope="row">R C→ C→ C→ R C← C↓ Z</th><td>Levels 2, 3</td></tr>
+<tr><th scope="row">R C← C→ C↓ C→ C→ C← C←</th><td>Levels 2–4</td></tr>
+<tr><th scope="row">Z C→ C↓ C← C→ C→ Z L</th><td>Levels 2–5</td></tr>
+<tr><th scope="row">C↓ C→ C↑ C← Z Z L C←</th><td>Scooters</td></tr>
+<tr><th scope="row">C↑ C← C← C→ L R C↓ Z</th><td>Insanity</td></tr>
+<tr><th scope="row">Z C← C↓ C← Z L R C↓</th><td>Cop Mode</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/cheat.c#L18"><code>g_cheat_codes</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/player.c#L36"><code>RR_levelUnlock</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L1767"><code>RR_raceSetupRender</code></a></p>
+<h3 id="in-the-race">In the race</h3>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Code</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row">C↑ C↑ C↑ C↑ C↓ L C← Z</th><td>All weapons</td></tr>
+<tr><th scope="row">L L L L R R R R</th><td>Double damage</td></tr>
+<tr><th scope="row">L L R R L C↑ C→ Z</th><td>Quad damage</td></tr>
+<tr><th scope="row">R C→ R C→ L C← L C←</th><td>Mostly cops</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/cheat.c#L18"><code>g_cheat_codes</code></a></p>
+<h3 id="for-the-developers">For the developers</h3>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Code</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row">C↑ C↓ C← C→ Z R L R</th><td>Position</td></tr>
+<tr><th scope="row">C→ C→ C← C← L Z C← C↑</th><td>Debug bars</td></tr>
+<tr><th scope="row">Z Z L L L L Z Z</th><td>Clean demo</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/cheat.c#L18"><code>g_cheat_codes</code></a></p>
+<h2 id="what-they-really-do">What they really do</h2>
+<h3 id="damage-counts-for-everybody">Damage counts for everybody</h3>
+<p>Double and quad damage aren't only for you. Every rider hits that much harder. If both are on, quad counts.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L618"><code>RR_raceGridSetup</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L425"><code>RR_collideRiderRider</code></a></p>
+<h3 id="all-weapons">All weapons</h3>
+<p>In Thrash mode, and with several players, every player starts with one of each kind. The computer riders get nothing extra.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L618"><code>RR_raceGridSetup</code></a></p>
+<h3 id="all-weapons-hurts-you-in-the-big-game">All weapons hurts you in the Big Game</h3>
+<p>There the code does the opposite. You get no weapon you don't have, and of those you do have you are left with one each. The game then keeps that for the next race, so your spare ones are gone for good. The programmer took the smaller of two numbers where the larger was meant.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L618"><code>RR_raceGridSetup</code></a></p>
+<h3 id="mostly-cops">Mostly cops</h3>
+<p>All but two of the racers become cops. It is for Thrash mode with one player, and there is <a href="cops.html#the-cheat-for-mostly-cops">more about it</a> on the cops page.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L424"><code>RR_raceSetupSingle</code></a></p>
+<h3 id="cop-outfits">Cop outfits</h3>
+<p>With Cop Mode on, you can also pick the cops' looks for your own rider, in any race.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L1767"><code>RR_raceSetupRender</code></a></p>
+<h3 id="your-position">Your position</h3>
+<p>Two red numbers appear at the top of the screen while you race. They are your place on the <a href="map.html">one big map</a>, in metres from its middle. It works with one or two players.</p>
+<h3 id="the-debug-bars">The debug bars</h3>
+<p>Coloured bars show how much memory is in use and how long each picture takes to draw. The developers used them to see what slows the game down.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/gfx/video.c#L265"><code>RR_renderThread</code></a></p>
+<h3 id="no-press-start">No "Press Start"</h3>
+<p>This hides the words over the race that runs by itself when you leave the game alone. Most likely it was made for filming.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L2066"><code>RR_attractRacePost</code></a></p>
+<h2 id="why-some-do-nothing">Why some do nothing</h2>
+<h3 id="one-blocks-the-others">One blocks the others <span class="likely">likely</span></h3>
+<p>Only one of the codes for levels and bikes counts at a time. With Cop Mode on, Insanity and scooters stay locked, and with Insanity on, scooters do. If you want all of it, use the code for everything.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L1767"><code>RR_raceSetupRender</code></a></p>
+<h2 id="codes-the-game-gives-you">Codes the game gives you</h2>
+<h3 id="a-code-with-every-level">A code with every level</h3>
+<p>Reach a new level in the Big Game, and the code for it is on the "Welcome to Level" screen.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L555"><code>RR_levelWelcomeRender</code></a></p>
+<h3 id="the-last-one-depends-on-your-first-gang">The last one depends on your first gang</h3>
+<p>Finish the Big Game and you get one more code, and what it unlocks is open right away. Which one it is goes by the first gang you ever joined:</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">First gang</th><th scope="col">Code for</th></tr></thead>
+<tbody>
+<tr><th scope="row">Thrashers</th><td>Insanity</td></tr>
+<tr><th scope="row">Rumblers</th><td>Scooters</td></tr>
+<tr><th scope="row">None</th><td>Cop Mode</td></tr>
+</tbody>
+</table></div>
+<p>So to see all three from the game itself you have to finish it three times.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L829"><code>RR_codeRewardRender</code></a></p>
+<h3 id="the-rest-is-never-told">The rest is never told</h3>
+<p>The codes for weapons, damage, cops, everything at once and the developers' three appear nowhere in the game.</p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>

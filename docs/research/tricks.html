@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/tricks.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Little-known tricks · Road Rash 64 decompilation</title>
+<meta name="description" content="Some buttons do more than you&#x27;d think: stay down after a crash, start in a wheelie, hit people before the race begins. All of these are in the code, and most are easy to try.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>Little-known tricks</h1>
+<p>Some buttons do more than you'd think: stay down after a crash, start in a wheelie, hit people before the race begins. All of these are in the code, and most are easy to try.</p>
+<p>All of this comes from the code of the USA v1.0 cartridge. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#after-a-crash">After a crash</a><a href="#at-the-start">At the start</a><a href="#on-the-road">On the road</a><a href="#after-the-finish">After the finish</a><a href="#in-the-menus">In the menus</a></div>
+<h2 id="after-a-crash">After a crash</h2>
+<h3 id="hold-l-to-stay-down">Hold L to stay down</h3>
+<p>Normally you are put back on the road five seconds after a crash. Hold L and you aren't, for as long as you like. Let go and it happens at once.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3661"><code>RR_racerCheckRespawn</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3925"><code>RR_bikeApplyControls</code></a></p>
+<h3 id="what-it-is-good-for">What it is good for</h3>
+<p>If that crash was the last one your bike could take, you are only wrecked when you are put back. While you hold L the race isn't over yet. If your bike slides over a repair in the meantime, <a href="bike-health.html#saved-while-lying-down">you are saved</a>. Getting busted waits just the same.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3661"><code>RR_racerCheckRespawn</code></a></p>
+<h3 id="what-it-can-t-stop">What it can't stop</h3>
+<p>Water, falling off the edge of the world and ten seconds in the air put you back all the same.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3661"><code>RR_racerCheckRespawn</code></a></p>
+<h3 id="pick-a-weapon-lying-down">Pick a weapon lying down</h3>
+<p>C-Up still changes your weapon while you are on the ground, so you can come back with the right one in hand.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3925"><code>RR_bikeApplyControls</code></a></p>
+<h2 id="at-the-start">At the start</h2>
+<h3 id="hold-a-for-a-wheelie-start">Hold A for a wheelie start</h3>
+<p>You don't have to hit A at the right moment. Hold it on the grid along with Z, and the front wheel comes up by itself as soon as you pass 13 mph.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3925"><code>RR_bikeApplyControls</code></a></p>
+<h3 id="and-it-pays">And it pays</h3>
+<p>In a wheelie the engine gives 15% more power, and as long as the front wheel is up you can <a href="driving.html#you-can-do-it-too">hop over a car</a>.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L688"><code>RR_bikeEngineTorque</code></a></p>
+<h3 id="hit-them-before-the-race">Hit them before the race</h3>
+<p>The C buttons already work during the countdown. You can swing at whoever stands next to you before anybody has moved, and change your weapon. The countdown lasts about two and a half seconds. Steering and leaning are off.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3826"><code>RR_racerControlsAtStart</code></a></p>
+<h3 id="start-your-engine-early">Start your engine early</h3>
+<p>The engine takes a second to start. It begins when you touch the throttle, or after a second by itself. So press Z right away if you want to rev. In level 1 <a href="driving.html#they-rev-along-with-you">the others join in</a>.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L1502"><code>RR_bikeUpdateState</code></a></p>
+<h2 id="on-the-road">On the road</h2>
+<h3 id="b-brakes-too">B brakes too</h3>
+<p>Both R and B are the brake.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L21"><code>g_buttons_brake</code></a></p>
+<h3 id="steer-in-the-air">Steer in the air</h3>
+<p>In a jump the stick tilts the bike up to 38 degrees forward, back and to the sides. That is how you land on your wheels, and the way into a flip.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3866"><code>RR_racerPlayerControls</code></a></p>
+<h3 id="weight-in-the-stick">Weight in the stick</h3>
+<p>The stick does nothing for the first 5 of its steps and gives everything from 55 on. An original stick goes to about 80, so you never have to push it all the way.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3866"><code>RR_racerPlayerControls</code></a></p>
+<h3 id="steal-with-your-bare-hands">Steal with your bare hands</h3>
+<p>Select your fists and punch into somebody's swing, and <a href="weapons.html#punch-into-his-swing">his weapon is yours</a>.</p>
+<h3 id="taunt-with-a-weapon">Taunt with a weapon</h3>
+<p>L waves your weapon, in one of four ways. Which one depends on the exact moment you press it. It needs a <a href="weapons.html#nothing-to-wave">weapon you swing</a>. As a cop you shout instead.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L425"><code>RR_riderAttackControls</code></a></p>
+<h2 id="after-the-finish">After the finish</h2>
+<h3 id="keep-hitting">Keep hitting</h3>
+<p>Once you cross the line the bike rolls out on its own, but the C buttons, the weapon change and L still work. So you can still knock down those who come in behind you.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3837"><code>RR_racerControlsRollOut</code></a></p>
+<h3 id="two-ways-to-celebrate">Two ways to celebrate</h3>
+<p>With one player, the first two riders home cheer. The last one gets a different pose. Throw a punch and the pose ends.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1040"><code>RR_raceTick</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L425"><code>RR_riderAttackControls</code></a></p>
+<h2 id="in-the-menus">In the menus</h2>
+<h3 id="move-the-camera">Move the camera</h3>
+<p>In the pause menu's camera page, C-Up and C-Down tilt the camera, and C-Left and C-Right move it from half to one and a half times the normal distance. Z puts the camera back, <a href="bugs.html#the-camera-stays-tilted">but not quite</a>.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/gfx/camera.c#L227"><code>RR_cameraButtons</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/gfx/camera.c#L211"><code>RR_cameraResetZoom</code></a></p>
+<h3 id="another-view-of-the-demo">Another view of the demo</h3>
+<p>Leave the title alone and a race starts by itself. Press any button but Start and the camera changes.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L2066"><code>RR_attractRacePost</code></a></p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>

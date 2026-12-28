@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/bikes.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The bikes · Road Rash 64 decompilation</title>
+<meta name="description" content="How fast is each bike really, what do the bars in the shop mean, and is a dearer one of the same level any better? The game has 20 bikes to buy, three special ones, and a few that were never sold.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>The bikes</h1>
+<p>How fast is each bike really, what do the bars in the shop mean, and is a dearer one of the same level any better? The game has 20 bikes to buy, three special ones, and a few that were never sold.</p>
+<p>All of this comes from the code of the USA v1.0 cartridge. The top speeds are worked out from the engine, the gears and the air drag in it. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#all-of-them">All of them</a><a href="#how-fast-they-are">How fast they are</a><a href="#the-shop">The shop</a><a href="#the-special-ones">The special ones</a><a href="#never-sold">Never sold</a></div>
+<h2 id="all-of-them">All of them</h2>
+<h3 id="sport-bikes">Sport bikes</h3>
+<p>The DuMotos and Firecrackers are light and short. The Thrashers ride them. In each level the cheaper one weighs 175 kilos and the dearer one 186. The three numbers are the shop's bars for acceleration, handling and durability, in percent.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Bike</th><th scope="col">Lv</th><th scope="col">Price</th><th scope="col">Bars</th></tr></thead>
+<tbody>
+<tr><th scope="row">DuMoto 500</th><td>1</td><td>$1,550</td><td>3/20/40</td></tr>
+<tr><th scope="row">Firecracker 400</th><td>1</td><td>$1,700</td><td>3/15/50</td></tr>
+<tr><th scope="row">Firecracker 650</th><td>2</td><td>$3,100</td><td>25/40/50</td></tr>
+<tr><th scope="row">DuMoto 600</th><td>2</td><td>$3,600</td><td>25/35/60</td></tr>
+<tr><th scope="row">Firecracker 700</th><td>3</td><td>$6,250</td><td>45/60/60</td></tr>
+<tr><th scope="row">DuMoto 750</th><td>3</td><td>$7,350</td><td>45/55/70</td></tr>
+<tr><th scope="row">Firecracker 900</th><td>4</td><td>$12,700</td><td>65/80/70</td></tr>
+<tr><th scope="row">DuMoto 959</th><td>4</td><td>$13,700</td><td>65/75/80</td></tr>
+<tr><th scope="row">Firecracker 1300</th><td>5</td><td>$23,000</td><td>85/100/80</td></tr>
+<tr><th scope="row">DuMoto 1100</th><td>5</td><td>$25,000</td><td>85/95/90</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/shop_enter.c#L91"><code>g_shop_bikes</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L88"><code>s_bike_stats</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L526"><code>s_body_param_table</code></a></p>
+<h3 id="cruisers">Cruisers</h3>
+<p>The Rattlers and Razorbacks are longer and heavier, with bigger engines. The Rumblers ride them. In each level the cheaper one weighs 227 kilos and the dearer one 237.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Bike</th><th scope="col">Lv</th><th scope="col">Price</th><th scope="col">Bars</th></tr></thead>
+<tbody>
+<tr><th scope="row">Rattler 600</th><td>1</td><td>$1,500</td><td>15/8/40</td></tr>
+<tr><th scope="row">Razorback 650</th><td>1</td><td>$1,600</td><td>20/3/50</td></tr>
+<tr><th scope="row">Rattler 800</th><td>2</td><td>$3,000</td><td>35/25/50</td></tr>
+<tr><th scope="row">Razorback 750</th><td>2</td><td>$3,500</td><td>40/20/60</td></tr>
+<tr><th scope="row">Rattler 950</th><td>3</td><td>$6,150</td><td>55/45/60</td></tr>
+<tr><th scope="row">Razorback 900</th><td>3</td><td>$7,250</td><td>60/40/70</td></tr>
+<tr><th scope="row">Rattler 1100</th><td>4</td><td>$12,200</td><td>75/65/70</td></tr>
+<tr><th scope="row">Razorback 1200</th><td>4</td><td>$13,700</td><td>80/60/80</td></tr>
+<tr><th scope="row">Rattler 1500</th><td>5</td><td>$22,000</td><td>95/85/80</td></tr>
+<tr><th scope="row">Razorback 1600</th><td>5</td><td>$24,000</td><td>100/80/90</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/shop_enter.c#L91"><code>g_shop_bikes</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L88"><code>s_bike_stats</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L526"><code>s_body_param_table</code></a></p>
+<h2 id="how-fast-they-are">How fast they are</h2>
+<h3 id="same-level-same-top-speed">Same level, same top speed</h3>
+<p>All four bikes of a level reach exactly the same speed on a flat road. They have the same gears, and the engine simply can't turn any faster.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Bikes</th><th scope="col">Top speed</th></tr></thead>
+<tbody>
+<tr><th scope="row">Level 1</th><td>127 mph</td></tr>
+<tr><th scope="row">Level 2</th><td>138 mph</td></tr>
+<tr><th scope="row">Level 3</th><td>149 mph</td></tr>
+<tr><th scope="row">Level 4</th><td>161 mph</td></tr>
+<tr><th scope="row">Level 5</th><td>176 mph</td></tr>
+<tr><th scope="row">Scootster 125</th><td>68 mph</td></tr>
+<tr><th scope="row">Executioner, Hammerhead</th><td>316 mph</td></tr>
+</tbody>
+</table></div>
+<p>The <a href="rubber-band.html">rubber band</a> can add or take away up to a quarter, and the speedometer doesn't show that.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L70"><code>g_bike_param_table</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L688"><code>RR_bikeEngineTorque</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L98"><code>RR_racerRubberBand</code></a></p>
+<h3 id="what-a-cruiser-gives-you">What a cruiser gives you</h3>
+<p>It pulls harder. A cruiser's engine is about a third stronger than a sport bike's of the same level, and that is more than its extra weight costs. So it gets to the same top speed sooner.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L70"><code>g_bike_param_table</code></a></p>
+<h3 id="what-the-dearer-one-gives-you">What the dearer one gives you</h3>
+<p>In each level, both kinds come in a cheaper and a dearer version. The dearer one has slightly more pull, weighs about 10 kilos more, and its bike takes <a href="bike-health.html#the-dearer-bike-takes-one-more-crash">one more crash</a>. It isn't any faster.</p>
+<h3 id="all-of-them-brake-alike">All of them brake alike</h3>
+<p>The brakes are the same on nearly every bike in the shop. Only the Rattler 950 and the Razorback 900 have ones that are 3% stronger. The Scootster's are about half as strong, those of the two Insanity bikes 70% stronger.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L70"><code>g_bike_param_table</code></a></p>
+<h3 id="some-float-some-drop">Some float, some drop</h3>
+<p>In a jump, gravity isn't the same for all bikes. It is 10% weaker for the DuMoto 500, Firecracker 700 and 1300, and Rattler 600, 950 and 1500. It is 10% stronger for the DuMoto 600 and 959, Razorback 750 and 1200, and the Scootster. This follows nothing but the bike's number in the list.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3304"><code>RR_bikeInit</code></a></p>
+<h3 id="five-gears-or-six">Five gears, or six</h3>
+<p>Level 5 bikes and the two Insanity bikes have six gears, the Scootster has three, all others five. The game always shifts for you.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3754"><code>RR_bikeAutoShift</code></a></p>
+<h2 id="the-shop">The shop</h2>
+<h3 id="the-bars-are-only-a-picture">The bars are only a picture</h3>
+<p>Nothing in the race reads the three bars. They are numbers somebody typed in for the shop. They do give a fair idea, though: the acceleration bars rank the bikes in the right order, and 10% of durability inside a level stands for the one extra crash.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L88"><code>s_bike_stats</code></a></p>
+<h3 id="buying-is-how-you-move-up">Buying is how you move up</h3>
+<p>In the Big Game the shop sells the bikes of the next level. Qualifying in every race of your level isn't enough: you only move up once you ride one of those. The new level then gives you one weapon with it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L4372"><code>RR_bikeShopRender</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_end.c#L298"><code>RR_qualifiedRender</code></a></p>
+<h3 id="60-000-that-nobody-pays">$60,000 that nobody pays</h3>
+<p>The Executioner and the Hammerhead have a price in the list, $60,000 each. You never pay it, because they can only be picked in Thrash mode, where bikes cost nothing.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/shop_enter.c#L91"><code>g_shop_bikes</code></a></p>
+<h2 id="the-special-ones">The special ones</h2>
+<h3 id="the-scootster-125">The Scootster 125</h3>
+<p>It weighs 100 kilos, has three gears, and its wheels are closer together than on any bike in the shop. It is free, and it only comes in the scooter races.</p>
+<h3 id="the-executioner-and-the-hammerhead">The Executioner and the Hammerhead</h3>
+<p>They are twins: 306 kilos, the longest bikes in the game, all three bars at 100%, and an engine that turns up to 16,000 times a minute. The air also slows them only a fifth as much as any other bike. That makes 316 mph possible, if you find a road that is straight for long enough.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L70"><code>g_bike_param_table</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L526"><code>s_body_param_table</code></a></p>
+<h3 id="police-bikes">Police bikes</h3>
+<p>There are five, one for each level, with the same top speeds as the bikes you can buy. You get to ride one in Cop Mode.</p>
+<h2 id="never-sold">Never sold</h2>
+<h3 id="the-dmg-750">The DMG 750</h3>
+<p>The game's list has a bike called DMG 750, with its bars filled in at 30 / 33 / 35 and a model of its own. It would be about as fast as the level 3 bikes. No shop has it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L159"><code>s_bike_names</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L88"><code>s_bike_stats</code></a></p>
+<h3 id="three-without-a-name">Three without a name</h3>
+<p>Three more places in the list are called "Unused". They have engines and weights, but no bike to go with them.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L159"><code>s_bike_names</code></a></p>
+<h3 id="what-the-developers-called-them">What the developers called them</h3>
+<p>The picture files on the cartridge still have the names from development. The DuMoto 500 was raceshark, the Firecracker 400 racesquid, the Razorback 1200 hogdaddy, the Rattler 1100 hogchoppa and the Scootster simply vespa. The Executioner and the Hammerhead were specialC and specialD, and the DMG 750 was the fighterguppy.</p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>

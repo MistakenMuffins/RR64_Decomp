@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/cars.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The cars · Road Rash 64 decompilation</title>
+<meta name="description" content="Which cars drive around in Road Rash 64, how big are they, and which can you hop over? The names below aren&#x27;t shown anywhere in the game. They come from the picture files on the cartridge.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>The cars</h1>
+<p>Which cars drive around in Road Rash 64, how big are they, and which can you hop over? The names below aren't shown anywhere in the game. They come from the picture files on the cartridge.</p>
+<p>All of this comes from the code and the data of the USA v1.0 cartridge. How the cars drive, and why they stop at intersections, is on the <a href="traffic.html">traffic page</a>. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#all-of-them">All of them</a><a href="#hopping-over-them">Hopping over them</a><a href="#never-on-the-road">Never on the road</a><a href="#parked-for-good">Parked for good</a><a href="#small-things">Small things</a></div>
+<h2 id="all-of-them">All of them</h2>
+<h3 id="real-cars">Real cars</h3>
+<p>The developers named the files after real cars. Each new vehicle is drawn from 44, all equally likely, and most models are in there more than once, in several colours. The sizes are what the game uses when you hit them.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Vehicle</th><th scope="col">Of 44</th><th scope="col">Long</th><th scope="col">Tall</th></tr></thead>
+<tbody>
+<tr><th scope="row">Station wagon</th><td>4</td><td>5.5 m</td><td>1.7 m</td></tr>
+<tr><th scope="row">VW Golf</th><td>4</td><td>4.1 m</td><td>1.5 m</td></tr>
+<tr><th scope="row">Accent</th><td>4</td><td>4.6 m</td><td>1.4 m</td></tr>
+<tr><th scope="row">Ford Mustang</th><td>3</td><td>5.3 m</td><td>1.4 m</td></tr>
+<tr><th scope="row">Eclipse</th><td>3</td><td>4.9 m</td><td>1.6 m</td></tr>
+<tr><th scope="row">Honda CRX</th><td>3</td><td>4.6 m</td><td>1.4 m</td></tr>
+<tr><th scope="row">BMW</th><td>3</td><td>5.3 m</td><td>1.1 m</td></tr>
+<tr><th scope="row">Ford Ranger</th><td>3</td><td>6.4 m</td><td>1.6 m</td></tr>
+<tr><th scope="row">Dodge Ram</th><td>3</td><td>6.6 m</td><td>2.0 m</td></tr>
+<tr><th scope="row">Chevy Blazer</th><td>3</td><td>5.7 m</td><td>1.8 m</td></tr>
+<tr><th scope="row">Ford Aerostar</th><td>1</td><td>5.0 m</td><td>1.7 m</td></tr>
+<tr><th scope="row">Aerostar again</th><td>1</td><td>5.3 m</td><td>1.1 m</td></tr>
+<tr><th scope="row">Corvette</th><td>1</td><td>5.7 m</td><td>1.2 m</td></tr>
+<tr><th scope="row">Eagle</th><td>1</td><td>4.6 m</td><td>1.3 m</td></tr>
+<tr><th scope="row">Taxi</th><td>1</td><td>5.9 m</td><td>1.5 m</td></tr>
+<tr><th scope="row">Police car</th><td>1</td><td>6.2 m</td><td>1.7 m</td></tr>
+<tr><th scope="row">Ambulance</th><td>2</td><td>6.9 m</td><td>2.8 m</td></tr>
+<tr><th scope="row">Container truck</th><td>2</td><td>15.7 m</td><td>4.7 m</td></tr>
+<tr><th scope="row">Log truck</th><td>1</td><td>15.7 m</td><td>3.5 m</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/spawn.c#L614"><code>RR_instAddTraffic</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/road_object.c#L20"><code>g_road_object_defs</code></a></p>
+<h2 id="hopping-over-them">Hopping over them</h2>
+<h3 id="everything-but-ambulances-and-trucks">Everything but ambulances and trucks</h3>
+<p>A vehicle under 2.05 metres <a href="driving.html#you-can-do-it-too">can be hopped over</a>. The Dodge Ram just fits, with 3 centimetres to spare. Only the ambulance and the three long trucks are too tall from a flat road.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L1744"><code>RR_bikeHitVehicle</code></a></p>
+<h3 id="a-van-as-low-as-a-sports-car">A van as low as a sports car <span class="likely">likely</span></h3>
+<p>The Aerostar is in there twice. One of the two has the size of the BMW, down to the centimetre, so it is only 1.13 metres tall when you hit it, however tall it looks. Most likely the numbers were copied and never changed.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/road_object.c#L20"><code>g_road_object_defs</code></a></p>
+<h2 id="never-on-the-road">Never on the road</h2>
+<h3 id="the-hot-dog-truck">The hot dog truck</h3>
+<p>There is a hot dog truck in the list, and its number does get drawn. But the game turns it into an ambulance each time, which is why ambulances are twice as common as they should be. One hot dog truck does exist: it stands by the beach, along Wrong Way, Beat Down, Cliffs of Insanity and Coastal Tour.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/spawn.c#L614"><code>RR_instAddTraffic</code></a></p>
+<h3 id="the-beetle">The Beetle</h3>
+<p>The cartridge holds a complete VW Beetle that nothing in the game uses. A dark blue BMW, a second dump truck and a hay wagon share its fate.</p>
+<h3 id="a-whole-train">A whole train</h3>
+<p>An engine, a boxcar, a tanker, a flatbed and a caboose are on the cartridge too, and the game knows how big they are. None of them is ever placed along a road.</p>
+<h2 id="parked-for-good">Parked for good</h2>
+<h3 id="twelve-that-belong-to-the-scenery">Twelve that belong to the scenery</h3>
+<p>They <a href="traffic.html#twelve-that-never-move">never move</a>: three Dodge Rams, three Rangers, two Blazers, a station wagon, an Aerostar, a log truck and the hot dog truck. The car and the long truck beside Milk Run are a Dodge Ram and the log truck.</p>
+<h3 id="and-some-for-work">And some for work</h3>
+<p>Three bulldozers, three excavators, two dump trucks and a tractor stand around as well. They count as things by the road, not as vehicles.</p>
+<h2 id="small-things">Small things</h2>
+<h3 id="some-names-don-t-fit">Some names don't fit</h3>
+<p>A few pictures don't show the colour in their name. bmw_yellow is dark blue, CRX_pink is green, and fordmustang_gold is purple.</p>
+<h3 id="they-have-no-health">They have no health</h3>
+<p>You can hit a car as often as you like and with anything you like. Nothing on it breaks, and it <a href="physics.html#cars-feel-nothing">doesn't even slow down</a>.</p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>
