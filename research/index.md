@@ -11,3 +11,4 @@ How Road Rash 64 works, read from its decompiled code (N64, USA v1.0). The answe
 - [The rap sheet](rap-sheet.md): what counts as a crime, who gets the blame for a crash, and how you earn the awards.
 - [The rubber band](rubber-band.md): how the game keeps the field around you, who waits for you, and why the slipstream is the wrong way round.
 - [Traffic](traffic.md): where the cars come from, how they drive, why they stand still in intersections, and where they go.
+- [Wacky physics](physics.md): why a small bump can sling a bike into the sky, and where the chaos comes from.

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/physics.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wacky physics · Road Rash 64 decompilation</title>
+<meta name="description" content="Why do bikes fly like that, why does a small bump sometimes sling somebody into the sky, and why does one crash take half the field with it? Some players call this the most chaotic race on the N64. Part of it is on purpose, and part of it is sums that go wrong.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>Wacky physics</h1>
+<p>Why do bikes fly like that, why does a small bump sometimes sling somebody into the sky, and why does one crash take half the field with it? Some players call this the most chaotic race on the N64. Part of it is on purpose, and part of it is sums that go wrong.</p>
+<p>All of this comes from the code of the USA v1.0 cartridge. For the big launches we also ran 3,480 short test races, 90 seconds each with 14 riders, through a copy of the physics that is checked against the original's. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#slung-into-the-sky">Slung into the sky</a><a href="#flying-on-purpose">Flying on purpose</a><a href="#crashes-that-get-out-of-hand">Crashes that get out of hand</a><a href="#the-slower-the-wilder">The slower, the wilder</a><a href="#the-most-chaos-you-can-get">The most chaos you can get</a></div>
+<h2 id="slung-into-the-sky">Slung into the sky</h2>
+<h3 id="tap-something-small-fly-for-miles">Tap something small, fly for miles <span class="likely">likely</span></h3>
+<p>You ride along, clip something small, and the bike shoots up out of sight. Players have filmed it, and it is real. When the bike tips forward and only its front wheel is on the ground, the game works out how hard the ground has to push that wheel. At some angles this sum goes wild and asks for a push of many tonnes. For normal riding there is a limit that throws such a result away. For the front wheel alone there is none, most likely because it was forgotten.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/contact.c#L560"><code>RR_bikeForcesStoppie</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/contact.c#L221"><code>RR_bikeForcesRiding</code></a></p>
+<h3 id="why-the-small-thing-matters">Why the small thing matters</h3>
+<p>The thing you hit doesn't throw you. It only tips the bike forward or puts it at a strange angle, and the ground does the rest. In our tests a front wheel threw a ridden bike more than 20 metres up 12 times, and 10 of those came right after it had touched something. That leaves out the Sewers, where the steep walls are enough to do it. One bike had just hopped over a pedestrian: the ground pushed with about 65 tonnes, and it went 192 metres up.</p>
+<h3 id="almost-a-mile">Almost a mile</h3>
+<p>The highest bike with somebody on it was thrown 1,555 metres up, just short of a mile. In launches that hard the rider mostly comes off at once and the bike goes up without him. Those who stayed on got up to 131 metres, and one who was thrown off flew 662.</p>
+<h3 id="how-rare-it-is">How rare it is</h3>
+<p>Launches of more than 100 metres came 11 times in all those races. For a single rider that is about once in 110 hours, but with 14 of them on the road, somebody goes up about once in 8 hours. Those were computer riders, who keep to the road. If you ride wilder than they do, you may see it more often.</p>
+<h3 id="a-pull-becomes-a-push">A pull becomes a push <span class="likely">likely</span></h3>
+<p>Loose bikes have a launch of their own. While both wheels slide, the sum can ask the ground to pull the bike down very hard. The game does have a limit here, but it loses the minus sign, so the strongest pull turns into the strongest push. A bike without its rider then shoots up at about 150 mph and gets more than 100 metres high.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/contact.c#L648"><code>RR_bikeForcesSliding</code></a></p>
+<h3 id="wheelies-can-do-it-too">Wheelies can do it too</h3>
+<p>The sum for a bike on its rear wheel has no limit either. It goes wrong less badly, but a few of the launches over 100 metres began in a wheelie.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/contact.c#L452"><code>RR_bikeForcesWheelie</code></a></p>
+<h3 id="the-end-of-the-flight">The end of the flight</h3>
+<p>After 10 seconds in the air you are put back on the road, and 5 seconds after a crash. So nobody sees the end of a really big one.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3661"><code>RR_racerCheckRespawn</code></a></p>
+<h3 id="faster-than-sound">Faster than sound</h3>
+<p>No bike and no rider can go faster than 350 metres a second, which is 783 mph and a bit more than the speed of sound. Reaching that limit counts as a crash.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/body.c#L132"><code>RR_bodyIntegrateLinear</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3443"><code>RR_bikeUpdate</code></a></p>
+<h2 id="flying-on-purpose">Flying on purpose</h2>
+<h3 id="weaker-gravity-in-the-air">Weaker gravity in the air</h3>
+<p>On the ground gravity is 20, twice as strong as the real 9.8, which keeps the bikes stuck to the road. In the air it fades to 14 within a second, so jumps last longer than they should. Some bikes fall 10% slower than that and some 10% faster.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/body.c#L10"><code>g_physics</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/contact.c#L1319"><code>RR_bikeForces</code></a></p>
+<h3 id="no-wind-up-there">No wind up there</h3>
+<p>Air resistance only counts while the bike touches the ground. In a jump nothing slows it down.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/contact.c#L1319"><code>RR_bikeForces</code></a></p>
+<h3 id="up-and-over">Up and over</h3>
+<p>A bike in a wheelie or in the air that runs into something is thrown almost straight up, once, instead of stopping. The push is 2 metres a second plus an eighth of the speed at which it hits. That makes between 2 and 3 metres of height at 134 mph, enough for a <a href="driving.html#you-can-do-it-too">car</a> but nowhere near a big launch.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L52"><code>RR_bikeCanHopOver</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L1744"><code>RR_bikeHitVehicle</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L980"><code>RR_bikeHitWall</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L628"><code>RR_bikeHitPost</code></a></p>
+<h3 id="spins-flips-and-rolls">Spins, flips and rolls</h3>
+<p>If the bike goes sideways and you still land it on its wheels, the game looks at how far it turned. More than 225 degrees round or head over heels counts as a stunt, and so do 207 degrees of a barrel roll.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3443"><code>RR_bikeUpdate</code></a></p>
+<h2 id="crashes-that-get-out-of-hand">Crashes that get out of hand</h2>
+<h3 id="cars-feel-nothing">Cars feel nothing</h3>
+<p>A bike weighs 175 to 237 kilos in this game and a rider 40. When they run into a moving vehicle, only they are pushed. The vehicle drives on as if nothing had happened.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L1744"><code>RR_bikeHitVehicle</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L1665"><code>RR_bodyHitVehicle</code></a></p>
+<h3 id="tyres-that-suddenly-bite">Tyres that suddenly bite <span class="likely">likely</span></h3>
+<p>A sliding tyre can catch the ground by chance, with up to ten times its grip, and flip the bike over. That is meant for the edge of the road, where the ground changes. When only one wheel slides, the game forgets to check that, so it can happen in the middle of smooth asphalt. The more sideways you go, the likelier it gets.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/contact.c#L763"><code>RR_bikeForcesRearSlide</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/contact.c#L867"><code>RR_bikeForcesFrontSlide</code></a></p>
+<h3 id="hitting-the-ground-hardly-slows-you">Hitting the ground hardly slows you <span class="likely">likely</span></h3>
+<p>When a bike slams into the ground, the friction doesn't grow with how hard it hits. It comes out next to nothing, so wrecks keep bouncing and sliding on instead of digging in.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L1836"><code>RR_bikeGroundContacts</code></a></p>
+<h3 id="your-rider-spins-his-own-way">Your rider spins his own way <span class="likely">likely</span></h3>
+<p>A rider who comes off a leaning bike should keep turning the way the bike did. The game mixes up two directions there, so he starts to tumble differently.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/rider.c#L942"><code>RR_bikeRiderGetOff</code></a></p>
+<h3 id="loose-bikes-are-weapons">Loose bikes are weapons</h3>
+<p>A bike without its rider still hits everybody in its way, and so does the rider. If they bring somebody down, that one's bike and body come loose too. The <a href="rap-sheet.html#chains">rap sheet</a> follows such a chain back to the one who started it.</p>
+<h2 id="the-slower-the-wilder">The slower, the wilder</h2>
+<h3 id="one-step-for-each-picture">One step for each picture</h3>
+<p>The game moves everything one step for each picture it draws. When a lot is going on it draws fewer pictures, so each step gets longer, up to a sixteenth of a second. A push that lasts one step then pushes for longer.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/gfx/video.c#L496"><code>RR_frameDtSmooth</code></a></p>
+<h3 id="slowdown-makes-bigger-launches">Slowdown makes bigger launches</h3>
+<p>Half of our test races ran at 17 steps a second and half at 25. After touching something, riders were thrown more than 20 metres up 57 times at 17 steps, and 22 times at 25. So the busier the road, the wilder the crashes, just when there is the most to crash into.</p>
+<h2 id="the-most-chaos-you-can-get">The most chaos you can get</h2>
+<h3 id="what-fits-on-the-road">What fits on the road</h3>
+<p>There is room for 14 riders, cops included, 20 vehicles and 20 pedestrians at the same time. Without the Expansion Pak it is 8 vehicles and 8 pedestrians. Riders and their bikes come apart, so 14 riders can turn into 28 things flying about.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_tables.c#L102"><code>g_racers</code></a></p>
+<h3 id="in-the-big-game">In the Big Game</h3>
+<p>Look for level 5. <a href="traffic.html#how-many-there-are">Marathon</a> has the most traffic with about 310 vehicles, Wrecking Machine the most <a href="pedestrians.html#how-many-there-are">pedestrians</a> with about 49, and <a href="cops.html#beat-down-is-the-cop-race">Beat Down</a> the most cops.</p>
+<h3 id="in-thrash-mode">In Thrash mode</h3>
+<p>You choose the traffic, the pedestrians and the cops yourself, but you can't have the most of everything at once. The pages on <a href="traffic.html#thrash-mode-is-different">traffic</a>, <a href="pedestrians.html#in-thrash-mode-you-choose">pedestrians</a> and <a href="cops.html#your-setting-decides">cops</a> show what each choice brings.</p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>
