@@ -2,7 +2,7 @@
 
 How fast is each bike really, what do the bars in the shop mean, and is a dearer one of the same level any better? The game has 20 bikes to buy, three special ones, and a few that were never sold.
 
-All of this comes from the code of the USA v1.0 cartridge. The top speeds are worked out from the engine, the gears and the air drag in it. The boxed names under each entry lead to the code itself.
+All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. The top speeds are worked out from the engine, the gears and the air drag in it. The boxed names under each entry lead to the code itself.
 
 ## All of them
 

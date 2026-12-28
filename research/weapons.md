@@ -2,7 +2,7 @@
 
 What does each weapon do, how do you steal one, which one do you start with, and who has the wheel jam? There are thirteen weapons, and most of them are the same weapon with a different number.
 
-All of this comes from the code of the USA v1.0 cartridge. How much damage a blow does is on the [fighting page](fighting.md#what-a-blow-does). The boxed names under each entry lead to the code itself.
+All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. How much damage a blow does is on the [fighting page](fighting.md#what-a-blow-does). The boxed names under each entry lead to the code itself.
 
 ## All of them
 

@@ -2,7 +2,7 @@
 
 Every cheat code in Road Rash 64, what each one really does, and why some of them seem to do nothing. The game has fifteen, and this is the whole list.
 
-All of this comes from the code of the USA v1.0 cartridge. The boxed names under each entry lead to the code itself.
+All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. The boxed names under each entry lead to the code itself.
 
 ## How to enter them
 

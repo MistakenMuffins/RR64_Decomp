@@ -2,7 +2,7 @@
 
 Some buttons do more than you'd think: stay down after a crash, start in a wheelie, hit people before the race begins. All of these are in the code, and most are easy to try.
 
-All of this comes from the code of the USA v1.0 cartridge. The boxed names under each entry lead to the code itself.
+All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. The boxed names under each entry lead to the code itself.
 
 ## After a crash
 

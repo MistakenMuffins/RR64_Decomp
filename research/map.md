@@ -2,7 +2,7 @@
 
 Is it one big map or many tracks, how long are the races, what stands along the road, and what happens if you take a shortcut? All races in Road Rash 64 share the same world.
 
-All of this comes from the code and the data of the USA v1.0 cartridge. The lengths and counts are worked out from the game's own road data. The boxed names under each entry lead to the code itself.
+All of this comes from the code and the data of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. The lengths and counts are worked out from the game's own road data. The boxed names under each entry lead to the code itself.
 
 ## One world
 

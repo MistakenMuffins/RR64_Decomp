@@ -2,7 +2,7 @@
 
 Which cars drive around in Road Rash 64, how big are they, and which can you hop over? The names below aren't shown anywhere in the game. They come from the picture files on the cartridge.
 
-All of this comes from the code and the data of the USA v1.0 cartridge. How the cars drive, and why they stop at intersections, is on the [traffic page](traffic.md). The boxed names under each entry lead to the code itself.
+All of this comes from the code and the data of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. How the cars drive, and why they stop at intersections, is on the [traffic page](traffic.md). The boxed names under each entry lead to the code itself.
 
 ## All of them
 
