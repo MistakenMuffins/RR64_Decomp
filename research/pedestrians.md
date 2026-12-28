@@ -2,7 +2,7 @@
 
 Who are the people on the road, why do they walk up and down, and why does nobody jump out of the way? They are the simplest beings in the game: they know how to walk, how to stand and how to fall over.
 
-All of this comes from the code of the USA v1.0 cartridge. The counts for the tracks are worked out from the game's own road data. The boxed names under each entry lead to the code itself.
+All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. The counts for the tracks are worked out from the game's own road data. The boxed names under each entry lead to the code itself.
 
 ## Where they come from
 
