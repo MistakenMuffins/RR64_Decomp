@@ -2,7 +2,7 @@
 
 Why do bikes fly like that, why does a small bump sometimes sling somebody into the sky, and why does one crash take half the field with it? Some players call this the most chaotic race on the N64. Part of it is on purpose, and part of it is sums that go wrong.
 
-All of this comes from the code of the USA v1.0 cartridge. For the big launches we also ran 3,480 short test races, 90 seconds each with 14 riders, through a copy of the physics that is checked against the original's. The boxed names under each entry lead to the code itself.
+All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. For the big launches we also ran 3,480 short test races, 90 seconds each with 14 riders, through a copy of the physics that is checked against the original's. The boxed names under each entry lead to the code itself.
 
 ## Slung into the sky
 
