@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/rubber-band.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The rubber band · Road Rash 64 decompilation</title>
+<meta name="description" content="Why can&#x27;t you shake the others off, and why do you catch them again after a crash? The game ties the riders to you as if with a rubber band: it changes their bikes, and on top of that they wait for you.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>The rubber band</h1>
+<p>Why can't you shake the others off, and why do you catch them again after a crash? The game ties the riders to you as if with a rubber band: it changes their bikes, and on top of that they wait for you.</p>
+<p>All of this comes from the code of the USA v1.0 cartridge. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#faster-behind-slower-ahead">Faster behind, slower ahead</a><a href="#they-wait-for-you">They wait for you</a><a href="#why-there-is-always-a-pack">Why there is always a pack</a><a href="#who-you-ride-against">Who you ride against</a><a href="#close-together">Close together</a><a href="#with-several-players">With several players</a></div>
+<h2 id="faster-behind-slower-ahead">Faster behind, slower ahead</h2>
+<h3 id="it-s-in-the-bike">It's in the bike</h3>
+<p>The further a rider is behind you, the faster his bike gets. The further he is ahead, the slower. That isn't his riding: the bike itself changes, many times a second.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L98"><code>RR_racerRubberBand</code></a></p>
+<h3 id="by-distance">By distance</h3>
+<p>The gap to you makes a bike up to 15% faster or slower. How far away that is reached goes by the level and the rider: the better he is, the shorter his band.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Full effect at</th><th scope="col">Best rider of a gang</th><th scope="col">Weakest</th></tr></thead>
+<tbody>
+<tr><th scope="row">Level 1</th><td>40 m</td><td>200 m</td></tr>
+<tr><th scope="row">Level 2</th><td>70 m</td><td>350 m</td></tr>
+<tr><th scope="row">Level 3</th><td>80 m</td><td>400 m</td></tr>
+<tr><th scope="row">Level 4</th><td>110 m</td><td>440 m</td></tr>
+<tr><th scope="row">Level 5</th><td>170 m</td><td>510 m</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L14"><code>s_rubber_band_gap</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace_styles.c#L13"><code>g_pace_styles</code></a></p>
+<h3 id="scooters-insanity-and-cops">Scooters, Insanity and cops</h3>
+<p>In these two everybody counts as a best rider: 30 metres on the scooters, 250 on the Insanity level. Cops have the short band of a best rider everywhere.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L14"><code>s_rubber_band_gap</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/racer_profiles.c#L7"><code>g_racer_profiles</code></a></p>
+<h3 id="by-place">By place</h3>
+<p>Places count as well. With 12 racers left it is 0.8% for each place he is away from you, with 8 left it is 1.2%. The fewer are left, the more each place counts.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L98"><code>RR_racerRubberBand</code></a></p>
+<h3 id="the-limits">The limits</h3>
+<p>Both together never make more than 25%, up or down.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L98"><code>RR_racerRubberBand</code></a></p>
+<h3 id="pull-and-grip-change-too">Pull and grip change too</h3>
+<p>A bike that is 15% faster also has about 32% more pull and grip. One that is 15% slower has about 28% less of both. So those behind you also take bends better, and those ahead worse.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L98"><code>RR_racerRubberBand</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L688"><code>RR_bikeEngineTorque</code></a></p>
+<h3 id="you-are-the-middle-of-it">You are the middle of it</h3>
+<p>In a race alone against the computer, your own bike gets nothing. You aren't helped when you are last, and not held back when you lead. The others are moved around you.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L98"><code>RR_racerRubberBand</code></a></p>
+<h3 id="unless-you-leave-the-course">Unless you leave the course</h3>
+<p>When the game loses track of where you are on the course, for example more than 100 metres away from it, it measures you against the first rider instead. If he is ahead, your bike gets faster too, until you are back.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L98"><code>RR_racerRubberBand</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/path.c#L39"><code>RR_pathCross</code></a></p>
+<h3 id="it-was-meant-to-be-milder">It was meant to be milder</h3>
+<p>Riders ahead of you should have been left alone while you ride at a normal speed. A mistake in the test means that <a href="bugs.html#riders-ahead-of-you-are-always-slowed">this never happens</a>.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L98"><code>RR_racerRubberBand</code></a></p>
+<h2 id="they-wait-for-you">They wait for you</h2>
+<p>The computer riders also hold back on purpose when they are too far ahead. This comes on top of the slower bike.</p>
+<h3 id="easing-off">Easing off</h3>
+<p>From a certain lead on, a rider in top gear doesn't open the throttle all the way. The further ahead he gets, the more he eases off. How far down goes by the rider: to between 65 and 90%, and to 50% for cops.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace.c#L167"><code>RR_cpuAheadThrottle</code></a></p>
+<h3 id="a-speed-limit">A speed limit</h3>
+<p>Further ahead he gets a limit that goes by your own speed. It starts at the speed you ride and sinks to three quarters of it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace.c#L223"><code>RR_cpuAheadSpeed</code></a></p>
+<h3 id="level-by-level">Level by level</h3>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Eases off from</th><th scope="col">Best rider of a gang</th><th scope="col">Weakest</th></tr></thead>
+<tbody>
+<tr><th scope="row">Level 1</th><td>150 m</td><td>3 m</td></tr>
+<tr><th scope="row">Level 2</th><td>250 m</td><td>20 m</td></tr>
+<tr><th scope="row">Level 3</th><td>600 m</td><td>50 m</td></tr>
+<tr><th scope="row">Level 4</th><td>1200 m</td><td>100 m</td></tr>
+<tr><th scope="row">Level 5</th><td>11800 m</td><td>1300 m</td></tr>
+</tbody>
+</table></div>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Limit from</th><th scope="col">Best rider of a gang</th><th scope="col">Weakest</th></tr></thead>
+<tbody>
+<tr><th scope="row">Level 1</th><td>450 m</td><td>100 m</td></tr>
+<tr><th scope="row">Level 2</th><td>350 m</td><td>150 m</td></tr>
+<tr><th scope="row">Level 3</th><td>800 m</td><td>250 m</td></tr>
+<tr><th scope="row">Level 4</th><td>1500 m</td><td>450 m</td></tr>
+<tr><th scope="row">Level 5</th><td>12000 m</td><td>300 m</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace_styles.c#L13"><code>g_pace_styles</code></a></p>
+<h3 id="level-5-doesn-t-wait">Level 5 doesn't wait</h3>
+<p>There the two best riders of each gang only start to wait at more than 11 kilometres. On the scooters and the Insanity level that goes for everybody except the cops. What is left is the slower bike.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace_styles.c#L13"><code>g_pace_styles</code></a></p>
+<h3 id="standing-still-doesn-t-stop-them">Standing still doesn't stop them</h3>
+<p>The limit never goes below 70% of the level's top speed. That is about 89 mph in level 1 and 120 in level 5. If you stop, they still ride away from you.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace.c#L223"><code>RR_cpuAheadSpeed</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/route.c#L52"><code>g_class_top_speed</code></a></p>
+<h3 id="a-crash-lets-them-go">A crash lets them go</h3>
+<p>While you are off your bike after a crash, nobody waits. They open the throttle again until you are back on the road. Their bikes stay slower, though.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace.c#L167"><code>RR_cpuAheadThrottle</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace.c#L223"><code>RR_cpuAheadSpeed</code></a></p>
+<h2 id="why-there-is-always-a-pack">Why there is always a pack</h2>
+<h3 id="places-in-the-pack">Places in the pack</h3>
+<p>All but the best riders have a place in a pack that starts at the first rider and reaches back towards you. A rider who gets ahead of his place may only ride 76% of the top speed until he fits again. The first three computer riders the game picks have no such place and ride freely.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace.c#L194"><code>RR_cpuPackSpeed</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace_styles.c#L8"><code>s_pack_places</code></a></p>
+<h3 id="shorter-in-level-1-longer-in-level-5">Shorter in level 1, longer in level 5</h3>
+<p>The pack is at least 40 and at most 90 metres long in level 1, and 10 to 180 metres in level 5. If you are close behind the first rider, or lead yourself, it is switched off.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace.c#L194"><code>RR_cpuPackSpeed</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace_styles.c#L13"><code>g_pace_styles</code></a></p>
+<h3 id="not-all-of-them-use-full-throttle">Not all of them use full throttle</h3>
+<p>The weakest riders never open it completely. In level 1 the last of each gang stops at 90%, in level 5 at 97.5%. The best always use all of it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace.c#L31"><code>RR_cpuSetThrottle</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace_styles.c#L13"><code>g_pace_styles</code></a></p>
+<h2 id="who-you-ride-against">Who you ride against</h2>
+<h3 id="the-big-game-gets-harder-within-a-level">The Big Game gets harder within a level</h3>
+<p>Each race you qualify for brings better riders into the next ones, until the level is done. The first two picked are always the best of their gang.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_end.c#L444"><code>RR_levelRaceEnter</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/cpu.c#L231"><code>RR_cpuPickRiders</code></a></p>
+<h3 id="in-thrash-mode-you-choose">In Thrash mode you choose</h3>
+<p>There the setting from "Easiest Opponents" to "Toughest Opponents" does it. It changes who rides and not how strong the rubber band is: better riders have the shorter band and wait later. The first two are the best of their gang here too, even with the easiest setting.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L1767"><code>RR_raceSetupRender</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/cpu.c#L231"><code>RR_cpuPickRiders</code></a></p>
+<h2 id="close-together">Close together</h2>
+<h3 id="the-slipstream-works-the-wrong-way-round">The slipstream works the wrong way round</h3>
+<p>On a real road the one behind gets the slipstream. Here it is the one in front: with a rider within 25 metres behind him he has less air drag, up to 10% when they are very close. It needs at least 34 mph.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L21"><code>RR_racersDraft</code></a></p>
+<h3 id="and-it-stays">And it stays <span class="likely">likely</span></h3>
+<p>Nothing takes the bonus back. It fades when the gap opens, but if you are overtaken you keep what you had last, until you get a new one or are put back on the road after a crash.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L21"><code>RR_racersDraft</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3175"><code>RR_bikeReset</code></a></p>
+<h3 id="a-push-from-the-one-ahead">A push from the one ahead</h3>
+<p>Two riders within 50 metres are kept apart: the one further back is pushed away from the other, stronger the closer he is. It is a weak push, but it is there, for you as well as for the others.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L44"><code>RR_racersRepel</code></a></p>
+<h2 id="with-several-players">With several players</h2>
+<h3 id="halfway-between-you">Halfway between you</h3>
+<p>With several players the band is tied to the place halfway between them, and it works on you too. The player in front gets a slower bike, the one behind a faster one. Your band has the length of a best rider's.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L98"><code>RR_racerRubberBand</code></a></p>
+<h3 id="the-speedometer-doesn-t-show-it">The speedometer doesn't show it</h3>
+<p>The number on the screen goes by how fast the wheels turn. The rubber band makes the same turn carry you further, so what you gain or lose doesn't show.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3443"><code>RR_bikeUpdate</code></a></p>
+<h3 id="they-wait-for-the-first-of-you">They wait for the first of you</h3>
+<p>The computer riders ease off for the player who is furthest ahead, not for the last one.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/pace.c#L167"><code>RR_cpuAheadThrottle</code></a></p>
+<h3 id="players-push-each-other-harder">Players push each other harder</h3>
+<p>Between two players the push starts at 75 metres and is two thirds stronger. If you fall more than 500 metres behind, <a href="bike-health.html#with-several-players">you are brought forward</a>.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L68"><code>RR_playersRepel</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3638"><code>RR_racerCatchUp</code></a></p>
+<h3 id="deathmatch-and-tag">Deathmatch and Tag</h3>
+<p>Without a finish there are no places to count. The gap to the leading player counts double instead, so the full effect comes at half the distance.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L98"><code>RR_racerRubberBand</code></a></p>
+<h3 id="playing-the-cop">Playing the cop</h3>
+<p>In Cop Mode the band is tied to whoever is in front, not to you. So behind the perps you are the one who gets the faster bike: all 15% at 80 metres, and more for each place. The perps don't wait for you either.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/draft.c#L98"><code>RR_racerRubberBand</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1040"><code>RR_raceTick</code></a></p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>

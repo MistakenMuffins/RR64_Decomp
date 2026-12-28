@@ -8,6 +8,5 @@ How Road Rash 64 works, read from its decompiled code (N64, USA v1.0). The answe
 - [Driving and wheelies](driving.md): why riders hop over cars, how they get through traffic, and how everybody is put back on the road.
 - [Fighting](fighting.md): when riders decide to hit you, how mean each level is, grudges, and what each weapon does.
 - [The rap sheet](rap-sheet.md): what counts as a crime, who gets the blame for a crash, and how you earn the awards.
+- [The rubber band](rubber-band.md): how the game keeps the field around you, who waits for you, and why the slipstream is the wrong way round.
 - [Traffic](traffic.md): where the cars come from, how they drive, why they stand still in intersections, and where they go.
-
-One more topic will follow: the rubber band.
