@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/pedestrians.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pedestrians · Road Rash 64 decompilation</title>
+<meta name="description" content="Who are the people on the road, why do they walk up and down, and why does nobody jump out of the way? They are the simplest beings in the game: they know how to walk, how to stand and how to fall over.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>Pedestrians</h1>
+<p>Who are the people on the road, why do they walk up and down, and why does nobody jump out of the way? They are the simplest beings in the game: they know how to walk, how to stand and how to fall over.</p>
+<p>All of this comes from the code of the USA v1.0 cartridge. The counts for the tracks are worked out from the game's own road data. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#where-they-come-from">Where they come from</a><a href="#what-they-do">What they do</a><a href="#hitting-them">Hitting them</a><a href="#where-they-go">Where they go</a><a href="#ped-hunt">Ped Hunt</a><a href="#left-in-the-game">Left in the game</a></div>
+<h2 id="where-they-come-from">Where they come from</h2>
+<h3 id="350-metres-ahead-of-you">350 metres ahead of you</h3>
+<p>Like the cars, they appear while you ride. The first one comes once you have covered 350 to 500 metres, and always 350 metres ahead of you. The next ones follow each time you have ridden a certain distance. If you stand still, nobody new comes.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L319"><code>RR_propSpawn</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L847"><code>RR_raceStart</code></a></p>
+<h3 id="riders-far-ahead-never-meet-them">Riders far ahead never meet them</h3>
+<p>Only your distance counts, not that of the computer riders. A rider who is more than 350 metres ahead of you has passed the spot before anybody stands there.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1040"><code>RR_raceTick</code></a></p>
+<h3 id="one-in-five-stands-in-the-middle">One in five stands in the middle</h3>
+<p>40 in 100 are put at the right edge of the road, 40 at the left, and 20 right in the middle of it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L213"><code>RR_propPlace</code></a></p>
+<h3 id="how-many-there-are">How many there are</h3>
+<p>The Big Game sets a number for each kilometre, race by race. This is about how many you meet on the whole way:</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><td></td><th scope="col">Per km</th><th scope="col">Fewest</th><th scope="col">Most</th></tr></thead>
+<tbody>
+<tr><th scope="row">Level 1</th><td>0.2–1</td><td>0</td><td>5</td></tr>
+<tr><th scope="row">Level 2</th><td>0.5–3</td><td>3</td><td>15</td></tr>
+<tr><th scope="row">Level 3</th><td>0.5–3</td><td>5</td><td>21</td></tr>
+<tr><th scope="row">Level 4</th><td>0.1–1.5</td><td>2</td><td>19</td></tr>
+<tr><th scope="row">Level 5</th><td>0.1–3</td><td>2</td><td>49</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_tables.c#L76"><code>g_career_races</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L847"><code>RR_raceStart</code></a></p>
+<h3 id="the-races-with-the-most">The races with the most</h3>
+<p>Hard Way and Bayside in level 1, Dangerous Detour in level 2, Smack and Run in level 3, Weekend Getaway in level 4, and Wrecking Machine in level 5. In that last one somebody new comes about every 330 metres.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_tables.c#L76"><code>g_career_races</code></a></p>
+<h3 id="nobody-on-milk-run">Nobody on Milk Run</h3>
+<p>It asks for 0.2 per kilometre and is about 4.4 kilometres long. That is less than one person, and the game rounds down. In the Big Game the first race has no pedestrians, just as it has <a href="traffic.html#an-empty-first-race">no traffic</a>.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L847"><code>RR_raceStart</code></a></p>
+<h3 id="in-thrash-mode-you-choose">In Thrash mode you choose</h3>
+<p>There your setting counts, whatever the track. The menu starts with "A Few Pedestrians", so even Milk Run gets about four. The last column is without the Expansion Pak.</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Pedestrians</th><th scope="col">Per km</th><th scope="col">Without Pak</th></tr></thead>
+<tbody>
+<tr><th scope="row">No</th><td>0</td><td>0</td></tr>
+<tr><th scope="row">A Few</th><td>1</td><td>1</td></tr>
+<tr><th scope="row">Some</th><td>2.5</td><td>1.5</td></tr>
+<tr><th scope="row">Lots of</th><td>3</td><td>2.25</td></tr>
+</tbody>
+</table></div>
+<p>You can't have "Lots of Pedestrians" together with "Heavy Traffic": choosing one turns the other down.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L1767"><code>RR_raceSetupRender</code></a></p>
+<h3 id="never-more-than-20">Never more than 20</h3>
+<p>There can be 20 at a time, or 8 without the Expansion Pak. Those lying on the road count too.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/pool.c#L153"><code>RR_propAlloc</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/core/mem_layout.c#L29"><code>RR_memLayoutInit</code></a></p>
+<h3 id="21-looks-one-body">21 looks, one body</h3>
+<p>Each one gets one of 21 outfits by chance. The body under it is the same for all: 1.8 metres tall and 50 kilos.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/spawn.c#L575"><code>RR_instAddProp</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L621"><code>RR_propInit</code></a></p>
+<h2 id="what-they-do">What they do</h2>
+<h3 id="walk-stand-turn-round">Walk, stand, turn round</h3>
+<p>They walk for 2 to 3 seconds, stand for 2 to 4, turn round and walk back. That is all they ever do. It takes them 5 to 7 metres along the road, and then the same way back.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L421"><code>RR_propUpdate</code></a></p>
+<h3 id="now-and-then-one-runs">Now and then one runs</h3>
+<p>Each time somebody sets off again, there is a chance of 3 in 50 that he runs instead: 11 mph instead of 6. It looks as if he runs from you, but it is only the dice.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L421"><code>RR_propUpdate</code></a></p>
+<h3 id="they-don-t-see-you">They don't see you</h3>
+<p>They look at nothing at all, not at bikes, not at cars and not at each other. Nobody jumps aside, and nobody steps in your way on purpose.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L421"><code>RR_propUpdate</code></a></p>
+<h3 id="they-walk-through-walls">They walk through walls</h3>
+<p>As long as somebody is on his feet, the game doesn't test him against walls, posts and other fixed things. Only once he is knocked over do they stop him.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L1434"><code>RR_collideStaticAll</code></a></p>
+<h3 id="a-step-down-is-enough">A step down is enough</h3>
+<p>If the ground suddenly drops by more than 30 centimetres under him, he falls and doesn't get up. Nobody has to touch him for that.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L234"><code>RR_propKeepOnGround</code></a></p>
+<h3 id="nobody-looks-out-for-them">Nobody looks out for them</h3>
+<p>The computer riders <a href="driving.html#they-don-t-dodge-people">don't dodge them</a>, and they don't aim at them either. The cars <a href="traffic.html#they-don-t-see-you">don't brake</a>. If one gets run over, it's by accident.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/lane.c#L170"><code>RR_cpuAvoidTraffic</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L748"><code>RR_trafficUpdate</code></a></p>
+<h2 id="hitting-them">Hitting them</h2>
+<h3 id="any-touch-is-enough">Any touch is enough</h3>
+<p>Somebody who stands or walks goes down as soon as your bike touches him, however slow you are. It even counts if you stand still and he walks into you.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L286"><code>RR_collideBikeProp</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L119"><code>RR_bodyPairImpulse</code></a></p>
+<h3 id="one-hit-and-it-s-over">One hit and it's over</h3>
+<p>They have 100 health like you, but it plays no part: any blow with a bit of damage takes all of it. Whoever is down stays down, and hitting him again counts for nothing.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L263"><code>RR_attackHitProp</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L274"><code>RR_racerRunOverProp</code></a></p>
+<h3 id="splat-or-bump">Splat or Bump</h3>
+<p>"Splat!" means you hit him with a weapon, a fist or a foot. "Bump." means you ran him over. The total below it counts both.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L263"><code>RR_attackHitProp</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L274"><code>RR_racerRunOverProp</code></a></p>
+<h3 id="what-it-brings">What it brings</h3>
+<p>In the Big Game each one is worth <a href="rap-sheet.html#the-combat-bonus">$1 times the level</a> at the end of the race and goes on your rap sheet. It doesn't bring any <a href="cops.html#then-one-call-after-another">more cops</a>. In Thrash mode it only counts for the statistics.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L438"><code>RR_scorePedHit</code></a></p>
+<h3 id="run-over-by-a-car">Run over by a car</h3>
+<p>A moving car knocks them down as well. Nobody gets the point then, and there is nothing left for you to score.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L375"><code>RR_collidePropTraffic</code></a></p>
+<h3 id="a-wheelie-doesn-t-save-him">A wheelie doesn't save him</h3>
+<p>If you hit somebody in a wheelie, the bike hops over him as it does over a car. He goes down all the same.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L437"><code>RR_bikeHitProp</code></a></p>
+<h3 id="the-hop-is-too-weak">The hop is too weak <span class="likely">likely</span></h3>
+<p>Over a person the bike jumps much less than over anything else. A number that should give it a good push is added at the wrong place in the sum.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide.c#L437"><code>RR_bikeHitProp</code></a></p>
+<h3 id="they-all-have-the-same-voice">They all have the same voice</h3>
+<p>Whoever you hit, the cry is always one of a male rider's light cries.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/audio/sfx.c#L200"><code>RR_sfxPropStruck</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/audio/sfx.c#L398"><code>RR_sfxBikeHitProp</code></a></p>
+<h2 id="where-they-go">Where they go</h2>
+<h3 id="gone-with-the-ground">Gone with the ground</h3>
+<p>They don't get up and nobody comes for them. They are taken away when the piece of the world under them is dropped, <a href="traffic.html#about-250-to-500-metres-behind-you">250 to 500 metres behind you</a>, just like the cars.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L421"><code>RR_propUpdate</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/world.c#L602"><code>RR_worldUpdate</code></a></p>
+<h2 id="ped-hunt">Ped Hunt</h2>
+<h3 id="only-here-with-several-players">Only here with several players</h3>
+<p>In the menu for several players all other games have no pedestrians, and you can't change that. Ped Hunt has 6 per kilometre, twice as many as "Lots of Pedestrians". It is for one or two players.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L2652"><code>RR_multiSetupRender</code></a></p>
+<h3 id="four-at-the-start-four-at-the-finish">Four at the start, four at the finish</h3>
+<p>On top of that, four people stand close together just after the start. Four more appear on the finish line when the first rider is 400 metres away from it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L499"><code>RR_raceSetupMulti</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L847"><code>RR_raceStart</code></a></p>
+<h3 id="one-point-each">One point each</h3>
+<p>It doesn't matter if you hit them or run them over. The computer riders get points too, but they don't go after anybody.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L438"><code>RR_scorePedHit</code></a></p>
+<h3 id="the-first-one-home-ends-it">The first one home ends it</h3>
+<p>The race is over as soon as anybody finishes, computer riders included. Then the most points win, not the first place. So being first is only good if you are also ahead on points.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_over.c#L21"><code>RR_raceIsOver</code></a></p>
+<h2 id="left-in-the-game">Left in the game</h2>
+<h3 id="wandering-about">Wandering about</h3>
+<p>There is code for people who start out standing and then walk off in any direction. It never runs, because everybody is set to walk up and down.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L213"><code>RR_propPlace</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L421"><code>RR_propUpdate</code></a></p>
+<h3 id="two-slower-walks">Two slower walks</h3>
+<p>Next to running and walking there are two slower speeds, 2 mph and 1 mph. Nobody uses them.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/world/traffic.c#L21"><code>s_walk_speeds</code></a></p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>
