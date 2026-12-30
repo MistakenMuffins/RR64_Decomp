@@ -18,3 +18,4 @@ How Road Rash 64 works, read from its decompiled code (N64, USA v1.0). The answe
 - [The weapons](weapons.md): what each one does, how to steal one, and how the wheel jam works.
 - [Traffic](traffic.md): where the cars come from, how they drive, why they stand still in intersections, and where they go.
 - [Wacky physics](physics.md): why a small bump can sling a bike into the sky, and where the chaos comes from.
+- [What the game says](messages.md): every message of a race, what sets it off, and the ones you never get to see.

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<!-- Made by tools/research.py from research/messages.md: change that file, not this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What the game says · Road Rash 64 decompilation</title>
+<meta name="description" content="&quot;Glub glub&quot;, &quot;Oh $/*+!&quot;, &quot;Fruitcake&quot;: every message of a race, what sets it off, and the ones you never get to see.">
+<meta name="theme-color" content="#1b1014">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="../">Home</a><a href="./">Research</a><a href="../progress.html">Code map</a><a href="https://github.com/MistakenMuffins/RR64_Decomp">GitHub</a></div></nav>
+<main class="wrap">
+<h1>What the game says</h1>
+<p>"Glub glub", "Oh $/*+!", "Fruitcake": every message of a race, what sets it off, and the ones you never get to see.</p>
+<p>All of this comes from the code of the USA v1.0 cartridge, and nearly all of it matches what many years of playing the game have shown. The boxed names under each entry lead to the code itself.</p>
+<div class="contents"><a href="#how-the-messages-work">How the messages work</a><a href="#what-you-did">What you did</a><a href="#what-was-done-to-you">What was done to you</a><a href="#slides-and-stunts">Slides and stunts</a><a href="#in-the-middle-of-the-screen">In the middle of the screen</a><a href="#after-the-race">After the race</a><a href="#the-names">The names</a><a href="#what-you-never-see">What you never see</a></div>
+<h2 id="how-the-messages-work">How the messages work</h2>
+<h3 id="green-is-you-red-is-them">Green is you, red is them</h3>
+<p>The two lines at the left have fixed jobs. The upper one, on green, says what you did to somebody. The lower one, on red, says what happened to you or how you rode. Pedestrians use both.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L357"><code>RR_eventMessageDraw</code></a></p>
+<h3 id="under-three-seconds">Under three seconds</h3>
+<p>A message fades over four seconds but disappears once it is down to a third, so you see it for about 2.7.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L357"><code>RR_eventMessageDraw</code></a></p>
+<h3 id="the-last-one-wins">The last one wins</h3>
+<p>Each line holds one message. A new one replaces the old one at once, even in the same moment. That hides more than you'd think: see [hidden by another message](#hidden-by-another-message).</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L101"><code>RR_eventMessageSet</code></a></p>
+<h3 id="not-with-three-or-four-players">Not with three or four players</h3>
+<p>With one or two views everybody gets his messages. On a screen split in four there are none, only the warnings in the middle.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/hud.c#L179"><code>RR_raceHudRender</code></a></p>
+<h2 id="what-you-did">What you did</h2>
+<h3 id="the-upper-line">The upper line</h3>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Message</th><th scope="col">When</th></tr></thead>
+<tbody>
+<tr><th scope="row">Hit Big Jim!</th><td>Your blow landed, whatever the weapon</td></tr>
+<tr><th scope="row">K.O.ed Big Jim!</th><td>His health is gone, by your blow or because you rammed him</td></tr>
+<tr><th scope="row">Crashed Big Jim!</th><td>He crashed within 2 seconds of your hit or bump, or in a chain you started</td></tr>
+<tr><th scope="row">Tag-teamed Big Jim.</th><td>You hit him, and within 2 seconds somebody else knocked him out</td></tr>
+<tr><th scope="row">Big Jim says ouch!</th><td>You crashed by your own fault, and your bike knocked him out</td></tr>
+<tr><th scope="row">Big Jim went thud!</th><td>You hit him last, but somebody else had started the chain</td></tr>
+<tr><th scope="row">Jammed Big Jim!</th><td>You put your weapon in his front wheel</td></tr>
+<tr><th scope="row">Splat!</th><td>You hit a pedestrian with a blow</td></tr>
+<tr><th scope="row">Bump.</th><td>You ran a pedestrian over</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L101"><code>RR_eventMessageSet</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L282"><code>RR_racerCrashCount</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L727"><code>RR_attackHitRacer</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L833"><code>RR_racerRamRider</code></a></p>
+<h3 id="k-o-ed-or-crashed">K.O.ed or crashed</h3>
+<p>They aren't the same. K.O.ed means the rider ran out of health and fell off. Crashed means the bike went down. The 2 seconds stand still in some cases: <a href="rap-sheet.html#who-gets-the-blame">who gets the blame</a>.</p>
+<h3 id="cascade">Cascade!</h3>
+<p>You make A crash, and A takes B down with him: that is a "Cascade!", on the lower line. It comes again only if a chain gets longer than your longest one in this race.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L260"><code>RR_racerEventRaise</code></a></p>
+<h2 id="what-was-done-to-you">What was done to you</h2>
+<h3 id="fourteen-words-for-a-beating">Fourteen words for a beating</h3>
+<p>The word depends on what he hit you with:</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Weapon</th><th scope="col">Message</th></tr></thead>
+<tbody>
+<tr><th scope="row">Fist or foot</th><td>Hit by</td></tr>
+<tr><th scope="row">Spiked club</th><td>Nailed by</td></tr>
+<tr><th scope="row">Lead pipe</th><td>Bonked by</td></tr>
+<tr><th scope="row">Baseball bat</th><td>Beaten by</td></tr>
+<tr><th scope="row">Baton</th><td>Clubbed by</td></tr>
+<tr><th scope="row">Hammer</th><td>Pounded by</td></tr>
+<tr><th scope="row">Pool cue</th><td>Racked by</td></tr>
+<tr><th scope="row">Pipe wrench</th><td>Clocked by</td></tr>
+<tr><th scope="row">Banana</th><td>Embarrassed by</td></tr>
+<tr><th scope="row">Cattle prod</th><td>Prodded by</td></tr>
+<tr><th scope="row">Tazer</th><td>Zapped by</td></tr>
+<tr><th scope="row">Mace</th><td>Maced by</td></tr>
+<tr><th scope="row">Nunchaku</th><td>Whacked by</td></tr>
+<tr><th scope="row">Chain</th><td>Cracked by</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L16"><code>s_weapon_hit_words</code></a></p>
+<h3 id="a-hammer-that-only-hits">A hammer that only hits</h3>
+<p>Tap the button instead of holding it and the rider jabs with his bare hand, whatever he carries except a chain or nunchaku. So a rider with a hammer can give you a plain "Hit by".</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/attack.c#L425"><code>RR_riderAttackControls</code></a></p>
+<h3 id="the-rest-of-the-lower-line">The rest of the lower line</h3>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Message</th><th scope="col">When</th></tr></thead>
+<tbody>
+<tr><th scope="row">Stunned by Big Jim</th><td>Cattle prod or tazer</td></tr>
+<tr><th scope="row">Blinded by Big Jim</th><td>Mace</td></tr>
+<tr><th scope="row">K.O.ed by Big Jim</th><td>Your health is gone</td></tr>
+<tr><th scope="row">Crashed by Big Jim</th><td>You crashed, and he is to blame</td></tr>
+<tr><th scope="row">Wrenched by Big Jim!</th><td>He jammed your wheel. Any weapon that is swung will do, not just the wrench</td></tr>
+<tr><th scope="row">Stole weapon from Big Jim!</th><td>You snatched it out of his hand</td></tr>
+<tr><th scope="row">Weapon swiped by Big Jim!</th><td>He snatched yours</td></tr>
+<tr><th scope="row">Busted by Loink</th><td>A cop knocked you out</td></tr>
+<tr><th scope="row">Player 1 bit it.</th><td>You crashed, and nobody else is to blame. It uses your own name</td></tr>
+<tr><th scope="row">You're roadkill!</th><td>A vehicle hit you hard while you were off your bike</td></tr>
+</tbody>
+</table></div>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L101"><code>RR_eventMessageSet</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L344"><code>RR_collideRiderTraffic</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L401"><code>RR_riderTakeWeapon</code></a></p>
+<h2 id="slides-and-stunts">Slides and stunts</h2>
+<h3 id="oh">Oh $/*+!</h3>
+<p>Your bike points more than 56 degrees away from where it is going, at 9 mph or more. That can be a slide on the road or a twist in the air.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3443"><code>RR_bikeUpdate</code></a></p>
+<h3 id="whew">Whew.</h3>
+<p>You swore, a wheel gripped again and you are still on the bike. If you turned far enough on the way, you get a stunt instead. If you crash you get neither.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3443"><code>RR_bikeUpdate</code></a></p>
+<h3 id="360-endo">360 endo!</h3>
+<p>There are three stunts, one for each way a bike can turn:</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Message</th><th scope="col">The bike turned</th><th scope="col">From</th></tr></thead>
+<tbody>
+<tr><th scope="row">270 rotation!</th><td>around like a top</td><td>225 degrees</td></tr>
+<tr><th scope="row">270 endo!</th><td>over its front or back wheel</td><td>225 degrees</td></tr>
+<tr><th scope="row">180 barrel roll!</th><td>over its side</td><td>207 degrees</td></tr>
+</tbody>
+</table></div>
+<p>The number is rounded to the nearest quarter turn. So a "360 endo!" is anything from 315 to 404 degrees. There is no upper limit, and forwards or backwards makes no difference.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3443"><code>RR_bikeUpdate</code></a></p>
+<h3 id="no-180-endo">No 180 endo</h3>
+<p>A rotation or an endo only counts from 225 degrees, and that is already rounded to 270. Only a barrel roll can say 180, if it is between 207 and 224 degrees.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3443"><code>RR_bikeUpdate</code></a></p>
+<h3 id="one-stunt-per-landing">One stunt per landing</h3>
+<p>If you turned in several ways at once, only the first that qualifies is named: rotation, then endo, then barrel roll. And it is only for show. The game counts your stunts but gives you nothing for them.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3443"><code>RR_bikeUpdate</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_end.c#L40"><code>RR_combatBonus</code></a></p>
+<h3 id="you-have-to-swear-first">You have to swear first</h3>
+<p>The game only looks for a stunt if "Oh $/*+!" came before it. An endo sets it off by itself, because a bike that has gone past vertical counts as pointing backwards. A clean barrel roll doesn't: if the nose stays on course the whole time, you get no message at all.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3443"><code>RR_bikeUpdate</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/core/quat.c#L113"><code>RR_axesToEuler</code></a></p>
+<h2 id="in-the-middle-of-the-screen">In the middle of the screen</h2>
+<h3 id="glub-glub">Glub glub</h3>
+<p>Your bike has stood or lain in water for 0.4 seconds. After 1.9 seconds you are put back on the road.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/hud.c#L179"><code>RR_raceHudRender</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3661"><code>RR_racerCheckRespawn</code></a></p>
+<h3 id="catch-up">Catch up!</h3>
+<p>Only with several players, and not on the circuits: you are more than 400 metres behind the leading player. At 500 the game puts you back 200 metres behind him, which costs your bike as much health as a crash.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/hud.c#L179"><code>RR_raceHudRender</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3638"><code>RR_racerCatchUp</code></a></p>
+<h3 id="you-re-it">You're it!</h3>
+<p>In Tag, for whoever has it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/hud.c#L179"><code>RR_raceHudRender</code></a></p>
+<h3 id="wrecked">Wrecked</h3>
+<p>Also only with several players. With one, the race simply ends.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/hud.c#L179"><code>RR_raceHudRender</code></a></p>
+<h3 id="cheat-much">Cheat much?</h3>
+<p>The three messages for shortcuts are on the <a href="map.html#cheat-much">page about the map</a>.</p>
+<h2 id="after-the-race">After the race</h2>
+<h3 id="wrecked-big-jim">Wrecked Big Jim</h3>
+<p>The results give everybody a place and a time, or one of these words before his name:</p>
+<div class="table" tabindex="0"><table>
+<thead><tr><th scope="col">Word</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><th scope="row">Wrecked</th><td>His bike had no health left</td></tr>
+<tr><th scope="row">Busted</th><td>A cop knocked him out</td></tr>
+<tr><th scope="row">Cheater</th><td>He finished, but saved 5% of the race or more</td></tr>
+<tr><th scope="row">Missing</th><td>He was still out there when the race ended</td></tr>
+<tr><th scope="row">Escaped</th><td>In Cop Mode: you didn't get him</td></tr>
+<tr><th scope="row">Lame</th><td>In the modes with points: a player on the last line of the list</td></tr>
+</tbody>
+</table></div>
+<p>In Cop Mode a wrecked rider is listed as busted.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1347"><code>RR_raceResultsDraw</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1440"><code>RR_copResultsDraw</code></a></p>
+<h3 id="the-computer-riders-can-be-wrecked-too">The computer riders can be wrecked too</h3>
+<p>It isn't a joke at their expense. Each fall costs a rider's bike health just like yours, and when it is used up he is out of the race.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/bike.c#L3661"><code>RR_racerCheckRespawn</code></a></p>
+<h3 id="the-consolation-prizes">The consolation prizes</h3>
+<p>Finish without prize money in the Big Game and you get one of 21 things, picked by chance: a road map, a pine-scented air freshener, a fruitcake, a refrigerator magnet, a keychain, a souvenir mug, a breath mint, mayonnaise, a paperweight, a gift certificate, a can of soda (warm), a lump of coal, a bar of hotel soap, a travel toothbrush, a chicken pot pie (frozen), a pet rock, a hip flask (empty), a moist towelette, a stick of gum (sugarless), a drink coaster, or an assortment of fine cheeses. They do nothing.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/player.c#L5"><code>g_consolation_prizes</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_end.c#L140"><code>RR_raceEndEnter</code></a></p>
+<h3 id="too-bad-you-can-t-pay">Too bad you can't pay</h3>
+<p>The cop says "You're busted!" and the mechanic says "I can fix anything!" If the bill takes you below zero, the cop adds "Too bad you can't pay it!" and the mechanic "Too bad you can't pay!" Then the game is over, and the button to go on is labelled "Bummer".</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L4209"><code>RR_bustedFineRender</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L4259"><code>RR_repairBillRender</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/menu/frontend.c#L4328"><code>RR_gameOverRender</code></a></p>
+<h2 id="the-names">The names</h2>
+<h3 id="everybody-has-two">Everybody has two</h3>
+<p>Each computer rider has a second name for when he is picked twice for the same race. Big Jim, a level 1 Rumbler, is then Diego.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/cpu.c#L231"><code>RR_cpuPickRiders</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/racer_profiles.c"><code>src/ai/racer_profiles.c</code></a></p>
+<h3 id="cops-who-think">Cops who think</h3>
+<p>Many cops have a philosopher or a scientist as their second name: Plato and Socrates in level 1, Dennett and Dawkins in level 3, Nietzsche and Kant in level 4, Zeno and Thales in level 5. In level 2 it is Kernighan and Ritchie, who wrote the book on the C language.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/racer_profiles.c"><code>src/ai/racer_profiles.c</code></a></p>
+<h3 id="selfish-gene">Selfish Gene</h3>
+<p>A Rumbler of level 5 is named after a book by Richard Dawkins, whom the credits thank.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/racer_profiles.c"><code>src/ai/racer_profiles.c</code></a></p>
+<h3 id="you-are-racing-the-developers">You are racing the developers</h3>
+<p>Most riders of the scooter races have first names from the team's credits: Cory, John, Leif, Dane, Chris, Ben, Brian, Paul, Jenifer. The cops there are Farrell, Ryno, Krager and Rubinelli, all from the publisher's side of the credits. On the Insanity bikes it is the turn of THQ's producers and testers.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/racer_profiles.c"><code>src/ai/racer_profiles.c</code></a></p>
+<h3 id="scan">Scan <span class="likely">likely</span></h3>
+<p>One of the Insanity riders is called Scan. The testers in the credits include a Sean, so that is probably a typo.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/ai/racer_profiles.c"><code>src/ai/racer_profiles.c</code></a></p>
+<h2 id="what-you-never-see">What you never see</h2>
+<h3 id="dramatic-finish">Dramatic finish!</h3>
+<p>Cross the line in the first three while you are crashing, and the game writes "Dramatic finish!" But in the same step it marks you as finished, and the messages are only drawn for those who aren't. So nobody has ever seen it.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L1040"><code>RR_raceTick</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/hud.c#L179"><code>RR_raceHudRender</code></a></p>
+<h3 id="hidden-by-another-message">Hidden by another message</h3>
+<p>Some messages are replaced before the screen is drawn:</p>
+<ul>
+<li><strong>Zapped, Prodded and Maced:</strong> on your bike you always read "Stunned by" or "Blinded by" instead. The words only show if you are hit while you are already off it.</li>
+<li><strong>Hit, on a knockout:</strong> the blow that finishes him goes straight to "K.O.ed".</li>
+<li><strong>K.O.ed by a cop:</strong> becomes "Busted by".</li>
+<li><strong>Crashed by yourself:</strong> if a crash is your own fault, the game first writes "Crashed by" with your own name, then "bit it."</li>
+</ul>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/physics/collide_game.c#L727"><code>RR_attackHitRacer</code></a> <a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L282"><code>RR_racerCrashCount</code></a></p>
+<h3 id="3-2-1-go-oops">3, 2, 1, Go! Oops.</h3>
+<p>The game has these five words for the countdown, and nothing reads them. What "Oops." was for, the code doesn't say.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_setup.c#L58"><code>s_countdown_words</code></a></p>
+<h3 id="wt-null">WT_NULL</h3>
+<p>The list of words for weapons starts with one for no weapon at all. It is only there to fill the place.</p>
+<p class="names"><a href="https://github.com/MistakenMuffins/RR64_Decomp/blob/6ee2ef5524b4e7cfcebb03c69f2f78ee36864684/src/race/race_event.c#L16"><code>s_weapon_hit_words</code></a></p>
+</main>
+<footer><div class="wrap"><p>An unofficial fan project. It isn't affiliated with or endorsed by Electronic Arts, THQ, Nintendo or anyone else behind the original game.</p></div></footer>
+</body>
+</html>
