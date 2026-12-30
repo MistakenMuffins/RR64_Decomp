@@ -16,9 +16,6 @@ with `python -I tools/progress.py`.
 
 My mission is to decompile Road Rash 64 and give Road Rash fans a clean, usable project to work from.
 
-I do not want money, and I won't be posting donation links or any socials. I am doing this simply for the love of the game
-itself, and out of my own desire to delve deep into its code and understand how it works.
-
 ## Status
 
 - **Compiler found:** egcs 1.1.0 + SN Systems' `asn64` (see
