@@ -13,7 +13,7 @@ The two lines at the left have fixed jobs. The upper one, on green, says what yo
 A message fades over four seconds but disappears once it is down to a third, so you see it for about 2.7. `RR_eventMessageDraw`
 
 ### The last one wins
-Each line holds one message. A new one replaces the old one at once, even in the same moment. That hides more than you'd think: see [hidden by another message](#hidden-by-another-message). `RR_eventMessageSet`
+Each line holds one message. A new one replaces the old one at once, even in the same moment. That hides more than you'd think: see [hidden by another message](messages.md#hidden-by-another-message). `RR_eventMessageSet`
 
 ### Not with three or four players
 With one or two views everybody gets his messages. On a screen split in four there are none, only the warnings in the middle. `RR_raceHudRender`
